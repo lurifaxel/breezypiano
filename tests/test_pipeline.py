@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy
+import pytest
 
 from pianopal.pipeline import KeyboardCrop, run_offline_pipeline
 from pianopal.vision.contact import ContactInferenceConfig
@@ -105,6 +106,30 @@ def test_pipeline_calibrates_an_opencv_style_numpy_frame():
 
     assert result.diagnostics.calibration_succeeded
     assert result.diagnostics.frames_processed == 1
+
+
+def test_pipeline_rejects_an_anchor_outside_the_calibrated_keyboard():
+    frame = VideoFrame(0, 0.0, make_keyboard_crop())
+
+    with pytest.raises(ValueError, match="anchor white key"):
+        run_offline_pipeline(
+            (frame,),
+            FakeHandLandmarker(),
+            (0, 0, 450, 160),
+            midi_anchor=KeyAnchor(99, 60),
+        )
+
+
+def test_pipeline_reports_when_no_frames_are_decoded():
+    result = run_offline_pipeline(
+        (),
+        FakeHandLandmarker(),
+        (0, 0, 450, 160),
+        midi_anchor=ANCHOR,
+    )
+
+    assert not result.diagnostics.calibration_succeeded
+    assert result.diagnostics.calibration_failure == "no video frames were decoded"
 
 
 def _chord_detection(

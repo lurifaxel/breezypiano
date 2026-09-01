@@ -132,6 +132,7 @@ def run_offline_pipeline(
                 break
             geometry = calibration.geometry
             assert geometry is not None
+            geometry.map_point(0, 0, anchor=midi_anchor)
         if geometry is None:
             break
         detections = hand_landmarker.detect(
@@ -150,6 +151,8 @@ def run_offline_pipeline(
         observations.append(_to_crop_coordinates(observation, crop))
         frames_processed += 1
 
+    if geometry is None and calibration_failure is None:
+        calibration_failure = "no video frames were decoded"
     inference = (
         infer_held_chord(observations, geometry, midi_anchor=midi_anchor, config=config)
         if geometry is not None
