@@ -32,6 +32,7 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - Dependency-free bridge from 21-point detections to fingertip observations
 - Bounded offline pipeline with explicit crop, pitch anchor, and diagnostics
 - Diagnostic crop overlays for geometry, fingertips, key evidence, and chord state
+- Streaming RGB-to-MP4 diagnostic writer with explicit overwrite protection
 - JSON Lines smoke CLI for local videos and an integrity-checked model downloader
 
 Visual contact remains a hypothesis. A video cannot prove physical key

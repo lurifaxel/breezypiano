@@ -109,3 +109,10 @@ Keep entries concise and evidence-based.
 - Impact: A run could report successful calibration with an unusable anchor.
 - Decision: Validate the anchor immediately after keyboard geometry succeeds.
 - Evidence: The pipeline rejects an out-of-range anchor before hand inference.
+
+## 2026-09-02: Verify diagnostic video through a real decoder
+
+- Observation: Successful writer calls do not prove playable output or correct color order.
+- Impact: Broken codecs and RGB-to-BGR mistakes can survive unit-only checks.
+- Decision: Round-trip a temporary MP4 through OpenCV and inspect its decoded channels.
+- Evidence: The writer test decoded two frames with the expected dimensions, rate, and dominant colors.
