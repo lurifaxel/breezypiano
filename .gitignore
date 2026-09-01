@@ -1,0 +1,26 @@
+# Python bytecode and tooling caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local captures and generated diagnostics
+data/
+captures/
+artifacts/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.mid
+*.midi
+
+# Operating-system files
+.DS_Store
