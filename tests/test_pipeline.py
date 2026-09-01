@@ -44,6 +44,7 @@ def test_pipeline_calibrates_processes_bounded_frames_and_infers_chord():
     assert result.diagnostics.frames_processed == 4
     assert result.diagnostics.frames_with_hands == 4
     assert result.diagnostics.detections_seen == 4
+    assert len(result.observations) == 4
     assert result.inference.observation_frame_count == 4
     assert result.inference.visually_stable_midi_notes == ()
     assert [timestamp for _, timestamp in landmarker.calls] == [0, 200, 400, 600]
@@ -88,6 +89,7 @@ def test_pipeline_reports_keyboard_calibration_failure_without_running_landmarke
     assert result.diagnostics.calibration_failure is not None
     assert "keyboard" in result.diagnostics.calibration_failure
     assert result.diagnostics.frames_processed == 0
+    assert result.observations == ()
     assert result.inference.observation_frame_count == 0
     assert landmarker.calls == []
 

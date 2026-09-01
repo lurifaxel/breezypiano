@@ -73,6 +73,7 @@ class OfflinePipelineResult:
     """Keyboard calibration, held-chord inference, and run diagnostics."""
 
     geometry: KeyboardGeometry | None
+    observations: tuple[FrameObservation, ...]
     inference: HeldChordInference
     diagnostics: PipelineDiagnostics
 
@@ -156,6 +157,7 @@ def run_offline_pipeline(
     )
     return OfflinePipelineResult(
         geometry=geometry,
+        observations=tuple(observations),
         inference=inference,
         diagnostics=PipelineDiagnostics(
             calibration_succeeded=geometry is not None,
