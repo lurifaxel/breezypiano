@@ -88,3 +88,10 @@ Keep entries concise and evidence-based.
 - Impact: Scanning the entire workspace would reject valid local test assets.
 - Decision: Enforce the size limit against Git-tracked files only.
 - Evidence: The harness obtains its file list from `git ls-files`.
+
+## 2026-09-02: Normalize native frames at dependency-free boundaries
+
+- Observation: OpenCV frames use NumPy arrays, while keyboard calibration consumes ordinary sequences.
+- Impact: Synthetic list-based tests initially missed a real adapter boundary failure.
+- Decision: Convert cropped native rows into ordinary lists before calibration.
+- Evidence: The pipeline test calibrates directly from an OpenCV-style NumPy frame.
