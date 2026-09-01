@@ -18,6 +18,17 @@ All first-prototype processing runs locally on the Mac.
 No paid services, API keys, or external deployment are required.
 The Roland FP-30X MIDI connection is optional during initial video analysis.
 
+## Current functionality
+
+- Deterministic chord inference from MIDI note numbers
+- Ranked chord candidates with inversions and confidence
+- Keyboard geometry detection for rectified grayscale or RGB-like crops
+- Synthetic keyboard fixtures covering brightness, noise, and pattern phase
+- Explicit anchoring from detected keys to semitone offsets
+
+The geometry detector does not yet decode video, rectify perspective, or track hands.
+Real camera validation remains a later hardware checkpoint.
+
 ## Non-goals
 
 - Live performance transcription

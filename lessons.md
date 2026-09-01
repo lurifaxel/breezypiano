@@ -26,6 +26,13 @@ Keep entries concise and evidence-based.
 - Decision: Ignore capture media and retain only small, reproducible fixtures in Git.
 - Evidence: `.gitignore` excludes common video and MIDI capture formats.
 
+## 2026-09-02: Anchor geometry to chromatic intervals
+
+- Observation: Adjacent white keys can be one or two semitones apart.
+- Impact: White-key indices cannot represent pitch offsets by themselves.
+- Decision: Derive offsets from detected black-key intervals and an explicit anchor.
+- Evidence: `uv run --extra dev python scripts/verify.py` passed 167 tests.
+
 ## 2026-09-02: The harness must execute feature tests
 
 - Observation: Repository checks passed without exercising the chord inference tests.
