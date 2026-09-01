@@ -102,3 +102,10 @@ Keep entries concise and evidence-based.
 - Impact: Pipeline results could not flow directly into the diagnostic renderer.
 - Decision: Render `FrameObservation` and `VisualKeyEvidence` values directly.
 - Evidence: Focused overlay tests pass production contact objects without adapters.
+
+## 2026-09-02: Calibration must validate setup without detected hands
+
+- Observation: An invalid pitch anchor was previously unused when no hands appeared.
+- Impact: A run could report successful calibration with an unusable anchor.
+- Decision: Validate the anchor immediately after keyboard geometry succeeds.
+- Evidence: The pipeline rejects an out-of-range anchor before hand inference.

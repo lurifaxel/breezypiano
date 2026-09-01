@@ -82,6 +82,16 @@ Emit hand landmarks from a local video:
 uv run --extra vision python scripts/hand_landmarks.py VIDEO.mp4
 ```
 
+Analyze a keyboard crop and assign its first white key to middle C:
+
+```text
+uv run --extra vision python scripts/analyze_video.py VIDEO.mp4 \
+  --crop 100 300 1500 800 --anchor-index 0 --anchor-midi 60
+```
+
+The crop coordinates are full-frame pixels in `x0 y0 x1 y1` order.
+The command returns JSON and explicitly labels every result as visual-only evidence.
+
 ## Repository rules
 
 Read [AGENTS.md](AGENTS.md) before making changes.
