@@ -16,6 +16,7 @@ venv/
 data/
 captures/
 artifacts/
+models/
 *.mp4
 *.mov
 *.avi

@@ -15,7 +15,7 @@
 
 ## Verification
 
-- Run `uv run --extra dev python scripts/verify.py` before every commit.
+- Run `uv run --isolated --extra dev --extra vision python scripts/verify.py` before every commit.
 - Keep the verification harness central to every change.
 - Prove functionality with honest, repeatable checks.
 - Do not claim a feature works without recorded verification evidence.

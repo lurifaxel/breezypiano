@@ -25,8 +25,18 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - Keyboard geometry detection for rectified grayscale or RGB-like crops
 - Synthetic keyboard fixtures covering brightness, noise, and pattern phase
 - Explicit anchoring from detected keys to semitone offsets
+- Frame-windowed visual fingertip contacts mapped to MIDI-note hypotheses
+- Held-contact chord candidates with deterministic confidence and explanations
+- Typed bounded video-frame iteration through an optional OpenCV adapter
+- Optional MediaPipe Tasks hand-landmarker adapter with deterministic fake tests
+- Dependency-free bridge from 21-point detections to fingertip observations
+- JSON Lines smoke CLI for local videos and an integrity-checked model downloader
 
-The geometry detector does not yet decode video, rectify perspective, or track hands.
+Visual contact remains a hypothesis. A video cannot prove physical key
+depression. Synchronized MIDI will provide that ground truth during capture.
+
+The geometry detector does not yet rectify perspective.
+An offline command and diagnostic video overlay remain to be implemented.
 Real camera validation remains a later hardware checkpoint.
 
 ## Non-goals
@@ -40,10 +50,35 @@ Real camera validation remains a later hardware checkpoint.
 
 ## Verification approach
 
-Run `uv run --extra dev python scripts/verify.py` before every commit.
+Run the complete clean-environment harness before every commit:
+
+```text
+uv run --isolated --extra dev --extra vision python scripts/verify.py
+```
+
 The deterministic harness checks repository contracts and Python compilation.
 Feature work must add focused checks with reproducible inputs.
 Record the command and observed result in `lessons.md` when it teaches something durable.
+
+## Local vision setup
+
+Install the development and vision dependencies:
+
+```text
+uv sync --extra dev --extra vision
+```
+
+Download the ignored MediaPipe model with integrity verification:
+
+```text
+uv run python scripts/download_hand_model.py
+```
+
+Emit hand landmarks from a local video:
+
+```text
+uv run --extra vision python scripts/hand_landmarks.py VIDEO.mp4
+```
 
 ## Repository rules
 

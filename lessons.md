@@ -39,3 +39,45 @@ Keep entries concise and evidence-based.
 - Impact: Compilation alone cannot prove feature behavior.
 - Decision: The primary harness must compile all Python code and execute the full test suite.
 - Evidence: Direct `python3 -m pytest -q` failed because the harness had not provisioned or invoked pytest.
+
+## 2026-09-02: Visual contact is not physical key depression
+
+- Observation: A resting fingertip can remain visually stable without a verified key press.
+- Impact: Video-only chord candidates can include false positive notes.
+- Decision: Label contacts as visual hypotheses until MIDI or another sensor confirms them.
+- Evidence: `uv run --extra dev python scripts/verify.py` passed 176 tests.
+
+## 2026-09-02: Keep native vision dependencies behind adapters
+
+- Observation: Core frame and landmark contracts passed without importing OpenCV or MediaPipe.
+- Impact: Deterministic tests remain portable when native wheels are unavailable.
+- Decision: Keep third-party imports inside the OpenCV and MediaPipe adapter modules.
+- Evidence: `uv run --extra dev python scripts/verify.py` passed 183 tests.
+
+## 2026-09-02: The official hand model is reproducibly downloadable
+
+- Observation: The official model downloaded as 7,819,105 bytes with a stable SHA-256 digest.
+- Impact: Local setup can detect incomplete or changed model downloads before inference.
+- Decision: Store the model only under ignored `models/` and verify size and digest.
+- Evidence: `uv run python scripts/download_hand_model.py` reported digest `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1`.
+
+## 2026-09-02: Verify landmarks against an official hand image
+
+- Observation: MediaPipe detected two hands with 21 landmarks each in its official sample image.
+- Impact: The real model, adapter, image conversion, and local Apple Silicon runtime work together.
+- Decision: Retain fake tests, then repeat this ignored smoke test after vision dependency changes.
+- Evidence: The official `woman_hands.jpg` produced left and right detections across three decoded video frames.
+
+## 2026-09-02: Avoid competing OpenCV wheels
+
+- Observation: MediaPipe installed OpenCV Contrib 5 beside the explicitly requested OpenCV 4 package.
+- Impact: Both wheels provide `cv2`, making the imported implementation ambiguous.
+- Decision: Use the OpenCV Contrib dependency already required by MediaPipe.
+- Evidence: `uv pip list` showed both packages before removing the separate OpenCV dependency.
+
+## 2026-09-02: Test native dependencies in a clean environment
+
+- Observation: Removing one overlapping OpenCV wheel damaged shared files in the existing environment.
+- Impact: A reused environment can fail even when the resolved dependency set is correct.
+- Decision: Run the complete harness with `uv run --isolated` before every commit.
+- Evidence: The isolated vision harness passed 201 tests with OpenCV 5 and MediaPipe 0.10.35.
