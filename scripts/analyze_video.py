@@ -15,7 +15,12 @@ from pianopal.vision.adapters.mediapipe import (
     MediaPipeModelError,
 )
 from pianopal.vision.adapters.opencv import OpenCVVideoReader
+from pianopal.vision.adapters.opencv_writer import (
+    OpenCVAnnotatedVideoWriter,
+    VideoWriteError,
+)
 from pianopal.vision.keyboard import KeyAnchor
+from pianopal.vision.overlay import render_diagnostic_overlay
 from pianopal.vision.video import VideoDependencyError, VideoReadError
 
 
@@ -62,6 +67,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=300,
         help="maximum frames to process (default: 300)",
     )
+    parser.add_argument(
+        "--diagnostic-video",
+        type=Path,
+        help="optional annotated keyboard-crop MP4 destination",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace an existing diagnostic video",
+    )
     return parser
 
 
@@ -91,7 +106,10 @@ def _candidate_payload(candidate: ChordCandidate) -> dict[str, object]:
     }
 
 
-def _result_payload(result: OfflinePipelineResult) -> dict[str, object]:
+def _result_payload(
+    result: OfflinePipelineResult,
+    diagnostic_video: Path | None = None,
+) -> dict[str, object]:
     inference = result.inference
     diagnostics = result.diagnostics
     return {
@@ -110,6 +128,7 @@ def _result_payload(result: OfflinePipelineResult) -> dict[str, object]:
         },
         "stable_midi_notes": list(inference.visually_stable_midi_notes),
         "confidence": inference.confidence,
+        "diagnostic_video": str(diagnostic_video) if diagnostic_video else None,
         "chord_candidates": [
             _candidate_payload(candidate) for candidate in inference.chord_candidates
         ],
@@ -126,6 +145,52 @@ def _result_payload(result: OfflinePipelineResult) -> dict[str, object]:
             for evidence in inference.key_evidence
         ],
     }
+
+
+def _write_diagnostic_video(
+    source: Path,
+    destination: Path,
+    crop: KeyboardCrop,
+    result: OfflinePipelineResult,
+    *,
+    fps: float,
+    max_frames: int,
+    overwrite: bool,
+) -> None:
+    geometry = result.geometry
+    if geometry is None:
+        raise VideoWriteError("diagnostic video requires calibrated geometry")
+    reader = OpenCVVideoReader(source)
+    chord_label = (
+        result.inference.chord_candidates[0].label
+        if result.inference.chord_candidates
+        else None
+    )
+    written = 0
+    with OpenCVAnnotatedVideoWriter(
+        destination,
+        width=crop.width,
+        height=crop.height,
+        fps=fps if fps > 0 else 30.0,
+        overwrite=overwrite,
+    ) as writer:
+        frames = reader.iter_frames(max_frames=max_frames)
+        for frame, observation in zip(frames, result.observations, strict=False):
+            crop_bgr = frame.image[crop.y0 : crop.y1, crop.x0 : crop.x1]
+            crop_rgb = crop_bgr[:, :, ::-1].tolist()
+            overlay = render_diagnostic_overlay(
+                crop_rgb,
+                geometry,
+                observation=observation,
+                key_evidence=result.inference.key_evidence,
+                chord_label=chord_label,
+            )
+            writer.write_frame(overlay.image)
+            written += 1
+    if written != len(result.observations):
+        raise VideoWriteError(
+            "diagnostic video frame count differs from analyzed observations"
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,12 +210,26 @@ def main(argv: list[str] | None = None) -> int:
         if not result.diagnostics.calibration_succeeded:
             reason = result.diagnostics.calibration_failure or "unknown calibration failure"
             raise ValueError(reason)
-        print(json.dumps(_result_payload(result), sort_keys=True))
+        diagnostic_video = args.diagnostic_video
+        if diagnostic_video is not None:
+            metadata = reader.metadata
+            fps = metadata.fps if metadata is not None else 0.0
+            _write_diagnostic_video(
+                args.video,
+                diagnostic_video,
+                KeyboardCrop(*args.crop),
+                result,
+                fps=fps,
+                max_frames=args.max_frames,
+                overwrite=args.overwrite,
+            )
+        print(json.dumps(_result_payload(result, diagnostic_video), sort_keys=True))
     except (
         MediaPipeDependencyError,
         MediaPipeModelError,
         VideoDependencyError,
         VideoReadError,
+        VideoWriteError,
         OSError,
         TypeError,
         ValueError,

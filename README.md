@@ -87,11 +87,13 @@ Analyze a keyboard crop and assign its first white key to middle C:
 
 ```text
 uv run --extra vision python scripts/analyze_video.py VIDEO.mp4 \
-  --crop 100 300 1500 800 --anchor-index 0 --anchor-midi 60
+  --crop 100 300 1500 800 --anchor-index 0 --anchor-midi 60 \
+  --diagnostic-video diagnostic.mp4
 ```
 
 The crop coordinates are full-frame pixels in `x0 y0 x1 y1` order.
 The command returns JSON and explicitly labels every result as visual-only evidence.
+Add `--overwrite` when an existing diagnostic video may be replaced.
 
 ## Repository rules
 

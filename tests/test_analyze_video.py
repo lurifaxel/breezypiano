@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
@@ -24,6 +25,10 @@ class StubReader:
 
     def iter_frames(self, *, max_frames: int | None = None):
         yield from self.frames[:max_frames]
+
+    @property
+    def metadata(self):
+        return None
 
 
 class StubLandmarker:
@@ -136,6 +141,66 @@ def test_cli_reports_a_missing_model(monkeypatch, capsys):
 
     assert exit_code == 2
     assert "model is missing" in capsys.readouterr().err
+
+
+def test_cli_writes_requested_diagnostic_video(monkeypatch, capsys, tmp_path):
+    gray = numpy.asarray(make_keyboard_crop(), dtype=numpy.uint8)
+    image = numpy.repeat(gray[:, :, None], 3, axis=2)
+    frames = tuple(VideoFrame(index, index / 5, image) for index in range(6))
+    readers = [StubReader(frames), StubReader(frames)]
+    writer = StubWriter()
+    monkeypatch.setattr(analyze_video, "OpenCVVideoReader", lambda _: readers.pop(0))
+    monkeypatch.setattr(
+        analyze_video,
+        "MediaPipeHandLandmarker",
+        lambda _: StubLandmarker(FakeHandLandmarker(default=(_chord_detection(),))),
+    )
+    monkeypatch.setattr(
+        analyze_video,
+        "OpenCVAnnotatedVideoWriter",
+        lambda *args, **kwargs: writer,
+    )
+    destination = tmp_path / "diagnostic.mp4"
+
+    exit_code = analyze_video.main(
+        [
+            "input.mp4",
+            "--crop",
+            "0",
+            "0",
+            "450",
+            "160",
+            "--anchor-index",
+            "0",
+            "--anchor-midi",
+            "60",
+            "--max-frames",
+            "6",
+            "--diagnostic-video",
+            str(destination),
+        ]
+    )
+
+    payload = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert payload["diagnostic_video"] == str(destination)
+    assert writer.frame_count == 6
+
+
+class StubWriter:
+    def __init__(self) -> None:
+        self.frame_count = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return None
+
+    def write_frame(self, frame) -> None:
+        assert len(frame) == 160
+        assert len(frame[0]) == 450
+        self.frame_count += 1
 
 
 def _chord_detection() -> HandDetection:

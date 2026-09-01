@@ -116,3 +116,10 @@ Keep entries concise and evidence-based.
 - Impact: Broken codecs and RGB-to-BGR mistakes can survive unit-only checks.
 - Decision: Round-trip a temporary MP4 through OpenCV and inspect its decoded channels.
 - Evidence: The writer test decoded two frames with the expected dimensions, rate, and dominant colors.
+
+## 2026-09-02: Exercise the complete native path without claiming recognition
+
+- Observation: A generated keyboard video can verify every native adapter without containing a real hand.
+- Impact: Infrastructure can be proven before user footage exists, while recognition accuracy remains unclaimed.
+- Decision: Separate pipeline operability evidence from positive chord-recognition evidence.
+- Evidence: The real stack calibrated six frames, reported zero hands, and produced a decodable diagnostic MP4.
