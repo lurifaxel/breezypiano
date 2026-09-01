@@ -95,3 +95,10 @@ Keep entries concise and evidence-based.
 - Impact: Synthetic list-based tests initially missed a real adapter boundary failure.
 - Decision: Convert cropped native rows into ordinary lists before calibration.
 - Evidence: The pipeline test calibrates directly from an OpenCV-style NumPy frame.
+
+## 2026-09-02: Diagnostic layers should use production evidence types
+
+- Observation: Parallel overlay-only observation types created unnecessary translation work.
+- Impact: Pipeline results could not flow directly into the diagnostic renderer.
+- Decision: Render `FrameObservation` and `VisualKeyEvidence` values directly.
+- Evidence: Focused overlay tests pass production contact objects without adapters.
