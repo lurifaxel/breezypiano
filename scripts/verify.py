@@ -18,7 +18,6 @@ REQUIRED_HEADINGS = {
     "README.md": ("# Pianopal", "## Goal", "## Verification approach"),
     "lessons.md": ("# Lessons", "## Entry format"),
 }
-IGNORED_PARTS = {".git", ".venv", "__pycache__", ".pytest_cache"}
 
 
 def fail(message: str) -> None:
@@ -51,11 +50,18 @@ def check_project_metadata() -> None:
 
 
 def check_file_sizes() -> None:
-    for path in ROOT.rglob("*"):
-        if not path.is_file() or any(part in IGNORED_PARTS for part in path.parts):
+    result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+    )
+    for relative_path in result.stdout.decode().split("\0"):
+        if not relative_path:
             continue
+        path = ROOT / relative_path
         if path.stat().st_size > MAX_FILE_BYTES:
-            fail(f"file exceeds 10 MiB limit: {path.relative_to(ROOT)}")
+            fail(f"tracked file exceeds 10 MiB limit: {relative_path}")
 
 
 def check_python_compilation() -> None:

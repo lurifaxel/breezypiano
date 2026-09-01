@@ -81,3 +81,10 @@ Keep entries concise and evidence-based.
 - Impact: A reused environment can fail even when the resolved dependency set is correct.
 - Decision: Run the complete harness with `uv run --isolated` before every commit.
 - Evidence: The isolated vision harness passed 201 tests with OpenCV 5 and MediaPipe 0.10.35.
+
+## 2026-09-02: Size guards should inspect tracked files
+
+- Observation: Future ignored recordings may exceed the repository size limit.
+- Impact: Scanning the entire workspace would reject valid local test assets.
+- Decision: Enforce the size limit against Git-tracked files only.
+- Evidence: The harness obtains its file list from `git ls-files`.
