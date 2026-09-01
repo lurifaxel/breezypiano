@@ -25,3 +25,10 @@ Keep entries concise and evidence-based.
 - Impact: Committing captures would bloat history and slow collaboration.
 - Decision: Ignore capture media and retain only small, reproducible fixtures in Git.
 - Evidence: `.gitignore` excludes common video and MIDI capture formats.
+
+## 2026-09-02: The harness must execute feature tests
+
+- Observation: Repository checks passed without exercising the chord inference tests.
+- Impact: Compilation alone cannot prove feature behavior.
+- Decision: The primary harness must compile all Python code and execute the full test suite.
+- Evidence: Direct `python3 -m pytest -q` failed because the harness had not provisioned or invoked pytest.

@@ -29,7 +29,7 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 
 ## Verification approach
 
-Run `python3 scripts/verify.py` before every commit.
+Run `uv run --extra dev python scripts/verify.py` before every commit.
 The deterministic harness checks repository contracts and Python compilation.
 Feature work must add focused checks with reproducible inputs.
 Record the command and observed result in `lessons.md` when it teaches something durable.

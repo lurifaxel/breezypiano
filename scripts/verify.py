@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import compileall
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -58,11 +59,20 @@ def check_file_sizes() -> None:
 
 
 def check_python_compilation() -> None:
-    script_directory = ROOT / "scripts"
-    if script_directory.is_dir() and not compileall.compile_dir(
-        script_directory, quiet=1
-    ):
-        fail("Python compilation failed")
+    for relative_directory in ("scripts", "src", "tests"):
+        directory = ROOT / relative_directory
+        if directory.is_dir() and not compileall.compile_dir(directory, quiet=1):
+            fail(f"Python compilation failed: {relative_directory}")
+
+
+def check_feature_tests() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q"],
+        cwd=ROOT,
+        check=False,
+    )
+    if result.returncode != 0:
+        fail("feature tests failed")
 
 
 def main() -> None:
@@ -71,6 +81,7 @@ def main() -> None:
     check_project_metadata()
     check_file_sizes()
     check_python_compilation()
+    check_feature_tests()
     print("PASS: repository verification completed")
 
 
