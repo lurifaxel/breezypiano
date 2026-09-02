@@ -1,10 +1,11 @@
 # Pianopal Web
 
 This Vinext application follows the component and route structure used by Staffli B2B.
-It captures the device camera and sends corrected keyboard frames to the local vision API.
+It captures the device camera and sends corrected keyboard frames to the vision API.
 
 The chord lookup works without the camera or inference service.
-It supports triads, added notes, sixths, sevenths, ninths, and slash chords.
+It uses Tonal's chord dictionary for broad chord-symbol coverage, aliases,
+pitch formulas, and chord detection. Inversions are generated locally.
 Reverse lookup identifies chords from exact keys clicked on the piano.
 
 ## Local setup
@@ -25,6 +26,9 @@ PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
 
 The default endpoint is `http://127.0.0.1:8765`.
 Copy `.env.example` to `.env.local` when another local endpoint is required.
+
+Production uses the same-origin `/api/vision` service automatically.
+Pushes to `main` deploy the web application and packaged V2N API together.
 
 Real V2N setup is documented in `services/vision_api/README.md`.
 Frames remain in memory and are never stored by the service.

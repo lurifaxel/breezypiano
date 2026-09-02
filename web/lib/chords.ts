@@ -1,3 +1,5 @@
+import { Chord, ChordType, Interval } from 'tonal';
+
 export type ParsedChord = {
   name: string;
   notes: string[];
@@ -5,6 +7,7 @@ export type ParsedChord = {
   root?: string;
   quality?: string;
   inversion?: number;
+  intervals?: number[];
 };
 
 const pitchClasses: Record<string, number> = {
@@ -25,49 +28,6 @@ const pitchClasses: Record<string, number> = {
   'A#': 10,
   Bb: 10,
   B: 11,
-};
-
-const qualities: Record<string, number[]> = {
-  '': [0, 4, 7],
-  m: [0, 3, 7],
-  dim: [0, 3, 6],
-  aug: [0, 4, 8],
-  sus2: [0, 2, 7],
-  sus4: [0, 5, 7],
-  add9: [0, 4, 7, 14],
-  madd9: [0, 3, 7, 14],
-  '6': [0, 4, 7, 9],
-  m6: [0, 3, 7, 9],
-  '7': [0, 4, 7, 10],
-  maj7: [0, 4, 7, 11],
-  m7: [0, 3, 7, 10],
-  dim7: [0, 3, 6, 9],
-  m7b5: [0, 3, 6, 10],
-  '9': [0, 4, 7, 10, 14],
-  maj9: [0, 4, 7, 11, 14],
-  m9: [0, 3, 7, 10, 14],
-  sus4add9: [0, 5, 7, 14],
-  '7sus2': [0, 2, 7, 10],
-  '7sus4': [0, 5, 7, 10],
-  '6add9': [0, 4, 7, 9, 14],
-  m6add9: [0, 3, 7, 9, 14],
-  '7b5': [0, 4, 6, 10],
-  '7#5': [0, 4, 8, 10],
-  '7b9': [0, 4, 7, 10, 13],
-  '7#9': [0, 4, 7, 10, 15],
-  '7#11': [0, 4, 7, 10, 18],
-  '7b13': [0, 4, 7, 10, 20],
-  '9sus4': [0, 5, 7, 10, 14],
-  '9#11': [0, 4, 7, 10, 14, 18],
-  '9b5': [0, 4, 6, 10, 14],
-  maj11: [0, 4, 7, 11, 14, 17],
-  m11: [0, 3, 7, 10, 14, 17],
-  'm7b5b9': [0, 3, 6, 10, 13],
-  '13': [0, 4, 7, 10, 14, 17, 21],
-  maj13: [0, 4, 7, 11, 14, 17, 21],
-  m13: [0, 3, 7, 10, 14, 17, 21],
-  aug7: [0, 4, 8, 10],
-  dim9: [0, 3, 6, 9, 14],
 };
 
 const qualityAliases: Record<string, string> = {
@@ -121,13 +81,6 @@ const flatNames = [
   'B',
 ];
 
-const detectableQualities = Object.entries(qualities).map(
-  ([suffix, intervals]) => ({
-    intervals,
-    suffix,
-  }),
-);
-
 export function parseChord(value: string): ParsedChord | null {
   const compact = value
     .trim()
@@ -144,15 +97,19 @@ export function parseChord(value: string): ParsedChord | null {
   const qualityKey = normalizeQuality(rawQuality);
   const bass = match[4] ? `${match[4].toUpperCase()}${match[5]}` : null;
   const rootPitch = pitchClasses[root];
-  const intervals = qualities[qualityKey];
+  const tonalChord = Chord.get(`${root}${qualityKey}`);
   const bassPitch = bass ? pitchClasses[bass] : null;
   if (
     rootPitch === undefined ||
-    !intervals ||
+    tonalChord.empty ||
     (bass && bassPitch === undefined)
   )
     return null;
 
+  const intervals = tonalChord.intervals
+    .map(intervalSemitones)
+    .filter((interval): interval is number => interval !== undefined);
+  if (!intervals.length) return null;
   const names = root.includes('b') ? flatNames : sharpNames;
   const baseMidi = 60 + rootPitch;
   let midiNotes = intervals.map((interval) => baseMidi + interval);
@@ -175,6 +132,7 @@ export function parseChord(value: string): ParsedChord | null {
   Object.defineProperties(parsed, {
     root: { value: root, enumerable: false },
     quality: { value: qualityKey, enumerable: false },
+    intervals: { value: intervals, enumerable: false },
     inversion: {
       value:
         bass && bassPitch !== null
@@ -189,7 +147,7 @@ export function parseChord(value: string): ParsedChord | null {
 /** Return each chord-tone inversion, with notes arranged in ascending MIDI order. */
 export function chordInversions(chord: ParsedChord): ParsedChord[] {
   if (!chord.root || chord.quality === undefined) return [chord];
-  const intervals = qualities[chord.quality];
+  const intervals = chord.intervals;
   const rootPitch = pitchClasses[chord.root];
   if (!intervals || rootPitch === undefined) return [chord];
   const baseMidi = 60 + rootPitch;
@@ -221,26 +179,41 @@ export function identifyChord(midiNotes: number[]): ParsedChord | null {
   const pitchSet = new Set(midiNotes.map((midi) => ((midi % 12) + 12) % 12));
   if (pitchSet.size < 3 || pitchSet.size > 7) return null;
 
+  const candidates: { chord: ParsedChord; score: number }[] = [];
   for (const rootPitch of pitchSet) {
-    for (const quality of detectableQualities) {
-      const expected = new Set(
-        quality.intervals.map((interval) => (rootPitch + interval) % 12),
-      );
-      if (
-        expected.size === pitchSet.size &&
-        [...expected].every((pitch) => pitchSet.has(pitch))
-      ) {
-        return parseChord(`${sharpNames[rootPitch]}${quality.suffix}`);
+    for (const type of ChordType.all()) {
+      const intervals = type.intervals
+        .map(intervalSemitones)
+        .filter((interval): interval is number => interval !== undefined);
+      const expected = new Set(intervals.map((interval) => (rootPitch + interval) % 12));
+      if (expected.size !== pitchSet.size || [...expected].some((pitch) => !pitchSet.has(pitch))) continue;
+      for (const alias of type.aliases) {
+        const chord = parseChord(`${sharpNames[rootPitch]}${alias}`);
+        if (chord) {
+          const numericAlias = /^\d+$/.test(alias);
+          candidates.push({
+            chord,
+            score:
+              alias.length +
+              (alias.includes('#') ? 1 : 0) +
+              (numericAlias ? 10 : 0),
+          });
+        }
       }
     }
   }
-  return null;
+  candidates.sort((a, b) => a.score - b.score);
+  return candidates[0]?.chord ?? null;
 }
 
 function normalizeQuality(value: string): string {
   if (value in qualityAliases) return qualityAliases[value];
   const lower = value.toLowerCase();
   return qualityAliases[lower] ?? lower;
+}
+
+function intervalSemitones(interval: string): number | undefined {
+  return Interval.semitones(interval);
 }
 
 function inversionForBass(

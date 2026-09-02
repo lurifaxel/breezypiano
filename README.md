@@ -37,8 +37,8 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - Readable chord labels rendered into diagnostic overlays
 - JSON Lines smoke CLI for local videos and an integrity-checked model downloader
 - Reproducible public V2N excerpt evaluation without committed media or weights
-- Responsive camera chord web application with local inference and typed chord lookup
-- Interval-based typed chords covering added notes, sevenths, ninths, and slash basses
+- Responsive camera chord web application with local or hosted inference
+- Tonal-backed typed chords with dictionary aliases, extensions, inversions, and slash basses
 - Interactive reverse chord lookup from exact piano-key selections
 
 Visual contact remains a hypothesis. A video cannot prove physical key
@@ -165,6 +165,10 @@ npm run proof
 The ignored `artifacts/visual-proof/` directory receives screenshots, a GIF,
 a report, and a traceability manifest.
 This replay proves integration, not real camera recognition accuracy.
+
+Production deploys both the web application and V2N API through one Vercel project.
+The model container downloads integrity-checked public assets while building.
+Pushes to `main` update both services at the same public domain.
 
 ## Repository rules
 

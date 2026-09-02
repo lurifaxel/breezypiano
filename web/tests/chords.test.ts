@@ -52,7 +52,7 @@ void test('identifies added-note chords', () => {
 });
 
 void test('supports richer chord qualities and every chord-tone inversion', () => {
-  assert.deepEqual(parseChord('C13')?.notes, ['C', 'E', 'G', 'A#', 'D', 'F', 'A']);
+  assert.deepEqual(parseChord('C13')?.notes, ['C', 'E', 'G', 'A#', 'D', 'A']);
   const inversions = chordInversions(parseChord('C7')!);
   assert.equal(inversions.length, 4);
   assert.deepEqual(inversions[1].midiNotes, [64, 67, 70, 72]);
