@@ -45,11 +45,16 @@ export function PianoStudio({
   initialChord = 'C',
   initialDemoMode = false,
 }: PianoStudioProps) {
+  const liveCameraEnabled = process.env.NEXT_PUBLIC_ENABLE_LIVE_CAMERA === '1';
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [cameraActive, setCameraActive] = useState(initialDemoMode);
-  const [demoMode, setDemoMode] = useState(initialDemoMode);
+  const [cameraActive, setCameraActive] = useState(
+    initialDemoMode && liveCameraEnabled,
+  );
+  const [demoMode, setDemoMode] = useState(
+    initialDemoMode && liveCameraEnabled,
+  );
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [chordQuery, setChordQuery] = useState(initialChord);
   const [showNoteNames, setShowNoteNames] = useState(true);
@@ -78,10 +83,6 @@ export function PianoStudio({
   const detectedNames = useMemo(
     () => detectedChord?.notes ?? noteNames(detectedNotes),
     [detectedChord, detectedNotes],
-  );
-  const reverseChord = useMemo(
-    () => identifyChord(selectedKeys),
-    [selectedKeys],
   );
   const selectedKeyNames = noteNames(selectedKeys);
 
@@ -263,146 +264,155 @@ export function PianoStudio({
         </div>
       </header>
 
-      <div className="relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8">
-        <Card className="border-white/8 bg-card/80 py-0 shadow-2xl backdrop-blur">
-          <CardHeader className="border-b border-white/8 py-4">
-            <CardTitle className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2">
-                <Camera className="size-4 text-amber-300" />
-                Live chord camera
-              </span>
-              <Badge
-                variant="outline"
-                className="border-white/10 text-muted-foreground"
-              >
+      <div
+        className={
+          liveCameraEnabled
+            ? 'relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8'
+            : 'relative mx-auto max-w-4xl px-5 py-5 sm:px-8 lg:py-12'
+        }
+      >
+        {liveCameraEnabled ? (
+          <Card className="border-white/8 bg-card/80 py-0 shadow-2xl backdrop-blur">
+            <CardHeader className="border-b border-white/8 py-4">
+              <CardTitle className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2">
+                  <Camera className="size-4 text-amber-300" />
+                  Live chord camera
+                </span>
+                <Badge
+                  variant="outline"
+                  className="border-white/10 text-muted-foreground"
+                >
+                  {demoMode
+                    ? 'Replay active'
+                    : cameraActive
+                      ? 'Camera ready'
+                      : 'Camera off'}
+                </Badge>
+              </CardTitle>
+              <CardDescription>
                 {demoMode
-                  ? 'Replay active'
-                  : cameraActive
-                    ? 'Camera ready'
-                    : 'Camera off'}
-              </Badge>
-            </CardTitle>
-            <CardDescription>
-              {demoMode
-                ? 'Deterministic integration replay using a synthetic keyboard fixture.'
-                : 'Place the phone above the keyboard, then align the keys inside the guide.'}
-            </CardDescription>
-          </CardHeader>
+                  ? 'Deterministic integration replay using a synthetic keyboard fixture.'
+                  : 'Place the phone above the keyboard, then align the keys inside the guide.'}
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent className="p-0">
-            <div className="relative aspect-video min-h-72 overflow-hidden bg-zinc-950">
-              <video
-                ref={videoRef}
-                muted
-                playsInline
-                className={
-                  demoMode
-                    ? 'hidden'
-                    : 'absolute inset-0 size-full object-cover'
-                }
-              />
-              {demoMode ? (
-                <Image
-                  src="/demo-keyboard.jpg"
-                  alt="Synthetic keyboard fixture"
-                  fill
-                  priority
-                  unoptimized
-                  sizes="(min-width: 1024px) 60vw, 100vw"
-                  className="object-cover"
+            <CardContent className="p-0">
+              <div className="relative aspect-video min-h-72 overflow-hidden bg-zinc-950">
+                <video
+                  ref={videoRef}
+                  muted
+                  playsInline
+                  className={
+                    demoMode
+                      ? 'hidden'
+                      : 'absolute inset-0 size-full object-cover'
+                  }
                 />
-              ) : null}
-              <canvas
-                ref={canvasRef}
-                width="800"
-                height="144"
-                className="hidden"
-              />
+                {demoMode ? (
+                  <Image
+                    src="/demo-keyboard.jpg"
+                    alt="Synthetic keyboard fixture"
+                    fill
+                    priority
+                    unoptimized
+                    sizes="(min-width: 1024px) 60vw, 100vw"
+                    className="object-cover"
+                  />
+                ) : null}
+                <canvas
+                  ref={canvasRef}
+                  width="800"
+                  height="144"
+                  className="hidden"
+                />
 
-              {!cameraActive ? (
-                <div className="absolute inset-0 grid place-items-center p-8 text-center">
-                  <div>
-                    <span className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl border border-white/10 bg-white/5 text-zinc-400">
-                      <CameraOff className="size-7" />
-                    </span>
-                    <p className="font-medium text-zinc-200">
-                      Your keyboard will appear here
-                    </p>
-                    <p className="mt-1 max-w-sm text-sm text-zinc-500">
-                      Video stays on this device unless local recognition is
-                      enabled.
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="pointer-events-none absolute inset-x-[6%] top-1/2 aspect-[50/9] -translate-y-1/2 rounded-lg border-2 border-amber-300/80 shadow-[0_0_0_999px_rgb(0_0_0/18%)]">
-                <span className="absolute -left-0.5 -top-0.5 size-4 border-l-2 border-t-2 border-white" />
-                <span className="absolute -right-0.5 -top-0.5 size-4 border-r-2 border-t-2 border-white" />
-                <span className="absolute -bottom-0.5 -left-0.5 size-4 border-b-2 border-l-2 border-white" />
-                <span className="absolute -bottom-0.5 -right-0.5 size-4 border-b-2 border-r-2 border-white" />
-              </div>
-
-              <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border border-white/10 bg-black/65 px-3 py-2 text-xs text-zinc-300 backdrop-blur">
-                <ScanLine className="size-4 text-amber-300" />
-                Align the full keyboard inside the frame
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 p-4">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  Detected chord
-                </p>
-                <div className="mt-1 flex items-baseline gap-3">
-                  <strong
-                    data-testid="detected-chord"
-                    className="font-heading text-3xl tracking-tight text-zinc-300"
-                  >
-                    {detectedChord?.name ?? (detectedNotes.length ? '?' : '--')}
-                  </strong>
-                  {detectedChord?.displayName ? (
-                    <span className="text-sm text-muted-foreground">
-                      {detectedChord.displayName}
-                    </span>
-                  ) : null}
-                  <span className="text-sm text-muted-foreground">
-                    {recognitionStatus}
-                  </span>
-                </div>
-                {detectedNames.length ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {detectedNames.map((name) => (
-                      <Badge
-                        key={name}
-                        data-testid={`detected-note-${name}`}
-                        className="bg-teal-300/12 text-teal-100"
-                      >
-                        {name}
-                      </Badge>
-                    ))}
-                    <span className="self-center text-xs text-muted-foreground">
-                      {Math.round(confidence * 100)}% model confidence
-                    </span>
+                {!cameraActive ? (
+                  <div className="absolute inset-0 grid place-items-center p-8 text-center">
+                    <div>
+                      <span className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl border border-white/10 bg-white/5 text-zinc-400">
+                        <CameraOff className="size-7" />
+                      </span>
+                      <p className="font-medium text-zinc-200">
+                        Your keyboard will appear here
+                      </p>
+                      <p className="mt-1 max-w-sm text-sm text-zinc-500">
+                        Video stays on this device unless local recognition is
+                        enabled.
+                      </p>
+                    </div>
                   </div>
                 ) : null}
+
+                <div className="pointer-events-none absolute inset-x-[6%] top-1/2 aspect-[50/9] -translate-y-1/2 rounded-lg border-2 border-amber-300/80 shadow-[0_0_0_999px_rgb(0_0_0/18%)]">
+                  <span className="absolute -left-0.5 -top-0.5 size-4 border-l-2 border-t-2 border-white" />
+                  <span className="absolute -right-0.5 -top-0.5 size-4 border-r-2 border-t-2 border-white" />
+                  <span className="absolute -bottom-0.5 -left-0.5 size-4 border-b-2 border-l-2 border-white" />
+                  <span className="absolute -bottom-0.5 -right-0.5 size-4 border-b-2 border-r-2 border-white" />
+                </div>
+
+                <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border border-white/10 bg-black/65 px-3 py-2 text-xs text-zinc-300 backdrop-blur">
+                  <ScanLine className="size-4 text-amber-300" />
+                  Align the full keyboard inside the frame
+                </div>
               </div>
-              {cameraActive ? (
-                <Button variant="outline" size="lg" onClick={stopCamera}>
-                  <CameraOff /> {demoMode ? 'Stop replay' : 'Stop camera'}
-                </Button>
-              ) : (
-                <Button
-                  size="lg"
-                  className="bg-amber-400 text-zinc-950 hover:bg-amber-300"
-                  onClick={startCamera}
-                >
-                  <Camera /> Start camera
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 p-4">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                    Detected chord
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-3">
+                    <strong
+                      data-testid="detected-chord"
+                      className="font-heading text-3xl tracking-tight text-zinc-300"
+                    >
+                      {detectedChord?.name ??
+                        (detectedNotes.length ? '?' : '--')}
+                    </strong>
+                    {detectedChord?.displayName ? (
+                      <span className="text-sm text-muted-foreground">
+                        {detectedChord.displayName}
+                      </span>
+                    ) : null}
+                    <span className="text-sm text-muted-foreground">
+                      {recognitionStatus}
+                    </span>
+                  </div>
+                  {detectedNames.length ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {detectedNames.map((name) => (
+                        <Badge
+                          key={name}
+                          data-testid={`detected-note-${name}`}
+                          className="bg-teal-300/12 text-teal-100"
+                        >
+                          {name}
+                        </Badge>
+                      ))}
+                      <span className="self-center text-xs text-muted-foreground">
+                        {Math.round(confidence * 100)}% model confidence
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+                {cameraActive ? (
+                  <Button variant="outline" size="lg" onClick={stopCamera}>
+                    <CameraOff /> {demoMode ? 'Stop replay' : 'Stop camera'}
+                  </Button>
+                ) : (
+                  <Button
+                    size="lg"
+                    className="bg-amber-400 text-zinc-950 hover:bg-amber-300"
+                    onClick={startCamera}
+                  >
+                    <Camera /> Start camera
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <section className="flex flex-col gap-5">
           <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
@@ -443,14 +453,14 @@ export function PianoStudio({
                             ? inversionName(selectedChord.inversion)
                             : 'Chord'}
                         </p>
-                          <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
-                            {selectedChord.name}
+                        <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
+                          {selectedChord.name}
+                        </p>
+                        {selectedChord.displayName ? (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {selectedChord.displayName}
                           </p>
-                          {selectedChord.displayName ? (
-                            <p className="mt-1 text-sm text-muted-foreground">
-                              {selectedChord.displayName}
-                            </p>
-                          ) : null}
+                        ) : null}
                       </div>
                       <div className="flex gap-1.5">
                         {selectedChord.notes.map((note) => (
@@ -558,27 +568,9 @@ export function PianoStudio({
                     Clear
                   </Button>
                 </div>
-                <p
-                  data-testid="reverse-chord"
-                  className="text-sm text-muted-foreground"
-                >
-                  {reverseChord?.name
-                    ? `Detected chord: ${reverseChord.name}`
-                    : selectedKeys.length >= 3
-                      ? 'Detected chord: ?'
-                      : 'Click keys to build a chord'}
-                </p>
               </div>
             </CardContent>
           </Card>
-
-          <div className="rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm text-muted-foreground">
-            <p className="font-medium text-zinc-300">Recognition setup</p>
-            <p className="mt-1 leading-relaxed">
-              Live recognition uses 25 corrected frames and a local
-              video-to-notes model. No recording is saved.
-            </p>
-          </div>
         </section>
       </div>
 
