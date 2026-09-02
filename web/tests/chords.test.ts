@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   chordInversions,
+  chordTheory,
   identifyChord,
   identifyChordCandidates,
   inversionName,
@@ -70,6 +71,15 @@ void test('supports richer chord qualities and every chord-tone inversion', () =
     identifyChordCandidates([60, 64, 67]).slice(0, 2).map((chord) => chord.name),
     ['C', 'Em+'],
   );
+});
+
+void test('explains chord structure and updates inversion guidance', () => {
+  const rootPosition = parseChord('C')!;
+  const firstInversion = chordInversions(rootPosition)[1];
+  assert.equal(chordTheory(rootPosition).formula, '1–3–5');
+  assert.match(chordTheory(rootPosition).voicing, /root position/);
+  assert.match(chordTheory(firstInversion).voicing, /E is in the bass/);
+  assert.match(chordTheory(firstInversion).voicing, /1st inversion/);
 });
 
 void test('collapses octave duplicates into note names', () => {

@@ -96,6 +96,9 @@ try {
   stagePaths.push(await capture(page, 'stage-analyzing.png'));
   await page.getByText('Live result', { exact: true }).waitFor();
   stagePaths.push(await capture(page, 'stage-result.png'));
+  await page.getByText('Music theory', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '1st inversion', exact: true }).click();
+  await page.getByText(/is in the bass, making this the 1st inversion/).waitFor();
 
   const observedChord = await page.getByTestId('detected-chord').innerText();
   const observedNotes = [];

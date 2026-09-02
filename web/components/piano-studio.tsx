@@ -27,6 +27,7 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
+  chordTheory,
   identifyChord,
   inversionName,
   noteNames,
@@ -77,6 +78,10 @@ export function PianoStudio({
     if (!baseChord || baseChord.name.includes('/')) return baseChord;
     return inversions[selectedInversion] ?? baseChord;
   }, [baseChord, inversions, selectedInversion]);
+  const selectedTheory = useMemo(
+    () => (selectedChord ? chordTheory(selectedChord) : null),
+    [selectedChord],
+  );
   const detectedChord = useMemo(
     () => identifyChord(detectedNotes),
     [detectedNotes],
@@ -565,6 +570,25 @@ export function PianoStudio({
                             </ToggleGroupItem>
                           ))}
                         </ToggleGroup>
+                      </div>
+                    ) : null}
+                    {selectedTheory ? (
+                      <div className="mt-5 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm">
+                        <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">
+                          Music theory
+                        </p>
+                        <p className="text-muted-foreground">
+                          <span className="font-medium text-foreground">Structure:</span>{' '}
+                          {selectedTheory.formula}
+                        </p>
+                        <p className="text-muted-foreground">
+                          <span className="font-medium text-foreground">Character:</span>{' '}
+                          {selectedTheory.character}
+                        </p>
+                        <p className="text-muted-foreground">
+                          <span className="font-medium text-foreground">Voicing:</span>{' '}
+                          {selectedTheory.voicing}
+                        </p>
                       </div>
                     ) : null}
                   </div>

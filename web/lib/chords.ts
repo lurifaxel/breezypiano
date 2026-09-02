@@ -11,6 +11,12 @@ export type ParsedChord = {
   intervals?: number[];
 };
 
+export type ChordTheory = {
+  formula: string;
+  character: string;
+  voicing: string;
+};
+
 const pitchClasses: Record<string, number> = {
   C: 0,
   'C#': 1,
@@ -195,6 +201,60 @@ export function inversionName(inversion: number): string {
   if (inversion === 0) return 'Root position';
   const suffix = inversion === 1 ? 'st' : inversion === 2 ? 'nd' : inversion === 3 ? 'rd' : 'th';
   return `${inversion}${suffix} inversion`;
+}
+
+/** Return short, plain-language theory pointers for an identified voicing. */
+export function chordTheory(chord: ParsedChord): ChordTheory {
+  const quality = chord.quality ?? '';
+  const formulas: Record<string, string> = {
+    '': '1–3–5',
+    m: '1–♭3–5',
+    dim: '1–♭3–♭5',
+    dim7: '1–♭3–♭5–♭♭7',
+    m7b5: '1–♭3–♭5–♭7',
+    aug: '1–3–♯5',
+    7: '1–3–5–♭7',
+    maj7: '1–3–5–7',
+    m7: '1–♭3–5–♭7',
+    sus2: '1–2–5',
+    sus4: '1–4–5',
+    add9: '1–3–5–9',
+    madd9: '1–♭3–5–9',
+    6: '1–3–5–6',
+    m6: '1–♭3–5–6',
+    9: '1–3–5–♭7–9',
+    m9: '1–♭3–5–♭7–9',
+    maj9: '1–3–5–7–9',
+    11: '1–3–5–♭7–9–11',
+    m11: '1–♭3–5–♭7–9–11',
+    13: '1–3–5–♭7–9–13',
+    m13: '1–♭3–5–♭7–9–13',
+  };
+  const characters: Record<string, string> = {
+    '': 'Bright and stable. Major chords often feel resolved or at rest.',
+    m: 'Warm and darker. Minor chords often sound reflective or inward.',
+    dim: 'Tense and unstable. It naturally wants to move somewhere else.',
+    dim7: 'Highly tense and symmetrical, with several possible resolutions.',
+    m7b5: 'Tense but softer than a fully diminished chord, common in minor keys.',
+    aug: 'Bright but unsettled, with an upward pull in the fifth.',
+    7: 'Strong dominant pull. It often resolves down a fifth to a new tonic.',
+    maj7: 'Open and colorful, with a gentle pull from the major seventh.',
+    m7: 'Relaxed and soulful, common in modal, jazz, and pop progressions.',
+    sus2: 'Open and ambiguous because the third is replaced by the second.',
+    sus4: 'Suspended and expectant because the third is replaced by the fourth.',
+  };
+  const bass = chord.notes[0] ?? chord.root ?? 'the lowest note';
+  const root = chord.root ?? 'the root';
+  const inversion = chord.inversion ?? 0;
+  const voicing =
+    inversion === 0
+      ? `${root} is in the bass, so this is root position.`
+      : `${bass} is in the bass, making this the ${inversionName(inversion).toLowerCase()}. The chord quality stays the same; only the voicing changes.`;
+  return {
+    formula: formulas[quality] ?? 'Chord tones built from the root and its extensions.',
+    character: characters[quality] ?? 'Its character comes from the intervals above the root.',
+    voicing,
+  };
 }
 
 export function identifyChord(midiNotes: number[]): ParsedChord | null {
