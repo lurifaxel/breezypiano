@@ -24,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
   identifyChord,
@@ -81,9 +82,7 @@ export function PianoStudio({
     () => identifyChord(selectedKeys),
     [selectedKeys],
   );
-  const selectedKeyNames = selectedKeys.map(
-    (midi) => `${noteNames([midi])[0]}${Math.floor(midi / 12) - 1}`,
-  );
+  const selectedKeyNames = noteNames(selectedKeys);
 
   const toggleSelectedKey = (midi: number) => {
     setSelectedKeys((current) =>
@@ -451,26 +450,36 @@ export function PianoStudio({
                         </div>
                       </div>
                       {baseChord && !baseChord.name.includes('/') ? (
-                        <label className="mt-4 block" htmlFor="chord-inversion">
+                        <div className="mt-4">
                           <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                             Inversion
                           </span>
-                          <select
-                            id="chord-inversion"
-                            aria-label="Chord inversion"
-                            value={selectedInversion}
-                            onChange={(event) =>
-                              setSelectedInversion(Number(event.target.value))
-                            }
-                            className="h-10 w-full rounded-md border border-white/10 bg-black/25 px-3 text-sm text-foreground outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/20"
+                          <ToggleGroup
+                            multiple={false}
+                            value={[String(selectedInversion)]}
+                            onValueChange={(value) => {
+                              const nextValue = value[0];
+                              if (nextValue) {
+                                setSelectedInversion(Number(nextValue));
+                              }
+                            }}
+                            variant="outline"
+                            size="sm"
+                            spacing={0}
+                            className="w-full"
                           >
                             {inversions.map((_, index) => (
-                              <option key={index} value={index}>
+                              <ToggleGroupItem
+                                key={index}
+                                value={String(index)}
+                                aria-label={inversionName(index)}
+                                className="flex-1 text-xs"
+                              >
                                 {inversionName(index)}
-                              </option>
+                              </ToggleGroupItem>
                             ))}
-                          </select>
-                        </label>
+                          </ToggleGroup>
+                        </div>
                       ) : null}
                     </div>
                   ) : (
