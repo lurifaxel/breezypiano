@@ -90,7 +90,7 @@ export function PianoStudio({
     setChordQuery(value);
     setSelectedInversion(0);
     const nextChord = parseChord(value);
-    if (nextChord) setSelectedKeys(nextChord.midiNotes);
+    setSelectedKeys(nextChord?.midiNotes ?? []);
   };
 
   const toggleSelectedKey = (midi: number) => {
@@ -445,7 +445,7 @@ export function PianoStudio({
                 </label>
 
                 {selectedChord ? (
-                  <div className="rounded-xl border border-white/8 bg-black/15 p-4">
+                  <div className="min-h-60 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
                       <div>
                         <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
@@ -513,13 +513,20 @@ export function PianoStudio({
                     ) : null}
                   </div>
                 ) : (
-                  <Alert variant="destructive">
-                    <CircleAlert />
-                    <AlertTitle>Chord not recognized</AlertTitle>
-                    <AlertDescription>
-                      Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
-                    </AlertDescription>
-                  </Alert>
+                  <div
+                    role="alert"
+                    className="flex min-h-60 items-start gap-3 rounded-xl border border-white/8 bg-black/15 p-4"
+                  >
+                    <CircleAlert className="mt-0.5 shrink-0 text-red-500" />
+                    <div>
+                      <p className="font-medium text-foreground">
+                        Chord not recognized
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
+                      </p>
+                    </div>
+                  </div>
                 )}
 
                 <div className="flex justify-end">
