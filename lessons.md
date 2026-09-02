@@ -158,3 +158,17 @@ Keep entries concise and evidence-based.
 - Impact: Asking one VLM to localize fingers and assign keys compounds two different errors.
 - Decision: Evaluate learned fingertip points with deterministic keyboard mapping as a separate hybrid path.
 - Evidence: Point mode found nine contacts, while grid mode claimed 26 cells on the same images.
+
+## 2026-09-02: Bound live inference at the browser boundary
+
+- Observation: Continuous video upload complicates latency, storage, and reproducible tests.
+- Impact: A loosely defined stream would hide failures and increase privacy risk.
+- Decision: Capture exactly 25 cropped JPEG frames for each one-second inference request.
+- Evidence: The HTTP service rejects malformed batches, extra fields, and non-JPEG frames.
+
+## 2026-09-02: Held-note inference should use recent frame probabilities
+
+- Observation: Onset decoding answers when notes began, not which keys remain held.
+- Impact: Chord recognition needs the state at the end of each camera window.
+- Decision: Average V2N frame probabilities across the final five frames.
+- Evidence: The public excerpt returned held MIDI notes 49 and 56, matching its reference state.
