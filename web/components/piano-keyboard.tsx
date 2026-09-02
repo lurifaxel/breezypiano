@@ -10,7 +10,7 @@ type PianoKeyboardProps = {
 };
 
 const startMidi = 48;
-const endMidi = 72;
+const endMidi = 84;
 const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
 const allKeys = Array.from(
   { length: endMidi - startMidi + 1 },
