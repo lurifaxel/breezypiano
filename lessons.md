@@ -172,3 +172,10 @@ Keep entries concise and evidence-based.
 - Impact: Chord recognition needs the state at the end of each camera window.
 - Decision: Average V2N frame probabilities across the final five frames.
 - Evidence: The public excerpt returned held MIDI notes 49 and 56, matching its reference state.
+
+## 2026-09-02: Visual proof needs frozen integration states
+
+- Observation: Camera permissions and brief status transitions make manual screenshots unreliable.
+- Impact: A polished image can exist without proving the browser-to-service path.
+- Decision: Replay one hashed fixture through the real 25-frame request and capture four browser states.
+- Evidence: The harness observes C, E, G, four distinct GIF frames, and zero mobile overflow.

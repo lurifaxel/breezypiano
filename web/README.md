@@ -35,3 +35,15 @@ npm test
 npm run lint
 npm run build
 ```
+
+## Visual proof
+
+Generate a deterministic integration replay with Chrome and ImageMagick:
+
+```text
+npm run proof
+```
+
+The command starts isolated local services and captures desktop and mobile evidence.
+It validates the exact 25-frame request and rendered C-major result.
+It does not measure recognition accuracy on real camera footage.

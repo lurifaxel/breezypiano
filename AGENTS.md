@@ -20,6 +20,7 @@
 - Prove functionality with honest, repeatable checks.
 - Do not claim a feature works without recorded verification evidence.
 - Add or improve harness coverage when a failure exposes a gap.
+- Regenerate visual proof for browser-visible functionality.
 
 ## Durable Documentation
 

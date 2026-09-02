@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import compileall
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -88,7 +89,7 @@ def check_web_application() -> None:
     if not package_path.is_file():
         fail("web/package.json is missing")
     package = json.loads(package_path.read_text(encoding="utf-8"))
-    for script in ("test", "lint", "build"):
+    for script in ("test", "lint", "build", "proof"):
         if script not in package.get("scripts", {}):
             fail(f"web package script is missing: {script}")
     if not (web_root / "node_modules").is_dir():
@@ -115,6 +116,20 @@ def check_web_application() -> None:
             fail(f"web {script} failed")
 
 
+def check_visual_proof() -> None:
+    output = ROOT / "artifacts" / "visual-proof"
+    environment = dict(os.environ)
+    environment["PIANOPAL_PYTHON"] = sys.executable
+    result = subprocess.run(
+        ["npm", "run", "proof", "--", "--output", str(output)],
+        cwd=ROOT / "web",
+        env=environment,
+        check=False,
+    )
+    if result.returncode != 0:
+        fail("visual proof capture failed")
+
+
 def main() -> None:
     check_required_files()
     check_documentation()
@@ -123,6 +138,7 @@ def main() -> None:
     check_python_compilation()
     check_feature_tests()
     check_web_application()
+    check_visual_proof()
     print("PASS: repository verification completed")
 
 

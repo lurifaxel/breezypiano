@@ -113,6 +113,17 @@ PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
 Then start the web application from `web/` with Node 22.
 See `web/README.md` for setup and V2N configuration.
 
+Generate deterministic browser evidence:
+
+```text
+cd web
+npm run proof
+```
+
+The ignored `artifacts/visual-proof/` directory receives screenshots, a GIF,
+a report, and a traceability manifest.
+This replay proves integration, not real camera recognition accuracy.
+
 ## Repository rules
 
 Read [AGENTS.md](AGENTS.md) before making changes.

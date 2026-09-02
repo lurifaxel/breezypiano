@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
   Camera,
   CameraOff,
@@ -22,19 +23,31 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { identifyChord, noteNames, parseChord } from '@/lib/chords';
+import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 
 import { PianoKeyboard } from './piano-keyboard';
 
-export function PianoStudio() {
+type PianoStudioProps = {
+  initialChord?: string;
+  initialDemoMode?: boolean;
+};
+
+export function PianoStudio({
+  initialChord = 'C',
+  initialDemoMode = false,
+}: PianoStudioProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraActive, setCameraActive] = useState(initialDemoMode);
+  const [demoMode, setDemoMode] = useState(initialDemoMode);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [chordQuery, setChordQuery] = useState('C');
+  const [chordQuery, setChordQuery] = useState(initialChord);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
-  const [recognitionStatus, setRecognitionStatus] = useState('Waiting for camera');
+  const [recognitionStatus, setRecognitionStatus] = useState(
+    initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
+  );
   const [confidence, setConfidence] = useState(0);
   const selectedChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
   const detectedChord = useMemo(() => identifyChord(detectedNotes), [detectedNotes]);
@@ -45,6 +58,7 @@ export function PianoStudio() {
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraActive(false);
+    setDemoMode(false);
     setDetectedNotes([]);
     setConfidence(0);
     setRecognitionStatus('Waiting for camera');
@@ -55,6 +69,30 @@ export function PianoStudio() {
   useEffect(() => {
     if (!cameraActive) return;
     const controller = new AbortController();
+
+    if (demoMode) {
+      const runReplay = async () => {
+        try {
+          const batch = await loadDemoFrames(controller.signal);
+          await waitForDemo(900, controller.signal);
+          setRecognitionStatus('Analyzing one second');
+          await waitForDemo(900, controller.signal);
+          const result = await inferFrames(batch, controller.signal);
+          setDetectedNotes(result.notes);
+          setConfidence(result.confidence);
+          setRecognitionStatus(result.notes.length ? 'Live result' : 'No held notes');
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            setRecognitionStatus(
+              error instanceof Error ? error.message : 'Replay service unavailable',
+            );
+          }
+        }
+      };
+      void runReplay();
+      return () => controller.abort();
+    }
+
     const frames: string[] = [];
     let requestActive = false;
 
@@ -109,10 +147,11 @@ export function PianoStudio() {
       window.clearInterval(timer);
       controller.abort();
     };
-  }, [cameraActive]);
+  }, [cameraActive, demoMode]);
 
   const startCamera = async () => {
     setCameraError(null);
+    setDemoMode(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -169,11 +208,13 @@ export function PianoStudio() {
                 variant="outline"
                 className="border-white/10 text-muted-foreground"
               >
-                {cameraActive ? 'Camera ready' : 'Camera off'}
+                {demoMode ? 'Replay active' : cameraActive ? 'Camera ready' : 'Camera off'}
               </Badge>
             </CardTitle>
             <CardDescription>
-              Place the phone above the keyboard, then align the keys inside the guide.
+              {demoMode
+                ? 'Deterministic integration replay using a synthetic keyboard fixture.'
+                : 'Place the phone above the keyboard, then align the keys inside the guide.'}
             </CardDescription>
           </CardHeader>
 
@@ -183,8 +224,19 @@ export function PianoStudio() {
                 ref={videoRef}
                 muted
                 playsInline
-                className="absolute inset-0 size-full object-cover"
+                className={demoMode ? 'hidden' : 'absolute inset-0 size-full object-cover'}
               />
+              {demoMode ? (
+                <Image
+                  src="/demo-keyboard.jpg"
+                  alt="Synthetic keyboard fixture"
+                  fill
+                  priority
+                  unoptimized
+                  sizes="(min-width: 1024px) 60vw, 100vw"
+                  className="object-cover"
+                />
+              ) : null}
               <canvas ref={canvasRef} width="800" height="144" className="hidden" />
 
               {!cameraActive ? (
@@ -222,7 +274,10 @@ export function PianoStudio() {
                   Detected chord
                 </p>
                 <div className="mt-1 flex items-baseline gap-3">
-                  <strong className="font-heading text-3xl tracking-tight text-zinc-300">
+                  <strong
+                    data-testid="detected-chord"
+                    className="font-heading text-3xl tracking-tight text-zinc-300"
+                  >
                     {detectedChord?.name ?? (detectedNotes.length ? '?' : '--')}
                   </strong>
                   <span className="text-sm text-muted-foreground">
@@ -232,7 +287,11 @@ export function PianoStudio() {
                 {detectedNames.length ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {detectedNames.map((name) => (
-                      <Badge key={name} className="bg-teal-300/12 text-teal-100">
+                      <Badge
+                        key={name}
+                        data-testid={`detected-note-${name}`}
+                        className="bg-teal-300/12 text-teal-100"
+                      >
                         {name}
                       </Badge>
                     ))}
@@ -244,7 +303,7 @@ export function PianoStudio() {
               </div>
               {cameraActive ? (
                 <Button variant="outline" size="lg" onClick={stopCamera}>
-                  <CameraOff /> Stop camera
+                  <CameraOff /> {demoMode ? 'Stop replay' : 'Stop camera'}
                 </Button>
               ) : (
                 <Button
@@ -282,6 +341,7 @@ export function PianoStudio() {
                   placeholder="Try C, Am, F# or Bbsus2"
                   className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
                   aria-invalid={!selectedChord}
+                  suppressHydrationWarning
                 />
               </label>
 

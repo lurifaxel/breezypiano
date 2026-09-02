@@ -32,6 +32,8 @@ export function PianoKeyboard({ activeNotes, className }: PianoKeyboardProps) {
           return (
             <span
               key={midi}
+              data-active={active ? 'true' : undefined}
+              data-midi={midi}
               className={cn(
                 'relative flex-1 rounded-b-md border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors',
                 active &&
@@ -55,6 +57,8 @@ export function PianoKeyboard({ activeNotes, className }: PianoKeyboardProps) {
         return (
           <span
             key={midi}
+            data-active={active ? 'true' : undefined}
+            data-midi={midi}
             className={cn(
               'absolute top-1 h-[61%] w-[2.7%] -translate-x-1/2 rounded-b-md border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors',
               active &&

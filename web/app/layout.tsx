@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   ),
   title: 'Pianopal Camera Chord Studio',
   description: 'Recognize piano chords from a camera and learn chord shapes.',
+  icons: { icon: '/favicon.svg' },
   openGraph: {
     title: 'Pianopal',
     description: 'Camera Chord Studio',
