@@ -9,6 +9,7 @@ import {
   Music2,
   ScanLine,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -27,7 +28,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
   identifyChord,
-  identifyChordCandidates,
   inversionName,
   noteNames,
   parseChord,
@@ -77,7 +77,6 @@ export function PianoStudio({
     if (!baseChord || baseChord.name.includes('/')) return baseChord;
     return inversions[selectedInversion] ?? baseChord;
   }, [baseChord, inversions, selectedInversion]);
-  const hasChordQuery = chordQuery.trim().length > 0;
   const detectedChord = useMemo(
     () => identifyChord(detectedNotes),
     [detectedNotes],
@@ -86,11 +85,28 @@ export function PianoStudio({
     () => detectedChord?.notes ?? noteNames(detectedNotes),
     [detectedChord, detectedNotes],
   );
-  const selectedCandidates = useMemo(
-    () => identifyChordCandidates(selectedKeys),
-    [selectedKeys],
-  );
-  const selectedKeyNames = noteNames(selectedKeys);
+  const [chordInputFocused, setChordInputFocused] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const chordCompletion = useMemo(() => {
+    const compact = chordQuery.trim().replaceAll(' ', '');
+    if (!chordInputFocused || compact.length < 2) return null;
+    const roots = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const suffixes = [
+      '5', 'm', 'dim', 'dim7', 'aug', 'sus2', 'sus4', 'add9', '6', '7',
+      'm7', 'maj7', '9', 'm9', 'maj9', '11', 'm11', '13', 'm13',
+    ];
+    const candidates = roots.flatMap((root) =>
+      suffixes.map((suffix) => `${root}${suffix}`),
+    );
+    return candidates.find(
+      (candidate) =>
+        candidate.toLowerCase().startsWith(compact.toLowerCase()) &&
+        candidate.length > compact.length &&
+        parseChord(candidate),
+    ) ?? null;
+  }, [chordInputFocused, chordQuery]);
+  const hasChordQuery =
+    chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0);
 
   const handleChordNameChange = (value: string) => {
     setChordQuery(value);
@@ -105,10 +121,30 @@ export function PianoStudio({
       : [...selectedKeys, midi].sort((a, b) => a - b);
     setSelectedKeys(nextKeys);
     const nextChord = identifyChord(nextKeys);
-    if (nextChord) {
-      setChordQuery(nextChord.name);
-      setSelectedInversion(0);
-    }
+    setChordQuery(nextChord?.name ?? '');
+    setSelectedInversion(0);
+  };
+
+  const playChord = (midiNotes: number[]) => {
+    if (!midiNotes.length) return;
+    const AudioContextConstructor = window.AudioContext;
+    const context = audioContextRef.current ?? new AudioContextConstructor();
+    audioContextRef.current = context;
+    void context.resume();
+    const now = context.currentTime;
+    const master = context.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+    master.connect(context.destination);
+    midiNotes.forEach((midi) => {
+      const oscillator = context.createOscillator();
+      oscillator.type = 'triangle';
+      oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+      oscillator.connect(master);
+      oscillator.start(now);
+      oscillator.stop(now + 1.1);
+    });
   };
 
   const stopCamera = () => {
@@ -264,9 +300,6 @@ export function PianoStudio({
               </p>
             </div>
           </div>
-          <Badge className="bg-teal-400/12 text-teal-200 ring-1 ring-teal-300/20">
-            Local-first prototype
-          </Badge>
         </div>
       </header>
 
@@ -437,64 +470,65 @@ export function PianoStudio({
                   <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     Chord name
                   </span>
-                  <Input
-                    id="chord-name"
-                    value={chordQuery}
-                    onChange={(event) =>
-                      handleChordNameChange(event.target.value)
-                    }
-                    placeholder="Try Fadd9, Dm7, C/E or G9"
-                    className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
-                    aria-invalid={!selectedChord}
-                    suppressHydrationWarning
-                  />
+                  <div className="relative">
+                    {chordCompletion ? (
+                      <span
+                        aria-hidden="true"
+                        data-testid="chord-autocomplete"
+                        className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-lg font-semibold text-muted-foreground/40"
+                      >
+                        <span className="text-foreground">{chordQuery}</span>
+                        {chordCompletion.slice(chordQuery.length)}
+                      </span>
+                    ) : null}
+                    <Input
+                      id="chord-name"
+                      value={chordQuery}
+                      onChange={(event) =>
+                        handleChordNameChange(event.target.value)
+                      }
+                      onFocus={() => setChordInputFocused(true)}
+                      onBlur={() => setChordInputFocused(false)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Tab' && chordCompletion) {
+                          event.preventDefault();
+                          handleChordNameChange(chordCompletion);
+                        }
+                      }}
+                      placeholder="Try Fadd9, Dm7, C/E or G9"
+                      className={`relative z-10 h-12 border-white/10 bg-transparent px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20 ${chordCompletion ? 'text-transparent caret-foreground' : ''}`}
+                      aria-invalid={!selectedChord}
+                      suppressHydrationWarning
+                    />
+                  </div>
                 </label>
 
                 {selectedChord ? (
-                  <div className="min-h-60 rounded-xl border border-white/8 bg-black/15 p-4">
+                  <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
                       <div>
-                        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                          {selectedChord.inversion !== undefined
-                            ? inversionName(selectedChord.inversion)
-                            : 'Chord'}
-                        </p>
-                        <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
-                          {selectedChord.name}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-heading text-4xl font-semibold tracking-tight">
+                            {selectedChord.name}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-9 text-muted-foreground hover:text-foreground"
+                            aria-label={`Play ${selectedChord.name}`}
+                            onClick={() => playChord(selectedChord.midiNotes)}
+                          >
+                            <Volume2 className="size-4" />
+                          </Button>
+                        </div>
                         {selectedChord.displayName ? (
                           <p className="mt-1 text-sm text-muted-foreground">
                             {selectedChord.displayName}
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex max-w-sm flex-col items-end gap-2">
-                        {selectedCandidates.length > 1 ? (
-                          <div className="flex flex-wrap justify-end gap-1.5">
-                            {selectedCandidates.slice(1, 4).map((candidate) => (
-                              <Badge
-                                key={candidate.name}
-                                variant="outline"
-                                title={candidate.displayName}
-                                className="border-white/10 text-zinc-300"
-                              >
-                                {candidate.name}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : null}
-                        <div className="flex gap-1.5">
-                          {selectedChord.notes.map((note) => (
-                            <Badge
-                              key={note}
-                              variant="secondary"
-                              className="bg-amber-300/12 text-amber-100"
-                            >
-                              {note}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
+                      <div />
                     </div>
                     {baseChord && !baseChord.name.includes('/') ? (
                       <div className="mt-4">
@@ -537,7 +571,7 @@ export function PianoStudio({
                 ) : hasChordQuery ? (
                   <div
                     role="alert"
-                    className="flex min-h-60 items-start gap-3 rounded-xl border border-white/8 bg-black/15 p-4"
+                    className="flex min-h-48 items-start gap-3 rounded-xl border border-white/8 bg-black/15 p-4"
                   >
                     <CircleAlert className="mt-0.5 shrink-0 text-red-500" />
                     <div>
@@ -550,7 +584,7 @@ export function PianoStudio({
                     </div>
                   </div>
                 ) : (
-                  <div className="min-h-60 rounded-xl border border-white/8 bg-black/15 p-4">
+                  <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
                       <div>
                         <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
@@ -616,23 +650,7 @@ export function PianoStudio({
                   onToggleNote={toggleSelectedKey}
                   showNoteNames={showNoteNames}
                 />
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-h-6 flex-wrap gap-1.5">
-                    {selectedKeyNames.length ? (
-                      selectedKeyNames.map((name) => (
-                        <Badge
-                          key={name}
-                          className="bg-teal-300/12 text-teal-100"
-                        >
-                          {name}
-                        </Badge>
-                      ))
-                    ) : (
-                      <span className="text-sm text-muted-foreground">
-                        Tones
-                      </span>
-                    )}
-                  </div>
+                <div className="flex justify-end">
                   <Button
                     type="button"
                     variant="outline"

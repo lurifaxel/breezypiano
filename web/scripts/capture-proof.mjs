@@ -38,10 +38,10 @@ try {
       stdio: 'ignore',
     }),
   );
-  if (await urlAvailable('http://localhost:3000')) {
-    baseUrl = 'http://localhost:3000';
-  } else if (await urlAvailable(baseUrl)) {
+  if (await urlAvailable(baseUrl)) {
     // Reuse an already-running local preview instead of starting a second one.
+  } else if (await urlAvailable('http://localhost:3000')) {
+    baseUrl = 'http://localhost:3000';
   } else {
     children.push(
       spawn(
@@ -110,6 +110,20 @@ try {
   const highlightedKeys = await page
     .locator('[aria-label="Piano keyboard"] [data-active="true"]')
     .count();
+  assertEqual(
+    await page.getByText('Local-first prototype', { exact: true }).count(),
+    0,
+    'prototype badge removed',
+  );
+  const chordInput = page.getByLabel('Chord name');
+  await chordInput.fill('Cma');
+  assertEqual(
+    await page.getByTestId('chord-autocomplete').textContent(),
+    'Cmaj7',
+    'chord autocomplete',
+  );
+  await chordInput.press('Tab');
+  assertEqual(await chordInput.inputValue(), 'Cmaj7', 'tab autocomplete');
   assertEqual(requestFrames.length, 25, 'browser request frame count');
   assertEqual(new Set(requestFrames).size, 1, 'unique browser request frames');
   assertEqual(
@@ -126,6 +140,11 @@ try {
     throw new Error('Typed chord keys were not highlighted');
 
   const reverseKeyboard = page.getByLabel('Piano keyboard');
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await reverseKeyboard.locator('[data-midi="60"]').evaluate((element) =>
+    element.click(),
+  );
+  await page.getByText('Chord not recognized', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   for (const midi of [60, 64, 67]) {
     await reverseKeyboard.locator(`[data-midi="${midi}"]`).evaluate((element) =>

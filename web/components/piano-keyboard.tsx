@@ -91,7 +91,7 @@ export function PianoKeyboard({
         className,
       )}
     >
-      <div className="flex h-full gap-px">
+      <div className="flex h-full">
         {whiteKeys.map((midi) => {
           const active = isActive(midi);
           const content = showNoteNames ? (
