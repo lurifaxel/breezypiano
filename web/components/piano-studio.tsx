@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { identifyChord, noteNames, parseChord } from '@/lib/chords';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
@@ -44,6 +45,7 @@ export function PianoStudio({
   const [demoMode, setDemoMode] = useState(initialDemoMode);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [chordQuery, setChordQuery] = useState(initialChord);
+  const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [recognitionStatus, setRecognitionStatus] = useState(
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
@@ -52,6 +54,18 @@ export function PianoStudio({
   const selectedChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
   const detectedChord = useMemo(() => identifyChord(detectedNotes), [detectedNotes]);
   const detectedNames = useMemo(() => noteNames(detectedNotes), [detectedNotes]);
+  const reverseChord = useMemo(() => identifyChord(selectedKeys), [selectedKeys]);
+  const selectedKeyNames = selectedKeys.map(
+    (midi) => `${noteNames([midi])[0]}${Math.floor(midi / 12) - 1}`,
+  );
+
+  const toggleSelectedKey = (midi: number) => {
+    setSelectedKeys((current) =>
+      current.includes(midi)
+        ? current.filter((note) => note !== midi)
+        : [...current, midi].sort((a, b) => a - b),
+    );
+  };
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -323,66 +337,125 @@ export function PianoStudio({
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Sparkles className="size-4 text-teal-300" />
-                Show me a chord
+                Chord explorer
               </CardTitle>
               <CardDescription>
-                Type a chord name to highlight its keys.
+                Type a chord name or build one from keys.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-5">
-              <label className="block" htmlFor="chord-name">
-                <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  Chord name
-                </span>
-                <Input
-                  id="chord-name"
-                  value={chordQuery}
-                  onChange={(event) => setChordQuery(event.target.value)}
-                  placeholder="Try Fadd9, Dm7, C/E or G9"
-                  className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
-                  aria-invalid={!selectedChord}
-                  suppressHydrationWarning
-                />
-              </label>
+            <CardContent>
+              <Tabs defaultValue="name-to-keys" className="gap-5">
+                <TabsList className="h-10 w-full bg-black/25 p-1">
+                  <TabsTrigger value="name-to-keys">Name to keys</TabsTrigger>
+                  <TabsTrigger value="keys-to-name">Keys to name</TabsTrigger>
+                </TabsList>
 
-              {selectedChord ? (
-                <div className="rounded-xl border border-white/8 bg-black/15 p-4">
-                  <div className="flex items-end justify-between gap-3">
-                    <div>
-                      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                        Root position
-                      </p>
-                      <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
-                        {selectedChord.name}
-                      </p>
+                <TabsContent value="name-to-keys" className="space-y-5">
+                  <label className="block" htmlFor="chord-name">
+                    <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                      Chord name
+                    </span>
+                    <Input
+                      id="chord-name"
+                      value={chordQuery}
+                      onChange={(event) => setChordQuery(event.target.value)}
+                      placeholder="Try Fadd9, Dm7, C/E or G9"
+                      className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
+                      aria-invalid={!selectedChord}
+                      suppressHydrationWarning
+                    />
+                  </label>
+
+                  {selectedChord ? (
+                    <div className="rounded-xl border border-white/8 bg-black/15 p-4">
+                      <div className="flex items-end justify-between gap-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                            Root position
+                          </p>
+                          <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
+                            {selectedChord.name}
+                          </p>
+                        </div>
+                        <div className="flex gap-1.5">
+                          {selectedChord.notes.map((note) => (
+                            <Badge
+                              key={note}
+                              variant="secondary"
+                              className="bg-amber-300/12 text-amber-100"
+                            >
+                              {note}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex gap-1.5">
-                      {selectedChord.notes.map((note) => (
-                        <Badge
-                          key={note}
-                          variant="secondary"
-                          className="bg-amber-300/12 text-amber-100"
+                  ) : (
+                    <Alert variant="destructive">
+                      <CircleAlert />
+                      <AlertTitle>Chord not recognized</AlertTitle>
+                      <AlertDescription>
+                        Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
+                  <PianoKeyboard activeNotes={selectedChord?.midiNotes ?? []} />
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Highlighted keys repeat across octaves. Start near middle C for the shown root position.
+                  </p>
+                </TabsContent>
+
+                <TabsContent value="keys-to-name" className="space-y-5">
+                  <div className="rounded-xl border border-white/8 bg-black/15 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                          Detected chord
+                        </p>
+                        <p
+                          data-testid="reverse-chord"
+                          className="mt-1 font-heading text-4xl font-semibold tracking-tight"
                         >
-                          {note}
-                        </Badge>
-                      ))}
+                          {reverseChord?.name ?? (selectedKeys.length >= 3 ? '?' : '--')}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!selectedKeys.length}
+                        onClick={() => setSelectedKeys([])}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                    <div className="mt-3 flex min-h-6 flex-wrap gap-1.5">
+                      {selectedKeyNames.length ? (
+                        selectedKeyNames.map((name) => (
+                          <Badge key={name} className="bg-teal-300/12 text-teal-100">
+                            {name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Click at least three keys to identify a chord.
+                        </span>
+                      )}
                     </div>
                   </div>
-                </div>
-              ) : (
-                <Alert variant="destructive">
-                  <CircleAlert />
-                  <AlertTitle>Chord not recognized</AlertTitle>
-                  <AlertDescription>
-                    Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
-                  </AlertDescription>
-                </Alert>
-              )}
 
-              <PianoKeyboard activeNotes={selectedChord?.midiNotes ?? []} />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Highlighted keys repeat across octaves. Start near middle C for the shown root position.
-              </p>
+                  <PianoKeyboard
+                    activeNotes={selectedKeys}
+                    ariaLabel="Reverse chord piano"
+                    interactive
+                    onToggleNote={toggleSelectedKey}
+                  />
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Click keys in any octave. Click a selected key again to remove it.
+                  </p>
+                </TabsContent>
+              </Tabs>
             </CardContent>
           </Card>
 

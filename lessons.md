@@ -186,3 +186,10 @@ Keep entries concise and evidence-based.
 - Impact: Typed guidance failed exactly where learners need richer chord shapes.
 - Decision: Normalize chord symbols and resolve canonical qualities through interval formulas.
 - Evidence: Focused tests cover Fadd9, Dm7, Bbmaj7, Unicode flats, and C/E.
+
+## 2026-09-02: Interactive keyboards need exact MIDI state
+
+- Observation: Typed guidance should repeat pitch classes across octaves.
+- Impact: Reusing that state would select every matching key after one click.
+- Decision: Track exact MIDI notes for reverse lookup and pitch classes for guidance.
+- Evidence: Browser proof clicks C4, E4, and G4, then observes exactly three selected keys and chord C.

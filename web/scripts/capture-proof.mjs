@@ -101,8 +101,21 @@ try {
   assertEqual(typedChord, 'Fadd9', 'typed chord');
   assertEqual(confidenceVisible, true, 'confidence label visibility');
   if (highlightedKeys < 3) throw new Error('Typed chord keys were not highlighted');
+
+  await page.getByRole('tab', { name: 'Keys to name' }).click();
+  const reverseKeyboard = page.getByLabel('Reverse chord piano');
+  for (const midi of [60, 64, 67]) {
+    await reverseKeyboard.locator(`[data-midi="${midi}"]`).click();
+  }
+  const reverseChord = await page.getByTestId('reverse-chord').innerText();
+  const reverseSelectedKeys = await reverseKeyboard.locator('[aria-pressed="true"]').count();
+  assertEqual(reverseChord, 'C', 'reverse chord');
+  assertEqual(reverseSelectedKeys, 3, 'reverse selected key count');
   if (browserErrors.length) throw new Error(`Browser errors: ${browserErrors.join('; ')}`);
 
+  const reversePath = resolve(outputRoot, 'reverse-chord-lookup.png');
+  await page.screenshot({ path: reversePath });
+  await page.getByRole('tab', { name: 'Name to keys' }).click();
   const desktopPath = resolve(outputRoot, 'typed-and-detected-chords.png');
   await page.screenshot({ path: desktopPath });
 
@@ -130,7 +143,7 @@ try {
   const commit = git(['rev-parse', 'HEAD']);
   const sourceDirty = Boolean(git(['status', '--porcelain', '--untracked-files=no']));
   const files = {};
-  for (const path of [desktopPath, mobilePath, gifPath, ...stagePaths]) {
+  for (const path of [desktopPath, reversePath, mobilePath, gifPath, ...stagePaths]) {
     const name = path.split('/').at(-1);
     files[name] = {
       bytes: (await stat(path)).size,
@@ -153,6 +166,8 @@ try {
       midi_notes: [60, 64, 67],
       note_names: ['C', 'E', 'G'],
       typed_chord: 'Fadd9',
+      reverse_chord: 'C',
+      reverse_midi_notes: [60, 64, 67],
     },
     observed: {
       backend: responsePayload.metadata.predictor,
@@ -162,6 +177,8 @@ try {
       midi_notes: responsePayload.notes,
       note_names: observedNotes,
       typed_chord: typedChord,
+      reverse_chord: reverseChord,
+      reverse_selected_keys: reverseSelectedKeys,
     },
     viewports: {
       desktop: { height: 1000, width: 1440 },
@@ -310,6 +327,7 @@ function reportHtml(manifest) {
     <dt>Detected chord</dt><dd>C</dd>
     <dt>Detected notes</dt><dd>C, E, G</dd>
     <dt>Typed guidance</dt><dd>Fadd9</dd>
+    <dt>Reverse lookup</dt><dd>C from C4, E4, G4</dd>
     <dt>Confidence</dt><dd>100%</dd>
     <dt>Frame batch</dt><dd>25 JPEG frames</dd>
   </dl>
@@ -317,6 +335,7 @@ function reportHtml(manifest) {
   <img src="detection-demo.gif" alt="Pianopal replay moving from waiting to a detected C major chord">
   <h2>Responsive evidence</h2>
   <div class="grid">
+    <div class="card"><h3>Reverse lookup</h3><img src="reverse-chord-lookup.png" alt="Interactive piano identifying C major"></div>
     <div class="card"><h3>Desktop</h3><img src="typed-and-detected-chords.png" alt="Desktop Pianopal result"></div>
     <div class="card"><h3>Mobile</h3><img src="mobile-camera-view.png" alt="Mobile Pianopal result"></div>
   </div>

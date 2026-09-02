@@ -5,6 +5,7 @@ It captures the device camera and sends corrected keyboard frames to the local v
 
 The chord lookup works without the camera or inference service.
 It supports triads, added notes, sixths, sevenths, ninths, and slash chords.
+Reverse lookup identifies chords from exact keys clicked on the piano.
 
 ## Local setup
 
