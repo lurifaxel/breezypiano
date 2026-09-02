@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { identifyChord, noteNames, parseChord } from '../lib/chords.ts';
+import {
+  chordInversions,
+  identifyChord,
+  inversionName,
+  noteNames,
+  parseChord,
+} from '../lib/chords.ts';
 import {
   demoFrameCount,
   demoOptions,
@@ -43,6 +49,15 @@ void test('identifies detected triads across inversions', () => {
 
 void test('identifies added-note chords', () => {
   assert.equal(identifyChord([69, 72, 77, 79])?.name, 'Fadd9');
+});
+
+void test('supports richer chord qualities and every chord-tone inversion', () => {
+  assert.deepEqual(parseChord('C13')?.notes, ['C', 'E', 'G', 'A#', 'D', 'F', 'A']);
+  const inversions = chordInversions(parseChord('C7')!);
+  assert.equal(inversions.length, 4);
+  assert.deepEqual(inversions[1].midiNotes, [64, 67, 70, 72]);
+  assert.equal(inversions[1].name, 'C7/E');
+  assert.equal(inversionName(3), '3rd inversion');
 });
 
 void test('collapses octave duplicates into note names', () => {

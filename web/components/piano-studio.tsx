@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   chordInversions,
@@ -51,6 +52,7 @@ export function PianoStudio({
   const [demoMode, setDemoMode] = useState(initialDemoMode);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [chordQuery, setChordQuery] = useState(initialChord);
+  const [showNoteNames, setShowNoteNames] = useState(true);
   const [selectedInversion, setSelectedInversion] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
@@ -82,10 +84,6 @@ export function PianoStudio({
   const selectedKeyNames = selectedKeys.map(
     (midi) => `${noteNames([midi])[0]}${Math.floor(midi / 12) - 1}`,
   );
-
-  useEffect(() => {
-    setSelectedInversion(0);
-  }, [chordQuery]);
 
   const toggleSelectedKey = (midi: number) => {
     setSelectedKeys((current) =>
@@ -400,6 +398,17 @@ export function PianoStudio({
               <CardDescription>
                 Type a chord name or build one from keys.
               </CardDescription>
+              <div className="col-start-2 row-span-2 row-start-1 self-start justify-self-end">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Note names</span>
+                  <Switch
+                    size="sm"
+                    checked={showNoteNames}
+                    onCheckedChange={setShowNoteNames}
+                    aria-label="Show note names on piano keys"
+                  />
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="name-to-keys" className="gap-5">
@@ -416,7 +425,10 @@ export function PianoStudio({
                     <Input
                       id="chord-name"
                       value={chordQuery}
-                      onChange={(event) => setChordQuery(event.target.value)}
+                      onChange={(event) => {
+                        setChordQuery(event.target.value);
+                        setSelectedInversion(0);
+                      }}
                       placeholder="Try Fadd9, Dm7, C/E or G9"
                       className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
                       aria-invalid={!selectedChord}
@@ -429,7 +441,9 @@ export function PianoStudio({
                       <div className="flex items-end justify-between gap-3">
                         <div>
                           <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                            Root position
+                            {selectedChord.inversion !== undefined
+                              ? inversionName(selectedChord.inversion)
+                              : 'Chord'}
                           </p>
                           <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
                             {selectedChord.name}
@@ -447,6 +461,28 @@ export function PianoStudio({
                           ))}
                         </div>
                       </div>
+                      {baseChord && !baseChord.name.includes('/') ? (
+                        <label className="mt-4 block" htmlFor="chord-inversion">
+                          <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                            Inversion
+                          </span>
+                          <select
+                            id="chord-inversion"
+                            aria-label="Chord inversion"
+                            value={selectedInversion}
+                            onChange={(event) =>
+                              setSelectedInversion(Number(event.target.value))
+                            }
+                            className="h-10 w-full rounded-md border border-white/10 bg-black/25 px-3 text-sm text-foreground outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/20"
+                          >
+                            {inversions.map((_, index) => (
+                              <option key={index} value={index}>
+                                {inversionName(index)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : null}
                     </div>
                   ) : (
                     <Alert variant="destructive">
@@ -458,7 +494,10 @@ export function PianoStudio({
                     </Alert>
                   )}
 
-                  <PianoKeyboard activeNotes={selectedChord?.midiNotes ?? []} />
+                  <PianoKeyboard
+                    activeNotes={selectedChord?.midiNotes ?? []}
+                    showNoteNames={showNoteNames}
+                  />
                 </TabsContent>
 
                 <TabsContent value="keys-to-name" className="space-y-5">
@@ -509,6 +548,7 @@ export function PianoStudio({
                     ariaLabel="Reverse chord piano"
                     interactive
                     onToggleNote={toggleSelectedKey}
+                    showNoteNames={showNoteNames}
                   />
                 </TabsContent>
               </Tabs>
