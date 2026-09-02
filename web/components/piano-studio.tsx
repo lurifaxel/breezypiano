@@ -338,7 +338,7 @@ export function PianoStudio({
                   id="chord-name"
                   value={chordQuery}
                   onChange={(event) => setChordQuery(event.target.value)}
-                  placeholder="Try C, Am, F# or Bbsus2"
+                  placeholder="Try Fadd9, Dm7, C/E or G9"
                   className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
                   aria-invalid={!selectedChord}
                   suppressHydrationWarning
@@ -374,7 +374,7 @@ export function PianoStudio({
                   <CircleAlert />
                   <AlertTitle>Chord not recognized</AlertTitle>
                   <AlertDescription>
-                    Try a root plus major, minor, dim, aug, sus2, or sus4.
+                    Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
                   </AlertDescription>
                 </Alert>
               )}

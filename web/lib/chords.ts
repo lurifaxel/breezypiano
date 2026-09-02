@@ -24,15 +24,36 @@ const pitchClasses: Record<string, number> = {
   B: 11,
 };
 
-const qualities: Record<string, { label: string; intervals: number[] }> = {
-  '': { label: 'major', intervals: [0, 4, 7] },
-  maj: { label: 'major', intervals: [0, 4, 7] },
-  m: { label: 'minor', intervals: [0, 3, 7] },
-  min: { label: 'minor', intervals: [0, 3, 7] },
-  dim: { label: 'diminished', intervals: [0, 3, 6] },
-  aug: { label: 'augmented', intervals: [0, 4, 8] },
-  sus2: { label: 'suspended second', intervals: [0, 2, 7] },
-  sus4: { label: 'suspended fourth', intervals: [0, 5, 7] },
+const qualities: Record<string, number[]> = {
+  '': [0, 4, 7],
+  m: [0, 3, 7],
+  dim: [0, 3, 6],
+  aug: [0, 4, 8],
+  sus2: [0, 2, 7],
+  sus4: [0, 5, 7],
+  add9: [0, 4, 7, 14],
+  madd9: [0, 3, 7, 14],
+  '6': [0, 4, 7, 9],
+  m6: [0, 3, 7, 9],
+  '7': [0, 4, 7, 10],
+  maj7: [0, 4, 7, 11],
+  m7: [0, 3, 7, 10],
+  dim7: [0, 3, 6, 9],
+  m7b5: [0, 3, 6, 10],
+  '9': [0, 4, 7, 10, 14],
+  maj9: [0, 4, 7, 11, 14],
+  m9: [0, 3, 7, 10, 14],
+  sus4add9: [0, 5, 7, 14],
+};
+
+const qualityAliases: Record<string, string> = {
+  maj: '',
+  major: '',
+  min: 'm',
+  minor: 'm',
+  M7: 'maj7',
+  'Δ7': 'maj7',
+  'Δ9': 'maj9',
 };
 
 const sharpNames = [
@@ -65,33 +86,37 @@ const flatNames = [
   'B',
 ];
 
-const detectableQualities = [
-  { suffix: '', intervals: [0, 4, 7] },
-  { suffix: 'm', intervals: [0, 3, 7] },
-  { suffix: 'dim', intervals: [0, 3, 6] },
-  { suffix: 'aug', intervals: [0, 4, 8] },
-  { suffix: 'sus2', intervals: [0, 2, 7] },
-  { suffix: 'sus4', intervals: [0, 5, 7] },
-];
+const detectableQualities = Object.entries(qualities).map(([suffix, intervals]) => ({
+  intervals,
+  suffix,
+}));
 
 export function parseChord(value: string): ParsedChord | null {
-  const match = value.trim().match(/^([A-Ga-g])([#b]?)(maj|min|m|dim|aug|sus2|sus4)?$/);
+  const compact = value.trim().replaceAll('♭', 'b').replaceAll('♯', '#').replaceAll(' ', '');
+  const match = compact.match(/^([A-Ga-g])([#b]?)([^/]*)(?:\/([A-Ga-g])([#b]?))?$/);
   if (!match) return null;
 
   const root = `${match[1].toUpperCase()}${match[2]}`;
-  const qualityKey = match[3] ?? '';
+  const rawQuality = match[3] ?? '';
+  const qualityKey = normalizeQuality(rawQuality);
+  const bass = match[4] ? `${match[4].toUpperCase()}${match[5]}` : null;
   const rootPitch = pitchClasses[root];
-  const quality = qualities[qualityKey];
-  if (rootPitch === undefined || !quality) return null;
+  const intervals = qualities[qualityKey];
+  const bassPitch = bass ? pitchClasses[bass] : null;
+  if (rootPitch === undefined || !intervals || (bass && bassPitch === undefined)) return null;
 
   const names = root.includes('b') ? flatNames : sharpNames;
   const baseMidi = 60 + rootPitch;
-  const midiNotes = quality.intervals.map((interval) => baseMidi + interval);
-  const notes = midiNotes.map((midi) => names[midi % 12]);
-  const symbol = qualityKey === 'min' ? 'm' : qualityKey;
+  let midiNotes = intervals.map((interval) => baseMidi + interval);
+  if (bass && bassPitch !== null) {
+    const bassMidi = 48 + bassPitch;
+    midiNotes = [bassMidi, ...midiNotes.filter((midi) => midi % 12 !== bassPitch)];
+  }
+  const noteNames = root.includes('b') || bass?.includes('b') ? flatNames : names;
+  const notes = midiNotes.map((midi) => noteNames[midi % 12]);
 
   return {
-    name: `${root}${symbol}`,
+    name: `${root}${qualityKey}${bass ? `/${bass}` : ''}`,
     notes,
     midiNotes,
   };
@@ -99,17 +124,25 @@ export function parseChord(value: string): ParsedChord | null {
 
 export function identifyChord(midiNotes: number[]): ParsedChord | null {
   const pitchSet = new Set(midiNotes.map((midi) => ((midi % 12) + 12) % 12));
-  if (pitchSet.size !== 3) return null;
+  if (pitchSet.size < 3 || pitchSet.size > 5) return null;
 
   for (const rootPitch of pitchSet) {
     for (const quality of detectableQualities) {
-      const expected = quality.intervals.map((interval) => (rootPitch + interval) % 12);
-      if (expected.every((pitch) => pitchSet.has(pitch))) {
+      const expected = new Set(
+        quality.intervals.map((interval) => (rootPitch + interval) % 12),
+      );
+      if (expected.size === pitchSet.size && [...expected].every((pitch) => pitchSet.has(pitch))) {
         return parseChord(`${sharpNames[rootPitch]}${quality.suffix}`);
       }
     }
   }
   return null;
+}
+
+function normalizeQuality(value: string): string {
+  if (value in qualityAliases) return qualityAliases[value];
+  const lower = value.toLowerCase();
+  return qualityAliases[lower] ?? lower;
 }
 
 export function noteNames(midiNotes: number[]): string[] {

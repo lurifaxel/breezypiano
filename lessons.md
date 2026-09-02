@@ -179,3 +179,10 @@ Keep entries concise and evidence-based.
 - Impact: A polished image can exist without proving the browser-to-service path.
 - Decision: Replay one hashed fixture through the real 25-frame request and capture four browser states.
 - Evidence: The harness observes C, E, G, four distinct GIF frames, and zero mobile overflow.
+
+## 2026-09-02: Chord symbols should map to interval formulas
+
+- Observation: A fixed triad parser rejected common symbols such as Fadd9.
+- Impact: Typed guidance failed exactly where learners need richer chord shapes.
+- Decision: Normalize chord symbols and resolve canonical qualities through interval formulas.
+- Evidence: Focused tests cover Fadd9, Dm7, Bbmaj7, Unicode flats, and C/E.

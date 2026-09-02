@@ -14,10 +14,35 @@ void test('parses major and minor chord names', () => {
   assert.equal(parseChord('not a chord'), null);
 });
 
+void test('parses extended and added-note chords', () => {
+  assert.deepEqual(parseChord('fadd9'), {
+    midiNotes: [65, 69, 72, 79],
+    name: 'Fadd9',
+    notes: ['F', 'A', 'C', 'G'],
+  });
+  assert.deepEqual(parseChord('Dm7')?.notes, ['D', 'F', 'A', 'C']);
+  assert.deepEqual(parseChord('Bbmaj7')?.notes, ['Bb', 'D', 'F', 'A']);
+  assert.equal(parseChord('FΔ7')?.name, 'Fmaj7');
+});
+
+void test('parses spaces, unicode accidentals, and slash chords', () => {
+  assert.equal(parseChord('f add 9')?.name, 'Fadd9');
+  assert.equal(parseChord('B♭add9')?.name, 'Bbadd9');
+  assert.deepEqual(parseChord('C/E'), {
+    midiNotes: [52, 60, 67],
+    name: 'C/E',
+    notes: ['E', 'C', 'G'],
+  });
+});
+
 void test('identifies detected triads across inversions', () => {
   assert.equal(identifyChord([64, 67, 72])?.name, 'C');
   assert.equal(identifyChord([57, 60, 64])?.name, 'Am');
   assert.equal(identifyChord([60, 61, 67]), null);
+});
+
+void test('identifies added-note chords', () => {
+  assert.equal(identifyChord([69, 72, 77, 79])?.name, 'Fadd9');
 });
 
 void test('collapses octave duplicates into note names', () => {

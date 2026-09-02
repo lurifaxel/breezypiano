@@ -4,7 +4,7 @@ This Vinext application follows the component and route structure used by Staffl
 It captures the device camera and sends corrected keyboard frames to the local vision API.
 
 The chord lookup works without the camera or inference service.
-It supports major, minor, diminished, augmented, suspended second, and suspended fourth triads.
+It supports triads, added notes, sixths, sevenths, ninths, and slash chords.
 
 ## Local setup
 

@@ -38,6 +38,7 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - JSON Lines smoke CLI for local videos and an integrity-checked model downloader
 - Reproducible public V2N excerpt evaluation without committed media or weights
 - Responsive camera chord web application with local inference and typed chord lookup
+- Interval-based typed chords covering added notes, sevenths, ninths, and slash basses
 
 Visual contact remains a hypothesis. A video cannot prove physical key
 depression. Synchronized MIDI will provide that ground truth during capture.

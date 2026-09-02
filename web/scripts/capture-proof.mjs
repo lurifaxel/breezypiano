@@ -72,7 +72,7 @@ try {
     if (response.url().endsWith('/infer')) responsePayload = await response.json();
   });
 
-  await page.goto(`${baseUrl}/?demo=1&chord=Bbsus2`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${baseUrl}/?demo=1&chord=Fadd9`, { waitUntil: 'domcontentloaded' });
   await page.getByText('Collecting 25 frames', { exact: true }).waitFor();
   stagePaths.push(await capture(page, 'stage-collecting.png'));
   await page.getByText('Analyzing one second', { exact: true }).waitFor();
@@ -98,7 +98,7 @@ try {
   assertEqual(responsePayload?.metadata?.predictor, 'fake', 'response backend');
   assertEqual(observedChord, 'C', 'observed chord');
   assertEqual(observedNotes.join(','), 'C,E,G', 'observed note names');
-  assertEqual(typedChord, 'Bbsus2', 'typed chord');
+  assertEqual(typedChord, 'Fadd9', 'typed chord');
   assertEqual(confidenceVisible, true, 'confidence label visibility');
   if (highlightedKeys < 3) throw new Error('Typed chord keys were not highlighted');
   if (browserErrors.length) throw new Error(`Browser errors: ${browserErrors.join('; ')}`);
@@ -108,7 +108,7 @@ try {
 
   const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mobilePage = await mobileContext.newPage();
-  await mobilePage.goto(`${baseUrl}/?demo=1&chord=Bbsus2`, {
+  await mobilePage.goto(`${baseUrl}/?demo=1&chord=Fadd9`, {
     waitUntil: 'domcontentloaded',
   });
   await mobilePage.getByText('Live result', { exact: true }).waitFor();
@@ -152,7 +152,7 @@ try {
       chord: 'C',
       midi_notes: [60, 64, 67],
       note_names: ['C', 'E', 'G'],
-      typed_chord: 'Bbsus2',
+      typed_chord: 'Fadd9',
     },
     observed: {
       backend: responsePayload.metadata.predictor,
@@ -309,7 +309,7 @@ function reportHtml(manifest) {
   <dl>
     <dt>Detected chord</dt><dd>C</dd>
     <dt>Detected notes</dt><dd>C, E, G</dd>
-    <dt>Typed guidance</dt><dd>Bbsus2</dd>
+    <dt>Typed guidance</dt><dd>Fadd9</dd>
     <dt>Confidence</dt><dd>100%</dd>
     <dt>Frame batch</dt><dd>25 JPEG frames</dd>
   </dl>
