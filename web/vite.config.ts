@@ -1,5 +1,7 @@
 import { sites } from '@openai/sites-vite-plugin';
 import tailwindcss from '@tailwindcss/postcss';
+import tailwindVite from '@tailwindcss/vite';
+import { nitro } from 'nitro/vite';
 import vinext from 'vinext';
 import { defineConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json';
@@ -35,6 +37,15 @@ const localBindingConfig = {
 };
 
 export default defineConfig(async () => {
+  const isVercelBuild =
+    process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1';
+
+  if (isVercelBuild) {
+    return {
+      plugins: [vinext(), tailwindVite(), nitro()],
+    };
+  }
+
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= 'false';

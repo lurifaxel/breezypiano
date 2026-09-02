@@ -27,3 +27,4 @@ images/
 
 # Operating-system files
 .DS_Store
+.vercel
