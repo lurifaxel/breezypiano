@@ -36,13 +36,20 @@ const noteLabel = (midi: number) =>
   `${pitchNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 const centralActiveNotes = (activeNotes: number[]) => {
-  const pitchClasses = [...new Set(activeNotes.map((midi) => midi % 12))];
-  return pitchClasses.map((pitchClass) => {
+  // Keep octave-aware notes whenever possible. Re-centering every pitch class
+  // made a root-position C chord render as G3-C4-E4, which looked inverted.
+  const exactNotes = [...new Set(activeNotes.filter((midi) => allKeys.includes(midi)))];
+  const representedPitchClasses = new Set(exactNotes.map((midi) => midi % 12));
+  const pitchClasses = [...new Set(activeNotes.map((midi) => midi % 12))].filter(
+    (pitchClass) => !representedPitchClasses.has(pitchClass),
+  );
+  const projectedNotes = pitchClasses.map((pitchClass) => {
     const candidates = allKeys.filter((midi) => midi % 12 === pitchClass);
     return candidates.reduce((closest, midi) =>
       Math.abs(midi - 60) < Math.abs(closest - 60) ? midi : closest,
     );
   });
+  return [...exactNotes, ...projectedNotes];
 };
 
 export function PianoKeyboard({
@@ -70,7 +77,7 @@ export function PianoKeyboard({
           const active = isActive(midi);
           const content = showNoteNames ? (
             <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
-              {noteLabel(midi)}
+              {pitchNames[midi % 12]}
             </small>
           ) : null;
           const classNames = cn(
@@ -127,7 +134,7 @@ export function PianoKeyboard({
         };
         const content = showNoteNames ? (
           <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">
-            {noteLabel(midi)}
+            {pitchNames[midi % 12]}
           </small>
         ) : null;
         return interactive ? (
