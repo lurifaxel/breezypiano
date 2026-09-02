@@ -23,7 +23,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { identifyChord, noteNames, parseChord } from '@/lib/chords';
+import {
+  chordInversions,
+  identifyChord,
+  inversionName,
+  noteNames,
+  parseChord,
+} from '@/lib/chords';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 
@@ -45,19 +51,41 @@ export function PianoStudio({
   const [demoMode, setDemoMode] = useState(initialDemoMode);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [chordQuery, setChordQuery] = useState(initialChord);
+  const [selectedInversion, setSelectedInversion] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [recognitionStatus, setRecognitionStatus] = useState(
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
   );
   const [confidence, setConfidence] = useState(0);
-  const selectedChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
-  const detectedChord = useMemo(() => identifyChord(detectedNotes), [detectedNotes]);
-  const detectedNames = useMemo(() => noteNames(detectedNotes), [detectedNotes]);
-  const reverseChord = useMemo(() => identifyChord(selectedKeys), [selectedKeys]);
+  const baseChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
+  const inversions = useMemo(
+    () => (baseChord ? chordInversions(baseChord) : []),
+    [baseChord],
+  );
+  const selectedChord = useMemo(() => {
+    if (!baseChord || baseChord.name.includes('/')) return baseChord;
+    return inversions[selectedInversion] ?? baseChord;
+  }, [baseChord, inversions, selectedInversion]);
+  const detectedChord = useMemo(
+    () => identifyChord(detectedNotes),
+    [detectedNotes],
+  );
+  const detectedNames = useMemo(
+    () => noteNames(detectedNotes),
+    [detectedNotes],
+  );
+  const reverseChord = useMemo(
+    () => identifyChord(selectedKeys),
+    [selectedKeys],
+  );
   const selectedKeyNames = selectedKeys.map(
     (midi) => `${noteNames([midi])[0]}${Math.floor(midi / 12) - 1}`,
   );
+
+  useEffect(() => {
+    setSelectedInversion(0);
+  }, [chordQuery]);
 
   const toggleSelectedKey = (midi: number) => {
     setSelectedKeys((current) =>
@@ -94,11 +122,15 @@ export function PianoStudio({
           const result = await inferFrames(batch, controller.signal);
           setDetectedNotes(result.notes);
           setConfidence(result.confidence);
-          setRecognitionStatus(result.notes.length ? 'Live result' : 'No held notes');
+          setRecognitionStatus(
+            result.notes.length ? 'Live result' : 'No held notes',
+          );
         } catch (error) {
           if (!controller.signal.aborted) {
             setRecognitionStatus(
-              error instanceof Error ? error.message : 'Replay service unavailable',
+              error instanceof Error
+                ? error.message
+                : 'Replay service unavailable',
             );
           }
         }
@@ -114,7 +146,11 @@ export function PianoStudio({
       if (requestActive) return;
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (!video || !canvas || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (
+        !video ||
+        !canvas ||
+        video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
         return;
       }
       const context = canvas.getContext('2d');
@@ -145,11 +181,15 @@ export function PianoStudio({
         const result = await inferFrames(batch, controller.signal);
         setDetectedNotes(result.notes);
         setConfidence(result.confidence);
-        setRecognitionStatus(result.notes.length ? 'Live result' : 'No held notes');
+        setRecognitionStatus(
+          result.notes.length ? 'Live result' : 'No held notes',
+        );
       } catch (error) {
         if (!controller.signal.aborted) {
           setRecognitionStatus(
-            error instanceof Error ? error.message : 'Recognition service unavailable',
+            error instanceof Error
+              ? error.message
+              : 'Recognition service unavailable',
           );
         }
       } finally {
@@ -183,7 +223,9 @@ export function PianoStudio({
       setCameraActive(true);
       setRecognitionStatus('Collecting 25 frames');
     } catch {
-      setCameraError('Camera access failed. Check browser permission and try again.');
+      setCameraError(
+        'Camera access failed. Check browser permission and try again.',
+      );
     }
   };
 
@@ -201,7 +243,9 @@ export function PianoStudio({
               <p className="font-heading text-lg font-semibold tracking-tight">
                 Pianopal
               </p>
-              <p className="text-xs text-muted-foreground">Camera chord studio</p>
+              <p className="text-xs text-muted-foreground">
+                Camera chord studio
+              </p>
             </div>
           </div>
           <Badge className="bg-teal-400/12 text-teal-200 ring-1 ring-teal-300/20">
@@ -222,7 +266,11 @@ export function PianoStudio({
                 variant="outline"
                 className="border-white/10 text-muted-foreground"
               >
-                {demoMode ? 'Replay active' : cameraActive ? 'Camera ready' : 'Camera off'}
+                {demoMode
+                  ? 'Replay active'
+                  : cameraActive
+                    ? 'Camera ready'
+                    : 'Camera off'}
               </Badge>
             </CardTitle>
             <CardDescription>
@@ -238,7 +286,11 @@ export function PianoStudio({
                 ref={videoRef}
                 muted
                 playsInline
-                className={demoMode ? 'hidden' : 'absolute inset-0 size-full object-cover'}
+                className={
+                  demoMode
+                    ? 'hidden'
+                    : 'absolute inset-0 size-full object-cover'
+                }
               />
               {demoMode ? (
                 <Image
@@ -251,7 +303,12 @@ export function PianoStudio({
                   className="object-cover"
                 />
               ) : null}
-              <canvas ref={canvasRef} width="800" height="144" className="hidden" />
+              <canvas
+                ref={canvasRef}
+                width="800"
+                height="144"
+                className="hidden"
+              />
 
               {!cameraActive ? (
                 <div className="absolute inset-0 grid place-items-center p-8 text-center">
@@ -263,7 +320,8 @@ export function PianoStudio({
                       Your keyboard will appear here
                     </p>
                     <p className="mt-1 max-w-sm text-sm text-zinc-500">
-                      Video stays on this device unless local recognition is enabled.
+                      Video stays on this device unless local recognition is
+                      enabled.
                     </p>
                   </div>
                 </div>
@@ -401,9 +459,6 @@ export function PianoStudio({
                   )}
 
                   <PianoKeyboard activeNotes={selectedChord?.midiNotes ?? []} />
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Highlighted keys repeat across octaves. Start near middle C for the shown root position.
-                  </p>
                 </TabsContent>
 
                 <TabsContent value="keys-to-name" className="space-y-5">
@@ -417,7 +472,8 @@ export function PianoStudio({
                           data-testid="reverse-chord"
                           className="mt-1 font-heading text-4xl font-semibold tracking-tight"
                         >
-                          {reverseChord?.name ?? (selectedKeys.length >= 3 ? '?' : '--')}
+                          {reverseChord?.name ??
+                            (selectedKeys.length >= 3 ? '?' : '--')}
                         </p>
                       </div>
                       <Button
@@ -433,7 +489,10 @@ export function PianoStudio({
                     <div className="mt-3 flex min-h-6 flex-wrap gap-1.5">
                       {selectedKeyNames.length ? (
                         selectedKeyNames.map((name) => (
-                          <Badge key={name} className="bg-teal-300/12 text-teal-100">
+                          <Badge
+                            key={name}
+                            className="bg-teal-300/12 text-teal-100"
+                          >
                             {name}
                           </Badge>
                         ))
@@ -451,9 +510,6 @@ export function PianoStudio({
                     interactive
                     onToggleNote={toggleSelectedKey}
                   />
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Click keys in any octave. Click a selected key again to remove it.
-                  </p>
                 </TabsContent>
               </Tabs>
             </CardContent>
@@ -462,7 +518,8 @@ export function PianoStudio({
           <div className="rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm text-muted-foreground">
             <p className="font-medium text-zinc-300">Recognition setup</p>
             <p className="mt-1 leading-relaxed">
-              Live recognition uses 25 corrected frames and a local video-to-notes model. No recording is saved.
+              Live recognition uses 25 corrected frames and a local
+              video-to-notes model. No recording is saved.
             </p>
           </div>
         </section>

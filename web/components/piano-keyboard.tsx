@@ -9,7 +9,7 @@ type PianoKeyboardProps = {
 };
 
 const startMidi = 48;
-const endMidi = 84;
+const endMidi = 72;
 const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
 const allKeys = Array.from(
   { length: endMidi - startMidi + 1 },
@@ -34,6 +34,16 @@ const pitchNames = [
 const noteLabel = (midi: number) =>
   `${pitchNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
+const centralActiveNotes = (activeNotes: number[]) => {
+  const pitchClasses = [...new Set(activeNotes.map((midi) => midi % 12))];
+  return pitchClasses.map((pitchClass) => {
+    const candidates = allKeys.filter((midi) => midi % 12 === pitchClass);
+    return candidates.reduce((closest, midi) =>
+      Math.abs(midi - 60) < Math.abs(closest - 60) ? midi : closest,
+    );
+  });
+};
+
 export function PianoKeyboard({
   activeNotes,
   ariaLabel = 'Piano keyboard',
@@ -41,28 +51,29 @@ export function PianoKeyboard({
   interactive = false,
   onToggleNote,
 }: PianoKeyboardProps) {
-  const activePitchClasses = new Set(activeNotes.map((midi) => midi % 12));
+  const centralNotes = centralActiveNotes(activeNotes);
   const isActive = (midi: number) =>
-    interactive ? activeNotes.includes(midi) : activePitchClasses.has(midi % 12);
+    interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
 
   return (
     <div
       aria-label={ariaLabel}
       className={cn(
-        'relative h-44 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 p-1 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-52',
+        'relative h-40 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 p-1 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
         className,
       )}
     >
       <div className="flex h-full gap-px">
         {whiteKeys.map((midi) => {
           const active = isActive(midi);
-          const content = midi === 60 ? (
-            <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[9px] font-semibold text-stone-500">
-              C4
-            </small>
-          ) : null;
+          const content =
+            midi === 60 ? (
+              <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[9px] font-semibold text-stone-500">
+                C4
+              </small>
+            ) : null;
           const classNames = cn(
-            'relative flex-1 rounded-b-md border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors',
+            'relative flex-1 rounded-b-sm border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors',
             interactive &&
               'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
             active &&
@@ -95,11 +106,13 @@ export function PianoKeyboard({
       </div>
 
       {blackKeys.map((midi) => {
-        const precedingWhiteCount = whiteKeys.filter((white) => white < midi).length;
+        const precedingWhiteCount = whiteKeys.filter(
+          (white) => white < midi,
+        ).length;
         const left = (precedingWhiteCount / whiteKeys.length) * 100;
         const active = isActive(midi);
         const classNames = cn(
-          'absolute top-1 z-10 h-[61%] w-[2.7%] -translate-x-1/2 rounded-b-md border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors',
+          'absolute top-1 z-10 h-[61%] w-[4.5%] -translate-x-1/2 rounded-b-sm border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors',
           interactive &&
             'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
           active &&
