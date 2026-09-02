@@ -151,3 +151,10 @@ Keep entries concise and evidence-based.
 - Impact: A small task-specific model substantially outperformed direct VLM chord guessing on this bounded case.
 - Decision: Test V2N adaptation before training a general VLM for piano-key recognition.
 - Evidence: The excerpt reached onset F1 1.000, with 28.13 milliseconds maximum error.
+
+## 2026-09-02: Separate fingertip localization from key assignment
+
+- Observation: Qwen3-VL produced pose-specific points, while numbered grids caused severe confident over-detection.
+- Impact: Asking one VLM to localize fingers and assign keys compounds two different errors.
+- Decision: Evaluate learned fingertip points with deterministic keyboard mapping as a separate hybrid path.
+- Evidence: Point mode found nine contacts, while grid mode claimed 26 cells on the same images.
