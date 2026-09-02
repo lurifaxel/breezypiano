@@ -193,3 +193,10 @@ Keep entries concise and evidence-based.
 - Impact: Reusing that state would select every matching key after one click.
 - Decision: Track exact MIDI notes for reverse lookup and pitch classes for guidance.
 - Evidence: Browser proof clicks C4, E4, and G4, then observes exactly three selected keys and chord C.
+
+## 2026-09-02: Keep MIDI capture bounded and reproducible
+
+- Observation: Hardware capture needs synchronized timing and repeatable metadata.
+- Impact: Unbounded recording makes camera evaluation difficult to align and reproduce.
+- Decision: Write versioned manifests and JSONL events, with deterministic fake input for tests.
+- Evidence: Ten focused tests cover fake capture, chord voicings, malformed events, CLI output, and overwrite safety.

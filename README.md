@@ -44,6 +44,46 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 Visual contact remains a hypothesis. A video cannot prove physical key
 depression. Synchronized MIDI will provide that ground truth during capture.
 
+## Guided MIDI capture
+
+Capture sessions belong in an external directory, such as `~/pianopal-captures`.
+The recorder writes `session.json` and timestamped `events.jsonl` files.
+
+Install the optional macOS MIDI backend:
+
+```text
+uv sync --extra capture
+```
+
+List available MIDI inputs:
+
+```text
+uv run python scripts/capture_midi.py --list-inputs
+```
+
+Connect the Roland FP-30X by USB, then choose its listed input name.
+Keep the phone fixed above the keyboard and record video separately.
+
+Run prompted captures with explicit chord names:
+
+```text
+uv run python scripts/capture_midi.py --output ~/pianopal-captures/session-01 \
+  --input "Roland FP-30X" --chord C --chord Am --chord G7
+```
+
+Each prompt gives a sync cue. Play it once, then hold the requested chord.
+The manifest stores expected notes, observed notes, validation, and monotonic timing.
+Existing output is rejected unless `--overwrite` is supplied.
+
+Hardware-free verification uses deterministic fake input:
+
+```text
+uv run python scripts/capture_midi.py --fake --fake-notes 60,64,67 \
+  --output /tmp/pianopal-fake-session --chord C
+```
+
+Do not store recordings or capture directories in Git.
+
 The geometry detector does not yet rectify perspective.
 A user-facing analysis command remains to be implemented.
 Real camera validation remains a later hardware checkpoint.
