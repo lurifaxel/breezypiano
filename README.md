@@ -36,6 +36,7 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - Manual four-corner perspective rectification for angled camera views
 - Readable chord labels rendered into diagnostic overlays
 - JSON Lines smoke CLI for local videos and an integrity-checked model downloader
+- Reproducible public V2N excerpt evaluation without committed media or weights
 
 Visual contact remains a hypothesis. A video cannot prove physical key
 depression. Synchronized MIDI will provide that ground truth during capture.

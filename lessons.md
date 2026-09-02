@@ -144,3 +144,10 @@ Keep entries concise and evidence-based.
 - Impact: Larger VLM output looked more plausible without proving accurate fingertip-to-key mapping.
 - Decision: Keep VLMs outside the recognition path until exact-note benchmarks pass.
 - Evidence: On a known C-major image, 8B missed G and falsely reported D and F contacts.
+
+## 2026-09-02: Specialized video transcription changes the baseline
+
+- Observation: V2N matched five reference note onsets within 50 milliseconds on one public test excerpt.
+- Impact: A small task-specific model substantially outperformed direct VLM chord guessing on this bounded case.
+- Decision: Test V2N adaptation before training a general VLM for piano-key recognition.
+- Evidence: The excerpt reached onset F1 1.000, with 28.13 milliseconds maximum error.
