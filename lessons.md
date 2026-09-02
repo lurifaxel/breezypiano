@@ -123,3 +123,10 @@ Keep entries concise and evidence-based.
 - Impact: Infrastructure can be proven before user footage exists, while recognition accuracy remains unclaimed.
 - Decision: Separate pipeline operability evidence from positive chord-recognition evidence.
 - Evidence: The real stack calibrated six frames, reported zero hands, and produced a decodable diagnostic MP4.
+
+## 2026-09-02: Rectification should be judged by downstream calibration
+
+- Observation: Perspective interpolation can lose one boundary at a synthetic crop edge.
+- Impact: Exact boundary counts are brittle despite accepted keyboard geometry.
+- Decision: Require successful geometry detection and preserve at least fourteen visible white keys.
+- Evidence: The rectified synthetic keyboard passes geometry detection with inverse-consistent transforms.

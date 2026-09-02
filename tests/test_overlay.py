@@ -89,6 +89,33 @@ def test_overlay_rejects_non_string_chord_label():
         render_diagnostic_overlay(frame, _geometry(), chord_label=7)
 
 
+@pytest.mark.parametrize("label", ("C#", "Bb", "C/ E", "Cmaj7", "Cdim7", "Csus4"))
+def test_overlay_renders_supported_chord_label_characters(label):
+    frame = [[(1, 2, 3) for _ in range(120)] for _ in range(80)]
+
+    result = render_diagnostic_overlay(frame, _geometry(), chord_label=label)
+
+    assert result.metadata.chord_label == label
+    assert sum(pixel == (255, 255, 255) for row in result.image for pixel in row) > 0
+
+
+def test_overlay_clips_label_text_on_a_tiny_frame():
+    geometry = KeyboardGeometry(
+        image_width=3,
+        image_height=3,
+        white_key_boundaries=(0, 1, 2, 3),
+        black_key_rectangles=(),
+        black_between=(False, False),
+        black_key_groups=(),
+    )
+    frame = [[(1, 2, 3) for _ in range(3)] for _ in range(3)]
+
+    result = render_diagnostic_overlay(frame, geometry, chord_label="Cmaj7")
+
+    assert len(result.image) == 3
+    assert all(len(row) == 3 for row in result.image)
+
+
 def _observation(x: float, y: float, confidence: float) -> FrameObservation:
     tip = FingertipLandmark(x, y, confidence)
     return FrameObservation(0.0, (HandLandmarks(tip, tip, tip, tip, tip),))

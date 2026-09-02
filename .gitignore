@@ -17,6 +17,7 @@ data/
 captures/
 artifacts/
 models/
+images/
 *.mp4
 *.mov
 *.avi
