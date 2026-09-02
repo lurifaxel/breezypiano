@@ -27,6 +27,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
   identifyChord,
+  identifyChordCandidates,
   inversionName,
   noteNames,
   parseChord,
@@ -83,6 +84,10 @@ export function PianoStudio({
   const detectedNames = useMemo(
     () => detectedChord?.notes ?? noteNames(detectedNotes),
     [detectedChord, detectedNotes],
+  );
+  const selectedCandidates = useMemo(
+    () => identifyChordCandidates(selectedKeys),
+    [selectedKeys],
   );
   const selectedKeyNames = noteNames(selectedKeys);
 
@@ -575,6 +580,25 @@ export function PianoStudio({
                     Clear
                   </Button>
                 </div>
+                {selectedCandidates.length > 1 ? (
+                  <div className="rounded-lg border border-white/8 bg-black/10 p-3">
+                    <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                      Other possible names
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {selectedCandidates.slice(1, 4).map((candidate) => (
+                        <Badge
+                          key={candidate.name}
+                          variant="outline"
+                          title={candidate.displayName}
+                          className="border-white/10 text-zinc-300"
+                        >
+                          {candidate.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </CardContent>
           </Card>

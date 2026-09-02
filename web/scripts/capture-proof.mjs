@@ -12,12 +12,15 @@ const webRoot = resolve(scriptRoot, '..');
 const repoRoot = resolve(webRoot, '..');
 const outputArgument = process.argv.indexOf('--output');
 const outputRoot = resolve(
-  outputArgument >= 0 ? process.argv[outputArgument + 1] : resolve(repoRoot, 'artifacts/visual-proof'),
+  outputArgument >= 0
+    ? process.argv[outputArgument + 1]
+    : resolve(repoRoot, 'artifacts/visual-proof'),
 );
-let baseUrl = 'http://127.0.0.1:4173';
+let baseUrl = 'http://localhost:4173';
 const visionUrl = 'http://127.0.0.1:8765';
 const fixturePath = resolve(webRoot, 'public/demo-keyboard.jpg');
-const expectedFixtureHash = '8ca4d50929295fa46a5c96aeebf7637ed1532f1fc4b49acc91f6464a9250b15b';
+const expectedFixtureHash =
+  '8ca4d50929295fa46a5c96aeebf7637ed1532f1fc4b49acc91f6464a9250b15b';
 const chromePath = findChrome();
 const python = process.env.PIANOPAL_PYTHON || 'python3';
 const children = [];
@@ -35,22 +38,33 @@ try {
       stdio: 'ignore',
     }),
   );
-  if (await urlAvailable('http://127.0.0.1:3000')) {
-    baseUrl = 'http://127.0.0.1:3000';
+  if (await urlAvailable('http://localhost:3000')) {
+    baseUrl = 'http://localhost:3000';
+  } else if (await urlAvailable(baseUrl)) {
+    // Reuse an already-running local preview instead of starting a second one.
   } else {
     children.push(
-      spawn('npm', ['run', 'dev', '--', '--hostname', '127.0.0.1', '--port', '4173'], {
-        cwd: webRoot,
-        env: process.env,
-        stdio: 'ignore',
-      }),
+      spawn(
+        'npm',
+        ['run', 'dev', '--', '--hostname', '127.0.0.1', '--port', '4173'],
+        {
+          cwd: webRoot,
+          env: { ...process.env, NEXT_PUBLIC_ENABLE_LIVE_CAMERA: '1' },
+          stdio: 'ignore',
+        },
+      ),
     );
   }
   await waitForUrl(`${visionUrl}/health`);
   await waitForUrl(baseUrl);
 
-  browser = await chromium.launch({ executablePath: chromePath, headless: true });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  browser = await chromium.launch({
+    executablePath: chromePath,
+    headless: true,
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+  });
   const page = await context.newPage();
   const browserErrors = [];
   page.on('console', (message) => {
@@ -69,10 +83,13 @@ try {
     requestFrames = request.postDataJSON()?.frames ?? [];
   });
   page.on('response', async (response) => {
-    if (response.url().endsWith('/infer')) responsePayload = await response.json();
+    if (response.url().endsWith('/infer'))
+      responsePayload = await response.json();
   });
 
-  await page.goto(`${baseUrl}/?demo=1&chord=Fadd9`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${baseUrl}/?demo=1&chord=Fadd9`, {
+    waitUntil: 'domcontentloaded',
+  });
   await page.getByText('Collecting 25 frames', { exact: true }).waitFor();
   stagePaths.push(await capture(page, 'stage-collecting.png'));
   await page.getByText('Analyzing one second', { exact: true }).waitFor();
@@ -83,11 +100,16 @@ try {
   const observedChord = await page.getByTestId('detected-chord').innerText();
   const observedNotes = [];
   for (const note of ['C', 'E', 'G']) {
-    if (await page.getByTestId(`detected-note-${note}`).isVisible()) observedNotes.push(note);
+    if (await page.getByTestId(`detected-note-${note}`).isVisible())
+      observedNotes.push(note);
   }
   const typedChord = await page.getByLabel('Chord name').inputValue();
-  const confidenceVisible = await page.getByText('100% model confidence').isVisible();
-  const highlightedKeys = await page.locator('[aria-label="Piano keyboard"] [data-active="true"]').count();
+  const confidenceVisible = await page
+    .getByText('100% model confidence')
+    .isVisible();
+  const highlightedKeys = await page
+    .locator('[aria-label="Piano keyboard"] [data-active="true"]')
+    .count();
   assertEqual(requestFrames.length, 25, 'browser request frame count');
   assertEqual(new Set(requestFrames).size, 1, 'unique browser request frames');
   assertEqual(
@@ -100,33 +122,44 @@ try {
   assertEqual(observedNotes.join(','), 'C,E,G', 'observed note names');
   assertEqual(typedChord, 'Fadd9', 'typed chord');
   assertEqual(confidenceVisible, true, 'confidence label visibility');
-  if (highlightedKeys < 3) throw new Error('Typed chord keys were not highlighted');
+  if (highlightedKeys < 3)
+    throw new Error('Typed chord keys were not highlighted');
 
-  await page.getByRole('tab', { name: 'Keys to name' }).click();
-  const reverseKeyboard = page.getByLabel('Reverse chord piano');
+  const reverseKeyboard = page.getByLabel('Piano keyboard');
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   for (const midi of [60, 64, 67]) {
-    await reverseKeyboard.locator(`[data-midi="${midi}"]`).click();
+    await reverseKeyboard.locator(`[data-midi="${midi}"]`).evaluate((element) =>
+      element.click(),
+    );
+    await page.waitForTimeout(100);
   }
-  const reverseChord = await page.getByTestId('reverse-chord').innerText();
-  const reverseSelectedKeys = await reverseKeyboard.locator('[aria-pressed="true"]').count();
+  const reverseChord = await page.getByLabel('Chord name').inputValue();
+  const reverseSelectedKeys = await reverseKeyboard
+    .locator('[aria-pressed="true"]')
+    .count();
   assertEqual(reverseChord, 'C', 'reverse chord');
   assertEqual(reverseSelectedKeys, 3, 'reverse selected key count');
-  if (browserErrors.length) throw new Error(`Browser errors: ${browserErrors.join('; ')}`);
+  if (browserErrors.length)
+    throw new Error(`Browser errors: ${browserErrors.join('; ')}`);
 
   const reversePath = resolve(outputRoot, 'reverse-chord-lookup.png');
   await page.screenshot({ path: reversePath });
-  await page.getByRole('tab', { name: 'Name to keys' }).click();
   const desktopPath = resolve(outputRoot, 'typed-and-detected-chords.png');
   await page.screenshot({ path: desktopPath });
 
-  const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  });
   const mobilePage = await mobileContext.newPage();
   await mobilePage.goto(`${baseUrl}/?demo=1&chord=Fadd9`, {
     waitUntil: 'domcontentloaded',
   });
   await mobilePage.getByText('Live result', { exact: true }).waitFor();
-  const mobileOverflow = await mobilePage.evaluate(() => document.body.scrollWidth - window.innerWidth);
-  if (mobileOverflow > 0) throw new Error(`Mobile view overflows by ${mobileOverflow} pixels`);
+  const mobileOverflow = await mobilePage.evaluate(
+    () => document.body.scrollWidth - window.innerWidth,
+  );
+  if (mobileOverflow > 0)
+    throw new Error(`Mobile view overflows by ${mobileOverflow} pixels`);
   const mobilePath = resolve(outputRoot, 'mobile-camera-view.png');
   await mobilePage.screenshot({ path: mobilePath });
   await mobileContext.close();
@@ -139,11 +172,20 @@ try {
   }
 
   const gifStats = await stat(gifPath);
-  if (gifStats.size > 5 * 1024 * 1024) throw new Error('Proof GIF exceeds 5 MiB');
+  if (gifStats.size > 5 * 1024 * 1024)
+    throw new Error('Proof GIF exceeds 5 MiB');
   const commit = git(['rev-parse', 'HEAD']);
-  const sourceDirty = Boolean(git(['status', '--porcelain', '--untracked-files=no']));
+  const sourceDirty = Boolean(
+    git(['status', '--porcelain', '--untracked-files=no']),
+  );
   const files = {};
-  for (const path of [desktopPath, reversePath, mobilePath, gifPath, ...stagePaths]) {
+  for (const path of [
+    desktopPath,
+    reversePath,
+    mobilePath,
+    gifPath,
+    ...stagePaths,
+  ]) {
     const name = path.split('/').at(-1);
     files[name] = {
       bytes: (await stat(path)).size,
@@ -192,7 +234,10 @@ try {
     },
     files,
   };
-  await writeFile(resolve(outputRoot, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  await writeFile(
+    resolve(outputRoot, 'manifest.json'),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
   await writeFile(resolve(outputRoot, 'report.html'), reportHtml(manifest));
   console.log(`PASS: visual proof written to ${outputRoot}`);
 } finally {
@@ -232,7 +277,8 @@ function makeGif(paths, gifPath) {
     ],
     { encoding: 'utf8' },
   );
-  if (result.status !== 0) throw new Error(result.stderr || 'GIF creation failed');
+  if (result.status !== 0)
+    throw new Error(result.stderr || 'GIF creation failed');
 }
 
 function findChrome() {
@@ -267,7 +313,9 @@ async function urlAvailable(url) {
 }
 
 async function hashFile(path) {
-  return createHash('sha256').update(await readFile(path)).digest('hex');
+  return createHash('sha256')
+    .update(await readFile(path))
+    .digest('hex');
 }
 
 function hashBytes(value) {
@@ -279,12 +327,14 @@ function git(arguments_) {
     cwd: repoRoot,
     encoding: 'utf8',
   });
-  if (result.status !== 0) throw new Error(result.stderr || 'Git inspection failed');
+  if (result.status !== 0)
+    throw new Error(result.stderr || 'Git inspection failed');
   return result.stdout.trim();
 }
 
 function assertEqual(actual, expected, label) {
-  if (actual !== expected) throw new Error(`${label}: expected ${expected}, received ${actual}`);
+  if (actual !== expected)
+    throw new Error(`${label}: expected ${expected}, received ${actual}`);
 }
 
 function reportHtml(manifest) {

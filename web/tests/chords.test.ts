@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   chordInversions,
   identifyChord,
+  identifyChordCandidates,
   inversionName,
   noteNames,
   parseChord,
@@ -65,6 +66,10 @@ void test('supports richer chord qualities and every chord-tone inversion', () =
     'C/G',
   ]);
   assert.equal(inversionName(3), '3rd inversion');
+  assert.deepEqual(
+    identifyChordCandidates([60, 64, 67]).slice(0, 2).map((chord) => chord.name),
+    ['C', 'C^'],
+  );
 });
 
 void test('collapses octave duplicates into note names', () => {

@@ -36,6 +36,8 @@ const qualityAliases: Record<string, string> = {
   major: '',
   min: 'm',
   minor: 'm',
+  '-': 'm',
+  add2: 'add9',
   M7: 'maj7',
   Δ7: 'maj7',
   Δ9: 'maj9',
@@ -195,8 +197,12 @@ export function inversionName(inversion: number): string {
 }
 
 export function identifyChord(midiNotes: number[]): ParsedChord | null {
+  return identifyChordCandidates(midiNotes)[0] ?? null;
+}
+
+export function identifyChordCandidates(midiNotes: number[]): ParsedChord[] {
   const pitchSet = new Set(midiNotes.map((midi) => ((midi % 12) + 12) % 12));
-  if (pitchSet.size < 3 || pitchSet.size > 7) return null;
+  if (pitchSet.size < 3 || pitchSet.size > 7) return [];
 
   const candidates: { chord: ParsedChord; score: number }[] = [];
   for (const rootPitch of pitchSet) {
@@ -221,8 +227,11 @@ export function identifyChord(midiNotes: number[]): ParsedChord | null {
       }
     }
   }
-  candidates.sort((a, b) => a.score - b.score);
-  return candidates[0]?.chord ?? null;
+  candidates.sort((a, b) => a.score - b.score || a.chord.name.localeCompare(b.chord.name));
+  const seen = new Set<string>();
+  return candidates
+    .map(({ chord }) => chord)
+    .filter((chord) => !seen.has(chord.name) && seen.add(chord.name));
 }
 
 function normalizeQuality(value: string): string {
