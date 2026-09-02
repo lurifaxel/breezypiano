@@ -468,16 +468,32 @@ export function PianoStudio({
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex gap-1.5">
-                        {selectedChord.notes.map((note) => (
-                          <Badge
-                            key={note}
-                            variant="secondary"
-                            className="bg-amber-300/12 text-amber-100"
-                          >
-                            {note}
-                          </Badge>
-                        ))}
+                      <div className="flex max-w-sm flex-col items-end gap-2">
+                        {selectedCandidates.length > 1 ? (
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {selectedCandidates.slice(1, 4).map((candidate) => (
+                              <Badge
+                                key={candidate.name}
+                                variant="outline"
+                                title={candidate.displayName}
+                                className="border-white/10 text-zinc-300"
+                              >
+                                {candidate.name}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : null}
+                        <div className="flex gap-1.5">
+                          {selectedChord.notes.map((note) => (
+                            <Badge
+                              key={note}
+                              variant="secondary"
+                              className="bg-amber-300/12 text-amber-100"
+                            >
+                              {note}
+                            </Badge>
+                          ))}
+                        </div>
                       </div>
                     </div>
                     {baseChord && !baseChord.name.includes('/') ? (
@@ -538,26 +554,42 @@ export function PianoStudio({
                     <div className="flex items-end justify-between gap-3">
                       <div>
                         <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                          Chord
+                          Symbol
                         </p>
                         <p className="mt-1 font-heading text-4xl font-semibold tracking-tight text-muted-foreground/60">
-                          —
+                          Symbol
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          Chord details will appear here.
+                          Name
                         </p>
                       </div>
                       <span className="text-sm text-muted-foreground">
-                        Tones appear here
+                        Tones
                       </span>
                     </div>
                     <div className="mt-4">
                       <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                         Inversion
                       </span>
-                      <div className="rounded-md border border-white/10 px-3 py-2 text-sm text-muted-foreground">
-                        Available after entering a chord
-                      </div>
+                      <ToggleGroup
+                        multiple={false}
+                        value={[]}
+                        variant="outline"
+                        size="sm"
+                        spacing={0}
+                        className="flex max-w-2xl flex-wrap"
+                      >
+                        {[0, 1, 2].map((index) => (
+                          <ToggleGroupItem
+                            key={index}
+                            value={String(index)}
+                            disabled
+                            className="min-w-28 flex-1 text-xs"
+                          >
+                            {inversionName(index)}
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
                     </div>
                   </div>
                 )}
@@ -597,7 +629,7 @@ export function PianoStudio({
                       ))
                     ) : (
                       <span className="text-sm text-muted-foreground">
-                        Selected tones appear here
+                        Tones
                       </span>
                     )}
                   </div>
@@ -614,25 +646,6 @@ export function PianoStudio({
                     Clear
                   </Button>
                 </div>
-                {selectedCandidates.length > 1 ? (
-                  <div className="rounded-lg border border-white/8 bg-black/10 p-3">
-                    <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                      Other interpretations
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {selectedCandidates.slice(1, 4).map((candidate) => (
-                        <Badge
-                          key={candidate.name}
-                          variant="outline"
-                          title={candidate.displayName}
-                          className="border-white/10 text-zinc-300"
-                        >
-                          {candidate.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
               </div>
             </CardContent>
           </Card>
