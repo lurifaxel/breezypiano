@@ -68,7 +68,7 @@ void test('supports richer chord qualities and every chord-tone inversion', () =
   assert.equal(inversionName(3), '3rd inversion');
   assert.deepEqual(
     identifyChordCandidates([60, 64, 67]).slice(0, 2).map((chord) => chord.name),
-    ['C', 'C^'],
+    ['C', 'Em+'],
   );
 });
 

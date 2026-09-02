@@ -42,6 +42,7 @@ const qualityAliases: Record<string, string> = {
   Δ7: 'maj7',
   Δ9: 'maj9',
   M: '',
+  '^': '',
   M9: 'maj9',
   M11: 'maj11',
   M13: 'maj13',
@@ -231,7 +232,10 @@ export function identifyChordCandidates(midiNotes: number[]): ParsedChord[] {
   const seen = new Set<string>();
   return candidates
     .map(({ chord }) => chord)
-    .filter((chord) => !seen.has(chord.name) && seen.add(chord.name));
+    .filter((chord) => {
+      const identity = `${chord.displayName ?? chord.name}|${chord.notes.join(',')}`;
+      return !seen.has(identity) && seen.add(identity);
+    });
 }
 
 function normalizeQuality(value: string): string {

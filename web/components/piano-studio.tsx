@@ -77,6 +77,7 @@ export function PianoStudio({
     if (!baseChord || baseChord.name.includes('/')) return baseChord;
     return inversions[selectedInversion] ?? baseChord;
   }, [baseChord, inversions, selectedInversion]);
+  const hasChordQuery = chordQuery.trim().length > 0;
   const detectedChord = useMemo(
     () => identifyChord(detectedNotes),
     [detectedNotes],
@@ -501,14 +502,14 @@ export function PianoStudio({
                           variant="outline"
                           size="sm"
                           spacing={0}
-                          className="w-full"
+                          className="flex max-w-2xl flex-wrap"
                         >
                           {inversions.map((_, index) => (
                             <ToggleGroupItem
                               key={index}
                               value={String(index)}
                               aria-label={inversionName(index)}
-                              className="flex-1 text-xs"
+                              className="min-w-28 flex-1 text-xs"
                             >
                               {inversionName(index)}
                             </ToggleGroupItem>
@@ -517,7 +518,7 @@ export function PianoStudio({
                       </div>
                     ) : null}
                   </div>
-                ) : (
+                ) : hasChordQuery ? (
                   <div
                     role="alert"
                     className="flex min-h-60 items-start gap-3 rounded-xl border border-white/8 bg-black/15 p-4"
@@ -530,6 +531,33 @@ export function PianoStudio({
                       <p className="mt-1 text-sm text-muted-foreground">
                         Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
                       </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="min-h-60 rounded-xl border border-white/8 bg-black/15 p-4">
+                    <div className="flex items-end justify-between gap-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                          Chord
+                        </p>
+                        <p className="mt-1 font-heading text-4xl font-semibold tracking-tight text-muted-foreground/60">
+                          —
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Chord details will appear here.
+                        </p>
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        Tones appear here
+                      </span>
+                    </div>
+                    <div className="mt-4">
+                      <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                        Inversion
+                      </span>
+                      <div className="rounded-md border border-white/10 px-3 py-2 text-sm text-muted-foreground">
+                        Available after entering a chord
+                      </div>
                     </div>
                   </div>
                 )}
@@ -558,14 +586,20 @@ export function PianoStudio({
                 />
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-h-6 flex-wrap gap-1.5">
-                    {selectedKeyNames.map((name) => (
-                      <Badge
-                        key={name}
-                        className="bg-teal-300/12 text-teal-100"
-                      >
-                        {name}
-                      </Badge>
-                    ))}
+                    {selectedKeyNames.length ? (
+                      selectedKeyNames.map((name) => (
+                        <Badge
+                          key={name}
+                          className="bg-teal-300/12 text-teal-100"
+                        >
+                          {name}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        Selected tones appear here
+                      </span>
+                    )}
                   </div>
                   <Button
                     type="button"
@@ -583,7 +617,7 @@ export function PianoStudio({
                 {selectedCandidates.length > 1 ? (
                   <div className="rounded-lg border border-white/8 bg-black/10 p-3">
                     <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                      Other possible names
+                      Other interpretations
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {selectedCandidates.slice(1, 4).map((candidate) => (

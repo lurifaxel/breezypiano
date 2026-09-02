@@ -45,8 +45,8 @@ try {
   } else {
     children.push(
       spawn(
-        'npm',
-        ['run', 'dev', '--', '--hostname', '127.0.0.1', '--port', '4173'],
+        resolve(webRoot, 'node_modules/.bin/vinext'),
+        ['dev', '--host', '127.0.0.1', '--port', '4173'],
         {
           cwd: webRoot,
           env: { ...process.env, NEXT_PUBLIC_ENABLE_LIVE_CAMERA: '1' },
