@@ -1,0 +1,349 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Camera,
+  CameraOff,
+  CircleAlert,
+  Music2,
+  ScanLine,
+  Sparkles,
+} from 'lucide-react';
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { identifyChord, noteNames, parseChord } from '@/lib/chords';
+import { inferFrames } from '@/lib/vision-client';
+
+import { PianoKeyboard } from './piano-keyboard';
+
+export function PianoStudio() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [chordQuery, setChordQuery] = useState('C');
+  const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
+  const [recognitionStatus, setRecognitionStatus] = useState('Waiting for camera');
+  const [confidence, setConfidence] = useState(0);
+  const selectedChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
+  const detectedChord = useMemo(() => identifyChord(detectedNotes), [detectedNotes]);
+  const detectedNames = useMemo(() => noteNames(detectedNotes), [detectedNotes]);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraActive(false);
+    setDetectedNotes([]);
+    setConfidence(0);
+    setRecognitionStatus('Waiting for camera');
+  };
+
+  useEffect(() => stopCamera, []);
+
+  useEffect(() => {
+    if (!cameraActive) return;
+    const controller = new AbortController();
+    const frames: string[] = [];
+    let requestActive = false;
+
+    const timer = window.setInterval(async () => {
+      if (requestActive) return;
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (!video || !canvas || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        return;
+      }
+      const context = canvas.getContext('2d');
+      if (!context || !video.videoWidth || !video.videoHeight) return;
+
+      const sourceX = video.videoWidth * 0.06;
+      const sourceWidth = video.videoWidth * 0.88;
+      const sourceHeight = sourceWidth / (50 / 9);
+      const sourceY = (video.videoHeight - sourceHeight) / 2;
+      context.drawImage(
+        video,
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      frames.push(canvas.toDataURL('image/jpeg', 0.72).split(',')[1]);
+      if (frames.length < 25) return;
+
+      const batch = frames.splice(0, 25);
+      requestActive = true;
+      setRecognitionStatus('Analyzing one second');
+      try {
+        const result = await inferFrames(batch, controller.signal);
+        setDetectedNotes(result.notes);
+        setConfidence(result.confidence);
+        setRecognitionStatus(result.notes.length ? 'Live result' : 'No held notes');
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setRecognitionStatus(
+            error instanceof Error ? error.message : 'Recognition service unavailable',
+          );
+        }
+      } finally {
+        requestActive = false;
+      }
+    }, 40);
+
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [cameraActive]);
+
+  const startCamera = async () => {
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraActive(true);
+      setRecognitionStatus('Collecting 25 frames');
+    } catch {
+      setCameraError('Camera access failed. Check browser permission and try again.');
+    }
+  };
+
+  return (
+    <main className="min-h-screen overflow-hidden bg-background text-foreground">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
+
+      <header className="relative border-b border-white/8 bg-black/20 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-amber-400 text-zinc-950 shadow-[0_8px_30px_rgb(245_158_11/25%)]">
+              <Music2 className="size-5" />
+            </span>
+            <div>
+              <p className="font-heading text-lg font-semibold tracking-tight">
+                Pianopal
+              </p>
+              <p className="text-xs text-muted-foreground">Camera chord studio</p>
+            </div>
+          </div>
+          <Badge className="bg-teal-400/12 text-teal-200 ring-1 ring-teal-300/20">
+            Local-first prototype
+          </Badge>
+        </div>
+      </header>
+
+      <div className="relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8">
+        <Card className="border-white/8 bg-card/80 py-0 shadow-2xl backdrop-blur">
+          <CardHeader className="border-b border-white/8 py-4">
+            <CardTitle className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <Camera className="size-4 text-amber-300" />
+                Live chord camera
+              </span>
+              <Badge
+                variant="outline"
+                className="border-white/10 text-muted-foreground"
+              >
+                {cameraActive ? 'Camera ready' : 'Camera off'}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              Place the phone above the keyboard, then align the keys inside the guide.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <div className="relative aspect-video min-h-72 overflow-hidden bg-zinc-950">
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className="absolute inset-0 size-full object-cover"
+              />
+              <canvas ref={canvasRef} width="800" height="144" className="hidden" />
+
+              {!cameraActive ? (
+                <div className="absolute inset-0 grid place-items-center p-8 text-center">
+                  <div>
+                    <span className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl border border-white/10 bg-white/5 text-zinc-400">
+                      <CameraOff className="size-7" />
+                    </span>
+                    <p className="font-medium text-zinc-200">
+                      Your keyboard will appear here
+                    </p>
+                    <p className="mt-1 max-w-sm text-sm text-zinc-500">
+                      Video stays on this device unless local recognition is enabled.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="pointer-events-none absolute inset-x-[6%] top-1/2 aspect-[50/9] -translate-y-1/2 rounded-lg border-2 border-amber-300/80 shadow-[0_0_0_999px_rgb(0_0_0/18%)]">
+                <span className="absolute -left-0.5 -top-0.5 size-4 border-l-2 border-t-2 border-white" />
+                <span className="absolute -right-0.5 -top-0.5 size-4 border-r-2 border-t-2 border-white" />
+                <span className="absolute -bottom-0.5 -left-0.5 size-4 border-b-2 border-l-2 border-white" />
+                <span className="absolute -bottom-0.5 -right-0.5 size-4 border-b-2 border-r-2 border-white" />
+              </div>
+
+              <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border border-white/10 bg-black/65 px-3 py-2 text-xs text-zinc-300 backdrop-blur">
+                <ScanLine className="size-4 text-amber-300" />
+                Align the full keyboard inside the frame
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 p-4">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  Detected chord
+                </p>
+                <div className="mt-1 flex items-baseline gap-3">
+                  <strong className="font-heading text-3xl tracking-tight text-zinc-300">
+                    {detectedChord?.name ?? (detectedNotes.length ? '?' : '--')}
+                  </strong>
+                  <span className="text-sm text-muted-foreground">
+                    {recognitionStatus}
+                  </span>
+                </div>
+                {detectedNames.length ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {detectedNames.map((name) => (
+                      <Badge key={name} className="bg-teal-300/12 text-teal-100">
+                        {name}
+                      </Badge>
+                    ))}
+                    <span className="self-center text-xs text-muted-foreground">
+                      {Math.round(confidence * 100)}% model confidence
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {cameraActive ? (
+                <Button variant="outline" size="lg" onClick={stopCamera}>
+                  <CameraOff /> Stop camera
+                </Button>
+              ) : (
+                <Button
+                  size="lg"
+                  className="bg-amber-400 text-zinc-950 hover:bg-amber-300"
+                  onClick={startCamera}
+                >
+                  <Camera /> Start camera
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <section className="flex flex-col gap-5">
+          <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="size-4 text-teal-300" />
+                Show me a chord
+              </CardTitle>
+              <CardDescription>
+                Type a chord name to highlight its keys.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <label className="block" htmlFor="chord-name">
+                <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  Chord name
+                </span>
+                <Input
+                  id="chord-name"
+                  value={chordQuery}
+                  onChange={(event) => setChordQuery(event.target.value)}
+                  placeholder="Try C, Am, F# or Bbsus2"
+                  className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
+                  aria-invalid={!selectedChord}
+                />
+              </label>
+
+              {selectedChord ? (
+                <div className="rounded-xl border border-white/8 bg-black/15 p-4">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                        Root position
+                      </p>
+                      <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
+                        {selectedChord.name}
+                      </p>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {selectedChord.notes.map((note) => (
+                        <Badge
+                          key={note}
+                          variant="secondary"
+                          className="bg-amber-300/12 text-amber-100"
+                        >
+                          {note}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <Alert variant="destructive">
+                  <CircleAlert />
+                  <AlertTitle>Chord not recognized</AlertTitle>
+                  <AlertDescription>
+                    Try a root plus major, minor, dim, aug, sus2, or sus4.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <PianoKeyboard activeNotes={selectedChord?.midiNotes ?? []} />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Highlighted keys repeat across octaves. Start near middle C for the shown root position.
+              </p>
+            </CardContent>
+          </Card>
+
+          <div className="rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm text-muted-foreground">
+            <p className="font-medium text-zinc-300">Recognition setup</p>
+            <p className="mt-1 leading-relaxed">
+              Live recognition uses 25 corrected frames and a local video-to-notes model. No recording is saved.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {cameraError ? (
+        <div className="fixed inset-x-5 bottom-5 z-20 mx-auto max-w-xl">
+          <Alert variant="destructive" className="bg-zinc-950 shadow-2xl">
+            <CircleAlert />
+            <AlertTitle>Camera unavailable</AlertTitle>
+            <AlertDescription>{cameraError}</AlertDescription>
+          </Alert>
+        </div>
+      ) : null}
+    </main>
+  );
+}

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import compileall
+import json
 import subprocess
 import sys
 import tomllib
@@ -81,6 +82,39 @@ def check_feature_tests() -> None:
         fail("feature tests failed")
 
 
+def check_web_application() -> None:
+    web_root = ROOT / "web"
+    package_path = web_root / "package.json"
+    if not package_path.is_file():
+        fail("web/package.json is missing")
+    package = json.loads(package_path.read_text(encoding="utf-8"))
+    for script in ("test", "lint", "build"):
+        if script not in package.get("scripts", {}):
+            fail(f"web package script is missing: {script}")
+    if not (web_root / "node_modules").is_dir():
+        fail("web dependencies are missing; run npm install in web")
+    version = subprocess.run(
+        ["node", "--version"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    try:
+        major = int(version.removeprefix("v").split(".", maxsplit=1)[0])
+    except ValueError:
+        fail(f"could not parse Node version: {version}")
+    if major < 22:
+        fail("web verification requires Node 22 or later")
+    for script in ("test", "lint", "build"):
+        result = subprocess.run(
+            ["npm", "run", script],
+            cwd=web_root,
+            check=False,
+        )
+        if result.returncode != 0:
+            fail(f"web {script} failed")
+
+
 def main() -> None:
     check_required_files()
     check_documentation()
@@ -88,6 +122,7 @@ def main() -> None:
     check_file_sizes()
     check_python_compilation()
     check_feature_tests()
+    check_web_application()
     print("PASS: repository verification completed")
 
 

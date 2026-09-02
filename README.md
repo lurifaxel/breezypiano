@@ -37,6 +37,7 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - Readable chord labels rendered into diagnostic overlays
 - JSON Lines smoke CLI for local videos and an integrity-checked model downloader
 - Reproducible public V2N excerpt evaluation without committed media or weights
+- Responsive camera chord web application with local inference and typed chord lookup
 
 Visual contact remains a hypothesis. A video cannot prove physical key
 depression. Synchronized MIDI will provide that ground truth during capture.
@@ -97,6 +98,20 @@ uv run --extra vision python scripts/analyze_video.py VIDEO.mp4 \
 The crop coordinates are full-frame pixels in `x0 y0 x1 y1` order.
 The command returns JSON and explicitly labels every result as visual-only evidence.
 Add `--overwrite` when an existing diagnostic video may be replaced.
+
+## Web application
+
+The `web/` subdirectory contains the camera chord studio.
+It follows the Next-style component architecture used by Staffli B2B.
+
+Start its deterministic local inference service:
+
+```text
+PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
+```
+
+Then start the web application from `web/` with Node 22.
+See `web/README.md` for setup and V2N configuration.
 
 ## Repository rules
 
