@@ -36,20 +36,39 @@ const noteLabel = (midi: number) =>
   `${pitchNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 const centralActiveNotes = (activeNotes: number[]) => {
-  // Keep octave-aware notes whenever possible. Re-centering every pitch class
-  // made a root-position C chord render as G3-C4-E4, which looked inverted.
-  const exactNotes = [...new Set(activeNotes.filter((midi) => allKeys.includes(midi)))];
-  const representedPitchClasses = new Set(exactNotes.map((midi) => midi % 12));
-  const pitchClasses = [...new Set(activeNotes.map((midi) => midi % 12))].filter(
-    (pitchClass) => !representedPitchClasses.has(pitchClass),
-  );
+  // Shift the complete voicing by octaves when needed. This preserves its
+  // inversion, instead of projecting each pitch class independently.
+  const uniqueNotes = [...new Set(activeNotes)].sort((a, b) => a - b);
+  let shiftedNotes = uniqueNotes;
+  while (
+    shiftedNotes.length &&
+    shiftedNotes.at(-1)! > endMidi &&
+    shiftedNotes[0] - 12 >= startMidi
+  ) {
+    shiftedNotes = shiftedNotes.map((midi) => midi - 12);
+  }
+  while (
+    shiftedNotes.length &&
+    shiftedNotes[0] < startMidi &&
+    shiftedNotes.at(-1)! + 12 <= endMidi
+  ) {
+    shiftedNotes = shiftedNotes.map((midi) => midi + 12);
+  }
+  if (shiftedNotes.every((midi) => allKeys.includes(midi))) return shiftedNotes;
+
+  const pitchClasses = [...new Set(activeNotes.map((midi) => midi % 12))];
   const projectedNotes = pitchClasses.map((pitchClass) => {
     const candidates = allKeys.filter((midi) => midi % 12 === pitchClass);
     return candidates.reduce((closest, midi) =>
       Math.abs(midi - 60) < Math.abs(closest - 60) ? midi : closest,
     );
   });
-  return [...exactNotes, ...projectedNotes];
+  return [
+    ...new Set([
+      ...shiftedNotes.filter((midi) => allKeys.includes(midi)),
+      ...projectedNotes,
+    ]),
+  ];
 };
 
 export function PianoKeyboard({
