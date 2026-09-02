@@ -57,6 +57,11 @@ void test('supports richer chord qualities and every chord-tone inversion', () =
   assert.equal(inversions.length, 4);
   assert.deepEqual(inversions[1].midiNotes, [64, 67, 70, 72]);
   assert.equal(inversions[1].name, 'C7/E');
+  assert.deepEqual(chordInversions(parseChord('C')!).map((chord) => chord.name), [
+    'C',
+    'C/E',
+    'C/G',
+  ]);
   assert.equal(inversionName(3), '3rd inversion');
 });
 

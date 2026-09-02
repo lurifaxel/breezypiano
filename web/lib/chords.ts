@@ -188,7 +188,7 @@ export function parseChord(value: string): ParsedChord | null {
 
 /** Return each chord-tone inversion, with notes arranged in ascending MIDI order. */
 export function chordInversions(chord: ParsedChord): ParsedChord[] {
-  if (!chord.root || !chord.quality) return [chord];
+  if (!chord.root || chord.quality === undefined) return [chord];
   const intervals = qualities[chord.quality];
   const rootPitch = pitchClasses[chord.root];
   if (!intervals || rootPitch === undefined) return [chord];
