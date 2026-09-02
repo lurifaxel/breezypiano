@@ -137,3 +137,10 @@ Keep entries concise and evidence-based.
 - Impact: Valid JSON and high self-confidence did not indicate useful visual grounding.
 - Decision: Require prediction diversity and labeled accuracy before integrating any VLM.
 - Evidence: The local report parsed three cases but contained one unique prediction and no chord candidates.
+
+## 2026-09-02: Model size does not ensure key grounding
+
+- Observation: Qwen3-VL 8B produced chord names but reused C and E across three distinct hand poses.
+- Impact: Larger VLM output looked more plausible without proving accurate fingertip-to-key mapping.
+- Decision: Keep VLMs outside the recognition path until exact-note benchmarks pass.
+- Evidence: On a known C-major image, 8B missed G and falsely reported D and F contacts.
