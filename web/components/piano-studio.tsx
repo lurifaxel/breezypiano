@@ -23,7 +23,6 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
@@ -55,7 +54,9 @@ export function PianoStudio({
   const [chordQuery, setChordQuery] = useState(initialChord);
   const [showNoteNames, setShowNoteNames] = useState(true);
   const [selectedInversion, setSelectedInversion] = useState(0);
-  const [selectedKeys, setSelectedKeys] = useState<number[]>([]);
+  const [selectedKeys, setSelectedKeys] = useState<number[]>(
+    () => parseChord(initialChord)?.midiNotes ?? [],
+  );
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [recognitionStatus, setRecognitionStatus] = useState(
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
@@ -75,8 +76,8 @@ export function PianoStudio({
     [detectedNotes],
   );
   const detectedNames = useMemo(
-    () => noteNames(detectedNotes),
-    [detectedNotes],
+    () => detectedChord?.notes ?? noteNames(detectedNotes),
+    [detectedChord, detectedNotes],
   );
   const reverseChord = useMemo(
     () => identifyChord(selectedKeys),
@@ -84,12 +85,23 @@ export function PianoStudio({
   );
   const selectedKeyNames = noteNames(selectedKeys);
 
+  const handleChordNameChange = (value: string) => {
+    setChordQuery(value);
+    setSelectedInversion(0);
+    const nextChord = parseChord(value);
+    if (nextChord) setSelectedKeys(nextChord.midiNotes);
+  };
+
   const toggleSelectedKey = (midi: number) => {
-    setSelectedKeys((current) =>
-      current.includes(midi)
-        ? current.filter((note) => note !== midi)
-        : [...current, midi].sort((a, b) => a - b),
-    );
+    const nextKeys = selectedKeys.includes(midi)
+      ? selectedKeys.filter((note) => note !== midi)
+      : [...selectedKeys, midi].sort((a, b) => a - b);
+    setSelectedKeys(nextKeys);
+    const nextChord = identifyChord(nextKeys);
+    if (nextChord) {
+      setChordQuery(nextChord.name);
+      setSelectedInversion(0);
+    }
   };
 
   const stopCamera = () => {
@@ -349,6 +361,11 @@ export function PianoStudio({
                   >
                     {detectedChord?.name ?? (detectedNotes.length ? '?' : '--')}
                   </strong>
+                  {detectedChord?.displayName ? (
+                    <span className="text-sm text-muted-foreground">
+                      {detectedChord.displayName}
+                    </span>
+                  ) : null}
                   <span className="text-sm text-muted-foreground">
                     {recognitionStatus}
                   </span>
@@ -399,187 +416,159 @@ export function PianoStudio({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="name-to-keys" className="gap-5">
-                <TabsList className="h-10 w-full bg-black/25 p-1">
-                  <TabsTrigger value="name-to-keys">Name to keys</TabsTrigger>
-                  <TabsTrigger value="keys-to-name">Keys to name</TabsTrigger>
-                </TabsList>
+              <div className="space-y-5">
+                <label className="block" htmlFor="chord-name">
+                  <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                    Chord name
+                  </span>
+                  <Input
+                    id="chord-name"
+                    value={chordQuery}
+                    onChange={(event) =>
+                      handleChordNameChange(event.target.value)
+                    }
+                    placeholder="Try Fadd9, Dm7, C/E or G9"
+                    className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
+                    aria-invalid={!selectedChord}
+                    suppressHydrationWarning
+                  />
+                </label>
 
-                <TabsContent value="name-to-keys" className="space-y-5">
-                  <label className="block" htmlFor="chord-name">
-                    <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                      Chord name
-                    </span>
-                    <Input
-                      id="chord-name"
-                      value={chordQuery}
-                      onChange={(event) => {
-                        setChordQuery(event.target.value);
-                        setSelectedInversion(0);
-                      }}
-                      placeholder="Try Fadd9, Dm7, C/E or G9"
-                      className="h-12 border-white/10 bg-black/20 px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20"
-                      aria-invalid={!selectedChord}
-                      suppressHydrationWarning
-                    />
-                  </label>
-
-                  {selectedChord ? (
-                    <div className="rounded-xl border border-white/8 bg-black/15 p-4">
-                      <div className="flex items-end justify-between gap-3">
-                        <div>
-                          <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                            {selectedChord.inversion !== undefined
-                              ? inversionName(selectedChord.inversion)
-                              : 'Chord'}
-                          </p>
+                {selectedChord ? (
+                  <div className="rounded-xl border border-white/8 bg-black/15 p-4">
+                    <div className="flex items-end justify-between gap-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                          {selectedChord.inversion !== undefined
+                            ? inversionName(selectedChord.inversion)
+                            : 'Chord'}
+                        </p>
                           <p className="mt-1 font-heading text-4xl font-semibold tracking-tight">
                             {selectedChord.name}
                           </p>
-                        </div>
-                        <div className="flex gap-1.5">
-                          {selectedChord.notes.map((note) => (
-                            <Badge
-                              key={note}
-                              variant="secondary"
-                              className="bg-amber-300/12 text-amber-100"
-                            >
-                              {note}
-                            </Badge>
-                          ))}
-                        </div>
+                          {selectedChord.displayName ? (
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {selectedChord.displayName}
+                            </p>
+                          ) : null}
                       </div>
-                      {baseChord && !baseChord.name.includes('/') ? (
-                        <div className="mt-4">
-                          <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                            Inversion
-                          </span>
-                          <ToggleGroup
-                            multiple={false}
-                            value={[String(selectedInversion)]}
-                            onValueChange={(value) => {
-                              const nextValue = value[0];
-                              if (nextValue) {
-                                setSelectedInversion(Number(nextValue));
-                              }
-                            }}
-                            variant="outline"
-                            size="sm"
-                            spacing={0}
-                            className="w-full"
-                          >
-                            {inversions.map((_, index) => (
-                              <ToggleGroupItem
-                                key={index}
-                                value={String(index)}
-                                aria-label={inversionName(index)}
-                                className="flex-1 text-xs"
-                              >
-                                {inversionName(index)}
-                              </ToggleGroupItem>
-                            ))}
-                          </ToggleGroup>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <Alert variant="destructive">
-                      <CircleAlert />
-                      <AlertTitle>Chord not recognized</AlertTitle>
-                      <AlertDescription>
-                        Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-
-                  <div className="flex justify-end">
-                    <label
-                      htmlFor="note-names-name"
-                      className="flex items-center gap-2 text-xs text-muted-foreground"
-                    >
-                      <span>Note names</span>
-                      <Switch
-                        id="note-names-name"
-                        size="sm"
-                        checked={showNoteNames}
-                        onCheckedChange={setShowNoteNames}
-                        aria-label="Show note names on piano keys"
-                      />
-                    </label>
-                  </div>
-                  <PianoKeyboard
-                    activeNotes={selectedChord?.midiNotes ?? []}
-                    showNoteNames={showNoteNames}
-                  />
-                </TabsContent>
-
-                <TabsContent value="keys-to-name" className="space-y-5">
-                  <div className="rounded-xl border border-white/8 bg-black/15 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                          Detected chord
-                        </p>
-                        <p
-                          data-testid="reverse-chord"
-                          className="mt-1 font-heading text-4xl font-semibold tracking-tight"
-                        >
-                          {reverseChord?.name ??
-                            (selectedKeys.length >= 3 ? '?' : '--')}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!selectedKeys.length}
-                        onClick={() => setSelectedKeys([])}
-                      >
-                        Clear
-                      </Button>
-                    </div>
-                    <div className="mt-3 flex min-h-6 flex-wrap gap-1.5">
-                      {selectedKeyNames.length ? (
-                        selectedKeyNames.map((name) => (
+                      <div className="flex gap-1.5">
+                        {selectedChord.notes.map((note) => (
                           <Badge
-                            key={name}
-                            className="bg-teal-300/12 text-teal-100"
+                            key={note}
+                            variant="secondary"
+                            className="bg-amber-300/12 text-amber-100"
                           >
-                            {name}
+                            {note}
                           </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          Click at least three keys to identify a chord.
-                        </span>
-                      )}
+                        ))}
+                      </div>
                     </div>
+                    {baseChord && !baseChord.name.includes('/') ? (
+                      <div className="mt-4">
+                        <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          Inversion
+                        </span>
+                        <ToggleGroup
+                          multiple={false}
+                          value={[String(selectedInversion)]}
+                          onValueChange={(value) => {
+                            const nextValue = value[0];
+                            if (nextValue) {
+                              const nextInversion = Number(nextValue);
+                              setSelectedInversion(nextInversion);
+                              setSelectedKeys(
+                                inversions[nextInversion]?.midiNotes ??
+                                  selectedKeys,
+                              );
+                            }
+                          }}
+                          variant="outline"
+                          size="sm"
+                          spacing={0}
+                          className="w-full"
+                        >
+                          {inversions.map((_, index) => (
+                            <ToggleGroupItem
+                              key={index}
+                              value={String(index)}
+                              aria-label={inversionName(index)}
+                              className="flex-1 text-xs"
+                            >
+                              {inversionName(index)}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
+                      </div>
+                    ) : null}
                   </div>
+                ) : (
+                  <Alert variant="destructive">
+                    <CircleAlert />
+                    <AlertTitle>Chord not recognized</AlertTitle>
+                    <AlertDescription>
+                      Try Fadd9, Dm7, C/E, G9, or another common chord symbol.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
-                  <div className="flex justify-end">
-                    <label
-                      htmlFor="note-names-keys"
-                      className="flex items-center gap-2 text-xs text-muted-foreground"
-                    >
-                      <span>Note names</span>
-                      <Switch
-                        id="note-names-keys"
-                        size="sm"
-                        checked={showNoteNames}
-                        onCheckedChange={setShowNoteNames}
-                        aria-label="Show note names on piano keys"
-                      />
-                    </label>
+                <div className="flex justify-end">
+                  <label
+                    htmlFor="note-names-name"
+                    className="flex items-center gap-2 text-xs text-muted-foreground"
+                  >
+                    <span>Note names</span>
+                    <Switch
+                      id="note-names-name"
+                      size="sm"
+                      checked={showNoteNames}
+                      onCheckedChange={setShowNoteNames}
+                      aria-label="Show note names on piano keys"
+                    />
+                  </label>
+                </div>
+                <PianoKeyboard
+                  activeNotes={selectedKeys}
+                  ariaLabel="Piano keyboard"
+                  interactive
+                  onToggleNote={toggleSelectedKey}
+                  showNoteNames={showNoteNames}
+                />
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-h-6 flex-wrap gap-1.5">
+                    {selectedKeyNames.map((name) => (
+                      <Badge
+                        key={name}
+                        className="bg-teal-300/12 text-teal-100"
+                      >
+                        {name}
+                      </Badge>
+                    ))}
                   </div>
-                  <PianoKeyboard
-                    activeNotes={selectedKeys}
-                    ariaLabel="Reverse chord piano"
-                    interactive
-                    onToggleNote={toggleSelectedKey}
-                    showNoteNames={showNoteNames}
-                  />
-                </TabsContent>
-              </Tabs>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!selectedKeys.length}
+                    onClick={() => {
+                      setSelectedKeys([]);
+                      setChordQuery('');
+                    }}
+                  >
+                    Clear
+                  </Button>
+                </div>
+                <p
+                  data-testid="reverse-chord"
+                  className="text-sm text-muted-foreground"
+                >
+                  {reverseChord?.name
+                    ? `Detected chord: ${reverseChord.name}`
+                    : selectedKeys.length >= 3
+                      ? 'Detected chord: ?'
+                      : 'Click keys to build a chord'}
+                </p>
+              </div>
             </CardContent>
           </Card>
 

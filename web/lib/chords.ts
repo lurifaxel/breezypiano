@@ -2,6 +2,7 @@ import { Chord, ChordType, Interval } from 'tonal';
 
 export type ParsedChord = {
   name: string;
+  displayName?: string;
   notes: string[];
   midiNotes: number[];
   root?: string;
@@ -112,17 +113,22 @@ export function parseChord(value: string): ParsedChord | null {
   if (!intervals.length) return null;
   const names = root.includes('b') ? flatNames : sharpNames;
   const baseMidi = 60 + rootPitch;
+  const baseNoteNames = tonalChord.notes;
   let midiNotes = intervals.map((interval) => baseMidi + interval);
+  let chordNotes = baseNoteNames;
   if (bass && bassPitch !== null) {
     const bassMidi = 48 + bassPitch;
     midiNotes = [
       bassMidi,
       ...midiNotes.filter((midi) => midi % 12 !== bassPitch),
     ];
+    const bassName = bass.includes('b') ? bass : baseNoteNames.find((note) => pitchClasses[note] === bassPitch) ?? bass;
+    chordNotes = [bassName, ...baseNoteNames.filter((note) => pitchClasses[note] !== bassPitch)];
   }
-  const noteNames =
-    root.includes('b') || bass?.includes('b') ? flatNames : names;
-  const notes = midiNotes.map((midi) => noteNames[midi % 12]);
+  const notes = chordNotes.length === midiNotes.length
+    ? chordNotes
+    : midiNotes.map((midi) => names[midi % 12]);
+  const displayName = tonalChord.name.trim() || friendlyChordName(root, qualityKey);
 
   const parsed: ParsedChord = {
     name: `${root}${qualityKey}${bass ? `/${bass}` : ''}`,
@@ -130,6 +136,10 @@ export function parseChord(value: string): ParsedChord | null {
     midiNotes,
   };
   Object.defineProperties(parsed, {
+    displayName: {
+      value: bass ? `${displayName} over ${bass}` : displayName,
+      enumerable: false,
+    },
     root: { value: root, enumerable: false },
     quality: { value: qualityKey, enumerable: false },
     intervals: { value: intervals, enumerable: false },
@@ -152,20 +162,29 @@ export function chordInversions(chord: ParsedChord): ParsedChord[] {
   if (!intervals || rootPitch === undefined) return [chord];
   const baseMidi = 60 + rootPitch;
   const names = chord.root.includes('b') ? flatNames : sharpNames;
+  const baseNames = chord.notes;
   return intervals.map((_, inversion) => {
     const midiNotes = intervals.map((_, index) => {
       const rotatedIndex = (index + inversion) % intervals.length;
       const octave = index + inversion >= intervals.length ? 12 : 0;
       return baseMidi + intervals[rotatedIndex] + octave;
     });
-    return {
+    const inverted: ParsedChord = {
       name: `${chord.root}${chord.quality}${inversion ? `/${names[midiNotes[0] % 12]}` : ''}`,
-      notes: midiNotes.map((midi) => names[midi % 12]),
+      notes: intervals.map((_, index) => {
+        const rotatedIndex = (index + inversion) % intervals.length;
+        return baseNames[rotatedIndex] ?? names[midiNotes[index] % 12];
+      }),
       midiNotes,
       root: chord.root,
       quality: chord.quality,
       inversion,
     };
+    Object.defineProperty(inverted, 'displayName', {
+      value: chord.displayName,
+      enumerable: false,
+    });
+    return inverted;
   });
 }
 
@@ -210,6 +229,21 @@ function normalizeQuality(value: string): string {
   if (value in qualityAliases) return qualityAliases[value];
   const lower = value.toLowerCase();
   return qualityAliases[lower] ?? lower;
+}
+
+function friendlyChordName(root: string, quality: string): string {
+  const names: Record<string, string> = {
+    '': 'major',
+    m: 'minor',
+    dim: 'diminished',
+    dim7: 'fully diminished seventh',
+    m7b5: 'half-diminished seventh',
+    aug: 'augmented',
+    aug7: 'augmented seventh',
+    add9: 'added ninth',
+    madd9: 'minor added ninth',
+  };
+  return `${root} ${names[quality] ?? (quality || 'chord')}`;
 }
 
 function intervalSemitones(interval: string): number | undefined {
