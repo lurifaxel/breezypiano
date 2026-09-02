@@ -130,3 +130,10 @@ Keep entries concise and evidence-based.
 - Impact: Exact boundary counts are brittle despite accepted keyboard geometry.
 - Decision: Require successful geometry detection and preserve at least fourteen visible white keys.
 - Evidence: The rectified synthetic keyboard passes geometry detection with inverse-consistent transforms.
+
+## 2026-09-02: Gate small VLMs on image differentiation
+
+- Observation: Qwen3-VL 2B returned one identical note prediction for three distinct hand poses.
+- Impact: Valid JSON and high self-confidence did not indicate useful visual grounding.
+- Decision: Require prediction diversity and labeled accuracy before integrating any VLM.
+- Evidence: The local report parsed three cases but contained one unique prediction and no chord candidates.
