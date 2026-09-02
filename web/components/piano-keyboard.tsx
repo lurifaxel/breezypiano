@@ -6,6 +6,7 @@ type PianoKeyboardProps = {
   className?: string;
   interactive?: boolean;
   onToggleNote?: (midi: number) => void;
+  showNoteNames?: boolean;
 };
 
 const startMidi = 48;
@@ -50,6 +51,7 @@ export function PianoKeyboard({
   className,
   interactive = false,
   onToggleNote,
+  showNoteNames = true,
 }: PianoKeyboardProps) {
   const centralNotes = centralActiveNotes(activeNotes);
   const isActive = (midi: number) =>
@@ -66,12 +68,11 @@ export function PianoKeyboard({
       <div className="flex h-full gap-px">
         {whiteKeys.map((midi) => {
           const active = isActive(midi);
-          const content =
-            midi === 60 ? (
-              <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[9px] font-semibold text-stone-500">
-                C4
-              </small>
-            ) : null;
+          const content = showNoteNames ? (
+            <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
+              {noteLabel(midi)}
+            </small>
+          ) : null;
           const classNames = cn(
             'relative flex-1 rounded-b-sm border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors',
             interactive &&
@@ -124,6 +125,11 @@ export function PianoKeyboard({
           className: classNames,
           style: { left: `${left}%` },
         };
+        const content = showNoteNames ? (
+          <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">
+            {noteLabel(midi)}
+          </small>
+        ) : null;
         return interactive ? (
           <button
             key={midi}
@@ -132,9 +138,13 @@ export function PianoKeyboard({
             aria-pressed={active}
             onClick={() => onToggleNote?.(midi)}
             {...sharedProps}
-          />
+          >
+            {content}
+          </button>
         ) : (
-          <span key={midi} {...sharedProps} />
+          <span key={midi} {...sharedProps}>
+            {content}
+          </span>
         );
       })}
     </div>

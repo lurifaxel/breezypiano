@@ -398,17 +398,6 @@ export function PianoStudio({
               <CardDescription>
                 Type a chord name or build one from keys.
               </CardDescription>
-              <div className="col-start-2 row-span-2 row-start-1 self-start justify-self-end">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Note names</span>
-                  <Switch
-                    size="sm"
-                    checked={showNoteNames}
-                    onCheckedChange={setShowNoteNames}
-                    aria-label="Show note names on piano keys"
-                  />
-                </div>
-              </div>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="name-to-keys" className="gap-5">
@@ -494,6 +483,21 @@ export function PianoStudio({
                     </Alert>
                   )}
 
+                  <div className="flex justify-end">
+                    <label
+                      htmlFor="note-names-name"
+                      className="flex items-center gap-2 text-xs text-muted-foreground"
+                    >
+                      <span>Note names</span>
+                      <Switch
+                        id="note-names-name"
+                        size="sm"
+                        checked={showNoteNames}
+                        onCheckedChange={setShowNoteNames}
+                        aria-label="Show note names on piano keys"
+                      />
+                    </label>
+                  </div>
                   <PianoKeyboard
                     activeNotes={selectedChord?.midiNotes ?? []}
                     showNoteNames={showNoteNames}
@@ -543,6 +547,21 @@ export function PianoStudio({
                     </div>
                   </div>
 
+                  <div className="flex justify-end">
+                    <label
+                      htmlFor="note-names-keys"
+                      className="flex items-center gap-2 text-xs text-muted-foreground"
+                    >
+                      <span>Note names</span>
+                      <Switch
+                        id="note-names-keys"
+                        size="sm"
+                        checked={showNoteNames}
+                        onCheckedChange={setShowNoteNames}
+                        aria-label="Show note names on piano keys"
+                      />
+                    </label>
+                  </div>
                   <PianoKeyboard
                     activeNotes={selectedKeys}
                     ariaLabel="Reverse chord piano"
