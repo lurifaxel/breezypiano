@@ -18,6 +18,7 @@ import {
   GripVertical,
   Library,
   Menu,
+  MoreHorizontal,
   Music2,
   Pin,
   Plus,
@@ -674,6 +675,7 @@ export function PianoStudio({
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
+  const [songMenuOpen, setSongMenuOpen] = useState(false);
   const [songTitle, setSongTitle] = useState('');
   const [songArtist, setSongArtist] = useState('');
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
@@ -836,6 +838,12 @@ export function PianoStudio({
     setSidebarOpen(false);
   };
 
+  const deleteSong = (songId: string) => {
+    setSongs((current) => current.filter((song) => song.id !== songId));
+    if (selectedSongId === songId) setSelectedSongId(null);
+    setSongMenuOpen(false);
+  };
+
   const navItems = [
     { id: 'studio' as const, label: 'Chord explorer', icon: Music2 },
     { id: 'pinned' as const, label: 'Pinned chords', icon: Pin },
@@ -862,7 +870,7 @@ export function PianoStudio({
               </button>
                 {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100" onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
-            {id === 'songs' && songs.length ? <div className="ml-9 mt-1 space-y-0.5">{songs.map((song) => <button key={song.id} type="button" onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground"><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>)}</div> : null}
+            {id === 'songs' && songs.length ? <div className="ml-9 mt-1 space-y-0.5">{songs.map((song) => <div key={song.id} className="group/song flex items-center rounded hover:bg-white/5"><button type="button" onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className="min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button><button type="button" aria-label={`Delete ${song.title}`} onClick={() => deleteSong(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button></div>)}</div> : null}
           </div>
         ))}
       </nav>
@@ -924,6 +932,7 @@ export function PianoStudio({
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
               <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>
+              {activeView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => deleteSong(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>
           </header>
 
