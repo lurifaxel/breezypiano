@@ -6,6 +6,7 @@ from __future__ import annotations
 import compileall
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -13,6 +14,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PINNED_NODE_VERSION = (ROOT / ".nvmrc").read_text(encoding="utf-8").strip()
 MAX_FILE_BYTES = 10 * 1024 * 1024
 REQUIRED_FILES = ("AGENTS.md", "README.md", "lessons.md", "pyproject.toml")
 REQUIRED_HEADINGS = {
@@ -73,6 +75,46 @@ def check_python_compilation() -> None:
             fail(f"Python compilation failed: {relative_directory}")
 
 
+def resolve_web_runtime() -> tuple[Path, Path, dict[str, str]]:
+    expected = f"v{PINNED_NODE_VERSION}"
+    candidates: list[Path] = []
+    configured = os.environ.get("PIANOPAL_NODE_BIN")
+    if configured:
+        candidates.append(Path(configured).expanduser())
+    nvm_bin = os.environ.get("NVM_BIN")
+    if nvm_bin:
+        candidates.append(Path(nvm_bin) / "node")
+    candidates.append(Path.home() / ".nvm" / "versions" / "node" / expected / "bin" / "node")
+    current = shutil.which("node")
+    if current:
+        candidates.append(Path(current))
+
+    for node_path in candidates:
+        if not node_path.is_file():
+            continue
+        version = subprocess.run(
+            [str(node_path), "--version"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        if version != expected:
+            continue
+        npm_path = node_path.with_name("npm")
+        if not npm_path.is_file():
+            fail(f"Node {expected} is missing its paired npm executable: {npm_path}")
+        environment = dict(os.environ)
+        environment["PATH"] = f"{node_path.parent}{os.pathsep}{environment.get('PATH', '')}"
+        print(f"Using Node {version} from {node_path}")
+        return node_path, npm_path, environment
+
+    fail(
+        f"web verification requires Node {PINNED_NODE_VERSION}. "
+        f"Run `nvm install {PINNED_NODE_VERSION} && nvm use {PINNED_NODE_VERSION}`, "
+        "or set PIANOPAL_NODE_BIN to its node executable."
+    )
+
+
 def check_feature_tests() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q"],
@@ -83,7 +125,7 @@ def check_feature_tests() -> None:
         fail("feature tests failed")
 
 
-def check_web_application() -> None:
+def check_web_application() -> tuple[Path, dict[str, str]]:
     web_root = ROOT / "web"
     package_path = web_root / "package.json"
     if not package_path.is_file():
@@ -94,34 +136,24 @@ def check_web_application() -> None:
             fail(f"web package script is missing: {script}")
     if not (web_root / "node_modules").is_dir():
         fail("web dependencies are missing; run npm install in web")
-    version = subprocess.run(
-        ["node", "--version"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    try:
-        major = int(version.removeprefix("v").split(".", maxsplit=1)[0])
-    except ValueError:
-        fail(f"could not parse Node version: {version}")
-    if major < 22:
-        fail("web verification requires Node 22 or later")
+    _, npm_path, environment = resolve_web_runtime()
     for script in ("test", "lint", "build"):
         result = subprocess.run(
-            ["npm", "run", script],
+            [str(npm_path), "run", script],
             cwd=web_root,
+            env=environment,
             check=False,
         )
         if result.returncode != 0:
             fail(f"web {script} failed")
+    return npm_path, environment
 
 
-def check_visual_proof() -> None:
+def check_visual_proof(npm_path: Path, environment: dict[str, str]) -> None:
     output = ROOT / "artifacts" / "visual-proof"
-    environment = dict(os.environ)
     environment["PIANOPAL_PYTHON"] = sys.executable
     result = subprocess.run(
-        ["npm", "run", "proof", "--", "--output", str(output)],
+        [str(npm_path), "run", "proof", "--", "--output", str(output)],
         cwd=ROOT / "web",
         env=environment,
         check=False,
@@ -137,8 +169,8 @@ def main() -> None:
     check_file_sizes()
     check_python_compilation()
     check_feature_tests()
-    check_web_application()
-    check_visual_proof()
+    npm_path, web_environment = check_web_application()
+    check_visual_proof(npm_path, web_environment)
     print("PASS: repository verification completed")
 
 

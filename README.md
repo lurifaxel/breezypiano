@@ -152,7 +152,14 @@ Start its deterministic local inference service:
 PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
 ```
 
-Then start the web application from `web/` with Node 22.
+Then activate the pinned Node runtime before running web commands:
+
+```text
+nvm install
+nvm use
+```
+
+Then start the web application from `web/`.
 See `web/README.md` for setup and V2N configuration.
 
 Generate deterministic browser evidence:
