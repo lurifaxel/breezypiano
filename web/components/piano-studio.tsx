@@ -267,6 +267,22 @@ export function PianoStudio({
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
   };
 
+  const playChord = async (midiNotes: number[]) => {
+    if (!midiNotes.length) return;
+    const AudioContextConstructor =
+      window.AudioContext ??
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    const context = audioContextRef.current ?? new AudioContextConstructor();
+    audioContextRef.current = context;
+    try {
+      await playSampledChord(context, midiNotes);
+    } catch {
+      // Keep the preview usable when the external sample host is unavailable.
+      await playFallbackChord(context, midiNotes);
+    }
+  };
+
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     selectedKeysRef.current = nextKeys;
@@ -346,22 +362,6 @@ export function PianoStudio({
       midiInputRef.current = null;
     };
   }, []);
-
-  const playChord = async (midiNotes: number[]) => {
-    if (!midiNotes.length) return;
-    const AudioContextConstructor =
-      window.AudioContext ??
-      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    const context = audioContextRef.current ?? new AudioContextConstructor();
-    audioContextRef.current = context;
-    try {
-      await playSampledChord(context, midiNotes);
-    } catch {
-      // Keep the preview usable when the external sample host is unavailable.
-      await playFallbackChord(context, midiNotes);
-    }
-  };
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -548,8 +548,11 @@ export function PianoStudio({
   ]);
 
   useEffect(() => {
-    setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
-    setSongs(readStored<Song[]>(songsKey, []));
+    const timer = window.setTimeout(() => {
+      setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
+      setSongs(readStored<Song[]>(songsKey, []));
+    });
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -614,11 +617,14 @@ export function PianoStudio({
       <nav className="space-y-1">
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
-            <button type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
-            <Icon className="size-4" /> <span>{label}</span>
-            {id === 'pinned' && pinnedChords.length ? <span className="ml-auto text-xs text-muted-foreground">{pinnedChords.length}</span> : null}
-            {id === 'songs' ? <span className="ml-auto flex items-center gap-2">{songs.length ? <span className="text-xs text-muted-foreground">{songs.length}</span> : null}<span role="button" tabIndex={0} aria-label="Create song" className="rounded p-1 hover:bg-white/10" onClick={(event) => { event.stopPropagation(); setActiveView('songs-create'); setSidebarOpen(false); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.stopPropagation(); setActiveView('songs-create'); setSidebarOpen(false); } }}><Pencil className="size-3.5" /></span></span> : null}
-            </button>
+            <div className={`flex items-center rounded-lg transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
+              <button type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-sm">
+                <Icon className="size-4" /> <span>{label}</span>
+                {id === 'pinned' && pinnedChords.length ? <span className="ml-auto text-xs text-muted-foreground">{pinnedChords.length}</span> : null}
+                {id === 'songs' && songs.length ? <span className="ml-auto text-xs text-muted-foreground">{songs.length}</span> : null}
+              </button>
+              {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 hover:bg-white/10" onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Pencil className="size-3.5" /></button> : null}
+            </div>
             {id === 'songs' && songs.length ? <div className="ml-9 mt-1 space-y-0.5">{songs.map((song) => <button key={song.id} type="button" onClick={() => { setActiveView('songs'); setSidebarOpen(false); }} className="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground">{song.title}</button>)}</div> : null}
           </div>
         ))}
@@ -667,7 +673,7 @@ export function PianoStudio({
         className={
           liveCameraEnabled
             ? 'relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8'
-            : 'relative mx-auto max-w-7xl px-5 py-5 sm:px-8 lg:py-12'
+            : 'relative mx-auto max-w-4xl px-5 py-5 sm:px-8 lg:py-12'
         }
       >
         {liveCameraEnabled ? (
