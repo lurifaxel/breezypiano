@@ -274,16 +274,31 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
   const bass = chord.notes[0] ?? chord.root ?? 'the lowest note';
   const root = chord.root ?? 'the root';
   const inversion = chord.inversion ?? 0;
-  const voicing =
-    inversion === 0
+  const hasAlternateBass =
+    chord.name.includes('/') && chord.inversion === undefined;
+  const formula = hasAlternateBass
+    ? `${chord.notes.slice(1).join('–')} over ${bass}`
+    : formulas[quality] ?? 'Chord tones built from the root and its extensions.';
+  const character = hasAlternateBass
+    ? `The ${root} chord stays recognizable, while the alternate ${bass} bass adds openness and harmonic tension.`
+    : characters[quality] ?? 'Its character comes from the intervals above the root.';
+  const voicing = hasAlternateBass
+    ? `${bass} is in the bass beneath the ${root} chord, so this is an alternate-bass slash chord.`
+    : inversion === 0
       ? `${root} is in the bass, so this is root position.`
       : `${bass} is in the bass, making this the ${inversionName(inversion).toLowerCase()}. The chord quality stays the same; only the voicing changes.`;
+  const history = hasAlternateBass
+    ? 'Slash-chord notation developed through lead-sheet practice, becoming especially common in jazz and later popular music charts.'
+    : histories[quality] ?? 'This chord type appears across many periods and styles, with its role shaped by the surrounding harmony.';
+  const commonUse = hasAlternateBass
+    ? 'Often used to shape bass motion, add suspended color, or support a specific melodic bass line.'
+    : commonUses[quality] ?? 'Its typical role depends on the key, melody, and chords around it.';
   return {
-    formula: formulas[quality] ?? 'Chord tones built from the root and its extensions.',
-    character: characters[quality] ?? 'Its character comes from the intervals above the root.',
+    formula,
+    character,
     voicing,
-    history: histories[quality] ?? 'This chord type appears across many periods and styles, with its role shaped by the surrounding harmony.',
-    commonUse: commonUses[quality] ?? 'Its typical role depends on the key, melody, and chords around it.',
+    history,
+    commonUse,
   };
 }
 

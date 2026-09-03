@@ -85,6 +85,17 @@ void test('explains chord structure and updates inversion guidance', () => {
   assert.match(chordTheory(firstInversion).voicing, /1st inversion/);
 });
 
+void test('explains alternate bass slash chords accurately', () => {
+  const slashChord = parseChord('A/B')!;
+  const theory = chordTheory(slashChord);
+  assert.equal(theory.formula, 'A–C#–E over B');
+  assert.match(theory.character, /alternate B bass/);
+  assert.match(theory.voicing, /B is in the bass/);
+  assert.match(theory.voicing, /alternate-bass slash chord/);
+  assert.match(theory.history, /lead-sheet practice/);
+  assert.match(theory.history, /jazz/);
+});
+
 void test('collapses octave duplicates into note names', () => {
   assert.deepEqual(noteNames([48, 60, 64, 67, 72]), ['C', 'E', 'G']);
 });
