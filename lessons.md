@@ -33,6 +33,13 @@ Keep entries concise and evidence-based.
 - Decision: Agents must inspect each affected screenshot for layout and state problems.
 - Evidence: The seven-inversion capture exposed an unusable wrapped control.
 
+## 2026-09-03: Screenshot interaction states, not only default routes
+
+- Observation: The default screenshot captured Fadd9 root position, missing the new inversion behavior.
+- Impact: A successful capture could still provide no evidence for the changed interaction.
+- Decision: Use `npm run screenshot -- --scenario inversion` for deterministic chord-key state proof.
+- Evidence: The scenario asserts partial-chord messaging, first inversion, and second inversion before writing paired screenshots.
+
 ## 2026-09-03: Treat mobile screenshots as a required visual check
 
 - Observation: Desktop captures did not expose the inversion wrapping problem.

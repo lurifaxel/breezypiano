@@ -11,6 +11,7 @@ const webRoot = resolve(scriptRoot, '..');
 const repoRoot = resolve(webRoot, '..');
 const outputArgument = process.argv.indexOf('--output');
 const urlArgument = process.argv.indexOf('--url');
+const scenarioArgument = process.argv.indexOf('--scenario');
 const outputPath = resolve(
   outputArgument >= 0
     ? process.argv[outputArgument + 1]
@@ -21,6 +22,8 @@ const pageUrl =
   urlArgument >= 0
     ? process.argv[urlArgument + 1]
     : 'http://localhost:3000/?chord=Fadd9';
+const scenario =
+  scenarioArgument >= 0 ? process.argv[scenarioArgument + 1] : null;
 const baseUrl = new URL(pageUrl).origin;
 const children = [];
 let browser;
@@ -54,10 +57,13 @@ try {
   });
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Chord name').waitFor();
+  if (scenario === 'inversion') await prepareInversionScenario(page);
   await page.screenshot({ path: outputPath, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByLabel('Chord name').waitFor();
+  if (!scenario) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByLabel('Chord name').waitFor();
+  }
   const mobileOverflow = await page.evaluate(
     () => document.body.scrollWidth - window.innerWidth,
   );
@@ -68,6 +74,51 @@ try {
 } finally {
   await browser?.close();
   for (const child of children.reverse()) child.kill('SIGTERM');
+}
+
+async function prepareInversionScenario(page) {
+  const noteButton = (midi) => page.locator(`button[data-midi="${midi}"]`);
+  const activeButton = (midi) => noteButton(midi).getAttribute('data-active');
+
+  await page.goto(`${new URL(page.url()).origin}/?chord=`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.getByLabel('Chord name').waitFor();
+
+  await noteButton(52).click();
+  await noteButton(60).click();
+  await waitFor(() => activeButton(52), 'E3 active');
+  await waitFor(() => activeButton(60), 'C4 active');
+  await waitForText(page, 'C/E', 'likely first-inversion symbol');
+  await waitForText(page, '1st', 'likely first-inversion control');
+  await waitForText(page, 'Missing chord tone: G.', 'partial-chord explanation');
+
+  await noteButton(64).click();
+  await waitForText(page, 'C/E', 'complete first-inversion symbol');
+  await noteButton(52).click();
+  await noteButton(55).click();
+  await waitForText(page, 'C/G', 'second-inversion symbol');
+  await waitForText(page, '2nd', 'second-inversion control');
+
+  await noteButton(55).click();
+  await noteButton(52).click();
+  await waitForText(page, 'C/E', 'restored first-inversion symbol');
+
+  async function waitFor(read, label) {
+    const deadline = Date.now() + 3_000;
+    while (Date.now() < deadline) {
+      if (await read()) return;
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+    }
+    throw new Error(`Scenario timeout: ${label}`);
+  }
+
+  async function waitForText(targetPage, text, label) {
+    await waitFor(
+      () => targetPage.getByText(text, { exact: false }).count(),
+      label,
+    );
+  }
 }
 
 async function urlAvailable(url) {
