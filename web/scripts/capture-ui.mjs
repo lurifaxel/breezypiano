@@ -57,14 +57,14 @@ try {
   });
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Chord name').waitFor();
-  await page.waitForTimeout(500);
+  await waitForActiveKeyboard(page);
   if (scenario === 'inversion') await prepareInversionScenario(page);
   await page.screenshot({ path: outputPath, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   if (!scenario) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByLabel('Chord name').waitFor();
-    await page.waitForTimeout(500);
+    await waitForActiveKeyboard(page);
   }
   const mobileOverflow = await page.evaluate(
     () => document.body.scrollWidth - window.innerWidth,
@@ -121,6 +121,21 @@ async function prepareInversionScenario(page) {
       label,
     );
   }
+}
+
+async function waitForActiveKeyboard(page) {
+  await page.waitForFunction(() => {
+    const keyboard = document.querySelector('[aria-label="Piano keyboard"]');
+    const viewport = keyboard?.firstElementChild;
+    const active = [...(keyboard?.querySelectorAll('[data-active="true"]') ?? [])];
+    if (!(viewport instanceof HTMLElement) || active.length === 0)
+      return false;
+    const viewportBounds = viewport.getBoundingClientRect();
+    return active.every((element) => {
+      const activeBounds = element.getBoundingClientRect();
+      return activeBounds.left >= viewportBounds.left && activeBounds.right <= viewportBounds.right;
+    });
+  });
 }
 
 async function urlAvailable(url) {
