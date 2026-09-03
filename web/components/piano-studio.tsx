@@ -1150,6 +1150,7 @@ export function PianoStudio({
           </Alert>
         </div>
       ) : null}
+      {activeView !== 'songs-create' ? <Button type="button" className="fixed bottom-5 left-5 z-20 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] hover:bg-amber-300 lg:hidden" onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>
       </div>
     </main>
