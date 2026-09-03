@@ -20,6 +20,7 @@ import {
   Menu,
   MoreHorizontal,
   Music2,
+  Pencil,
   Pin,
   Plus,
   ScanLine,
@@ -67,12 +68,14 @@ type PianoStudioProps = {
 const settingsKey = 'pianopal-settings';
 const pinnedChordsKey = 'pianopal-pinned-chords';
 const songsKey = 'pianopal-songs';
+const songGroupsKey = 'pianopal-song-groups';
 const scrollPositionKey = 'pianopal-scroll-position';
 const navigationKey = 'pianopal-navigation';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 
 type SongSection = { id: string; name: string; progression: string; repeats?: number };
 type Song = { id: string; title: string; artist: string; sections: SongSection[] };
+type SongGroup = { id: string; name: string; songIds: string[] };
 type ProgressionChord = { name: string; repeats?: number };
 
 const parseProgression = (progression: string): ProgressionChord[] => {
@@ -674,8 +677,14 @@ export function PianoStudio({
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
+  const [songGroups, setSongGroups] = useState<SongGroup[]>([]);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
   const [songMenuOpen, setSongMenuOpen] = useState(false);
+  const [draggedSongId, setDraggedSongId] = useState<string | null>(null);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [groupDraftName, setGroupDraftName] = useState('');
+  const [mobileGroupMenuId, setMobileGroupMenuId] = useState<string | null>(null);
+  const groupLongPressTimerRef = useRef<number | null>(null);
   const [songTitle, setSongTitle] = useState('');
   const [songArtist, setSongArtist] = useState('');
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
@@ -689,6 +698,7 @@ export function PianoStudio({
     const timer = window.setTimeout(() => {
       setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
       setSongs(readStored<Song[]>(songsKey, []));
+      setSongGroups(readStored<SongGroup[]>(songGroupsKey, []));
       storageHydratedRef.current = true;
     });
     return () => window.clearTimeout(timer);
@@ -703,6 +713,11 @@ export function PianoStudio({
     if (!storageHydratedRef.current) return;
     try { window.localStorage.setItem(songsKey, JSON.stringify(songs)); } catch { /* storage is optional */ }
   }, [songs]);
+
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    try { window.localStorage.setItem(songGroupsKey, JSON.stringify(songGroups)); } catch { /* storage is optional */ }
+  }, [songGroups]);
 
   useEffect(() => {
     const storedPosition = window.sessionStorage.getItem(scrollPositionKey);
@@ -840,8 +855,57 @@ export function PianoStudio({
 
   const deleteSong = (songId: string) => {
     setSongs((current) => current.filter((song) => song.id !== songId));
+    setSongGroups((current) => current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== songId) })).filter((group) => group.songIds.length));
     if (selectedSongId === songId) setSelectedSongId(null);
     setSongMenuOpen(false);
+  };
+
+  const moveSongToGroup = (songId: string, groupId: string) => {
+    setSongGroups((current) => current.map((group) => ({
+      ...group,
+      songIds: group.id === groupId
+        ? [...group.songIds.filter((id) => id !== songId), songId]
+        : group.songIds.filter((id) => id !== songId),
+    })));
+    setDraggedSongId(null);
+  };
+
+  const groupSongs = (sourceSongId: string, targetSongId: string) => {
+    if (sourceSongId === targetSongId) return;
+    const targetGroup = songGroups.find((group) => group.songIds.includes(targetSongId));
+    if (targetGroup) {
+      moveSongToGroup(sourceSongId, targetGroup.id);
+      return;
+    }
+    const groupId = `group-${targetSongId}-${sourceSongId}`;
+    setSongGroups((current) => [
+      ...current.filter((group) => !group.songIds.includes(sourceSongId)),
+      { id: groupId, name: 'New group', songIds: [targetSongId, sourceSongId] },
+    ]);
+    setDraggedSongId(null);
+  };
+
+  const startGroupRename = (group: SongGroup) => {
+    setEditingGroupId(group.id);
+    setGroupDraftName(group.name);
+    setMobileGroupMenuId(null);
+  };
+
+  const commitGroupRename = (groupId: string) => {
+    const name = groupDraftName.trim();
+    if (name) setSongGroups((current) => current.map((group) => group.id === groupId ? { ...group, name } : group));
+    setEditingGroupId(null);
+  };
+
+  const deleteSongGroup = (groupId: string) => {
+    setSongGroups((current) => current.filter((group) => group.id !== groupId));
+    if (editingGroupId === groupId) setEditingGroupId(null);
+    setMobileGroupMenuId(null);
+  };
+
+  const stopGroupLongPress = () => {
+    if (groupLongPressTimerRef.current !== null) window.clearTimeout(groupLongPressTimerRef.current);
+    groupLongPressTimerRef.current = null;
   };
 
   const navItems = [
@@ -849,6 +913,30 @@ export function PianoStudio({
     { id: 'pinned' as const, label: 'Pinned chords', icon: Pin },
     { id: 'songs' as const, label: 'Songs', icon: Library },
   ];
+
+  const renderSongMenuItem = (song: Song) => <div key={song.id} className="group/song flex items-center rounded hover:bg-white/5" draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
+    <button type="button" onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className="min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
+    <button type="button" aria-label={`Delete ${song.title}`} onClick={() => deleteSong(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
+  </div>;
+
+  const renderSongGroup = (group: SongGroup) => {
+    const groupedSongs = group.songIds.map((songId) => songs.find((song) => song.id === songId)).filter((song): song is Song => Boolean(song));
+    if (!groupedSongs.length) return null;
+    return <div key={group.id} className="group/group rounded-md" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) moveSongToGroup(draggedSongId, group.id); }} onPointerDown={(event) => { if (event.pointerType === 'touch') { stopGroupLongPress(); groupLongPressTimerRef.current = window.setTimeout(() => setMobileGroupMenuId(group.id), 550); } }} onPointerUp={stopGroupLongPress} onPointerCancel={stopGroupLongPress} onPointerLeave={stopGroupLongPress}>
+      <div className="relative flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-foreground hover:bg-white/5">
+        {editingGroupId === group.id ? <Input aria-label={`Rename ${group.name}`} value={groupDraftName} onChange={(event) => setGroupDraftName(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={() => commitGroupRename(group.id)} onKeyDown={(event) => { if (event.key === 'Enter') commitGroupRename(group.id); if (event.key === 'Escape') setEditingGroupId(null); }} className="h-6 border-white/10 bg-transparent px-1 text-xs" /> : <span className="min-w-0 flex-1 truncate">{group.name}</span>}
+        <div className="ml-auto hidden items-center gap-0.5 lg:flex lg:opacity-0 lg:transition-opacity lg:group-hover/group:opacity-100">
+          <button type="button" aria-label={`Rename ${group.name}`} onClick={() => startGroupRename(group)} className="rounded p-1 text-muted-foreground hover:text-foreground"><Pencil className="size-3" /></button>
+          <button type="button" aria-label={`Delete ${group.name}`} onClick={() => deleteSongGroup(group.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3" /></button>
+        </div>
+        {mobileGroupMenuId === group.id ? <div className="absolute right-1 top-full z-40 mt-1 w-32 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl lg:hidden"><button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-white/10" onClick={() => startGroupRename(group)}><Pencil className="size-3" /> Rename</button><button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-red-300 hover:bg-white/10" onClick={() => deleteSongGroup(group.id)}><Trash2 className="size-3" /> Delete</button></div> : null}
+      </div>
+      <div className="ml-2 space-y-0.5">{groupedSongs.map(renderSongMenuItem)}</div>
+    </div>;
+  };
+
+  const groupedSongIds = new Set(songGroups.flatMap((group) => group.songIds));
+  const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
     <aside className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 backdrop-blur-xl transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
@@ -870,7 +958,7 @@ export function PianoStudio({
               </button>
                 {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100" onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
-            {id === 'songs' && songs.length ? <div className="ml-9 mt-1 space-y-0.5">{songs.map((song) => <div key={song.id} className="group/song flex items-center rounded hover:bg-white/5"><button type="button" onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className="min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button><button type="button" aria-label={`Delete ${song.title}`} onClick={() => deleteSong(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button></div>)}</div> : null}
+            {id === 'songs' && songs.length ? <div className="ml-7 mt-1 space-y-1">{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
           </div>
         ))}
       </nav>
