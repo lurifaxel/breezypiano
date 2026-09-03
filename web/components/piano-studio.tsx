@@ -159,6 +159,124 @@ const saveNoteNameSetting = (showNoteNames: boolean) => {
   window.dispatchEvent(new Event('pianopal-settings-change'));
 };
 
+type ParsedChord = NonNullable<ReturnType<typeof parseChord>>;
+type ChordTheory = NonNullable<ReturnType<typeof chordTheory>>;
+
+type ChordExplorerDetailsProps = {
+  chord: ParsedChord;
+  theory: ChordTheory | null;
+  pinned: boolean;
+  onPlay: () => void;
+  onTogglePin?: () => void;
+  midiAnalysis?: ReturnType<typeof analyzeChord>;
+  inversions?: ParsedChord[];
+  selectedInversion?: number;
+  onSelectInversion?: (index: number) => void;
+  compact?: boolean;
+};
+
+function ChordExplorerDetails({
+  chord,
+  theory,
+  pinned,
+  onPlay,
+  onTogglePin,
+  midiAnalysis,
+  inversions = [],
+  selectedInversion = 0,
+  onSelectInversion,
+  compact = false,
+}: ChordExplorerDetailsProps) {
+  const canShowInversions = Boolean(onSelectInversion && inversions.length > 1);
+
+  return (
+    <div className={`${compact ? 'p-3' : 'p-4'} rounded-xl border border-white/8 bg-black/15`}>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-1">
+            <p className={`${compact ? 'text-3xl' : 'text-4xl'} font-heading font-semibold tracking-tight`}>
+              {chord.name}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground hover:text-foreground"
+              aria-label={`Play ${chord.name}`}
+              onClick={onPlay}
+            >
+              <Volume2 className="size-4" />
+            </Button>
+            {onTogglePin ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={`size-8 ${pinned ? 'text-amber-300' : 'text-muted-foreground hover:text-foreground'}`}
+                aria-label={pinned ? `Unpin ${chord.name}` : `Pin ${chord.name}`}
+                onClick={onTogglePin}
+              >
+                <Pin className="size-4" />
+              </Button>
+            ) : null}
+          </div>
+          {chord.displayName ? (
+            <p className="mt-1 text-sm text-muted-foreground">{chord.displayName}</p>
+          ) : null}
+          {midiAnalysis?.confidence === 'likely' ? (
+            <p className="mt-2 max-w-xl text-sm text-amber-200/80">
+              Likely voicing. Missing chord tone: {midiAnalysis.omittedNotes.join(' and ')}. Add it to confirm this chord.
+            </p>
+          ) : null}
+        </div>
+        <div />
+      </div>
+      {canShowInversions ? (
+        <div className="mt-4">
+          <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            Inversion
+          </span>
+          <ToggleGroup
+            multiple={false}
+            value={[String(selectedInversion)]}
+            onValueChange={(value) => {
+              const nextValue = value[0];
+              if (nextValue) onSelectInversion?.(Number(nextValue));
+            }}
+            variant="outline"
+            size="sm"
+            spacing={0}
+            className="grid w-[calc(100%-1px)] max-w-full grid-cols-4 sm:grid-cols-7"
+          >
+            {inversions.map((_, index) => (
+              <ToggleGroupItem
+                key={index}
+                value={String(index)}
+                aria-label={inversionName(index)}
+                className="min-w-0 px-1 text-xs"
+              >
+                {inversionName(index).replace(' position', '').replace(' inversion', '')}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      ) : null}
+      {theory ? (
+        <div className="mt-5 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Music theory</p>
+          <p className="text-muted-foreground"><span className="font-medium text-foreground">Structure:</span>{' '}{theory.formula}</p>
+          <p className="text-muted-foreground"><span className="font-medium text-foreground">Character:</span>{' '}{theory.character}</p>
+          <p className="text-muted-foreground"><span className="font-medium text-foreground">Voicing:</span>{' '}{theory.voicing}</p>
+          {!compact ? <>
+            <p className="text-muted-foreground"><span className="font-medium text-foreground">History:</span>{' '}{theory.history}</p>
+            <p className="text-muted-foreground"><span className="font-medium text-foreground">Common use:</span>{' '}{theory.commonUse}</p>
+          </> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function PianoStudio({
   initialChord = 'C',
   initialDemoMode = false,
@@ -774,7 +892,7 @@ export function PianoStudio({
             <section className="mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
               <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Pinned chords</CardTitle><CardDescription>Chords you want to remember.</CardDescription></CardHeader><CardContent className="space-y-5">
                 {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
-                {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><div className="flex items-center gap-1"><p className="font-heading text-3xl font-semibold">{selectedChord.name}</p><Button type="button" variant="ghost" size="icon" aria-label={`Play ${selectedChord.name}`} onClick={() => playChord(selectedKeys)}><Volume2 className="size-4" /></Button><Button type="button" variant="ghost" size="icon" className="text-amber-300 hover:text-amber-200" aria-label={`Unpin ${selectedChord.name}`} onClick={() => togglePinnedChord(selectedChord.name)}><Pin className="size-4" /></Button></div><p className="mt-1 text-sm text-muted-foreground">{selectedChord.displayName}</p><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Pinned chord keyboard" showNoteNames={showNoteNames} /><div className="mt-4 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></div> : null}
+                {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Pinned chord keyboard" showNoteNames={showNoteNames} /></div> : null}
               </CardContent></Card>
             </section>
           ) : activeView === 'songs-create' ? (
@@ -788,7 +906,7 @@ export function PianoStudio({
               <div className="space-y-3">
                 {songs.filter((song) => !selectedSongId || song.id === selectedSongId).length ? songs.filter((song) => !selectedSongId || song.id === selectedSongId).map((song) => <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader className="pb-3"><Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-sm text-muted-foreground"><span>By </span><Input aria-label={`${song.title} artist name`} value={song.artist} onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-1 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></CardHeader><CardContent className="space-y-3">{song.sections.map((section, sectionIndex) => { const chords = parseProgression(section.progression); const newChord = newChordBySection[section.id] ?? ''; const newChordCompletion = getChordCompletion(newChord); const collapsed = collapsedSections[section.id]; return <div key={section.id} onDragOver={(event) => event.preventDefault()} onDrop={() => reorderSections(song.id, sectionIndex)} className="group/section rounded-lg border border-white/8 bg-black/15 p-3"><div className="flex items-center gap-1"><button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button><Input aria-label={`${section.name || 'Section'} name`} value={section.name} onFocus={(event) => event.currentTarget.select()} onChange={(event) => updateSongSection(song.id, section.id, { name: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-white/10 focus-visible:px-2" /><button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button><button type="button" aria-label={`Clone ${section.name || 'section'}`} onClick={() => cloneSongSection(song.id, section)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><Copy className="size-3.5" /></button><button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button></div>{collapsed ? null : <><div className="mt-2 flex flex-wrap items-center gap-1.5">{chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="group/chord relative flex cursor-grab items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : selectedChord?.name === chord.name ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button><button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-2 -right-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button></span>) : null}<div className={`relative w-24 ${chords.length ? 'opacity-100 lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-within:opacity-100' : 'opacity-100'}`}><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{newChord}{newChordCompletion?.slice(newChord.trim().length)}</span><Input aria-label={`Add chord to ${section.name || 'section'}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onBlur={() => addChordToSection(song.id, section)} onKeyDown={(event) => { if (event.key === 'Tab' && newChordCompletion) { event.preventDefault(); setNewChordBySection((current) => ({ ...current, [section.id]: newChordCompletion })); } else if (event.key === 'Enter') addChordToSection(song.id, section); }} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${newChordCompletion ? 'text-transparent caret-foreground' : ''}`} /></div><select aria-label={`Repeat section ${section.name || 'section'}`} value={section.repeats ?? chords.at(-1)?.repeats ?? 1} onChange={(event) => updateSongSection(song.id, section.id, { repeats: Number(event.target.value) })} className="h-7 rounded-md border border-white/10 bg-transparent px-1 text-xs text-muted-foreground lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="8">×8</option></select></div></>}</div>; })}<Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button></CardContent></Card>) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}
               </div>
-              <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><div className="flex items-center gap-2"><p className="font-heading text-3xl font-semibold">{selectedChord.name}</p><Button type="button" variant="ghost" size="icon" aria-label={`Play ${selectedChord.name}`} onClick={() => playChord(selectedKeys)}><Volume2 className="size-4" /></Button></div><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" showNoteNames={showNoteNames} /><div className="grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></CardContent> : null}</Card>
+              <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" showNoteNames={showNoteNames} /><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} compact /></CardContent> : null}</Card>
             </section>
           ) : activeView === 'settings' ? (
             <section className="mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12"><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
@@ -1001,115 +1119,22 @@ export function PianoStudio({
                   showNoteNames={showNoteNames}
                 />
                 {selectedChord ? (
-                  <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
-                    <div className="flex items-end justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-1">
-                          <p className="font-heading text-4xl font-semibold tracking-tight">
-                            {selectedChord.name}
-                          </p>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-muted-foreground hover:text-foreground"
-                            aria-label={`Play ${selectedChord.name}`}
-                            onClick={() => playChord(selectedKeys)}
-                          >
-                            <Volume2 className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className={`size-8 ${pinnedChords.includes(selectedChord.name) ? 'text-amber-300' : 'text-muted-foreground hover:text-foreground'}`}
-                            aria-label={pinnedChords.includes(selectedChord.name) ? `Unpin ${selectedChord.name}` : `Pin ${selectedChord.name}`}
-                            onClick={() => togglePinnedChord(selectedChord.name)}
-                          >
-                            <Pin className="size-4" />
-                          </Button>
-                        </div>
-                        {selectedChord.displayName ? (
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {selectedChord.displayName}
-                          </p>
-                        ) : null}
-                        {midiAnalysis?.confidence === 'likely' ? (
-                          <p className="mt-2 max-w-xl text-sm text-amber-200/80">
-                            Likely voicing. Missing chord tone: {midiAnalysis.omittedNotes.join(' and ')}.
-                            Add it to confirm this chord.
-                          </p>
-                        ) : null}
-                      </div>
-                      <div />
-                    </div>
-                    {baseChord && !baseChord.name.includes('/') ? (
-                      <div className="mt-4">
-                        <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                          Inversion
-                        </span>
-                        <ToggleGroup
-                          multiple={false}
-                          value={[String(selectedInversion)]}
-                          onValueChange={(value) => {
-                            const nextValue = value[0];
-                            if (nextValue) {
-                              const nextInversion = Number(nextValue);
-                              setSelectedInversion(nextInversion);
-                              const nextKeys =
-                                inversions[nextInversion]?.midiNotes ?? selectedKeys;
-                              selectedKeysRef.current = nextKeys;
-                              setSelectedKeys(nextKeys);
-                            }
-                          }}
-                          variant="outline"
-                          size="sm"
-                          spacing={0}
-                          className="grid w-[calc(100%-1px)] max-w-full grid-cols-4 sm:grid-cols-7"
-                        >
-                          {inversions.map((_, index) => (
-                            <ToggleGroupItem
-                              key={index}
-                              value={String(index)}
-                              aria-label={inversionName(index)}
-                              className="min-w-0 px-1 text-xs"
-                            >
-                              {inversionName(index)
-                                .replace(' position', '')
-                                .replace(' inversion', '')}
-                            </ToggleGroupItem>
-                          ))}
-                        </ToggleGroup>
-                      </div>
-                    ) : null}
-                    {selectedTheory ? (
-                      <div className="mt-5 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm">
-                        <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">
-                          Music theory
-                        </p>
-                        <p className="text-muted-foreground">
-                          <span className="font-medium text-foreground">Structure:</span>{' '}
-                          {selectedTheory.formula}
-                        </p>
-                        <p className="text-muted-foreground">
-                          <span className="font-medium text-foreground">Character:</span>{' '}
-                          {selectedTheory.character}
-                        </p>
-                        <p className="text-muted-foreground">
-                          <span className="font-medium text-foreground">Voicing:</span>{' '}
-                          {selectedTheory.voicing}
-                        </p>
-                        <p className="text-muted-foreground">
-                          <span className="font-medium text-foreground">History:</span>{' '}
-                          {selectedTheory.history}
-                        </p>
-                        <p className="text-muted-foreground">
-                          <span className="font-medium text-foreground">Common use:</span>{' '}
-                          {selectedTheory.commonUse}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
+                  <ChordExplorerDetails
+                    chord={selectedChord}
+                    theory={selectedTheory}
+                    pinned={pinnedChords.includes(selectedChord.name)}
+                    onPlay={() => playChord(selectedKeys)}
+                    onTogglePin={() => togglePinnedChord(selectedChord.name)}
+                    midiAnalysis={midiAnalysis}
+                    inversions={baseChord && !baseChord.name.includes('/') ? inversions : []}
+                    selectedInversion={selectedInversion}
+                    onSelectInversion={(nextInversion) => {
+                      setSelectedInversion(nextInversion);
+                      const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
+                      selectedKeysRef.current = nextKeys;
+                      setSelectedKeys(nextKeys);
+                    }}
+                  />
                 ) : hasChordQuery ? (
                   <div
                     role="alert"
