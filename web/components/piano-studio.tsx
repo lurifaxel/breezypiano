@@ -123,7 +123,8 @@ export function PianoStudio({
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
   );
   const [confidence, setConfidence] = useState(0);
-  const [midiStatus, setMidiStatus] = useState('MIDI not connected');
+  const midiAccessRef = useRef<MIDIAccess | null>(null);
+  const midiInputRef = useRef<MIDIInput | null>(null);
   const midiGroupNotesRef = useRef<Set<number>>(new Set());
   const midiGroupTimerRef = useRef<number | null>(null);
   const midiGroupingRef = useRef(false);
@@ -237,26 +238,42 @@ export function PianoStudio({
     applyMidiNotes(midiGroupNotesRef.current);
   };
 
-  const connectMidi = async () => {
-    if (!('requestMIDIAccess' in navigator)) {
-      setMidiStatus('Use Chrome or Edge for MIDI input');
-      return;
+  const attachFirstMidiInput = (access: MIDIAccess) => {
+    const firstInput = access.inputs.values().next().value as
+      | MIDIInput
+      | undefined;
+    if (midiInputRef.current && midiInputRef.current !== firstInput) {
+      midiInputRef.current.onmidimessage = null;
     }
-    try {
-      const access = await navigator.requestMIDIAccess();
-      const firstInput = access.inputs.values().next().value as
-        | MIDIInput
-        | undefined;
-      if (!firstInput) {
-        setMidiStatus('No MIDI keyboard found');
-        return;
-      }
-      firstInput.onmidimessage = handleMidiMessage;
-      setMidiStatus(`Listening to ${firstInput.name ?? 'first MIDI device'}`);
-    } catch {
-      setMidiStatus('MIDI access was not granted');
-    }
+    midiInputRef.current = firstInput ?? null;
+    if (firstInput) firstInput.onmidimessage = handleMidiMessage;
   };
+
+  useEffect(() => {
+    if (!('requestMIDIAccess' in navigator)) return;
+    let cancelled = false;
+
+    const connectMidi = async () => {
+      try {
+        const access = await navigator.requestMIDIAccess();
+        if (cancelled) return;
+        midiAccessRef.current = access;
+        attachFirstMidiInput(access);
+        access.onstatechange = () => attachFirstMidiInput(access);
+      } catch {
+        // MIDI is optional, so keep the rest of the studio usable.
+      }
+    };
+
+    void connectMidi();
+    return () => {
+      cancelled = true;
+      if (midiAccessRef.current) midiAccessRef.current.onstatechange = null;
+      if (midiInputRef.current) midiInputRef.current.onmidimessage = null;
+      midiAccessRef.current = null;
+      midiInputRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -684,12 +701,6 @@ export function PianoStudio({
                   onToggleNote={toggleSelectedKey}
                   showNoteNames={showNoteNames}
                 />
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-300/12 bg-teal-300/5 px-3 py-2">
-                  <p className="text-xs text-muted-foreground">{midiStatus}</p>
-                  <Button type="button" variant="outline" size="sm" onClick={connectMidi}>
-                    Connect MIDI keyboard
-                  </Button>
-                </div>
                 {selectedChord ? (
                   <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
