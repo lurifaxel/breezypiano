@@ -97,7 +97,16 @@ try {
   await page.getByText('Live result', { exact: true }).waitFor();
   stagePaths.push(await capture(page, 'stage-result.png'));
   await page.getByText('Music theory', { exact: true }).waitFor();
-  await page.getByRole('button', { name: '1st inversion', exact: true }).click();
+  const desktopInversion = page.getByRole('button', {
+    name: '1st inversion',
+    exact: true,
+  });
+  assertEqual(
+    await desktopInversion.innerText(),
+    '1st inversion',
+    'desktop inversion label',
+  );
+  await desktopInversion.click();
   await page.getByText(/is in the bass, making this the 1st inversion/).waitFor();
 
   const observedChord = await page.getByTestId('detected-chord').innerText();
@@ -182,6 +191,16 @@ try {
   );
   if (mobileOverflow > 0)
     throw new Error(`Mobile view overflows by ${mobileOverflow} pixels`);
+  const mobileInversion = mobilePage.getByRole('button', {
+    name: '1st inversion',
+    exact: true,
+  });
+  assertEqual(
+    await mobileInversion.innerText(),
+    '1st',
+    'mobile inversion label',
+  );
+  await mobileInversion.scrollIntoViewIfNeeded();
   const mobilePath = resolve(outputRoot, 'mobile-camera-view.png');
   await mobilePage.screenshot({ path: mobilePath });
   await mobileContext.close();
