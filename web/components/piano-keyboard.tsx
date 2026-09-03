@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -83,32 +83,35 @@ export function PianoKeyboard({
   showNoteNames = true,
 }: PianoKeyboardProps) {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
+  const hasCenteredRef = useRef(false);
   const centralNotes = centralActiveNotes(activeNotes);
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = scrollViewportRef.current;
     if (!viewport || !activeNotes.length) return;
 
-    const frame = window.requestAnimationFrame(() => {
-      const activeElements = [
-        ...viewport.querySelectorAll<HTMLElement>('[data-active="true"]'),
-      ];
-      if (!activeElements.length) return;
-      const first = activeElements[0].getBoundingClientRect();
-      const last = activeElements.at(-1)!.getBoundingClientRect();
-      const activeCenter = (first.left + last.right) / 2;
-      const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
-      const target = viewport.scrollLeft + activeCenter - viewportCenter;
-      const maxScroll = viewport.scrollWidth - viewport.clientWidth;
-      viewport.scrollTo({
-        left: Math.max(0, Math.min(target, maxScroll)),
-        behavior: 'smooth',
+    const activeElements = [
+      ...viewport.querySelectorAll<HTMLElement>('[data-active="true"]'),
+    ];
+    if (!activeElements.length) return;
+    const first = activeElements[0].getBoundingClientRect();
+    const last = activeElements.at(-1)!.getBoundingClientRect();
+    const activeCenter = (first.left + last.right) / 2;
+    const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
+    const target = viewport.scrollLeft + activeCenter - viewportCenter;
+    const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+    const left = Math.max(0, Math.min(target, maxScroll));
+    if (hasCenteredRef.current) {
+      viewport.scrollTo({ left, behavior: 'smooth' });
+    } else {
+      viewport.scrollLeft = left;
+      window.requestAnimationFrame(() => {
+        if (viewport.scrollLeft !== left) viewport.scrollLeft = left;
       });
-    });
-
-    return () => window.cancelAnimationFrame(frame);
+    }
+    hasCenteredRef.current = true;
   }, [activeNotes]);
 
   return (
@@ -123,7 +126,7 @@ export function PianoKeyboard({
         ref={scrollViewportRef}
         className="h-full min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
       >
-        <div className="relative box-border h-full min-w-[1200px] p-1 sm:min-w-[1600px]">
+        <div className="relative box-border h-full min-w-[1400px] p-1 sm:min-w-[2200px]">
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);

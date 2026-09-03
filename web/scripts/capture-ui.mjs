@@ -57,12 +57,14 @@ try {
   });
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Chord name').waitFor();
+  await page.waitForTimeout(500);
   if (scenario === 'inversion') await prepareInversionScenario(page);
   await page.screenshot({ path: outputPath, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   if (!scenario) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByLabel('Chord name').waitFor();
+    await page.waitForTimeout(500);
   }
   const mobileOverflow = await page.evaluate(
     () => document.body.scrollWidth - window.innerWidth,
