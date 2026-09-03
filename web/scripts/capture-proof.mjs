@@ -164,9 +164,10 @@ try {
   const reverseKeyboard = page.getByLabel('Piano keyboard');
   await page.keyboard.press('Escape');
   assertEqual(await page.getByLabel('Chord name').inputValue(), '', 'escape clear');
-  await reverseKeyboard.locator('[data-midi="60"]').evaluate((element) =>
-    element.click(),
-  );
+  for (const midi of [60, 61, 62, 63, 64, 65, 66, 67])
+    await reverseKeyboard.locator(`[data-midi="${midi}"]`).evaluate((element) =>
+      element.click(),
+    );
   await page.getByText('Chord not recognized', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   for (const midi of [60, 64, 67]) {

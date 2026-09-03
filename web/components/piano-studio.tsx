@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import Image from 'next/image';
 import {
   Camera,
@@ -43,6 +50,46 @@ type PianoStudioProps = {
   initialDemoMode?: boolean;
 };
 
+const settingsKey = 'pianopal-settings';
+
+const readStoredNoteNameSetting = () => {
+  if (typeof window === 'undefined') return true;
+  try {
+    const storedSettings = window.localStorage.getItem(settingsKey);
+    if (!storedSettings) return true;
+    const settings: unknown = JSON.parse(storedSettings);
+    if (
+      typeof settings === 'object' &&
+      settings !== null &&
+      'showNoteNames' in settings &&
+      typeof settings.showNoteNames === 'boolean'
+    ) {
+      return settings.showNoteNames;
+    }
+  } catch {
+    // Keep the default when localStorage is unavailable or malformed.
+  }
+  return true;
+};
+
+const subscribeToSettings = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  window.addEventListener('pianopal-settings-change', onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener('pianopal-settings-change', onChange);
+  };
+};
+
+const saveNoteNameSetting = (showNoteNames: boolean) => {
+  try {
+    window.localStorage.setItem(settingsKey, JSON.stringify({ showNoteNames }));
+  } catch {
+    // Keep the setting usable for this session when storage is unavailable.
+  }
+  window.dispatchEvent(new Event('pianopal-settings-change'));
+};
+
 export function PianoStudio({
   initialChord = 'C',
   initialDemoMode = false,
@@ -59,11 +106,16 @@ export function PianoStudio({
   );
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [chordQuery, setChordQuery] = useState(initialChord);
-  const [showNoteNames, setShowNoteNames] = useState(true);
+  const showNoteNames = useSyncExternalStore(
+    subscribeToSettings,
+    readStoredNoteNameSetting,
+    () => true,
+  );
   const [selectedInversion, setSelectedInversion] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<number[]>(
     () => parseChord(initialChord)?.midiNotes ?? [],
   );
+  const selectedKeysRef = useRef(selectedKeys);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [recognitionStatus, setRecognitionStatus] = useState(
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
@@ -117,10 +169,12 @@ export function PianoStudio({
     setChordQuery(value);
     setSelectedInversion(0);
     const nextChord = parseChord(value);
+    selectedKeysRef.current = nextChord?.midiNotes ?? [];
     setSelectedKeys(nextChord?.midiNotes ?? []);
   };
 
   const clearChord = useCallback(() => {
+    selectedKeysRef.current = [];
     setSelectedKeys([]);
     setChordQuery('');
     setSelectedInversion(0);
@@ -130,14 +184,18 @@ export function PianoStudio({
     if (!baseChord || baseChord.name.includes('/') || inversions.length < 2)
       return;
     const nextInversion = (selectedInversion + 1) % inversions.length;
+    const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
+    selectedKeysRef.current = nextKeys;
     setSelectedInversion(nextInversion);
-    setSelectedKeys(inversions[nextInversion]?.midiNotes ?? selectedKeys);
+    setSelectedKeys(nextKeys);
   }, [baseChord, inversions, selectedInversion, selectedKeys]);
 
   const toggleSelectedKey = (midi: number) => {
-    const nextKeys = selectedKeys.includes(midi)
-      ? selectedKeys.filter((note) => note !== midi)
-      : [...selectedKeys, midi].sort((a, b) => a - b);
+    const currentKeys = selectedKeysRef.current;
+    const nextKeys = currentKeys.includes(midi)
+      ? currentKeys.filter((note) => note !== midi)
+      : [...currentKeys, midi].sort((a, b) => a - b);
+    selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const nextChord = identifyChord(nextKeys);
     setChordQuery(nextChord?.name ?? '');
@@ -163,9 +221,10 @@ export function PianoStudio({
         clearChord();
         return;
       }
-      const target = event.target as HTMLElement | null;
+      const target = event.target;
       if (
-        target?.matches('input, textarea, select, [contenteditable="true"]')
+        target instanceof HTMLElement &&
+        target.matches('input, textarea, select, [contenteditable="true"]')
       )
         return;
       if (event.key.toLowerCase() === 'i') {
@@ -173,12 +232,19 @@ export function PianoStudio({
         advanceInversion();
       } else if (event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setShowNoteNames((visible) => !visible);
+        saveNoteNameSetting(!readStoredNoteNameSetting());
+      } else if (event.key === ' ' && !event.repeat) {
+        event.preventDefault();
+        void playChord(selectedKeysRef.current);
       }
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
   }, [advanceInversion, clearChord]);
+
+  useEffect(() => {
+    selectedKeysRef.current = selectedKeys;
+  }, [selectedKeys]);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -530,7 +596,7 @@ export function PianoStudio({
                       }}
                       placeholder="Try Fadd9, Dm7, C/E or G9"
                       className={`relative z-10 h-12 border-white/10 bg-transparent px-4 text-lg font-semibold focus-visible:border-amber-300 focus-visible:ring-amber-300/20 ${chordCompletion ? 'text-transparent caret-foreground' : ''}`}
-                      aria-invalid={!selectedChord}
+                      aria-invalid={Boolean(chordQuery.trim() && !selectedChord)}
                       suppressHydrationWarning
                     />
                   </div>
@@ -671,9 +737,6 @@ export function PianoStudio({
                           Name
                         </p>
                       </div>
-                      <span className="text-sm text-muted-foreground">
-                        Tones
-                      </span>
                     </div>
                     <div className="mt-4">
                       <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
