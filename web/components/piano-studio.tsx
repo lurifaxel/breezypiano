@@ -265,9 +265,21 @@ export function PianoStudio({
       }
     };
 
+    const retryFromUserInteraction = () => {
+      void connectMidi();
+    };
+
     void connectMidi();
+    window.addEventListener('pointerdown', retryFromUserInteraction, {
+      once: true,
+    });
+    window.addEventListener('keydown', retryFromUserInteraction, { once: true });
+    window.addEventListener('focus', retryFromUserInteraction);
     return () => {
       cancelled = true;
+      window.removeEventListener('pointerdown', retryFromUserInteraction);
+      window.removeEventListener('keydown', retryFromUserInteraction);
+      window.removeEventListener('focus', retryFromUserInteraction);
       if (midiAccessRef.current) midiAccessRef.current.onstatechange = null;
       if (midiInputRef.current) midiInputRef.current.onmidimessage = null;
       midiAccessRef.current = null;
