@@ -42,7 +42,7 @@ import {
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
-import { parseMidiNoteMessage } from '@/lib/midi';
+import { MidiChordLatch, parseMidiNoteMessage } from '@/lib/midi';
 
 import { PianoKeyboard } from './piano-keyboard';
 
@@ -52,7 +52,6 @@ type PianoStudioProps = {
 };
 
 const settingsKey = 'pianopal-settings';
-const MIDI_GROUP_WINDOW_MS = 180;
 
 const readStoredNoteNameSetting = () => {
   if (typeof window === 'undefined') return true;
@@ -125,9 +124,7 @@ export function PianoStudio({
   const [confidence, setConfidence] = useState(0);
   const midiAccessRef = useRef<MIDIAccess | null>(null);
   const midiInputRef = useRef<MIDIInput | null>(null);
-  const midiGroupNotesRef = useRef<Set<number>>(new Set());
-  const midiGroupTimerRef = useRef<number | null>(null);
-  const midiGroupingRef = useRef(false);
+  const midiChordLatchRef = useRef(new MidiChordLatch());
   const baseChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
   const inversions = useMemo(
     () => (baseChord ? chordInversions(baseChord) : []),
@@ -220,22 +217,9 @@ export function PianoStudio({
 
   const handleMidiMessage = (event: MIDIMessageEvent) => {
     const message = parseMidiNoteMessage(event.data ?? []);
-    if (!message || message.type !== 'noteon') return;
-
-    if (!midiGroupingRef.current) {
-      midiGroupingRef.current = true;
-      midiGroupNotesRef.current = new Set();
-      applyMidiNotes([message.note]);
-      midiGroupTimerRef.current = window.setTimeout(() => {
-        midiGroupingRef.current = false;
-        midiGroupTimerRef.current = null;
-      }, MIDI_GROUP_WINDOW_MS);
-      midiGroupNotesRef.current.add(message.note);
-      return;
-    }
-
-    midiGroupNotesRef.current.add(message.note);
-    applyMidiNotes(midiGroupNotesRef.current);
+    if (!message) return;
+    const nextNotes = midiChordLatchRef.current.handle(message);
+    if (nextNotes) applyMidiNotes(nextNotes);
   };
 
   const attachFirstMidiInput = (access: MIDIAccess) => {
@@ -284,14 +268,6 @@ export function PianoStudio({
       if (midiInputRef.current) midiInputRef.current.onmidimessage = null;
       midiAccessRef.current = null;
       midiInputRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (midiGroupTimerRef.current !== null) {
-        window.clearTimeout(midiGroupTimerRef.current);
-      }
     };
   }, []);
 

@@ -4,6 +4,25 @@ export type MidiNoteMessage = {
   velocity: number;
 };
 
+/** Preserve a chord until every physical key has been released. */
+export class MidiChordLatch {
+  private readonly heldNotes = new Set<number>();
+
+  private readonly activeNotes = new Set<number>();
+
+  handle(message: MidiNoteMessage): number[] | null {
+    if (message.type === 'noteoff') {
+      this.heldNotes.delete(message.note);
+      return null;
+    }
+
+    if (this.heldNotes.size === 0) this.activeNotes.clear();
+    this.heldNotes.add(message.note);
+    this.activeNotes.add(message.note);
+    return [...this.activeNotes].sort((a, b) => a - b);
+  }
+}
+
 /** Decode a three-byte channel MIDI message into a note event. */
 export function parseMidiNoteMessage(
   data: Uint8Array | readonly number[],
