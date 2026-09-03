@@ -16,12 +16,12 @@ import {
   Library,
   Menu,
   Music2,
-  Pencil,
   Pin,
   Plus,
   ScanLine,
   Settings,
   Sparkles,
+  Trash2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -89,6 +89,9 @@ const parseProgression = (progression: string): ProgressionChord[] => {
   }
   return chords;
 };
+
+const serializeProgression = (chords: ProgressionChord[]) =>
+  chords.map((chord) => `${chord.name}${chord.repeats ? ` ×${chord.repeats}` : ''}`).join(' ');
 
 const readStored = <T,>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback;
@@ -542,7 +545,7 @@ export function PianoStudio({
   const [songs, setSongs] = useState<Song[]>([]);
   const [songTitle, setSongTitle] = useState('');
   const [songArtist, setSongArtist] = useState('');
-  const [songExplorerChord, setSongExplorerChord] = useState<string | null>(null);
+  const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
   const [songSections, setSongSections] = useState<SongSection[]>([
     { id: 'section-1', name: 'Verse', progression: '' },
   ]);
@@ -573,8 +576,34 @@ export function PianoStudio({
     setSongs((current) => current.map((song) => song.id === songId ? { ...song, ...update } : song));
   };
 
+  const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection>) => {
+    setSongs((current) => current.map((song) => song.id === songId ? {
+      ...song,
+      sections: song.sections.map((section) => section.id === sectionId ? { ...section, ...update } : section),
+    } : song));
+  };
+
+  const addChordToSection = (songId: string, section: SongSection) => {
+    const chords = parseProgression(newChordBySection[section.id] ?? '');
+    if (!chords.length) return;
+    const existing = parseProgression(section.progression);
+    updateSongSection(songId, section.id, { progression: serializeProgression([...existing, ...chords]) });
+    setNewChordBySection((current) => ({ ...current, [section.id]: '' }));
+  };
+
+  const removeChordFromSection = (songId: string, section: SongSection, chordIndex: number) => {
+    const chords = parseProgression(section.progression);
+    updateSongSection(songId, section.id, { progression: serializeProgression(chords.filter((_, index) => index !== chordIndex)) });
+  };
+
+  const addExistingSongSection = (songId: string) => {
+    setSongs((current) => current.map((song) => song.id === songId ? {
+      ...song,
+      sections: [...song.sections, { id: `section-${Date.now()}`, name: 'New section', progression: '' }],
+    } : song));
+  };
+
   const selectSongChord = (chord: string) => {
-    setSongExplorerChord(chord);
     handleChordNameChange(chord);
   };
 
@@ -623,7 +652,7 @@ export function PianoStudio({
                 {id === 'pinned' && pinnedChords.length ? <span className="ml-auto text-xs text-muted-foreground">{pinnedChords.length}</span> : null}
                 {id === 'songs' && songs.length ? <span className="ml-auto text-xs text-muted-foreground">{songs.length}</span> : null}
               </button>
-              {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 hover:bg-white/10" onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Pencil className="size-3.5" /></button> : null}
+              {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 hover:bg-white/10" onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
             {id === 'songs' && songs.length ? <div className="ml-9 mt-1 space-y-0.5">{songs.map((song) => <button key={song.id} type="button" onClick={() => { setActiveView('songs'); setSidebarOpen(false); }} className="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground">{song.title}</button>)}</div> : null}
           </div>
@@ -665,7 +694,12 @@ export function PianoStudio({
                 </CardContent></Card>
             </section>
           ) : activeView === 'songs' ? (
-            <section className="mx-auto max-w-4xl space-y-5 px-5 py-8 sm:px-8 lg:py-12"><div className="space-y-3">{songs.length ? songs.map((song) => <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader className="pb-3"><Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" /><Input aria-label={`${song.title} artist name`} value={song.artist} placeholder="By artist name" onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 border-transparent bg-transparent px-0 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></CardHeader><CardContent className="space-y-3">{song.sections.map((section) => { const chords = parseProgression(section.progression); return <div key={section.id} className="rounded-lg border border-white/8 bg-black/15 p-3"><p className="text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80">{section.name || 'Untitled section'}</p><div className="mt-2 flex flex-wrap items-center gap-1.5">{chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} className="flex items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all duration-700 ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>{chord.repeats ? <span className="text-xs text-muted-foreground">×{chord.repeats}</span> : null}</span>) : <span className="text-sm text-muted-foreground">No chords yet</span>}</div></div>; })}</CardContent></Card>) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">Your saved songs will appear here. Use the pen beside Songs to create one.</CardContent></Card>}</div>{songExplorerChord && selectedChord ? <Card className="border-teal-300/20 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />{selectedChord.name}</CardTitle><CardDescription>{selectedChord.displayName ?? 'Chord explorer information'}</CardDescription></CardHeader><CardContent className="space-y-4"><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" showNoteNames={showNoteNames} /><div className="grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></CardContent></Card> : null}</section>
+            <section className="mx-auto grid max-w-6xl gap-5 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:py-12">
+              <div className="space-y-3">
+                {songs.length ? songs.map((song) => <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader className="pb-3"><Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" /><Input aria-label={`${song.title} artist name`} value={song.artist} placeholder="By artist name" onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 border-transparent bg-transparent px-0 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></CardHeader><CardContent className="space-y-3">{song.sections.map((section) => { const chords = parseProgression(section.progression); const newChord = newChordBySection[section.id] ?? ''; return <div key={section.id} className="rounded-lg border border-white/8 bg-black/15 p-3"><Input aria-label={`${section.name || 'Section'} name`} value={section.name} onChange={(event) => updateSongSection(song.id, section.id, { name: event.target.value })} className="h-7 border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-white/10 focus-visible:px-2" /><div className="mt-2 flex flex-wrap items-center gap-1.5">{chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} className="flex items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all duration-700 ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button><button type="button" aria-label={`Delete ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="rounded p-0.5 text-muted-foreground hover:text-red-300"><Trash2 className="size-3" /></button>{chord.repeats ? <span className="text-xs text-muted-foreground">×{chord.repeats}</span> : null}</span>) : <span className="text-sm text-muted-foreground">No chords yet</span>}</div><div className="mt-3 flex gap-2"><Input aria-label={`Add chord to ${section.name || 'section'}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onKeyDown={(event) => { if (event.key === 'Enter') addChordToSection(song.id, section); }} className="h-8" /><Button type="button" size="sm" variant="outline" aria-label={`Add chord to ${section.name || 'section'}`} onClick={() => addChordToSection(song.id, section)}><Plus /></Button></div></div>; })}<Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button></CardContent></Card>) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">Your saved songs will appear here. Use the plus button beside Songs to create one.</CardContent></Card>}
+              </div>
+              <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><p className="font-heading text-3xl font-semibold">{selectedChord.name}</p><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" showNoteNames={showNoteNames} /><div className="grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></CardContent> : null}</Card>
+            </section>
           ) : activeView === 'settings' ? (
             <section className="mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12"><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
           ) : null}
