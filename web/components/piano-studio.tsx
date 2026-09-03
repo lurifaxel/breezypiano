@@ -52,6 +52,7 @@ type PianoStudioProps = {
 };
 
 const settingsKey = 'pianopal-settings';
+const MIDI_ANALYSIS_DEBOUNCE_MS = 150;
 
 const readStoredNoteNameSetting = () => {
   if (typeof window === 'undefined') return true;
@@ -125,6 +126,7 @@ export function PianoStudio({
   const midiAccessRef = useRef<MIDIAccess | null>(null);
   const midiInputRef = useRef<MIDIInput | null>(null);
   const midiChordLatchRef = useRef(new MidiChordLatch());
+  const midiAnalysisTimerRef = useRef<number | null>(null);
   const baseChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
   const inversions = useMemo(
     () => (baseChord ? chordInversions(baseChord) : []),
@@ -206,13 +208,23 @@ export function PianoStudio({
     setSelectedInversion(0);
   };
 
+  const commitMidiChordAnalysis = (notes: number[]) => {
+    const nextChord = identifyChord(notes);
+    setChordQuery(nextChord?.name ?? '');
+    setSelectedInversion(0);
+  };
+
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
-    const nextChord = identifyChord(nextKeys);
-    setChordQuery(nextChord?.name ?? '');
-    setSelectedInversion(0);
+    if (midiAnalysisTimerRef.current !== null) {
+      window.clearTimeout(midiAnalysisTimerRef.current);
+    }
+    midiAnalysisTimerRef.current = window.setTimeout(() => {
+      commitMidiChordAnalysis(nextKeys);
+      midiAnalysisTimerRef.current = null;
+    }, MIDI_ANALYSIS_DEBOUNCE_MS);
   };
 
   const handleMidiMessage = (event: MIDIMessageEvent) => {
@@ -266,6 +278,9 @@ export function PianoStudio({
       window.removeEventListener('focus', retryFromUserInteraction);
       if (midiAccessRef.current) midiAccessRef.current.onstatechange = null;
       if (midiInputRef.current) midiInputRef.current.onmidimessage = null;
+      if (midiAnalysisTimerRef.current !== null) {
+        window.clearTimeout(midiAnalysisTimerRef.current);
+      }
       midiAccessRef.current = null;
       midiInputRef.current = null;
     };
