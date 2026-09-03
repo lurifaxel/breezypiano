@@ -100,7 +100,7 @@ export function PianoKeyboard({
             </small>
           ) : null;
           const classNames = cn(
-            'relative flex-1 rounded-b-none border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-sm',
+            'relative flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
             interactive &&
               'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
             active &&
@@ -139,7 +139,7 @@ export function PianoKeyboard({
         const left = (precedingWhiteCount / whiteKeys.length) * 100;
         const active = isActive(midi);
         const classNames = cn(
-          'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-none border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-sm',
+          'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
           interactive &&
             'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
           active &&
