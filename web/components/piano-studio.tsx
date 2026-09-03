@@ -320,6 +320,7 @@ export function PianoStudio({
   const midiHighlightTimerRef = useRef<number | null>(null);
   const [midiMatchedChord, setMidiMatchedChord] = useState<string | null>(null);
   const [midiFadingChord, setMidiFadingChord] = useState<string | null>(null);
+  const [midiActiveNotes, setMidiActiveNotes] = useState<number[]>([]);
   const baseChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
   const inversions = useMemo(
     () => (baseChord ? chordInversions(baseChord) : []),
@@ -415,6 +416,7 @@ export function PianoStudio({
 
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
+    setMidiActiveNotes(nextKeys);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
@@ -995,7 +997,7 @@ export function PianoStudio({
           const matched = midiMatchedChord === chord.name;
           return <div key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="space-y-1">
             <button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-3 py-1.5 font-mono text-base font-semibold transition-colors ${matched ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_18px_rgb(245_158_11/50%)]' : selectedChord?.name === chord.name ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 text-foreground hover:border-amber-300/50'}`}>{chord.name}</button>
-            <PianoKeyboard activeNotes={chordData?.midiNotes ?? []} playedNotes={selectedKeys} playedNotesStrong={matched} centerActiveNotes={false} fitToWidth ariaLabel={`${section.name || 'Section'} ${chord.name} keyboard`} showNoteNames={showNoteNames} className="h-24 sm:h-32" />
+            <PianoKeyboard activeNotes={chordData?.midiNotes ?? []} playedNotes={midiActiveNotes} playedNotesStrong={matched} centerActiveNotes={false} fitToWidth ariaLabel={`${section.name || 'Section'} ${chord.name} keyboard`} showNoteNames={showNoteNames} className="h-24 sm:h-32" />
           </div>;
         })}
         <div className="flex items-center gap-1.5">{chordEditor}</div>
