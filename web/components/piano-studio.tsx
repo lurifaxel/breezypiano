@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   Camera,
@@ -23,7 +23,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
@@ -121,6 +120,20 @@ export function PianoStudio({
     setSelectedKeys(nextChord?.midiNotes ?? []);
   };
 
+  const clearChord = useCallback(() => {
+    setSelectedKeys([]);
+    setChordQuery('');
+    setSelectedInversion(0);
+  }, []);
+
+  const advanceInversion = useCallback(() => {
+    if (!baseChord || baseChord.name.includes('/') || inversions.length < 2)
+      return;
+    const nextInversion = (selectedInversion + 1) % inversions.length;
+    setSelectedInversion(nextInversion);
+    setSelectedKeys(inversions[nextInversion]?.midiNotes ?? selectedKeys);
+  }, [baseChord, inversions, selectedInversion, selectedKeys]);
+
   const toggleSelectedKey = (midi: number) => {
     const nextKeys = selectedKeys.includes(midi)
       ? selectedKeys.filter((note) => note !== midi)
@@ -143,6 +156,29 @@ export function PianoStudio({
       await playFallbackChord(context, midiNotes);
     }
   };
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        clearChord();
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.matches('input, textarea, select, [contenteditable="true"]')
+      )
+        return;
+      if (event.key.toLowerCase() === 'i') {
+        event.preventDefault();
+        advanceInversion();
+      } else if (event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowNoteNames((visible) => !visible);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [advanceInversion, clearChord]);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -500,6 +536,13 @@ export function PianoStudio({
                   </div>
                 </label>
 
+                <PianoKeyboard
+                  activeNotes={selectedKeys}
+                  ariaLabel="Piano keyboard"
+                  interactive
+                  onToggleNote={toggleSelectedKey}
+                  showNoteNames={showNoteNames}
+                />
                 {selectedChord ? (
                   <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
@@ -514,7 +557,7 @@ export function PianoStudio({
                             size="icon"
                             className="size-9 text-muted-foreground hover:text-foreground"
                             aria-label={`Play ${selectedChord.name}`}
-                            onClick={() => playChord(selectedChord.midiNotes)}
+                            onClick={() => playChord(selectedKeys)}
                           >
                             <Volume2 className="size-4" />
                           </Button>
@@ -666,42 +709,6 @@ export function PianoStudio({
                   </div>
                 )}
 
-                <div className="flex justify-end">
-                  <label
-                    htmlFor="note-names-name"
-                    className="flex items-center gap-2 text-xs text-muted-foreground"
-                  >
-                    <span>Note names</span>
-                    <Switch
-                      id="note-names-name"
-                      size="sm"
-                      checked={showNoteNames}
-                      onCheckedChange={setShowNoteNames}
-                      aria-label="Show note names on piano keys"
-                    />
-                  </label>
-                </div>
-                <PianoKeyboard
-                  activeNotes={selectedKeys}
-                  ariaLabel="Piano keyboard"
-                  interactive
-                  onToggleNote={toggleSelectedKey}
-                  showNoteNames={showNoteNames}
-                />
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!selectedKeys.length}
-                    onClick={() => {
-                      setSelectedKeys([]);
-                      setChordQuery('');
-                    }}
-                  >
-                    Clear
-                  </Button>
-                </div>
               </div>
             </CardContent>
           </Card>

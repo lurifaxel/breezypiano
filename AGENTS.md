@@ -15,12 +15,16 @@
 
 ## Verification
 
-- Run `uv run --isolated --extra dev --extra vision python scripts/verify.py` before every commit.
-- Keep the verification harness central to every change.
+- Use the smallest check that covers the changed surface. Do not run `scripts/verify.py` for simple, non-vision changes.
+- For web layout or styling changes, run `cd web && npm run lint && npm run screenshot`.
+- For web behavior changes, also run `cd web && npm run test` and `npm run build`.
+- For backend or vision changes, run focused Python tests. Use `scripts/verify.py` for camera, replay, API, or release-level integration changes.
+- Keep verification proportional to the change while preserving honest, repeatable evidence.
 - Prove functionality with honest, repeatable checks.
 - Do not claim a feature works without recorded verification evidence.
 - Add or improve harness coverage when a failure exposes a gap.
-- Regenerate visual proof for browser-visible functionality.
+- Attach the PNG for browser-visible layout changes.
+- Run `cd web && npm run proof` when browser camera, replay, API, or integration behavior changes.
 
 ## Durable Documentation
 

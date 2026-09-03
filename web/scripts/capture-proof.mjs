@@ -108,6 +108,16 @@ try {
   );
   await desktopInversion.click();
   await page.getByText(/is in the bass, making this the 1st inversion/).waitFor();
+  await page.keyboard.press('i');
+  await page.getByText(/is in the bass, making this the 2nd inversion/).waitFor();
+  const keyboardNoteLabels = page.locator('[aria-label="Piano keyboard"] small');
+  if ((await keyboardNoteLabels.count()) === 0)
+    throw new Error('Keyboard note names should be visible by default');
+  await page.keyboard.press('k');
+  assertEqual(await keyboardNoteLabels.count(), 0, 'keyboard note names hidden');
+  await page.keyboard.press('k');
+  if ((await keyboardNoteLabels.count()) === 0)
+    throw new Error('Keyboard note names shortcut did not restore labels');
 
   const observedChord = await page.getByTestId('detected-chord').innerText();
   const observedNotes = [];
@@ -152,12 +162,13 @@ try {
     throw new Error('Typed chord keys were not highlighted');
 
   const reverseKeyboard = page.getByLabel('Piano keyboard');
-  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.keyboard.press('Escape');
+  assertEqual(await page.getByLabel('Chord name').inputValue(), '', 'escape clear');
   await reverseKeyboard.locator('[data-midi="60"]').evaluate((element) =>
     element.click(),
   );
   await page.getByText('Chord not recognized', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.keyboard.press('Escape');
   for (const midi of [60, 64, 67]) {
     await reverseKeyboard.locator(`[data-midi="${midi}"]`).evaluate((element) =>
       element.click(),

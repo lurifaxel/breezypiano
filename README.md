@@ -99,7 +99,11 @@ Real camera validation remains a later hardware checkpoint.
 
 ## Verification approach
 
-Run the complete clean-environment harness before every commit:
+Use the smallest verification command that covers the change.
+
+For documentation or non-runtime changes, run the relevant focused check.
+For web layout changes, run lint and the fast screenshot command below.
+For camera, vision, or integration changes, run the complete harness:
 
 ```text
 uv run --isolated --extra dev --extra vision python scripts/verify.py
@@ -162,7 +166,16 @@ nvm use
 Then start the web application from `web/`.
 See `web/README.md` for setup and V2N configuration.
 
-Generate deterministic browser evidence:
+For a fast UI-only screenshot after a layout or styling change:
+
+```text
+cd web
+npm run screenshot
+```
+
+The ignored `artifacts/ui-screenshot.png` file contains the rendered page.
+
+Generate full deterministic browser evidence for camera or integration changes:
 
 ```text
 cd web

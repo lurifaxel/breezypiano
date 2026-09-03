@@ -12,6 +12,13 @@ Keep entries concise and evidence-based.
 - Decision: What the team will do next.
 - Evidence: Command, test, or artifact that supports the lesson.
 
+## 2026-09-03: Keep UI screenshots separate from integration proof
+
+- Observation: Full replay proof was slow and timed out for a layout-only change.
+- Impact: Simple visual iteration became coupled to camera services and replay timing.
+- Decision: Use `npm run screenshot` for UI changes, and reserve `npm run proof` for integration changes.
+- Evidence: `artifacts/ui-screenshot.png` captured the reordered explorer layout.
+
 ## 2026-09-02: Start with a clean repository foundation
 
 - Observation: The repository contains no tracked project files or commits.
