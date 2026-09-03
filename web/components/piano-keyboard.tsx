@@ -87,12 +87,12 @@ export function PianoKeyboard({
     <div
       aria-label={ariaLabel}
       className={cn(
-        'relative h-32 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
+        'relative h-32 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
         className,
       )}
     >
-      <div className="h-full overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x">
-        <div className="relative box-border h-full min-w-[960px] p-1">
+      <div className="h-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x">
+        <div className="relative box-border h-full min-w-[640px] p-1 sm:min-w-[960px]">
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
