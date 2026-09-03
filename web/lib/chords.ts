@@ -15,6 +15,8 @@ export type ChordTheory = {
   formula: string;
   character: string;
   voicing: string;
+  history: string;
+  commonUse: string;
 };
 
 const pitchClasses: Record<string, number> = {
@@ -243,6 +245,32 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     sus2: 'Open and ambiguous because the third is replaced by the second.',
     sus4: 'Suspended and expectant because the third is replaced by the fourth.',
   };
+  const histories: Record<string, string> = {
+    '': 'Major triads are foundational in Western tonal music, from classical harmony to modern songwriting.',
+    m: 'Minor triads are foundational in Western tonal music, often used to shade familiar progressions darker.',
+    dim: 'Diminished harmony became important in common-practice harmony as a way to intensify motion between chords.',
+    dim7: 'Fully diminished sevenths became especially useful in classical and Romantic harmony because their symmetry allows flexible resolution.',
+    m7b5: 'Half-diminished sevenths became a familiar color in late Romantic harmony, jazz, and minor-key progressions.',
+    aug: 'Augmented harmony became a distinctive color in Romantic, impressionist, and twentieth-century music.',
+    7: 'The dominant seventh became central to tonal harmony because of its strong pull toward the tonic.',
+    maj7: 'Major sevenths became especially prominent in late Romantic harmony, jazz, and twentieth-century popular music.',
+    m7: 'Minor sevenths became a defining sound in jazz, blues, funk, soul, and modal music.',
+    sus2: 'Suspended sonorities appear across folk, pop, rock, and twentieth-century harmony as open alternatives to triads.',
+    sus4: 'Suspended fourths have long supported melodic motion between the fourth and third in many musical styles.',
+  };
+  const commonUses: Record<string, string> = {
+    '': 'Often serves as a tonic or other stable point, and commonly moves to a related minor or dominant chord.',
+    m: 'Often serves as a tonic in a minor key or as a contrasting color inside a major-key progression.',
+    dim: 'Often connects neighboring chords or leads upward by semitone into a more stable harmony.',
+    dim7: 'Often acts as a passing chord or dominant substitute, resolving to several possible destinations.',
+    m7b5: 'Often appears on the second scale degree of a minor key and moves toward a dominant seventh.',
+    aug: 'Often prolongs a dominant or tonic area, creating a sense of lift before the harmony changes.',
+    7: 'Usually functions as a dominant and resolves down a fifth, or up a fourth, to a tonic.',
+    maj7: 'Often functions as a tonic, adding color without losing the feeling of stability.',
+    m7: 'Often supports the tonic or subdominant in jazz, pop, soul, and modal progressions.',
+    sus2: 'Often replaces a major or minor triad when an open, unresolved texture is wanted.',
+    sus4: 'Often delays the third, then resolves downward into a major or minor triad.',
+  };
   const bass = chord.notes[0] ?? chord.root ?? 'the lowest note';
   const root = chord.root ?? 'the root';
   const inversion = chord.inversion ?? 0;
@@ -254,6 +282,8 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     formula: formulas[quality] ?? 'Chord tones built from the root and its extensions.',
     character: characters[quality] ?? 'Its character comes from the intervals above the root.',
     voicing,
+    history: histories[quality] ?? 'This chord type appears across many periods and styles, with its role shaped by the surrounding harmony.',
+    commonUse: commonUses[quality] ?? 'Its typical role depends on the key, melody, and chords around it.',
   };
 }
 

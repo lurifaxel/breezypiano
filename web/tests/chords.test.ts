@@ -77,6 +77,8 @@ void test('explains chord structure and updates inversion guidance', () => {
   const rootPosition = parseChord('C')!;
   const firstInversion = chordInversions(rootPosition)[1];
   assert.equal(chordTheory(rootPosition).formula, '1–3–5');
+  assert.match(chordTheory(rootPosition).history, /Major triads/);
+  assert.match(chordTheory(rootPosition).commonUse, /tonic/);
   assert.match(chordTheory(rootPosition).voicing, /root position/);
   assert.match(chordTheory(firstInversion).voicing, /E is in the bass/);
   assert.match(chordTheory(firstInversion).voicing, /1st inversion/);

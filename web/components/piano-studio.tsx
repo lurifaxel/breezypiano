@@ -589,6 +589,14 @@ export function PianoStudio({
                           <span className="font-medium text-foreground">Voicing:</span>{' '}
                           {selectedTheory.voicing}
                         </p>
+                        <p className="text-muted-foreground">
+                          <span className="font-medium text-foreground">History:</span>{' '}
+                          {selectedTheory.history}
+                        </p>
+                        <p className="text-muted-foreground">
+                          <span className="font-medium text-foreground">Common use:</span>{' '}
+                          {selectedTheory.commonUse}
+                        </p>
                       </div>
                     ) : null}
                   </div>
