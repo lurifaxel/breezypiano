@@ -222,6 +222,13 @@ Keep entries concise and evidence-based.
 - Decision: Track exact MIDI notes for reverse lookup and pitch classes for guidance.
 - Evidence: Browser proof clicks C4, E4, and G4, then observes exactly three selected keys and chord C.
 
+## 2026-09-03: Treat root-fifth dyads as power chords
+
+- Observation: Typed C5 already resolved to C and G, but reverse lookup required three pitch classes.
+- Impact: The keyboard could display and play a power chord, but could not identify one from two selected keys.
+- Decision: Allow exact two-note root-fifth matches and provide dedicated 1–5 theory text.
+- Evidence: Web tests identify C5 in root position and inversion, reject C–E as ambiguous, and pass the production build.
+
 ## 2026-09-02: Keep MIDI capture bounded and reproducible
 
 - Observation: Hardware capture needs synchronized timing and repeatable metadata.

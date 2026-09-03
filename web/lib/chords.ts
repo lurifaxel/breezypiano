@@ -210,6 +210,7 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
   const quality = chord.quality ?? '';
   const formulas: Record<string, string> = {
     '': '1–3–5',
+    5: '1–5',
     m: '1–♭3–5',
     dim: '1–♭3–♭5',
     dim7: '1–♭3–♭5–♭♭7',
@@ -234,6 +235,7 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
   };
   const characters: Record<string, string> = {
     '': 'Bright and stable. Major chords often feel resolved or at rest.',
+    5: 'Open and powerful. The missing third leaves the harmony neither major nor minor.',
     m: 'Warm and darker. Minor chords often sound reflective or inward.',
     dim: 'Tense and unstable. It naturally wants to move somewhere else.',
     dim7: 'Highly tense and symmetrical, with several possible resolutions.',
@@ -247,6 +249,7 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
   };
   const histories: Record<string, string> = {
     '': 'Major triads are foundational in Western tonal music, from classical harmony to modern songwriting.',
+    5: 'Power chords became central to rock guitar and other amplified styles because their open fifths stay clear under distortion.',
     m: 'Minor triads are foundational in Western tonal music, often used to shade familiar progressions darker.',
     dim: 'Diminished harmony became important in common-practice harmony as a way to intensify motion between chords.',
     dim7: 'Fully diminished sevenths became especially useful in classical and Romantic harmony because their symmetry allows flexible resolution.',
@@ -260,6 +263,7 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
   };
   const commonUses: Record<string, string> = {
     '': 'Often serves as a tonic or other stable point, and commonly moves to a related minor or dominant chord.',
+    5: 'Often supports rock, pop, and accompaniment patterns when a strong open root-and-fifth sound is wanted.',
     m: 'Often serves as a tonic in a minor key or as a contrasting color inside a major-key progression.',
     dim: 'Often connects neighboring chords or leads upward by semitone into a more stable harmony.',
     dim7: 'Often acts as a passing chord or dominant substitute, resolving to several possible destinations.',
@@ -308,7 +312,7 @@ export function identifyChord(midiNotes: number[]): ParsedChord | null {
 
 export function identifyChordCandidates(midiNotes: number[]): ParsedChord[] {
   const pitchSet = new Set(midiNotes.map((midi) => ((midi % 12) + 12) % 12));
-  if (pitchSet.size < 3 || pitchSet.size > 7) return [];
+  if (pitchSet.size < 2 || pitchSet.size > 7) return [];
 
   const candidates: { chord: ParsedChord; score: number }[] = [];
   for (const rootPitch of pitchSet) {

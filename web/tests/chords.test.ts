@@ -20,6 +20,7 @@ import { createChordPlaybackPlan } from '../lib/chord-audio.ts';
 void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('C')?.midiNotes, [60, 64, 67]);
   assert.deepEqual(parseChord('Am')?.notes, ['A', 'C', 'E']);
+  assert.deepEqual(parseChord('C5')?.midiNotes, [60, 67]);
   assert.equal(parseChord('not a chord'), null);
 });
 
@@ -48,6 +49,15 @@ void test('identifies detected triads across inversions', () => {
   assert.equal(identifyChord([64, 67, 72])?.name, 'C');
   assert.equal(identifyChord([57, 60, 64])?.name, 'Am');
   assert.equal(identifyChord([60, 61, 67]), null);
+});
+
+void test('identifies root-and-fifth power chords', () => {
+  assert.equal(identifyChord([60, 67])?.name, 'C5');
+  assert.equal(identifyChord([67, 72])?.name, 'C5');
+  assert.deepEqual(parseChord('C5/G')?.midiNotes, [55, 60]);
+  assert.equal(identifyChord([60, 64]), null);
+  assert.equal(chordTheory(parseChord('C5')!).formula, '1–5');
+  assert.match(chordTheory(parseChord('C5')!).character, /neither major nor minor/);
 });
 
 void test('identifies added-note chords', () => {
