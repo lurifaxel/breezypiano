@@ -11,8 +11,9 @@ type PianoKeyboardProps = {
   showNoteNames?: boolean;
 };
 
-const startMidi = 48;
-const endMidi = 84;
+// Standard piano range: A0 through C8.
+const startMidi = 21;
+const endMidi = 108;
 const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
 const allKeys = Array.from(
   { length: endMidi - startMidi + 1 },
@@ -101,7 +102,10 @@ export function PianoKeyboard({
       const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
       const target = viewport.scrollLeft + activeCenter - viewportCenter;
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
-      viewport.scrollLeft = Math.max(0, Math.min(target, maxScroll));
+      viewport.scrollTo({
+        left: Math.max(0, Math.min(target, maxScroll)),
+        behavior: 'smooth',
+      });
     });
 
     return () => window.cancelAnimationFrame(frame);
@@ -117,9 +121,9 @@ export function PianoKeyboard({
     >
       <div
         ref={scrollViewportRef}
-        className="h-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
+        className="h-full min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
       >
-        <div className="relative box-border h-full min-w-[640px] p-1 sm:min-w-[960px]">
+        <div className="relative box-border h-full min-w-[1200px] p-1 sm:min-w-[1600px]">
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
