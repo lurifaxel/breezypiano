@@ -543,6 +543,7 @@ export function PianoStudio({
 
   const [activeView, setActiveView] = useState<'studio' | 'pinned' | 'songs' | 'songs-create' | 'settings'>('studio');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const storageHydratedRef = useRef(false);
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [songs, setSongs] = useState<Song[]>([]);
   const [songTitle, setSongTitle] = useState('');
@@ -559,15 +560,18 @@ export function PianoStudio({
     const timer = window.setTimeout(() => {
       setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
       setSongs(readStored<Song[]>(songsKey, []));
+      storageHydratedRef.current = true;
     });
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
+    if (!storageHydratedRef.current) return;
     try { window.localStorage.setItem(pinnedChordsKey, JSON.stringify(pinnedChords)); } catch { /* storage is optional */ }
   }, [pinnedChords]);
 
   useEffect(() => {
+    if (!storageHydratedRef.current) return;
     try { window.localStorage.setItem(songsKey, JSON.stringify(songs)); } catch { /* storage is optional */ }
   }, [songs]);
 
@@ -695,13 +699,13 @@ export function PianoStudio({
       <nav className="space-y-1">
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
-            <div className={`flex items-center rounded-lg transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
+            <div className={`group flex items-center rounded-lg transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
               <button type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-sm">
                 <Icon className="size-4" /> <span>{label}</span>
                 {id === 'pinned' && pinnedChords.length ? <span className="ml-auto text-xs text-muted-foreground">{pinnedChords.length}</span> : null}
                 {id === 'songs' && songs.length ? <span className="ml-auto text-xs text-muted-foreground">{songs.length}</span> : null}
               </button>
-              {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 hover:bg-white/10" onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
+              {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100" onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
             {id === 'songs' && songs.length ? <div className="ml-9 mt-1 space-y-0.5">{songs.map((song) => <button key={song.id} type="button" onClick={() => { setActiveView('songs'); setSidebarOpen(false); }} className="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground">{song.title}</button>)}</div> : null}
           </div>
