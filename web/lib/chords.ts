@@ -19,6 +19,13 @@ export type ChordTheory = {
   commonUse: string;
 };
 
+export type ChordAnalysis = {
+  chord: ParsedChord;
+  confidence: 'exact' | 'likely';
+  inversion: number;
+  omittedNotes: string[];
+};
+
 const pitchClasses: Record<string, number> = {
   C: 0,
   'C#': 1,
@@ -310,6 +317,45 @@ export function identifyChord(midiNotes: number[]): ParsedChord | null {
   return identifyChordCandidates(midiNotes)[0] ?? null;
 }
 
+/** Identify a complete chord, or a likely major/minor triad with omitted tones. */
+export function analyzeChord(midiNotes: number[]): ChordAnalysis | null {
+  const exactChord = identifyChord(midiNotes);
+  if (exactChord) {
+    return {
+      chord: exactChord,
+      confidence: 'exact',
+      inversion: inversionForNotes(exactChord, midiNotes),
+      omittedNotes: [],
+    };
+  }
+
+  const pitchSet = new Set(midiNotes.map((midi) => ((midi % 12) + 12) % 12));
+  if (pitchSet.size !== 2) return null;
+  const [first, second] = [...pitchSet];
+  if (first === undefined || second === undefined) return null;
+
+  const majorRoot = [first, second].find(
+    (root) => (root + 4) % 12 === (root === first ? second : first),
+  );
+  const minorRoot = [first, second].find(
+    (root) => (root + 3) % 12 === (root === first ? second : first),
+  );
+  const rootPitch = majorRoot ?? minorRoot;
+  if (rootPitch === undefined) return null;
+  const quality = majorRoot !== undefined ? '' : 'm';
+  const chord = parseChord(`${sharpNames[rootPitch]}${quality}`);
+  if (!chord) return null;
+
+  return {
+    chord,
+    confidence: 'likely',
+    inversion: inversionForNotes(chord, midiNotes),
+    omittedNotes: chord.notes.filter(
+      (note) => !pitchSet.has(pitchClasses[note]),
+    ),
+  };
+}
+
 export function identifyChordCandidates(midiNotes: number[]): ParsedChord[] {
   const pitchSet = new Set(midiNotes.map((midi) => ((midi % 12) + 12) % 12));
   if (pitchSet.size < 2 || pitchSet.size > 7) return [];
@@ -370,6 +416,15 @@ function friendlyChordName(root: string, quality: string): string {
 
 function intervalSemitones(interval: string): number | undefined {
   return Interval.semitones(interval);
+}
+
+function inversionForNotes(chord: ParsedChord, midiNotes: number[]): number {
+  const bass = [...midiNotes].sort((a, b) => a - b)[0];
+  if (bass === undefined || !chord.root || !chord.intervals) return 0;
+  const rootPitch = pitchClasses[chord.root];
+  return rootPitch === undefined
+    ? 0
+    : inversionForBass(chord.intervals, rootPitch, bass % 12) ?? 0;
 }
 
 function inversionForBass(

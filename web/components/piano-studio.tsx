@@ -34,6 +34,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
   chordTheory,
+  analyzeChord,
   identifyChord,
   inversionName,
   noteNames,
@@ -119,6 +120,7 @@ export function PianoStudio({
   );
   const selectedKeysRef = useRef(selectedKeys);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
+  const [midiAnalysis, setMidiAnalysis] = useState<ReturnType<typeof analyzeChord>>(null);
   const [recognitionStatus, setRecognitionStatus] = useState(
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
   );
@@ -172,6 +174,7 @@ export function PianoStudio({
     chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0);
 
   const handleChordNameChange = (value: string) => {
+    setMidiAnalysis(null);
     setChordQuery(value);
     setSelectedInversion(0);
     const nextChord = parseChord(value);
@@ -180,6 +183,7 @@ export function PianoStudio({
   };
 
   const clearChord = useCallback(() => {
+    setMidiAnalysis(null);
     selectedKeysRef.current = [];
     setSelectedKeys([]);
     setChordQuery('');
@@ -203,15 +207,17 @@ export function PianoStudio({
       : [...currentKeys, midi].sort((a, b) => a - b);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
-    const nextChord = identifyChord(nextKeys);
-    setChordQuery(nextChord?.name ?? '');
-    setSelectedInversion(0);
+    const nextAnalysis = analyzeChord(nextKeys);
+    setMidiAnalysis(nextAnalysis);
+    setChordQuery(nextAnalysis?.chord.name ?? '');
+    setSelectedInversion(nextAnalysis?.inversion ?? 0);
   };
 
   const commitMidiChordAnalysis = (notes: number[]) => {
-    const nextChord = identifyChord(notes);
-    setChordQuery(nextChord?.name ?? '');
-    setSelectedInversion(0);
+    const nextAnalysis = analyzeChord(notes);
+    setMidiAnalysis(nextAnalysis);
+    setChordQuery(nextAnalysis?.chord.name ?? '');
+    setSelectedInversion(nextAnalysis?.inversion ?? 0);
   };
 
   const applyMidiNotes = (notes: Iterable<number>) => {
@@ -728,6 +734,12 @@ export function PianoStudio({
                             {selectedChord.displayName}
                           </p>
                         ) : null}
+                        {midiAnalysis?.confidence === 'likely' ? (
+                          <p className="mt-2 max-w-xl text-sm text-amber-200/80">
+                            Likely voicing. Missing chord tone: {midiAnalysis.omittedNotes.join(' and ')}.
+                            Add it to confirm this chord.
+                          </p>
+                        ) : null}
                       </div>
                       <div />
                     </div>
@@ -744,10 +756,10 @@ export function PianoStudio({
                             if (nextValue) {
                               const nextInversion = Number(nextValue);
                               setSelectedInversion(nextInversion);
-                              setSelectedKeys(
-                                inversions[nextInversion]?.midiNotes ??
-                                  selectedKeys,
-                              );
+                              const nextKeys =
+                                inversions[nextInversion]?.midiNotes ?? selectedKeys;
+                              selectedKeysRef.current = nextKeys;
+                              setSelectedKeys(nextKeys);
                             }
                           }}
                           variant="outline"

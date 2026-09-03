@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  analyzeChord,
   chordInversions,
   chordTheory,
   identifyChord,
@@ -58,6 +59,23 @@ void test('identifies root-and-fifth power chords', () => {
   assert.equal(identifyChord([60, 64]), null);
   assert.equal(chordTheory(parseChord('C5')!).formula, '1–5');
   assert.match(chordTheory(parseChord('C5')!).character, /neither major nor minor/);
+});
+
+void test('describes incomplete triads as likely chords', () => {
+  const analysis = analyzeChord([64, 72, 76]);
+  assert.equal(analysis?.chord.name, 'C');
+  assert.equal(analysis?.confidence, 'likely');
+  assert.equal(analysis?.inversion, 1);
+  assert.deepEqual(analysis?.omittedNotes, ['G']);
+  assert.equal(analyzeChord([60, 64])?.chord.name, 'C');
+  assert.equal(analyzeChord([60, 64])?.confidence, 'likely');
+});
+
+void test('reports the inversion from the lowest pressed note', () => {
+  const analysis = analyzeChord([67, 72, 76]);
+  assert.equal(analysis?.chord.name, 'C');
+  assert.equal(analysis?.inversion, 2);
+  assert.deepEqual(analysis?.omittedNotes, []);
 });
 
 void test('identifies added-note chords', () => {
