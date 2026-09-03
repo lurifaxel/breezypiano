@@ -8,6 +8,8 @@ type PianoKeyboardProps = {
   className?: string;
   interactive?: boolean;
   onToggleNote?: (midi: number) => void;
+  playedNotes?: number[];
+  playedNotesStrong?: boolean;
   showNoteNames?: boolean;
 };
 
@@ -81,6 +83,8 @@ export function PianoKeyboard({
   className,
   interactive = false,
   onToggleNote,
+  playedNotes = [],
+  playedNotesStrong = false,
   showNoteNames = true,
 }: PianoKeyboardProps) {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
@@ -132,6 +136,7 @@ export function PianoKeyboard({
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
+              const played = playedNotes.includes(midi);
               const content = showNoteNames ? (
                 <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
                   {pitchNames[midi % 12]}
@@ -143,6 +148,10 @@ export function PianoKeyboard({
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
+                played &&
+                  (playedNotesStrong
+                    ? 'ring-2 ring-inset ring-amber-200 shadow-[0_0_24px_rgb(245_158_11/80%)]'
+                    : 'ring-2 ring-inset ring-teal-300/70 shadow-[0_0_16px_rgb(45_212_191/35%)]'),
               );
               return interactive ? (
                 <button
@@ -176,12 +185,17 @@ export function PianoKeyboard({
             ).length;
             const left = (precedingWhiteCount / whiteKeys.length) * 100;
             const active = isActive(midi);
+            const played = playedNotes.includes(midi);
             const classNames = cn(
               'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
+              played &&
+                (playedNotesStrong
+                  ? 'ring-2 ring-inset ring-amber-100 shadow-[0_0_22px_rgb(245_158_11/90%)]'
+                  : 'ring-2 ring-inset ring-teal-300/80 shadow-[0_0_14px_rgb(45_212_191/45%)]'),
             );
             const sharedProps = {
               'data-active': active ? ('true' as const) : undefined,
