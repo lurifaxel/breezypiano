@@ -87,92 +87,96 @@ export function PianoKeyboard({
     <div
       aria-label={ariaLabel}
       className={cn(
-        'relative h-32 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 p-1 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
+        'relative h-32 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
         className,
       )}
     >
-      <div className="flex h-full">
-        {whiteKeys.map((midi) => {
-          const active = isActive(midi);
-          const content = showNoteNames ? (
-            <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
-              {pitchNames[midi % 12]}
-            </small>
-          ) : null;
-          const classNames = cn(
-            'relative flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
-            interactive &&
-              'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
-            active &&
-              'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
-          );
-          return interactive ? (
-            <button
-              key={midi}
-              type="button"
-              aria-label={noteLabel(midi)}
-              aria-pressed={active}
-              data-active={active ? 'true' : undefined}
-              data-midi={midi}
-              className={classNames}
-              onClick={() => onToggleNote?.(midi)}
-            >
-              {content}
-            </button>
-          ) : (
-            <span
-              key={midi}
-              data-active={active ? 'true' : undefined}
-              data-midi={midi}
-              className={classNames}
-            >
-              {content}
-            </span>
-          );
-        })}
-      </div>
+      <div className="h-full overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x">
+        <div className="relative box-border h-full min-w-[960px] p-1">
+          <div className="flex h-full">
+            {whiteKeys.map((midi) => {
+              const active = isActive(midi);
+              const content = showNoteNames ? (
+                <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
+                  {pitchNames[midi % 12]}
+                </small>
+              ) : null;
+              const classNames = cn(
+                'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
+                interactive &&
+                  'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
+                active &&
+                  'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
+              );
+              return interactive ? (
+                <button
+                  key={midi}
+                  type="button"
+                  aria-label={noteLabel(midi)}
+                  aria-pressed={active}
+                  data-active={active ? 'true' : undefined}
+                  data-midi={midi}
+                  className={classNames}
+                  onClick={() => onToggleNote?.(midi)}
+                >
+                  {content}
+                </button>
+              ) : (
+                <span
+                  key={midi}
+                  data-active={active ? 'true' : undefined}
+                  data-midi={midi}
+                  className={classNames}
+                >
+                  {content}
+                </span>
+              );
+            })}
+          </div>
 
-      {blackKeys.map((midi) => {
-        const precedingWhiteCount = whiteKeys.filter(
-          (white) => white < midi,
-        ).length;
-        const left = (precedingWhiteCount / whiteKeys.length) * 100;
-        const active = isActive(midi);
-        const classNames = cn(
-          'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
-          interactive &&
-            'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
-          active &&
-            'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
-        );
-        const sharedProps = {
-          'data-active': active ? ('true' as const) : undefined,
-          'data-midi': midi,
-          className: classNames,
-          style: { left: `${left}%` },
-        };
-        const content = showNoteNames ? (
-          <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">
-            {pitchNames[midi % 12]}
-          </small>
-        ) : null;
-        return interactive ? (
-          <button
-            key={midi}
-            type="button"
-            aria-label={noteLabel(midi)}
-            aria-pressed={active}
-            onClick={() => onToggleNote?.(midi)}
-            {...sharedProps}
-          >
-            {content}
-          </button>
-        ) : (
-          <span key={midi} {...sharedProps}>
-            {content}
-          </span>
-        );
-      })}
+          {blackKeys.map((midi) => {
+            const precedingWhiteCount = whiteKeys.filter(
+              (white) => white < midi,
+            ).length;
+            const left = (precedingWhiteCount / whiteKeys.length) * 100;
+            const active = isActive(midi);
+            const classNames = cn(
+              'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
+              interactive &&
+                'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
+              active &&
+                'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
+            );
+            const sharedProps = {
+              'data-active': active ? ('true' as const) : undefined,
+              'data-midi': midi,
+              className: classNames,
+              style: { left: `${left}%` },
+            };
+            const content = showNoteNames ? (
+              <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">
+                {pitchNames[midi % 12]}
+              </small>
+            ) : null;
+            return interactive ? (
+              <button
+                key={midi}
+                type="button"
+                aria-label={noteLabel(midi)}
+                aria-pressed={active}
+                onClick={() => onToggleNote?.(midi)}
+                {...sharedProps}
+              >
+                {content}
+              </button>
+            ) : (
+              <span key={midi} {...sharedProps}>
+                {content}
+              </span>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
