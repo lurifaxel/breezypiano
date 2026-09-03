@@ -103,7 +103,7 @@ try {
   });
   assertEqual(
     await desktopInversion.innerText(),
-    '1st inversion',
+    '1st',
     'desktop inversion label',
   );
   await desktopInversion.click();

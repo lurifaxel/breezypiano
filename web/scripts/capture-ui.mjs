@@ -16,6 +16,7 @@ const outputPath = resolve(
     ? process.argv[outputArgument + 1]
     : resolve(repoRoot, 'artifacts/ui-screenshot.png'),
 );
+const mobileOutputPath = outputPath.replace(/(\.[^.]+)$/, '-mobile$1');
 const pageUrl =
   urlArgument >= 0
     ? process.argv[urlArgument + 1]
@@ -54,7 +55,16 @@ try {
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Chord name').waitFor();
   await page.screenshot({ path: outputPath, fullPage: true });
-  console.log(`PASS: UI screenshot written to ${outputPath}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Chord name').waitFor();
+  const mobileOverflow = await page.evaluate(
+    () => document.body.scrollWidth - window.innerWidth,
+  );
+  if (mobileOverflow > 0)
+    throw new Error(`Mobile view overflows by ${mobileOverflow} pixels`);
+  await page.screenshot({ path: mobileOutputPath, fullPage: true });
+  console.log(`PASS: UI screenshots written to ${outputPath} and ${mobileOutputPath}`);
 } finally {
   await browser?.close();
   for (const child of children.reverse()) child.kill('SIGTERM');

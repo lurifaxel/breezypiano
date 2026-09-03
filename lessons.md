@@ -19,6 +19,27 @@ Keep entries concise and evidence-based.
 - Decision: Use `npm run screenshot` for UI changes, and reserve `npm run proof` for integration changes.
 - Evidence: `artifacts/ui-screenshot.png` captured the reordered explorer layout.
 
+## 2026-09-03: Screenshot every browser-visible change
+
+- Observation: Behavior changes can regress visual state without changing layout structure.
+- Impact: Layout-only screenshot rules leave affected interaction states undocumented.
+- Decision: Require a fresh screenshot for every browser-visible change, using the smallest suitable capture path.
+- Evidence: `npm run screenshot` supports route-specific captures through `--url` and `--output`.
+
+## 2026-09-03: Inspect screenshots instead of trusting capture success
+
+- Observation: A successful screenshot command did not reveal poor inversion wrapping.
+- Impact: Artifact generation alone cannot validate visual quality.
+- Decision: Agents must inspect each affected screenshot for layout and state problems.
+- Evidence: The seven-inversion capture exposed an unusable wrapped control.
+
+## 2026-09-03: Treat mobile screenshots as a required visual check
+
+- Observation: Desktop captures did not expose the inversion wrapping problem.
+- Impact: Desktop-only proof can miss responsive layout regressions.
+- Decision: The fast screenshot command captures and checks desktop and mobile states.
+- Evidence: Mobile capture rejects horizontal overflow and writes a paired PNG.
+
 ## 2026-09-02: Start with a clean repository foundation
 
 - Observation: The repository contains no tracked project files or commits.

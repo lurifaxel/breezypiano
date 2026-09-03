@@ -102,6 +102,9 @@ Real camera validation remains a later hardware checkpoint.
 Use the smallest verification command that covers the change.
 
 For documentation or non-runtime changes, run the relevant focused check.
+Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
+Agents must inspect each screenshot before reporting success.
+Visual inspection should check clipping, overflow, wrapping, spacing, contrast, and state correctness.
 For web layout changes, run lint and the fast screenshot command below.
 For camera, vision, or integration changes, run the complete harness:
 
@@ -173,7 +176,8 @@ cd web
 npm run screenshot
 ```
 
-The ignored `artifacts/ui-screenshot.png` file contains the rendered page.
+The ignored `artifacts/ui-screenshot.png` and `ui-screenshot-mobile.png` files contain the rendered page.
+Pass `--url` and `--output` when the affected state needs a specific route or filename.
 
 Generate full deterministic browser evidence for camera or integration changes:
 

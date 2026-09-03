@@ -139,7 +139,7 @@ export function PianoKeyboard({
         const left = (precedingWhiteCount / whiteKeys.length) * 100;
         const active = isActive(midi);
         const classNames = cn(
-          'absolute top-1 z-10 h-[61%] w-[4.5%] -translate-x-1/2 rounded-b-sm border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors',
+          'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-sm border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors',
           interactive &&
             'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
           active &&

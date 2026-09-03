@@ -658,23 +658,18 @@ export function PianoStudio({
                           variant="outline"
                           size="sm"
                           spacing={0}
-                          className="flex max-w-2xl flex-wrap"
+                          className="grid w-full grid-cols-4 sm:grid-cols-7"
                         >
                           {inversions.map((_, index) => (
                             <ToggleGroupItem
                               key={index}
                               value={String(index)}
                               aria-label={inversionName(index)}
-                              className="min-w-0 flex-1 text-xs sm:min-w-28"
+                              className="min-w-0 px-1 text-xs"
                             >
-                              <span className="sm:hidden">
-                                {inversionName(index)
-                                  .replace(' position', '')
-                                  .replace(' inversion', '')}
-                              </span>
-                              <span className="hidden sm:inline">
-                                {inversionName(index)}
-                              </span>
+                              {inversionName(index)
+                                .replace(' position', '')
+                                .replace(' inversion', '')}
                             </ToggleGroupItem>
                           ))}
                         </ToggleGroup>
@@ -748,23 +743,18 @@ export function PianoStudio({
                         variant="outline"
                         size="sm"
                         spacing={0}
-                        className="flex max-w-2xl flex-wrap"
+                        className="grid w-full grid-cols-4 sm:grid-cols-3"
                       >
                         {[0, 1, 2].map((index) => (
                           <ToggleGroupItem
                             key={index}
                             value={String(index)}
                             disabled
-                            className="min-w-0 flex-1 text-xs sm:min-w-28"
+                            className="min-w-0 px-1 text-xs"
                           >
-                            <span className="sm:hidden">
-                              {inversionName(index)
-                                .replace(' position', '')
-                                .replace(' inversion', '')}
-                            </span>
-                            <span className="hidden sm:inline">
-                              {inversionName(index)}
-                            </span>
+                            {inversionName(index)
+                              .replace(' position', '')
+                              .replace(' inversion', '')}
                           </ToggleGroupItem>
                         ))}
                       </ToggleGroup>

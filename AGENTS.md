@@ -16,6 +16,9 @@
 ## Verification
 
 - Use the smallest check that covers the changed surface. Do not run `scripts/verify.py` for simple, non-vision changes.
+- Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
+- After creating each screenshot, inspect it with the image viewer before reporting success.
+- Check the inspected image for clipping, overflow, wrapping, spacing, contrast, and state correctness.
 - For web layout or styling changes, run `cd web && npm run lint && npm run screenshot`.
 - For web behavior changes, also run `cd web && npm run test` and `npm run build`.
 - For backend or vision changes, run focused Python tests. Use `scripts/verify.py` for camera, replay, API, or release-level integration changes.
@@ -23,7 +26,7 @@
 - Prove functionality with honest, repeatable checks.
 - Do not claim a feature works without recorded verification evidence.
 - Add or improve harness coverage when a failure exposes a gap.
-- Attach the PNG for browser-visible layout changes.
+- Attach the PNG for every browser-visible change, not only layout changes.
 - Run `cd web && npm run proof` when browser camera, replay, API, or integration behavior changes.
 
 ## Durable Documentation
