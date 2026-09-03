@@ -564,10 +564,12 @@ export function PianoStudio({
                               key={index}
                               value={String(index)}
                               aria-label={inversionName(index)}
-                              className="min-w-28 flex-1 text-xs"
+                              className="min-w-0 flex-1 text-xs sm:min-w-28"
                             >
                               <span className="sm:hidden">
-                                {inversionName(index).replace(' inversion', '')}
+                                {inversionName(index)
+                                  .replace(' position', '')
+                                  .replace(' inversion', '')}
                               </span>
                               <span className="hidden sm:inline">
                                 {inversionName(index)}
@@ -655,10 +657,12 @@ export function PianoStudio({
                             key={index}
                             value={String(index)}
                             disabled
-                            className="min-w-28 flex-1 text-xs"
+                            className="min-w-0 flex-1 text-xs sm:min-w-28"
                           >
                             <span className="sm:hidden">
-                              {inversionName(index).replace(' inversion', '')}
+                              {inversionName(index)
+                                .replace(' position', '')
+                                .replace(' inversion', '')}
                             </span>
                             <span className="hidden sm:inline">
                               {inversionName(index)}

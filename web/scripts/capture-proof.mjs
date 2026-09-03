@@ -195,12 +195,32 @@ try {
     name: '1st inversion',
     exact: true,
   });
+  const mobileInversions = mobilePage.locator(
+    'button[aria-label="Root position"], button[aria-label$="inversion"]',
+  );
+  assertEqual(await mobileInversions.count(), 4, 'mobile inversion count');
   assertEqual(
-    await mobileInversion.innerText(),
-    '1st',
-    'mobile inversion label',
+    JSON.stringify(await mobileInversions.allInnerTexts()),
+    JSON.stringify(['Root', '1st', '2nd', '3rd']),
+    'mobile inversion labels',
   );
   await mobileInversion.scrollIntoViewIfNeeded();
+  const mobileBoxes = await mobileInversions.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, right, top, width } = element.getBoundingClientRect();
+      return { left, right, top, width };
+    }),
+  );
+  const mobileTop = mobileBoxes[0].top;
+  if (
+    mobileBoxes.some(
+      ({ top, width }) => Math.abs(top - mobileTop) > 1 || width <= 0,
+    )
+  )
+    throw new Error('Mobile inversion options must fit on one row');
+  const mobileViewportWidth = await mobilePage.evaluate(() => window.innerWidth);
+  if (Math.max(...mobileBoxes.map(({ right }) => right)) > mobileViewportWidth)
+    throw new Error('Mobile inversion options exceed the viewport');
   const mobilePath = resolve(outputRoot, 'mobile-camera-view.png');
   await mobilePage.screenshot({ path: mobilePath });
   await mobileContext.close();
