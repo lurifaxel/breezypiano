@@ -6,10 +6,14 @@ type PianoKeyboardProps = {
   activeNotes: number[];
   ariaLabel?: string;
   className?: string;
+  centerActiveNotes?: boolean;
+  fitToWidth?: boolean;
   interactive?: boolean;
+  onScrollLeftChange?: (scrollLeft: number) => void;
   onToggleNote?: (midi: number) => void;
   playedNotes?: number[];
   playedNotesStrong?: boolean;
+  scrollLeft?: number;
   showNoteNames?: boolean;
 };
 
@@ -81,10 +85,14 @@ export function PianoKeyboard({
   activeNotes,
   ariaLabel = 'Piano keyboard',
   className,
+  centerActiveNotes = true,
+  fitToWidth = false,
   interactive = false,
+  onScrollLeftChange,
   onToggleNote,
   playedNotes = [],
   playedNotesStrong = false,
+  scrollLeft,
   showNoteNames = true,
 }: PianoKeyboardProps) {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
@@ -95,7 +103,7 @@ export function PianoKeyboard({
 
   useEffect(() => {
     const viewport = scrollViewportRef.current;
-    if (!viewport || !activeNotes.length) return;
+    if (!viewport || !activeNotes.length || !centerActiveNotes) return;
 
     const frame = window.requestAnimationFrame(() => {
       const activeElements = [
@@ -118,7 +126,12 @@ export function PianoKeyboard({
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeNotes]);
+  }, [activeNotes, centerActiveNotes]);
+
+  useEffect(() => {
+    if (!scrollViewportRef.current || scrollLeft === undefined) return;
+    scrollViewportRef.current.scrollLeft = scrollLeft;
+  }, [scrollLeft]);
 
   return (
     <div
@@ -130,9 +143,10 @@ export function PianoKeyboard({
     >
       <div
         ref={scrollViewportRef}
+        onScroll={(event) => onScrollLeftChange?.(event.currentTarget.scrollLeft)}
         className="h-full min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
       >
-        <div className="relative box-border h-full min-w-[1400px] p-1 sm:min-w-[2200px]">
+        <div className={cn('relative box-border h-full p-1', fitToWidth ? 'w-full' : 'min-w-[1400px] sm:min-w-[2200px]')}>
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
