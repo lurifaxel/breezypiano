@@ -52,7 +52,7 @@ type PianoStudioProps = {
 };
 
 const settingsKey = 'pianopal-settings';
-const MIDI_ANALYSIS_DEBOUNCE_MS = 150;
+const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 
 const readStoredNoteNameSetting = () => {
   if (typeof window === 'undefined') return true;
