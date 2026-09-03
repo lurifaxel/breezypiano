@@ -667,7 +667,7 @@ export function PianoStudio({
         className={
           liveCameraEnabled
             ? 'relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8'
-            : 'relative mx-auto max-w-4xl px-5 py-5 sm:px-8 lg:py-12'
+            : 'relative mx-auto max-w-7xl px-5 py-5 sm:px-8 lg:py-12'
         }
       >
         {liveCameraEnabled ? (
