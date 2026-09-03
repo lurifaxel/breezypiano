@@ -562,9 +562,6 @@ export function PianoStudio({
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
-  const [songSections, setSongSections] = useState<SongSection[]>([
-    { id: 'section-1', name: 'Verse', progression: '', repeats: 1 },
-  ]);
   const navigationRestoredRef = useRef(false);
 
   useEffect(() => {
@@ -595,15 +592,20 @@ export function PianoStudio({
   }, []);
 
   useEffect(() => {
+    let storedNavigation: string | null = null;
     try {
-      const storedNavigation = window.sessionStorage.getItem(navigationKey);
-      if (storedNavigation) {
-        const navigation = JSON.parse(storedNavigation) as { activeView?: typeof activeView; selectedSongId?: string | null };
-        if (navigation.activeView) window.setTimeout(() => setActiveView(navigation.activeView!), 0);
-        if (navigation.selectedSongId) window.setTimeout(() => setSelectedSongId(navigation.selectedSongId!), 0);
-      }
+      storedNavigation = window.sessionStorage.getItem(navigationKey);
     } catch { /* session storage is optional */ }
-    window.setTimeout(() => { navigationRestoredRef.current = true; }, 0);
+    window.setTimeout(() => {
+      if (storedNavigation) {
+        try {
+          const navigation = JSON.parse(storedNavigation) as { activeView?: typeof activeView; selectedSongId?: string | null };
+          if (navigation.activeView) setActiveView(navigation.activeView);
+          if (navigation.selectedSongId) setSelectedSongId(navigation.selectedSongId);
+        } catch { /* session storage is optional */ }
+      }
+      navigationRestoredRef.current = true;
+    }, 0);
   }, []);
 
   useEffect(() => {
@@ -612,6 +614,11 @@ export function PianoStudio({
   }, [activeView, selectedSongId]);
 
   const selectPinnedChord = (chord: string) => {
+    if (selectedPinnedChord === chord) {
+      setSelectedPinnedChord(null);
+      clearChord();
+      return;
+    }
     setSelectedPinnedChord(chord);
     handleChordNameChange(chord);
   };
@@ -638,19 +645,6 @@ export function PianoStudio({
     const existing = parseProgression(section.progression);
     updateSongSection(songId, section.id, { progression: serializeProgression([...existing, ...chords]) });
     setNewChordBySection((current) => ({ ...current, [section.id]: '' }));
-  };
-
-  const addChordToNewSection = (section: SongSection) => {
-    const chords = parseProgression(newChordBySection[section.id] ?? '');
-    if (!chords.length) return;
-    const existing = parseProgression(section.progression);
-    setSongSections((current) => current.map((item) => item.id === section.id ? { ...item, progression: serializeProgression([...existing, ...chords]) } : item));
-    setNewChordBySection((current) => ({ ...current, [section.id]: '' }));
-  };
-
-  const removeChordFromNewSection = (section: SongSection, chordIndex: number) => {
-    const chords = parseProgression(section.progression);
-    setSongSections((current) => current.map((item) => item.id === section.id ? { ...item, progression: serializeProgression(chords.filter((_, index) => index !== chordIndex)) } : item));
   };
 
   const removeChordFromSection = (songId: string, section: SongSection, chordIndex: number) => {
@@ -703,29 +697,24 @@ export function PianoStudio({
   };
 
   const selectSongChord = (chord: string) => {
-    handleChordNameChange(chord);
-  };
-
-  const addSongSection = () => {
-    setSongSections((sections) => [...sections, {
-      id: `section-${Date.now()}`,
-      name: 'New section',
-      progression: '',
-      repeats: 1,
-    }]);
+    if (selectedChord?.name === chord) clearChord();
+    else handleChordNameChange(chord);
   };
 
   const saveSong = () => {
     if (!songTitle.trim()) return;
+    const songId = `song-${Date.now()}`;
     setSongs((current) => [...current, {
-      id: `song-${Date.now()}`,
+      id: songId,
       title: songTitle.trim(),
       artist: songArtist.trim(),
-      sections: songSections.filter((section) => section.name.trim() || section.progression.trim()),
+      sections: [],
     }]);
     setSongTitle('');
     setSongArtist('');
-    setSongSections([{ id: 'section-1', name: 'Verse', progression: '', repeats: 1 }]);
+    setSelectedSongId(songId);
+    setActiveView('songs');
+    setSidebarOpen(false);
   };
 
   const navItems = [
@@ -765,6 +754,7 @@ export function PianoStudio({
   );
 
   const pageHeading = activeView === 'studio' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings';
+  const pageSubheading = activeView === 'studio' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
 
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -776,7 +766,7 @@ export function PianoStudio({
           <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
-              <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">Your personal chord explorer</p></div>
+              <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>
             </div>
           </header>
 
@@ -789,15 +779,14 @@ export function PianoStudio({
             </section>
           ) : activeView === 'songs-create' ? (
             <section className="mx-auto max-w-2xl px-5 py-8 sm:px-8 lg:py-12">
-              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Create a song</CardTitle><CardDescription>Add sections and their chord progressions.</CardDescription></CardHeader><CardContent className="space-y-4"><Input aria-label="Song title" placeholder="Song title" value={songTitle} onChange={(event) => setSongTitle(event.target.value)} /><Input aria-label="Artist" placeholder="Artist" value={songArtist} onChange={(event) => setSongArtist(event.target.value)} />
-                  <div className="space-y-3">{songSections.map((section, index) => { const chords = parseProgression(section.progression); const newChord = newChordBySection[section.id] ?? ''; const newChordCompletion = getChordCompletion(newChord); return <div key={section.id} className="grid gap-2 sm:grid-cols-[0.7fr_1.3fr_auto]"><Input aria-label={`Section ${index + 1} name`} placeholder="Section name" value={section.name} onChange={(event) => setSongSections((current) => current.map((item) => item.id === section.id ? { ...item, name: event.target.value } : item))} /><div className="flex flex-wrap items-center gap-1.5">{chords.length ? chords.map((chord, chordIndex) => <span key={`${chord.name}-${chordIndex}`} className="group/chord relative flex items-center"><button type="button" onClick={() => selectSongChord(chord.name)} className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-sm hover:border-amber-300/50">{chord.name}</button><button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromNewSection(section, chordIndex)} className="absolute -right-2 -top-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button></span>) : null}<div className="relative w-24"><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{newChord}{newChordCompletion?.slice(newChord.trim().length)}</span><Input aria-label={`Add chord to section ${index + 1}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onBlur={() => addChordToNewSection(section)} onKeyDown={(event) => { if (event.key === 'Tab' && newChordCompletion) { event.preventDefault(); setNewChordBySection((current) => ({ ...current, [section.id]: newChordCompletion })); } else if (event.key === 'Enter') addChordToNewSection(section); }} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${newChordCompletion ? 'text-transparent caret-foreground' : ''}`} /></div></div></div>; })}</div>
-                  <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addSongSection}><Plus /> Add section</Button><Button type="button" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" onClick={saveSong} disabled={!songTitle.trim()}>Save song</Button></div>
+              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Create a song</CardTitle><CardDescription>Enter a title and artist to save it.</CardDescription></CardHeader><CardContent className="space-y-4"><Input aria-label="Song title" placeholder="Song title" value={songTitle} onChange={(event) => setSongTitle(event.target.value)} /><Input aria-label="Artist" placeholder="Artist" value={songArtist} onChange={(event) => setSongArtist(event.target.value)} />
+                  <div><Button type="button" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" onClick={saveSong} disabled={!songTitle.trim()}>Save song</Button></div>
                 </CardContent></Card>
             </section>
           ) : activeView === 'songs' ? (
             <section className="mx-auto grid max-w-6xl gap-5 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:py-12">
               <div className="space-y-3">
-                {songs.filter((song) => !selectedSongId || song.id === selectedSongId).length ? songs.filter((song) => !selectedSongId || song.id === selectedSongId).map((song) => <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader className="pb-3"><Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-sm text-muted-foreground"><span>By </span><Input aria-label={`${song.title} artist name`} value={song.artist} onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-1 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></CardHeader><CardContent className="space-y-3">{song.sections.map((section, sectionIndex) => { const chords = parseProgression(section.progression); const newChord = newChordBySection[section.id] ?? ''; const newChordCompletion = getChordCompletion(newChord); const collapsed = collapsedSections[section.id]; return <div key={section.id} onDragOver={(event) => event.preventDefault()} onDrop={() => reorderSections(song.id, sectionIndex)} className="group/section rounded-lg border border-white/8 bg-black/15 p-3"><div className="flex items-center gap-1"><button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button><Input aria-label={`${section.name || 'Section'} name`} value={section.name} onFocus={(event) => event.currentTarget.select()} onChange={(event) => updateSongSection(song.id, section.id, { name: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-white/10 focus-visible:px-2" /><button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button><button type="button" aria-label={`Clone ${section.name || 'section'}`} onClick={() => cloneSongSection(song.id, section)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><Copy className="size-3.5" /></button><select aria-label={`Repeat section ${section.name || 'section'}`} value={section.repeats ?? chords.at(-1)?.repeats ?? 1} onChange={(event) => updateSongSection(song.id, section.id, { repeats: Number(event.target.value) })} className="h-7 rounded-md border border-white/10 bg-transparent px-1 text-xs text-muted-foreground lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="8">×8</option></select><button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button></div>{collapsed ? null : <><div className="mt-2 flex flex-wrap items-center gap-1.5">{chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="group/chord relative flex cursor-grab items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : selectedChord?.name === chord.name ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button><button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-2 -right-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button></span>) : <span className="text-sm text-muted-foreground">No chords yet</span>}<div className="relative w-24 opacity-100 lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-within:opacity-100"><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{newChord}{newChordCompletion?.slice(newChord.trim().length)}</span><Input aria-label={`Add chord to ${section.name || 'section'}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onBlur={() => addChordToSection(song.id, section)} onKeyDown={(event) => { if (event.key === 'Tab' && newChordCompletion) { event.preventDefault(); setNewChordBySection((current) => ({ ...current, [section.id]: newChordCompletion })); } else if (event.key === 'Enter') addChordToSection(song.id, section); }} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${newChordCompletion ? 'text-transparent caret-foreground' : ''}`} /></div></div></>}</div>; })}<Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button></CardContent></Card>) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}
+                {songs.filter((song) => !selectedSongId || song.id === selectedSongId).length ? songs.filter((song) => !selectedSongId || song.id === selectedSongId).map((song) => <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader className="pb-3"><Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-sm text-muted-foreground"><span>By </span><Input aria-label={`${song.title} artist name`} value={song.artist} onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-1 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></CardHeader><CardContent className="space-y-3">{song.sections.map((section, sectionIndex) => { const chords = parseProgression(section.progression); const newChord = newChordBySection[section.id] ?? ''; const newChordCompletion = getChordCompletion(newChord); const collapsed = collapsedSections[section.id]; return <div key={section.id} onDragOver={(event) => event.preventDefault()} onDrop={() => reorderSections(song.id, sectionIndex)} className="group/section rounded-lg border border-white/8 bg-black/15 p-3"><div className="flex items-center gap-1"><button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button><Input aria-label={`${section.name || 'Section'} name`} value={section.name} onFocus={(event) => event.currentTarget.select()} onChange={(event) => updateSongSection(song.id, section.id, { name: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-white/10 focus-visible:px-2" /><button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button><button type="button" aria-label={`Clone ${section.name || 'section'}`} onClick={() => cloneSongSection(song.id, section)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><Copy className="size-3.5" /></button><button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button></div>{collapsed ? null : <><div className="mt-2 flex flex-wrap items-center gap-1.5">{chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="group/chord relative flex cursor-grab items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : selectedChord?.name === chord.name ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button><button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-2 -right-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button></span>) : null}<div className={`relative w-24 ${chords.length ? 'opacity-100 lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-within:opacity-100' : 'opacity-100'}`}><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{newChord}{newChordCompletion?.slice(newChord.trim().length)}</span><Input aria-label={`Add chord to ${section.name || 'section'}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onBlur={() => addChordToSection(song.id, section)} onKeyDown={(event) => { if (event.key === 'Tab' && newChordCompletion) { event.preventDefault(); setNewChordBySection((current) => ({ ...current, [section.id]: newChordCompletion })); } else if (event.key === 'Enter') addChordToSection(song.id, section); }} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${newChordCompletion ? 'text-transparent caret-foreground' : ''}`} /></div><select aria-label={`Repeat section ${section.name || 'section'}`} value={section.repeats ?? chords.at(-1)?.repeats ?? 1} onChange={(event) => updateSongSection(song.id, section.id, { repeats: Number(event.target.value) })} className="h-7 rounded-md border border-white/10 bg-transparent px-1 text-xs text-muted-foreground lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="8">×8</option></select></div></>}</div>; })}<Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button></CardContent></Card>) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}
               </div>
               <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><div className="flex items-center gap-2"><p className="font-heading text-3xl font-semibold">{selectedChord.name}</p><Button type="button" variant="ghost" size="icon" aria-label={`Play ${selectedChord.name}`} onClick={() => playChord(selectedKeys)}><Volume2 className="size-4" /></Button></div><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" showNoteNames={showNoteNames} /><div className="grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></CardContent> : null}</Card>
             </section>
@@ -1186,9 +1175,9 @@ export function PianoStudio({
         </section>
           </div>}
 
-      <p className="mt-6 text-center text-xs text-muted-foreground/70">
+      {activeView === 'settings' ? <p className="mt-6 text-center text-xs text-muted-foreground/70">
         Piano samples: <a className="underline underline-offset-2" href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a> by Alexander Holm, CC BY 3.0.
-      </p>
+      </p> : null}
 
       {cameraError ? (
         <div className="fixed inset-x-5 bottom-5 z-20 mx-auto max-w-xl">
