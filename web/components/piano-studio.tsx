@@ -616,6 +616,11 @@ export function PianoStudio({
     handleChordNameChange(chord);
   };
 
+  const togglePinnedChord = (chord: string) => {
+    setPinnedChords((current) => current.includes(chord) ? current.filter((item) => item !== chord) : [...current, chord]);
+    if (selectedPinnedChord === chord) setSelectedPinnedChord(null);
+  };
+
   const updateSong = (songId: string, update: Partial<Song>) => {
     setSongs((current) => current.map((song) => song.id === songId ? { ...song, ...update } : song));
   };
@@ -778,8 +783,8 @@ export function PianoStudio({
           {activeView === 'pinned' ? (
             <section className="mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
               <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Pinned chords</CardTitle><CardDescription>Chords you want to remember.</CardDescription></CardHeader><CardContent className="space-y-5">
-                {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <span key={chord} className="group/chord relative flex items-center gap-1"><button type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button><button type="button" aria-label={`Play ${chord}`} onClick={(event) => { event.stopPropagation(); void playChord(parseChord(chord)?.midiNotes ?? []); }} className="rounded p-1 text-muted-foreground hover:text-foreground"><Volume2 className="size-3.5" /></button></span>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
-                {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><div className="flex items-center gap-2"><p className="font-heading text-3xl font-semibold">{selectedChord.name}</p><Button type="button" variant="ghost" size="icon" aria-label={`Play ${selectedChord.name}`} onClick={() => playChord(selectedKeys)}><Volume2 className="size-4" /></Button></div><p className="mt-1 text-sm text-muted-foreground">{selectedChord.displayName}</p><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Pinned chord keyboard" showNoteNames={showNoteNames} /><div className="mt-4 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></div> : null}
+                {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <span key={chord} className="group/chord relative flex items-center gap-1"><button type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button><button type="button" aria-label={`Unpin ${chord}`} onClick={() => togglePinnedChord(chord)} className="rounded p-1 text-amber-300 hover:text-amber-200"><Pin className="size-3.5" /></button></span>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
+                {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><div className="flex items-center gap-1"><p className="font-heading text-3xl font-semibold">{selectedChord.name}</p><Button type="button" variant="ghost" size="icon" aria-label={`Play ${selectedChord.name}`} onClick={() => playChord(selectedKeys)}><Volume2 className="size-4" /></Button><Button type="button" variant="ghost" size="icon" className="text-amber-300 hover:text-amber-200" aria-label={`Unpin ${selectedChord.name}`} onClick={() => togglePinnedChord(selectedChord.name)}><Pin className="size-4" /></Button></div><p className="mt-1 text-sm text-muted-foreground">{selectedChord.displayName}</p><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Pinned chord keyboard" showNoteNames={showNoteNames} /><div className="mt-4 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm"><p><span className="font-medium text-foreground">Structure:</span> <span className="text-muted-foreground">{selectedTheory?.formula ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Character:</span> <span className="text-muted-foreground">{selectedTheory?.character ?? 'Not available'}</span></p><p><span className="font-medium text-foreground">Voicing:</span> <span className="text-muted-foreground">{selectedTheory?.voicing ?? 'Not available'}</span></p></div></div> : null}
               </CardContent></Card>
             </section>
           ) : activeView === 'songs-create' ? (
@@ -1010,7 +1015,7 @@ export function PianoStudio({
                   <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
                           <p className="font-heading text-4xl font-semibold tracking-tight">
                             {selectedChord.name}
                           </p>
@@ -1018,7 +1023,7 @@ export function PianoStudio({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="size-9 text-muted-foreground hover:text-foreground"
+                            className="size-8 text-muted-foreground hover:text-foreground"
                             aria-label={`Play ${selectedChord.name}`}
                             onClick={() => playChord(selectedKeys)}
                           >
@@ -1028,9 +1033,9 @@ export function PianoStudio({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className={`size-9 ${pinnedChords.includes(selectedChord.name) ? 'text-amber-300' : 'text-muted-foreground hover:text-foreground'}`}
+                            className={`size-8 ${pinnedChords.includes(selectedChord.name) ? 'text-amber-300' : 'text-muted-foreground hover:text-foreground'}`}
                             aria-label={pinnedChords.includes(selectedChord.name) ? `Unpin ${selectedChord.name}` : `Pin ${selectedChord.name}`}
-                            onClick={() => setPinnedChords((current) => current.includes(selectedChord.name) ? current.filter((chord) => chord !== selectedChord.name) : [...current, selectedChord.name])}
+                            onClick={() => togglePinnedChord(selectedChord.name)}
                           >
                             <Pin className="size-4" />
                           </Button>
