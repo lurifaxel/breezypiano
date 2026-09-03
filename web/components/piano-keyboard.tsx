@@ -87,7 +87,7 @@ export function PianoKeyboard({
     <div
       aria-label={ariaLabel}
       className={cn(
-        'relative h-40 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 p-1 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
+        'relative h-32 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 p-1 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
         className,
       )}
     >
@@ -100,7 +100,7 @@ export function PianoKeyboard({
             </small>
           ) : null;
           const classNames = cn(
-            'relative flex-1 rounded-b-sm border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors',
+            'relative flex-1 rounded-b-none border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-sm',
             interactive &&
               'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
             active &&
@@ -139,7 +139,7 @@ export function PianoKeyboard({
         const left = (precedingWhiteCount / whiteKeys.length) * 100;
         const active = isActive(midi);
         const classNames = cn(
-          'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-sm border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors',
+          'absolute top-1 z-10 h-[61%] w-[3%] -translate-x-1/2 rounded-b-none border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-sm',
           interactive &&
             'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
           active &&
