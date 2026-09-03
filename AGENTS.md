@@ -17,7 +17,9 @@
 
 - Use the smallest check that covers the changed surface. Do not run `scripts/verify.py` for simple, non-vision changes.
 - Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
+- Compare those screenshots with the pre-change baseline or supplied reference at the same viewport.
 - After creating each screenshot, inspect it with the image viewer before reporting success.
+- For visual regressions, verify proportions, density, and interaction state directly. A screenshot command passing is not visual verification.
 - Check the inspected image for clipping, overflow, wrapping, spacing, contrast, and state correctness.
 - For web layout or styling changes, run `cd web && npm run lint && npm run screenshot`.
 - For web behavior changes, also run `cd web && npm run test` and `npm run build`.

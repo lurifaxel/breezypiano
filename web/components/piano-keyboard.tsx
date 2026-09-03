@@ -115,7 +115,7 @@ export function PianoKeyboard({
     <div
       aria-label={ariaLabel}
       className={cn(
-        'relative h-48 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-96',
+        'relative h-32 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
         className,
       )}
     >
