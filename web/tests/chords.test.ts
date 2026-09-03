@@ -15,6 +15,7 @@ import {
   demoOptions,
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
+import { createChordPlaybackPlan } from '../lib/chord-audio.ts';
 
 void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('C')?.midiNotes, [60, 64, 67]);
@@ -99,4 +100,19 @@ void test('reads replay and chord options from the URL', () => {
     chord: 'Bbsus2',
     enabled: true,
   });
+});
+
+void test('gives each MIDI chord preview a subtly varied three-to-four-second plan', () => {
+  const randomValues = [0, 0, 0.25, 0.75, 0.5, 0.5, 0.75, 0.5, 1, 1, 0, 0.25];
+  let randomIndex = 0;
+  const plan = createChordPlaybackPlan([60, 64, 67], () => randomValues[randomIndex++ % randomValues.length]);
+
+  assert.equal(plan.length, 3);
+  assert.deepEqual(plan.map((note) => note.midi), [60, 64, 67]);
+  assert.ok(plan.every((note) => note.duration >= 3 && note.duration <= 4));
+  assert.notEqual(plan[0]?.duration, plan[1]?.duration);
+  assert.notEqual(plan[0]?.detune, plan[1]?.detune);
+  assert.ok(plan.every((note) => note.startOffset >= 0 && note.startOffset < 0.02));
+  assert.ok(plan.every((note) => note.levelScale >= 0.96 && note.levelScale <= 1.04));
+  assert.notDeepEqual(plan, createChordPlaybackPlan([60, 64, 67], () => 1));
 });

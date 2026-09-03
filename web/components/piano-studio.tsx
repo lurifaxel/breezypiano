@@ -35,6 +35,7 @@ import {
 } from '@/lib/chords';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
+import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
 
 import { PianoKeyboard } from './piano-keyboard';
 
@@ -52,10 +53,10 @@ export function PianoStudio({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = useState(
-    initialDemoMode && liveCameraEnabled,
+    initialDemoMode,
   );
   const [demoMode, setDemoMode] = useState(
-    initialDemoMode && liveCameraEnabled,
+    initialDemoMode,
   );
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [chordQuery, setChordQuery] = useState(initialChord);
@@ -130,26 +131,17 @@ export function PianoStudio({
     setSelectedInversion(0);
   };
 
-  const playChord = (midiNotes: number[]) => {
+  const playChord = async (midiNotes: number[]) => {
     if (!midiNotes.length) return;
     const AudioContextConstructor = window.AudioContext;
     const context = audioContextRef.current ?? new AudioContextConstructor();
     audioContextRef.current = context;
-    void context.resume();
-    const now = context.currentTime;
-    const master = context.createGain();
-    master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-    master.connect(context.destination);
-    midiNotes.forEach((midi) => {
-      const oscillator = context.createOscillator();
-      oscillator.type = 'triangle';
-      oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-      oscillator.connect(master);
-      oscillator.start(now);
-      oscillator.stop(now + 1.1);
-    });
+    try {
+      await playSampledChord(context, midiNotes);
+    } catch {
+      // Keep the preview usable when the external sample host is unavailable.
+      await playFallbackChord(context, midiNotes);
+    }
   };
 
   const stopCamera = () => {
@@ -715,6 +707,10 @@ export function PianoStudio({
           </Card>
         </section>
       </div>
+
+      <p className="mt-6 text-center text-xs text-muted-foreground/70">
+        Piano samples: <a className="underline underline-offset-2" href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a> by Alexander Holm, CC BY 3.0.
+      </p>
 
       {cameraError ? (
         <div className="fixed inset-x-5 bottom-5 z-20 mx-auto max-w-xl">
