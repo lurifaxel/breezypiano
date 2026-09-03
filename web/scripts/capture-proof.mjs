@@ -163,6 +163,12 @@ try {
 
   const reverseKeyboard = page.getByLabel('Piano keyboard');
   await page.keyboard.press('Escape');
+  assertEqual(
+    await page.getByLabel('Chord name').inputValue(),
+    'Cmaj7',
+    'escape blurs chord input',
+  );
+  await page.keyboard.press('Escape');
   assertEqual(await page.getByLabel('Chord name').inputValue(), '', 'escape clear');
   for (const midi of [60, 61, 62, 63, 64, 65, 66, 67])
     await reverseKeyboard.locator(`[data-midi="${midi}"]`).evaluate((element) =>

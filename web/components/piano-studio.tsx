@@ -218,6 +218,14 @@ export function PianoStudio({
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          target.matches('input, textarea, select, [contenteditable="true"]')
+        ) {
+          target.blur();
+          return;
+        }
         clearChord();
         return;
       }
