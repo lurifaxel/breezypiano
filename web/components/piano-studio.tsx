@@ -13,10 +13,16 @@ import {
   Camera,
   CameraOff,
   CircleAlert,
+  Library,
+  Menu,
   Music2,
+  Pin,
+  Plus,
   ScanLine,
+  Settings,
   Sparkles,
   Volume2,
+  X,
 } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -30,6 +36,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
@@ -53,7 +60,22 @@ type PianoStudioProps = {
 };
 
 const settingsKey = 'pianopal-settings';
+const pinnedChordsKey = 'pianopal-pinned-chords';
+const songsKey = 'pianopal-songs';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
+
+type SongSection = { id: string; name: string; progression: string };
+type Song = { id: string; title: string; artist: string; sections: SongSection[] };
+
+const readStored = <T,>(key: string, fallback: T): T => {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const value = window.localStorage.getItem(key);
+    return value ? (JSON.parse(value) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 const readStoredNoteNameSetting = () => {
   if (typeof window === 'undefined') return true;
@@ -481,29 +503,122 @@ export function PianoStudio({
     }
   };
 
+  const [activeView, setActiveView] = useState<'studio' | 'pinned' | 'songs' | 'settings'>('studio');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pinnedChords, setPinnedChords] = useState<string[]>([]);
+  const [songs, setSongs] = useState<Song[]>([]);
+  const [songTitle, setSongTitle] = useState('');
+  const [songArtist, setSongArtist] = useState('');
+  const [songSections, setSongSections] = useState<SongSection[]>([
+    { id: 'section-1', name: 'Verse', progression: '' },
+  ]);
+
+  useEffect(() => {
+    setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
+    setSongs(readStored<Song[]>(songsKey, []));
+  }, []);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(pinnedChordsKey, JSON.stringify(pinnedChords)); } catch { /* storage is optional */ }
+  }, [pinnedChords]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(songsKey, JSON.stringify(songs)); } catch { /* storage is optional */ }
+  }, [songs]);
+
+  const openPinnedChord = (chord: string) => {
+    handleChordNameChange(chord);
+    setActiveView('studio');
+    setSidebarOpen(false);
+  };
+
+  const addSongSection = () => {
+    setSongSections((sections) => [...sections, {
+      id: `section-${Date.now()}`,
+      name: 'New section',
+      progression: '',
+    }]);
+  };
+
+  const saveSong = () => {
+    if (!songTitle.trim()) return;
+    setSongs((current) => [...current, {
+      id: `song-${Date.now()}`,
+      title: songTitle.trim(),
+      artist: songArtist.trim(),
+      sections: songSections.filter((section) => section.name.trim() || section.progression.trim()),
+    }]);
+    setSongTitle('');
+    setSongArtist('');
+    setSongSections([{ id: 'section-1', name: 'Verse', progression: '' }]);
+  };
+
+  const navItems = [
+    { id: 'studio' as const, label: 'Studio', icon: Music2 },
+    { id: 'pinned' as const, label: 'Pinned chords', icon: Pin },
+    { id: 'songs' as const, label: 'Songs', icon: Library },
+  ];
+
+  const sidebar = (
+    <aside className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 backdrop-blur-xl transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className="flex items-center justify-between px-2 pb-7">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950"><Music2 className="size-5" /></span>
+          <span className="font-heading text-lg font-semibold tracking-tight">Pianopal</span>
+        </div>
+        <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></Button>
+      </div>
+      <nav className="space-y-1">
+        {navItems.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${activeView === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
+            <Icon className="size-4" /> {label}
+            {id === 'pinned' && pinnedChords.length ? <span className="ml-auto text-xs text-muted-foreground">{pinnedChords.length}</span> : null}
+            {id === 'songs' && songs.length ? <span className="ml-auto text-xs text-muted-foreground">{songs.length}</span> : null}
+          </button>
+        ))}
+      </nav>
+      <div className="mt-auto border-t border-white/8 pt-3">
+        <button type="button" onClick={() => { setActiveView('settings'); setSidebarOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${activeView === 'settings' ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Settings className="size-4" /> Settings</button>
+      </div>
+    </aside>
+  );
+
+  const pageHeading = activeView === 'studio' ? 'Studio' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs' ? 'Songs' : 'Settings';
+
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
-
-      <header className="relative border-b border-white/8 bg-black/20 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-amber-400 text-zinc-950 shadow-[0_8px_30px_rgb(245_158_11/25%)]">
-              <Music2 className="size-5" />
-            </span>
-            <div>
-              <p className="font-heading text-lg font-semibold tracking-tight">
-                Pianopal
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Camera chord studio
-              </p>
+      <div className="relative flex min-h-screen">
+        {sidebar}
+        {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
+        <div className="min-w-0 flex-1">
+          <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
+            <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
+              <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
+              <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">Your personal chord studio</p></div>
             </div>
-          </div>
-        </div>
-      </header>
+          </header>
 
-      <div
+          {activeView === 'pinned' ? (
+            <section className="mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
+              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Pinned chords</CardTitle><CardDescription>Chords you want to remember.</CardDescription></CardHeader><CardContent>
+                {pinnedChords.length ? <div className="grid gap-2 sm:grid-cols-2">{pinnedChords.map((chord) => <button key={chord} type="button" onClick={() => openPinnedChord(chord)} className="flex items-center justify-between rounded-lg border border-white/8 bg-black/15 px-4 py-3 text-left transition-colors hover:border-amber-300/40 hover:bg-white/5"><span className="font-heading text-xl font-semibold">{chord}</span><Volume2 className="size-4 text-muted-foreground" /></button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Studio to see it here.</p>}
+              </CardContent></Card>
+            </section>
+          ) : activeView === 'songs' ? (
+            <section className="mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
+              <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+                <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Create a song</CardTitle><CardDescription>Add sections and their chord progressions.</CardDescription></CardHeader><CardContent className="space-y-4"><Input aria-label="Song title" placeholder="Song title" value={songTitle} onChange={(event) => setSongTitle(event.target.value)} /><Input aria-label="Artist" placeholder="Artist" value={songArtist} onChange={(event) => setSongArtist(event.target.value)} />
+                  <div className="space-y-3">{songSections.map((section, index) => <div key={section.id} className="grid gap-2 sm:grid-cols-[0.7fr_1.3fr]"><Input aria-label={`Section ${index + 1} name`} placeholder="Section name" value={section.name} onChange={(event) => setSongSections((current) => current.map((item) => item.id === section.id ? { ...item, name: event.target.value } : item))} /><Input aria-label={`Section ${index + 1} progression`} placeholder="e.g. Am G F C ×4" value={section.progression} onChange={(event) => setSongSections((current) => current.map((item) => item.id === section.id ? { ...item, progression: event.target.value } : item))} /></div>)}</div>
+                  <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={addSongSection}><Plus /> Add section</Button><Button type="button" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" onClick={saveSong} disabled={!songTitle.trim()}>Save song</Button></div>
+                </CardContent></Card>
+                <div className="space-y-3">{songs.length ? songs.map((song) => <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader className="pb-3"><CardTitle className="text-xl">{song.title}</CardTitle><CardDescription>{song.artist || 'Artist not added'}</CardDescription></CardHeader><CardContent className="space-y-3">{song.sections.map((section) => <div key={section.id} className="rounded-lg border border-white/8 bg-black/15 p-3"><p className="text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80">{section.name || 'Untitled section'}</p><p className="mt-1 font-mono text-sm text-foreground/85">{section.progression || 'No chords yet'}</p></div>)}</CardContent></Card>) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">Your saved songs will appear here.</CardContent></Card>}</div>
+              </div>
+            </section>
+          ) : activeView === 'settings' ? (
+            <section className="mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12"><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
+          ) : null}
+          {activeView !== 'studio' ? null : <div
         className={
           liveCameraEnabled
             ? 'relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8'
@@ -728,6 +843,16 @@ export function PianoStudio({
                           >
                             <Volume2 className="size-4" />
                           </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className={`size-9 ${pinnedChords.includes(selectedChord.name) ? 'text-amber-300' : 'text-muted-foreground hover:text-foreground'}`}
+                            aria-label={pinnedChords.includes(selectedChord.name) ? `Unpin ${selectedChord.name}` : `Pin ${selectedChord.name}`}
+                            onClick={() => setPinnedChords((current) => current.includes(selectedChord.name) ? current.filter((chord) => chord !== selectedChord.name) : [...current, selectedChord.name])}
+                          >
+                            <Pin className="size-4" />
+                          </Button>
                         </div>
                         {selectedChord.displayName ? (
                           <p className="mt-1 text-sm text-muted-foreground">
@@ -765,7 +890,7 @@ export function PianoStudio({
                           variant="outline"
                           size="sm"
                           spacing={0}
-                          className="grid w-full grid-cols-4 sm:grid-cols-7"
+                          className="grid w-[calc(100%-1px)] max-w-full grid-cols-4 sm:grid-cols-7"
                         >
                           {inversions.map((_, index) => (
                             <ToggleGroupItem
@@ -850,7 +975,7 @@ export function PianoStudio({
                         variant="outline"
                         size="sm"
                         spacing={0}
-                        className="grid w-full grid-cols-4 sm:grid-cols-3"
+                        className="grid w-[calc(100%-1px)] max-w-full grid-cols-4 sm:grid-cols-3"
                       >
                         {[0, 1, 2].map((index) => (
                           <ToggleGroupItem
@@ -873,7 +998,7 @@ export function PianoStudio({
             </CardContent>
           </Card>
         </section>
-      </div>
+          </div>}
 
       <p className="mt-6 text-center text-xs text-muted-foreground/70">
         Piano samples: <a className="underline underline-offset-2" href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a> by Alexander Holm, CC BY 3.0.
@@ -888,6 +1013,8 @@ export function PianoStudio({
           </Alert>
         </div>
       ) : null}
+        </div>
+      </div>
     </main>
   );
 }
