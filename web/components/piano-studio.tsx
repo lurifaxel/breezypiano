@@ -204,7 +204,10 @@ export function PianoStudio({
 
   const playChord = async (midiNotes: number[]) => {
     if (!midiNotes.length) return;
-    const AudioContextConstructor = window.AudioContext;
+    const AudioContextConstructor =
+      window.AudioContext ??
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return;
     const context = audioContextRef.current ?? new AudioContextConstructor();
     audioContextRef.current = context;
     try {

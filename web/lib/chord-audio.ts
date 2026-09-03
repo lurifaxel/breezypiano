@@ -14,6 +14,12 @@ const SAMPLE_POINTS: readonly SamplePoint[] = [
 ] as const;
 
 const sampleCache = new Map<number, Promise<AudioBuffer>>();
+let playbackRequest = 0;
+let activePlayback: {
+  context: AudioContext;
+  master: GainNode;
+  sources: AudioScheduledSourceNode[];
+} | null = null;
 
 export type ChordPlaybackNote = {
   midi: number;
@@ -86,12 +92,33 @@ const createRoomImpulse = (context: BaseAudioContext, duration = 1.2) => {
   return impulse;
 };
 
+const stopActivePlayback = (context: AudioContext) => {
+  if (!activePlayback || activePlayback.context !== context) return;
+  const now = context.currentTime;
+  activePlayback.master.gain.cancelScheduledValues(now);
+  activePlayback.master.gain.setValueAtTime(
+    Math.max(activePlayback.master.gain.value, 0.0001),
+    now,
+  );
+  activePlayback.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+  activePlayback.sources.forEach((source) => {
+    try {
+      source.stop(now + 0.08);
+    } catch {
+      // Sources that already ended do not need another stop call.
+    }
+  });
+  activePlayback = null;
+};
+
 export async function playSampledChord(
   context: AudioContext,
   midiNotes: number[],
 ) {
   if (!midiNotes.length) return;
+  const request = ++playbackRequest;
   await context.resume();
+  stopActivePlayback(context);
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -18;
   compressor.knee.value = 18;
@@ -111,7 +138,18 @@ export async function playSampledChord(
   const level = 0.34 / Math.sqrt(midiNotes.length);
   const plan = createChordPlaybackPlan(midiNotes);
   const samples = await Promise.all(plan.map(({ midi }) => loadPianoSample(context, midi)));
+  if (request !== playbackRequest) return;
+  await context.resume();
   const now = context.currentTime;
+  const master = context.createGain();
+  master.gain.value = 0.82;
+  master.connect(compressor);
+  dry.disconnect(compressor);
+  dry.connect(master);
+  wet.disconnect(compressor);
+  wet.connect(master);
+  const sources: AudioScheduledSourceNode[] = [];
+  activePlayback = { context, master, sources };
   samples.forEach(({ buffer, sampleMidi }, index) => {
     const note = plan[index];
     if (!note) return;
@@ -125,22 +163,27 @@ export async function playSampledChord(
     const start = now + note.startOffset;
     envelope.gain.setValueAtTime(0.0001, start);
     envelope.gain.exponentialRampToValueAtTime(level * note.levelScale, start + 0.012);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration + 0.25);
     source.connect(envelope).connect(pan).connect(dry);
     pan.connect(reverb);
     source.start(start);
-    source.stop(start + note.duration + 0.18);
+    source.stop(start + note.duration + 0.55);
+    sources.push(source);
   });
 }
 
 export async function playFallbackChord(context: AudioContext, midiNotes: number[]) {
   if (!midiNotes.length) return;
+  ++playbackRequest;
   await context.resume();
+  stopActivePlayback(context);
   const now = context.currentTime;
   const plan = createChordPlaybackPlan(midiNotes);
   const master = context.createGain();
   master.gain.value = 0.18 / Math.sqrt(midiNotes.length);
   master.connect(context.destination);
+  const sources: AudioScheduledSourceNode[] = [];
+  activePlayback = { context, master, sources };
   plan.forEach((note) => {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
@@ -150,9 +193,10 @@ export async function playFallbackChord(context: AudioContext, midiNotes: number
     const start = now + note.startOffset;
     envelope.gain.setValueAtTime(0.0001, start);
     envelope.gain.exponentialRampToValueAtTime(note.levelScale, start + 0.02);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration + 0.25);
     oscillator.connect(envelope).connect(master);
     oscillator.start(start);
-    oscillator.stop(start + note.duration + 0.05);
+    oscillator.stop(start + note.duration + 0.55);
+    sources.push(oscillator);
   });
 }
