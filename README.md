@@ -38,6 +38,7 @@ The Roland FP-30X MIDI connection is optional during initial video analysis.
 - JSON Lines smoke CLI for local videos and an integrity-checked model downloader
 - Reproducible public V2N excerpt evaluation without committed media or weights
 - Responsive camera chord web application with local or hosted inference
+- Latched browser MIDI input from the first connected keyboard, grouped into chords
 - Tonal-backed typed chords with dictionary aliases, extensions, inversions, and slash basses
 - Interactive reverse chord lookup from exact piano-key selections
 

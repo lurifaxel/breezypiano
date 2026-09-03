@@ -1,0 +1,25 @@
+export type MidiNoteMessage = {
+  type: 'noteon' | 'noteoff';
+  note: number;
+  velocity: number;
+};
+
+/** Decode a three-byte channel MIDI message into a note event. */
+export function parseMidiNoteMessage(
+  data: Uint8Array | readonly number[],
+): MidiNoteMessage | null {
+  if (data.length < 3) return null;
+  const status = data[0] & 0xf0;
+  const note = data[1];
+  const velocity = data[2];
+  if (note > 127 || velocity > 127) return null;
+  if (status === 0x90) {
+    return {
+      type: velocity === 0 ? 'noteoff' : 'noteon',
+      note,
+      velocity,
+    };
+  }
+  if (status === 0x80) return { type: 'noteoff', note, velocity };
+  return null;
+}

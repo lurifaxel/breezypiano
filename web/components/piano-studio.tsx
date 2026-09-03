@@ -42,6 +42,7 @@ import {
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
+import { parseMidiNoteMessage } from '@/lib/midi';
 
 import { PianoKeyboard } from './piano-keyboard';
 
@@ -51,6 +52,7 @@ type PianoStudioProps = {
 };
 
 const settingsKey = 'pianopal-settings';
+const MIDI_GROUP_WINDOW_MS = 180;
 
 const readStoredNoteNameSetting = () => {
   if (typeof window === 'undefined') return true;
@@ -121,6 +123,10 @@ export function PianoStudio({
     initialDemoMode ? 'Collecting 25 frames' : 'Waiting for camera',
   );
   const [confidence, setConfidence] = useState(0);
+  const [midiStatus, setMidiStatus] = useState('MIDI not connected');
+  const midiGroupNotesRef = useRef<Set<number>>(new Set());
+  const midiGroupTimerRef = useRef<number | null>(null);
+  const midiGroupingRef = useRef(false);
   const baseChord = useMemo(() => parseChord(chordQuery), [chordQuery]);
   const inversions = useMemo(
     () => (baseChord ? chordInversions(baseChord) : []),
@@ -201,6 +207,64 @@ export function PianoStudio({
     setChordQuery(nextChord?.name ?? '');
     setSelectedInversion(0);
   };
+
+  const applyMidiNotes = (notes: Iterable<number>) => {
+    const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
+    selectedKeysRef.current = nextKeys;
+    setSelectedKeys(nextKeys);
+    const nextChord = identifyChord(nextKeys);
+    setChordQuery(nextChord?.name ?? '');
+    setSelectedInversion(0);
+  };
+
+  const handleMidiMessage = (event: MIDIMessageEvent) => {
+    const message = parseMidiNoteMessage(event.data ?? []);
+    if (!message || message.type !== 'noteon') return;
+
+    if (!midiGroupingRef.current) {
+      midiGroupingRef.current = true;
+      midiGroupNotesRef.current = new Set();
+      applyMidiNotes([message.note]);
+      midiGroupTimerRef.current = window.setTimeout(() => {
+        midiGroupingRef.current = false;
+        midiGroupTimerRef.current = null;
+      }, MIDI_GROUP_WINDOW_MS);
+      midiGroupNotesRef.current.add(message.note);
+      return;
+    }
+
+    midiGroupNotesRef.current.add(message.note);
+    applyMidiNotes(midiGroupNotesRef.current);
+  };
+
+  const connectMidi = async () => {
+    if (!('requestMIDIAccess' in navigator)) {
+      setMidiStatus('Use Chrome or Edge for MIDI input');
+      return;
+    }
+    try {
+      const access = await navigator.requestMIDIAccess();
+      const firstInput = access.inputs.values().next().value as
+        | MIDIInput
+        | undefined;
+      if (!firstInput) {
+        setMidiStatus('No MIDI keyboard found');
+        return;
+      }
+      firstInput.onmidimessage = handleMidiMessage;
+      setMidiStatus(`Listening to ${firstInput.name ?? 'first MIDI device'}`);
+    } catch {
+      setMidiStatus('MIDI access was not granted');
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (midiGroupTimerRef.current !== null) {
+        window.clearTimeout(midiGroupTimerRef.current);
+      }
+    };
+  }, []);
 
   const playChord = async (midiNotes: number[]) => {
     if (!midiNotes.length) return;
@@ -620,6 +684,12 @@ export function PianoStudio({
                   onToggleNote={toggleSelectedKey}
                   showNoteNames={showNoteNames}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-300/12 bg-teal-300/5 px-3 py-2">
+                  <p className="text-xs text-muted-foreground">{midiStatus}</p>
+                  <Button type="button" variant="outline" size="sm" onClick={connectMidi}>
+                    Connect MIDI keyboard
+                  </Button>
+                </div>
                 {selectedChord ? (
                   <div className="min-h-48 rounded-xl border border-white/8 bg-black/15 p-4">
                     <div className="flex items-end justify-between gap-3">
