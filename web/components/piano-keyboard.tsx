@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { cn } from '@/lib/utils';
 
 type PianoKeyboardProps = {
@@ -79,9 +81,31 @@ export function PianoKeyboard({
   onToggleNote,
   showNoteNames = true,
 }: PianoKeyboardProps) {
+  const scrollViewportRef = useRef<HTMLDivElement>(null);
   const centralNotes = centralActiveNotes(activeNotes);
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
+
+  useEffect(() => {
+    const viewport = scrollViewportRef.current;
+    if (!viewport || !activeNotes.length) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const activeElements = [
+        ...viewport.querySelectorAll<HTMLElement>('[data-active="true"]'),
+      ];
+      if (!activeElements.length) return;
+      const first = activeElements[0].getBoundingClientRect();
+      const last = activeElements.at(-1)!.getBoundingClientRect();
+      const activeCenter = (first.left + last.right) / 2;
+      const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
+      const target = viewport.scrollLeft + activeCenter - viewportCenter;
+      const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+      viewport.scrollLeft = Math.max(0, Math.min(target, maxScroll));
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeNotes]);
 
   return (
     <div
@@ -91,7 +115,10 @@ export function PianoKeyboard({
         className,
       )}
     >
-      <div className="h-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x">
+      <div
+        ref={scrollViewportRef}
+        className="h-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
+      >
         <div className="relative box-border h-full min-w-[640px] p-1 sm:min-w-[960px]">
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
