@@ -938,7 +938,7 @@ export function PianoStudio({
 
           {activeView === 'pinned' ? (
             <section className="mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
-              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Pinned chords</CardTitle><CardDescription>Chords you want to remember.</CardDescription></CardHeader><CardContent className="space-y-5">
+              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardContent className="space-y-5">
                 {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
                 {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Pinned chord keyboard" showNoteNames={showNoteNames} /></div> : null}
               </CardContent></Card>
@@ -1138,15 +1138,6 @@ export function PianoStudio({
 
         <section className="flex flex-col gap-5">
           <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Sparkles className="size-4 text-teal-300" />
-                Chord explorer
-              </CardTitle>
-              <CardDescription>
-                Type a chord name or build one from keys.
-              </CardDescription>
-            </CardHeader>
             <CardContent>
               <div className="space-y-5">
                 <label className="block" htmlFor="chord-name">
