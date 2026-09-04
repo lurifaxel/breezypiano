@@ -405,6 +405,7 @@ export function PianoStudio({
   // Matched chips stay visible while the MIDI highlight is active.
   const midiFadingChord: string | null = null;
   const [midiActiveNotes, setMidiActiveNotes] = useState<number[]>([]);
+  const [midiAnalysisPending, setMidiAnalysisPending] = useState(false);
   const [midiInputs, setMidiInputs] = useState<Array<{ id: string; name: string }>>([]);
   const [midiStatus, setMidiStatus] = useState<'connecting' | 'connected' | 'none' | 'unsupported' | 'denied'>(() => typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator ? 'connecting' : 'unsupported');
   const [midiConnectedName, setMidiConnectedName] = useState<string | null>(null);
@@ -444,9 +445,10 @@ export function PianoStudio({
     return getChordCompletion(chordQuery);
   }, [chordInputFocused, chordQuery]);
   const hasChordQuery =
-    chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0);
+    chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0 && !midiAnalysisPending);
 
   const handleChordNameChange = (value: string) => {
+    setMidiAnalysisPending(false);
     setMidiAnalysis(null);
     setChordQuery(value);
     setSelectedInversion(0);
@@ -456,6 +458,7 @@ export function PianoStudio({
   };
 
   const clearChord = useCallback(() => {
+    setMidiAnalysisPending(false);
     setMidiAnalysis(null);
     selectedKeysRef.current = [];
     setSelectedKeys([]);
@@ -474,6 +477,7 @@ export function PianoStudio({
   }, [baseChord, inversions, selectedInversion, selectedKeys]);
 
   const toggleSelectedKey = (midi: number) => {
+    setMidiAnalysisPending(false);
     const currentKeys = selectedKeysRef.current;
     const nextKeys = currentKeys.includes(midi)
       ? currentKeys.filter((note) => note !== midi)
@@ -522,6 +526,7 @@ export function PianoStudio({
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     setMidiActiveNotes(nextKeys);
+    setMidiAnalysisPending(true);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
@@ -550,6 +555,7 @@ export function PianoStudio({
         focusedMidiChordKeyRef.current = midiChordKey;
       }
       commitMidiChordAnalysis(nextKeys);
+      setMidiAnalysisPending(false);
       midiAnalysisTimerRef.current = null;
     }, MIDI_ANALYSIS_DEBOUNCE_MS);
   };
