@@ -829,6 +829,8 @@ export function PianoStudio({
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
   const [songGuideGoldenNotes, setSongGuideGoldenNotes] = useState<number[]>([]);
   const songGuideGoldenTimerRef = useRef<number | null>(null);
+  const songGuideInputTimerRef = useRef<number | null>(null);
+  const [songGuideHintVisible, setSongGuideHintVisible] = useState(false);
   const songGuideAdvanceKeyRef = useRef<string | null>(null);
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
@@ -863,18 +865,13 @@ export function PianoStudio({
     songGuideAdvanceKeyRef.current = advanceKey;
 
     const frame = window.requestAnimationFrame(() => {
-      setSongGuideGoldenNotes(midiActiveNotes);
+      setSongGuideHintVisible(true);
       setSongGuideProgress((current) => {
         const currentIndex = current[selectedSongId] ?? 0;
         if (currentIndex !== selectedSongGuideIndex) return current;
         return { ...current, [selectedSongId]: currentIndex + 1 };
       });
     });
-    if (songGuideGoldenTimerRef.current !== null) window.clearTimeout(songGuideGoldenTimerRef.current);
-    songGuideGoldenTimerRef.current = window.setTimeout(() => {
-      setSongGuideGoldenNotes([]);
-      songGuideGoldenTimerRef.current = null;
-    }, 900);
     return () => window.cancelAnimationFrame(frame);
   }, [
     activeView,
@@ -888,11 +885,29 @@ export function PianoStudio({
   ]);
 
   useEffect(() => {
+    if (
+      activeView !== 'songs'
+      || !selectedSongId
+      || (songVisualModes[selectedSongId] ?? 'chords') !== 'guide'
+      || !midiActiveNotes.length
+    ) return;
+    const frame = window.requestAnimationFrame(() => setSongGuideGoldenNotes(midiActiveNotes));
+    if (songGuideInputTimerRef.current !== null) window.clearTimeout(songGuideInputTimerRef.current);
+    songGuideInputTimerRef.current = window.setTimeout(() => {
+      setSongGuideGoldenNotes([]);
+      setSongGuideHintVisible(false);
+      songGuideInputTimerRef.current = null;
+    }, 900);
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeView, midiActiveNotes, selectedSongId, songVisualModes]);
+
+  useEffect(() => {
     songGuideAdvanceKeyRef.current = null;
   }, [selectedSongId]);
 
   useEffect(() => () => {
     if (songGuideGoldenTimerRef.current !== null) window.clearTimeout(songGuideGoldenTimerRef.current);
+    if (songGuideInputTimerRef.current !== null) window.clearTimeout(songGuideInputTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -1360,7 +1375,7 @@ export function PianoStudio({
           {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {
             const guideChord = selectedSongUpcomingChord ? parseChord(selectedSongUpcomingChord.name) : null;
             const guideNotes = guideChord?.midiNotes ?? [];
-            const guideHintNotes = songGuideGoldenNotes.length > 0 ? guideNotes : [];
+            const guideHintNotes = songGuideHintVisible ? guideNotes : [];
             const guideComplete = selectedSongGuideIndex >= selectedSongGuideChords.length;
             return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-5 lg:right-5">
               <div className="flex items-center justify-between gap-3">
