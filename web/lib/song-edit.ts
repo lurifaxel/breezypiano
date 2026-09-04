@@ -8,6 +8,9 @@ export const songChordSelectionAfterClick = (
   clicked: SongChordLocation,
 ) => clicked;
 
+export const songChordEditName = (parsedName: string | null | undefined) =>
+  parsedName?.trim() || '?';
+
 const parseProgression = (progression: string): ProgressionChord[] => {
   const tokens = progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
   const chords: ProgressionChord[] = [];
@@ -45,6 +48,6 @@ export const replaceProgressionChord = (
   const parsed = parseChord(nextName);
   const chords = parseProgression(progression);
   if (!chords[chordIndex]) return null;
-  chords[chordIndex] = { ...chords[chordIndex], name: parsed?.name ?? '?' };
+  chords[chordIndex] = { ...chords[chordIndex], name: songChordEditName(parsed?.name) };
   return serializeProgression(chords);
 };

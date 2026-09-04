@@ -18,7 +18,7 @@ import {
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
 import { createChordPlaybackPlan } from '../lib/chord-audio.ts';
-import { replaceProgressionChord, songChordSelectionAfterClick } from '../lib/song-edit.ts';
+import { replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '../lib/song-edit.ts';
 
 void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('C')?.midiNotes, [60, 64, 67]);
@@ -38,6 +38,10 @@ void test('replaces one song chord without losing repeats', () => {
 void test('clicking an already selected song chord keeps it selected', () => {
   const location = { songId: 'song', sectionId: 'section', chordIndex: 1 };
   assert.deepEqual(songChordSelectionAfterClick(location, location), location);
+});
+
+void test('unparseable note edits are named with a question mark', () => {
+  assert.equal(songChordEditName(null), '?');
 });
 
 void test('parses extended and added-note chords', () => {
