@@ -81,6 +81,8 @@ type SongGuideChord = ProgressionChord & {
   sectionIndex: number;
   chordIndex: number;
   sectionName: string;
+  sectionRepeat: number;
+  chordRepeat: number;
 };
 
 const parseProgression = (progression: string): ProgressionChord[] => {
@@ -109,12 +111,18 @@ const serializeProgression = (chords: ProgressionChord[]) =>
 
 const songGuideChords = (song: Song): SongGuideChord[] =>
   song.sections.flatMap((section, sectionIndex) =>
-    parseProgression(section.progression).map((chord, chordIndex) => ({
-      ...chord,
-      sectionIndex,
-      chordIndex,
-      sectionName: section.name,
-    })),
+    Array.from({ length: Math.max(1, section.repeats ?? 1) }, (_, sectionRepeat) =>
+      parseProgression(section.progression).flatMap((chord, chordIndex) =>
+        Array.from({ length: Math.max(1, chord.repeats ?? 1) }, (_, chordRepeat) => ({
+          ...chord,
+          sectionIndex,
+          chordIndex,
+          sectionName: section.name,
+          sectionRepeat,
+          chordRepeat,
+        })),
+      ),
+    ).flat(),
   );
 
 const normalizeMidiPitch = (midi: number) => ((midi % 12) + 12) % 12;
@@ -760,6 +768,7 @@ export function PianoStudio({
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
   const [songGuideGoldenNotes, setSongGuideGoldenNotes] = useState<number[]>([]);
   const songGuideGoldenTimerRef = useRef<number | null>(null);
+  const songGuideAdvanceKeyRef = useRef<string | null>(null);
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
   const navigationRestoredRef = useRef(false);
@@ -788,6 +797,10 @@ export function PianoStudio({
       || !selectedSongGuideMatched
     ) return;
 
+    const advanceKey = midiActiveNotes.join(',');
+    if (songGuideAdvanceKeyRef.current === advanceKey) return;
+    songGuideAdvanceKeyRef.current = advanceKey;
+
     const frame = window.requestAnimationFrame(() => {
       setSongGuideGoldenNotes(midiActiveNotes);
       setSongGuideProgress((current) => {
@@ -812,6 +825,10 @@ export function PianoStudio({
     selectedSongUpcomingChord,
     songVisualModes,
   ]);
+
+  useEffect(() => {
+    songGuideAdvanceKeyRef.current = null;
+  }, [selectedSongId]);
 
   useEffect(() => () => {
     if (songGuideGoldenTimerRef.current !== null) window.clearTimeout(songGuideGoldenTimerRef.current);
@@ -1172,9 +1189,6 @@ export function PianoStudio({
               <div className="space-y-3">
                 {songs.filter((song) => !selectedSongId || song.id === selectedSongId).length ? songs.filter((song) => !selectedSongId || song.id === selectedSongId).map((song) => {
                   const mode = songVisualModes[song.id] ?? 'chords';
-                  const guideChords = songGuideChords(song);
-                  const guideIndex = songGuideProgress[song.id] ?? 0;
-                  const upcomingChord = guideChords[guideIndex] ?? null;
                   return <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1182,7 +1196,7 @@ export function PianoStudio({
                           <Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" />
                           <div className="flex items-center text-sm text-muted-foreground"><span>By </span><Input aria-label={`${song.title} artist name`} value={song.artist} onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-1 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div>
                         </div>
-                        <ToggleGroup value={[mode]} onValueChange={(value) => { const nextMode = value[0]; if (nextMode === 'chords' || nextMode === 'keyboards' || nextMode === 'guide') setSongVisualModes((current) => ({ ...current, [song.id]: nextMode })); }} variant="outline" size="sm" aria-label="Song visual mode" className="shrink-0">
+                        <ToggleGroup value={[mode]} onValueChange={(value) => { const nextMode = value[0]; if (nextMode === 'chords' || nextMode === 'keyboards' || nextMode === 'guide') { if (nextMode === 'guide' && mode !== 'guide') { songGuideAdvanceKeyRef.current = null; setSongGuideProgress((current) => ({ ...current, [song.id]: 0 })); } setSongVisualModes((current) => ({ ...current, [song.id]: nextMode })); } }} variant="outline" size="sm" aria-label="Song visual mode" className="shrink-0">
                           <ToggleGroupItem value="chords" aria-label="Show chord chips">Chords</ToggleGroupItem>
                           <ToggleGroupItem value="keyboards" aria-label="Show chord keyboards">Keyboards</ToggleGroupItem>
                           <ToggleGroupItem value="guide" aria-label="Show guided practice">Guide</ToggleGroupItem>
@@ -1190,27 +1204,6 @@ export function PianoStudio({
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {mode === 'guide' ? <div className="rounded-lg border border-teal-300/20 bg-teal-300/5 p-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Upcoming chord</p>
-                            <p className="mt-1 font-heading text-2xl font-semibold tracking-tight text-foreground">{upcomingChord?.name ?? 'Song complete'}</p>
-                            {upcomingChord ? <p className="mt-1 text-sm text-muted-foreground">{upcomingChord.sectionName || 'Untitled section'}</p> : null}
-                          </div>
-                          <span className="text-xs text-muted-foreground">{Math.min(guideIndex, guideChords.length)} / {guideChords.length}</span>
-                        </div>
-                        <PianoKeyboard
-                          activeNotes={songGuideGoldenNotes}
-                          playedNotes={midiActiveNotes}
-                          playedNotesStrong={songGuideGoldenNotes.length > 0}
-                          centerActiveNotes={false}
-                          fitToWidth
-                          ariaLabel="Guided song keyboard"
-                          showNoteNames={showNoteNames}
-                          className="mt-3 h-28 sm:h-36"
-                        />
-                        <p className="mt-2 text-xs text-muted-foreground">{upcomingChord ? `Play ${upcomingChord.name} to continue.` : 'All song chords matched.'}</p>
-                      </div> : null}
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
                     </CardContent>
@@ -1222,6 +1215,38 @@ export function PianoStudio({
           ) : activeView === 'settings' ? (
             <section className="mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12"><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play PianoPal&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
           ) : null}
+          {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {
+            const guideChord = selectedSongUpcomingChord ? parseChord(selectedSongUpcomingChord.name) : null;
+            const guideNotes = guideChord?.midiNotes ?? [];
+            const guideComplete = selectedSongGuideIndex >= selectedSongGuideChords.length;
+            return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-[17rem] lg:right-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="size-4 shrink-0 text-teal-300" />
+                    <p className="truncate text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Guided practice · {selectedSong.title}</p>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <p className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{guideComplete ? 'Song complete' : guideChord?.name ?? 'Waiting for chord'}</p>
+                    {!guideComplete && selectedSongUpcomingChord ? <span className="text-sm text-muted-foreground">{selectedSongUpcomingChord.sectionName || 'Untitled section'}</span> : null}
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground">{Math.min(selectedSongGuideIndex, selectedSongGuideChords.length)} / {selectedSongGuideChords.length}</span>
+              </div>
+              <PianoKeyboard
+                activeNotes={songGuideGoldenNotes}
+                hintNotes={guideNotes}
+                playedNotes={midiActiveNotes}
+                playedNotesStrong={songGuideGoldenNotes.length > 0}
+                centerActiveNotes={false}
+                fitToWidth
+                ariaLabel="Guided song keyboard"
+                showNoteNames={showNoteNames}
+                className="mt-3 h-24 sm:h-32 lg:h-36"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">{guideComplete ? 'You reached the end of the song.' : `Play ${guideChord?.name ?? 'the next chord'} · teal outline = next notes · teal glow = your keyboard`}</p>
+            </div>;
+          })() : null}
           {activeView !== 'studio' ? null : <div
         className={
           liveCameraEnabled
