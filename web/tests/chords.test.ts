@@ -34,6 +34,8 @@ void test('parses extended and added-note chords', () => {
   assert.deepEqual(parseChord('Dm7')?.notes, ['D', 'F', 'A', 'C']);
   assert.deepEqual(parseChord('Bbmaj7')?.notes, ['Bb', 'D', 'F', 'A']);
   assert.equal(parseChord('FΔ7')?.name, 'Fmaj7');
+  assert.equal(parseChord('G7')?.displayName, 'G dominant seventh');
+  assert.equal(chordTheory(parseChord('G7')!).formula, '1–3–5–♭7');
 });
 
 void test('parses spaces, unicode accidentals, and slash chords', () => {

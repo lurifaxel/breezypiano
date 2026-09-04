@@ -146,7 +146,7 @@ export function parseChord(value: string): ParsedChord | null {
   const notes = chordNotes.length === midiNotes.length
     ? chordNotes
     : midiNotes.map((midi) => names[midi % 12]);
-  const displayName = tonalChord.name.trim() || friendlyChordName(root, qualityKey);
+  const displayName = friendlyChordName(root, qualityKey);
 
   const parsed: ParsedChord = {
     name: `${root}${qualityKey}${bass ? `/${bass}` : ''}`,
@@ -402,14 +402,31 @@ function normalizeQuality(value: string): string {
 function friendlyChordName(root: string, quality: string): string {
   const names: Record<string, string> = {
     '': 'major',
+    5: 'power chord',
     m: 'minor',
+    6: 'sixth',
+    7: 'dominant seventh',
+    9: 'dominant ninth',
+    11: 'dominant eleventh',
+    13: 'dominant thirteenth',
+    maj7: 'major seventh',
+    maj9: 'major ninth',
+    maj11: 'major eleventh',
+    maj13: 'major thirteenth',
+    m6: 'minor sixth',
+    m7: 'minor seventh',
+    m9: 'minor ninth',
+    m11: 'minor eleventh',
+    m13: 'minor thirteenth',
     dim: 'diminished',
-    dim7: 'fully diminished seventh',
+    dim7: 'diminished seventh',
     m7b5: 'half-diminished seventh',
     aug: 'augmented',
     aug7: 'augmented seventh',
     add9: 'added ninth',
     madd9: 'minor added ninth',
+    sus2: 'suspended second',
+    sus4: 'suspended fourth',
   };
   return `${root} ${names[quality] ?? (quality || 'chord')}`;
 }
