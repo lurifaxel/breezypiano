@@ -12,6 +12,7 @@ type PianoKeyboardProps = {
   onScrollLeftChange?: (scrollLeft: number) => void;
   onToggleNote?: (midi: number) => void;
   hintNotes?: number[];
+  upcomingHintNotes?: number[];
   playedNotes?: number[];
   playedNotesStrong?: boolean;
   scrollLeft?: number;
@@ -92,6 +93,7 @@ export function PianoKeyboard({
   onScrollLeftChange,
   onToggleNote,
   hintNotes = [],
+  upcomingHintNotes = [],
   playedNotes = [],
   playedNotesStrong = false,
   scrollLeft,
@@ -153,6 +155,7 @@ export function PianoKeyboard({
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
               const hint = hintNotes.includes(midi);
+              const upcomingHint = !hint && upcomingHintNotes.includes(midi);
               const played = playedNotes.includes(midi);
               const content = showNoteNames ? (
                 <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
@@ -166,7 +169,9 @@ export function PianoKeyboard({
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active &&
-                  'z-[1] border-amber-300/75 ring-2 ring-inset ring-amber-300/65 shadow-[inset_0_0_18px_rgb(245_158_11/10%)]',
+                  'z-[1] border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[inset_0_0_18px_rgb(253_224_71/12%)]',
+                upcomingHint && !active &&
+                  'z-[1] border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[inset_0_0_14px_rgb(45_212_191/7%)]',
                 played && !active &&
                   'bg-gradient-to-b from-teal-50 to-teal-100/80',
                 played &&
@@ -207,6 +212,7 @@ export function PianoKeyboard({
             const left = (precedingWhiteCount / whiteKeys.length) * 100;
             const active = isActive(midi);
             const hint = hintNotes.includes(midi);
+            const upcomingHint = !hint && upcomingHintNotes.includes(midi);
             const played = playedNotes.includes(midi);
             const classNames = cn(
               'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
@@ -215,7 +221,9 @@ export function PianoKeyboard({
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active &&
-                'border-amber-300/75 ring-2 ring-inset ring-amber-300/65 shadow-[0_0_14px_rgb(245_158_11/14%)]',
+                'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]',
+              upcomingHint && !active &&
+                'border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[0_0_12px_rgb(45_212_191/8%)]',
               played && !active &&
                 'bg-gradient-to-b from-teal-500/55 via-teal-700/70 to-teal-950/80',
               played &&

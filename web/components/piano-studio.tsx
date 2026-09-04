@@ -1360,6 +1360,8 @@ export function PianoStudio({
           {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {
             const guideChord = selectedSongUpcomingChord ? parseChord(selectedSongUpcomingChord.name) : null;
             const guideNotes = guideChord?.midiNotes ?? [];
+            const followingGuideChord = selectedSongGuideChords[selectedSongGuideIndex + 1];
+            const followingGuideNotes = followingGuideChord ? parseChord(followingGuideChord.name)?.midiNotes ?? [] : [];
             const guideComplete = selectedSongGuideIndex >= selectedSongGuideChords.length;
             const guideHintNotes = guideComplete ? [] : guideNotes;
             return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-5 lg:right-5">
@@ -1379,13 +1381,14 @@ export function PianoStudio({
               <PianoKeyboard
                 activeNotes={midiHeldNotes}
                 hintNotes={guideHintNotes}
+                upcomingHintNotes={guideComplete ? [] : followingGuideNotes}
                 centerActiveNotes={false}
                 fitToWidth
                 ariaLabel="Guided song keyboard"
                 showNoteNames={showNoteNames}
                 className="mt-3 h-24 sm:h-32 lg:h-36"
               />
-              <p className="mt-2 text-xs text-muted-foreground">{guideComplete ? 'You reached the end of the song.' : `Play ${guideChord?.name ?? 'the next chord'} · outline = next notes · yellow = your keyboard`}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{guideComplete ? 'You reached the end of the song.' : `Play ${guideChord?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p>
             </div>;
           })() : null}
           {activeView !== 'studio' ? null : <div
