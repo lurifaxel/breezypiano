@@ -527,9 +527,6 @@ export function PianoStudio({
     const midiChordKey = nextKeys.join(',');
     if (!detected) {
       focusedMidiChordKeyRef.current = null;
-    } else if (focusedInput && focusedMidiChordKeyRef.current !== midiChordKey) {
-      addChordNameToSectionRef.current(focusedInput.songId, focusedInput.sectionId, detected.name);
-      focusedMidiChordKeyRef.current = midiChordKey;
     }
     if (playMidiSoundsRef.current) void playChord(nextKeys);
     if (midiHighlightTimerRef.current !== null) window.clearTimeout(midiHighlightTimerRef.current);
@@ -541,6 +538,10 @@ export function PianoStudio({
       window.clearTimeout(midiAnalysisTimerRef.current);
     }
     midiAnalysisTimerRef.current = window.setTimeout(() => {
+      if (detected && focusedInput && activeChordInputRef.current?.songId === focusedInput.songId && activeChordInputRef.current.sectionId === focusedInput.sectionId && focusedMidiChordKeyRef.current !== midiChordKey) {
+        addChordNameToSectionRef.current(focusedInput.songId, focusedInput.sectionId, detected.name);
+        focusedMidiChordKeyRef.current = midiChordKey;
+      }
       commitMidiChordAnalysis(nextKeys);
       midiAnalysisTimerRef.current = null;
     }, MIDI_ANALYSIS_DEBOUNCE_MS);
@@ -549,6 +550,7 @@ export function PianoStudio({
   const handleMidiMessage = (event: MIDIMessageEvent) => {
     const message = parseMidiNoteMessage(event.data ?? []);
     if (!message) return;
+    if (message.type === 'noteoff') focusedMidiChordKeyRef.current = null;
     const nextNotes = midiChordLatchRef.current.handle(message);
     if (nextNotes) applyMidiNotes(nextNotes);
   };
