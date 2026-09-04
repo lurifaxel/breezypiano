@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type FocusEvent as ReactFocusEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -54,7 +55,7 @@ import {
   parseChord,
   projectChordNotesToVoicing,
 } from '@/lib/chords';
-import { replaceProgressionChord } from '@/lib/song-edit';
+import { replaceProgressionChord, songChordSelectionAfterClick } from '@/lib/song-edit';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
@@ -1129,24 +1130,24 @@ export function PianoStudio({
       handleChordNameChange(chord);
       return;
     }
-    const currentLocation = selectedSongChordLocation;
-    const sameLocation = clickedLocation && currentLocation
-      && clickedLocation.songId === currentLocation.songId
-      && clickedLocation.sectionId === currentLocation.sectionId
-      && clickedLocation.chordIndex === currentLocation.chordIndex;
-    if (selectedChord?.name === chord && sameLocation) {
-      setSelectedSongChordLocation(null);
-      setSongGuideProgress((current) => ({ ...current, [clickedLocation.songId]: 0 }));
-      clearChord();
-    } else {
-      setSelectedSongChordLocation(clickedLocation ?? null);
-      const song = songs.find((item) => item.id === clickedLocation.songId);
-      setSongGuideProgress((current) => ({
-        ...current,
-        [clickedLocation.songId]: song ? songGuideIndexAfterChord(song, clickedLocation) : 0,
-      }));
-      loadSongChord(chord, clickedLocation);
-    }
+    const nextLocation = songChordSelectionAfterClick(selectedSongChordLocation, clickedLocation);
+    setSelectedSongChordLocation(nextLocation);
+    const song = songs.find((item) => item.id === nextLocation.songId);
+    setSongGuideProgress((current) => ({
+      ...current,
+      [nextLocation.songId]: song ? songGuideIndexAfterChord(song, nextLocation) : 0,
+    }));
+    loadSongChord(chord, nextLocation);
+  };
+
+  const handleSongChordBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const relatedTarget = event.relatedTarget;
+    if (relatedTarget instanceof HTMLElement && (
+      relatedTarget.closest('[data-song-id]')
+      || relatedTarget.closest('[aria-label="Song chord keyboard"]')
+      || relatedTarget.closest('[aria-label="Edit selected song chord"]')
+    )) return;
+    setSelectedSongChordLocation(null);
   };
 
   const isSelectedSongChord = (songId: string, sectionId: string, chordIndex: number) => {
@@ -1320,7 +1321,7 @@ export function PianoStudio({
       </div>
       <select aria-label={`Repeat section ${section.name || 'section'}`} value={section.repeats ?? chords.at(-1)?.repeats ?? 1} onChange={(event) => updateSongSection(song.id, section.id, { repeats: Number(event.target.value) })} className="ml-auto h-9 min-w-[4.5rem] rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 text-center text-sm font-semibold tracking-wide text-amber-100 shadow-[0_4px_14px_rgb(245_158_11/12%)] transition-colors hover:border-amber-300/50 hover:bg-amber-300/15 focus-visible:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/40"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="8">×8</option></select>
     </>;
-    return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onDragOver={(event) => event.preventDefault()} onDrop={() => reorderSections(song.id, sectionIndex)} className="group/section rounded-lg border border-white/8 bg-black/15 p-3">
+    return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={() => reorderSections(song.id, sectionIndex)} className="group/section rounded-lg border border-white/8 bg-black/15 p-3">
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
         <div className="flex min-w-0 flex-1 items-center gap-1">

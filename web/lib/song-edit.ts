@@ -1,6 +1,12 @@
 import { parseChord } from './chords.ts';
 
 type ProgressionChord = { name: string; repeats?: number };
+export type SongChordLocation = { songId: string; sectionId: string; chordIndex: number };
+
+export const songChordSelectionAfterClick = (
+  _current: SongChordLocation | null,
+  clicked: SongChordLocation,
+) => clicked;
 
 const parseProgression = (progression: string): ProgressionChord[] => {
   const tokens = progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
