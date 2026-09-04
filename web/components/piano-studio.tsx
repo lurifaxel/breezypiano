@@ -531,10 +531,6 @@ export function PianoStudio({
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
     setMidiMatchedChord(detected?.name ?? null);
-    if (!detected && nextKeys.length === 1) {
-      setChordQuery('');
-      setSelectedInversion(0);
-    }
     const focusedInput = activeChordInputRef.current;
     const midiChordKey = nextKeys.join(',');
     if (!detected) {
