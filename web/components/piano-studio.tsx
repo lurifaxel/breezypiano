@@ -393,7 +393,7 @@ export function PianoStudio({
   const midiChordLatchRef = useRef(new MidiChordLatch());
   const selectedMidiInputIdRef = useRef<string>('');
   const activeChordInputRef = useRef<ActiveChordInput | null>(null);
-  const selectedSongChordRef = useRef<SelectedSongChord | null>(null);
+  const [selectedSongChordLocation, setSelectedSongChordLocation] = useState<SelectedSongChord | null>(null);
   const focusedMidiChordKeyRef = useRef<string | null>(null);
   const addChordNameToSectionRef = useRef<(songId: string, sectionId: string, chordNames: string) => void>(() => {});
   const midiAnalysisTimerRef = useRef<number | null>(null);
@@ -481,7 +481,7 @@ export function PianoStudio({
     setMidiAnalysis(nextAnalysis);
     setChordQuery(nextAnalysis?.chord.name ?? '');
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
-    const selectedSongChord = selectedSongChordRef.current;
+    const selectedSongChord = selectedSongChordLocation;
     if (selectedSongChord && nextAnalysis) {
       setSongs((current) => current.map((song) => song.id === selectedSongChord.songId ? {
         ...song,
@@ -1056,19 +1056,28 @@ export function PianoStudio({
       ? [...sectionElement.querySelectorAll('button')].filter((button) => !button.getAttribute('aria-label'))
       : [];
     const chordIndex = chordButtons.indexOf(focusedElement as HTMLButtonElement);
-    if (sectionElement && chordIndex >= 0) {
-      selectedSongChordRef.current = {
+    const clickedLocation = sectionElement && chordIndex >= 0 ? {
         songId: sectionElement.dataset.songId!,
         sectionId: sectionElement.dataset.sectionId!,
         chordIndex,
-      };
-    }
-    if (selectedChord?.name === chord) {
-      selectedSongChordRef.current = null;
+      } : null;
+    const currentLocation = selectedSongChordLocation;
+    const sameLocation = clickedLocation && currentLocation
+      && clickedLocation.songId === currentLocation.songId
+      && clickedLocation.sectionId === currentLocation.sectionId
+      && clickedLocation.chordIndex === currentLocation.chordIndex;
+    if (selectedChord?.name === chord && sameLocation) {
+      setSelectedSongChordLocation(null);
       clearChord();
     } else {
+      setSelectedSongChordLocation(clickedLocation);
       handleChordNameChange(chord);
     }
+  };
+
+  const isSelectedSongChord = (songId: string, sectionId: string, chordIndex: number) => {
+    const selected = selectedSongChordLocation;
+    return selected?.songId === songId && selected.sectionId === sectionId && selected.chordIndex === chordIndex;
   };
 
   const saveSong = () => {
@@ -1227,14 +1236,16 @@ export function PianoStudio({
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
           const matched = midiMatchedChord === chord.name;
+          const selected = isSelectedSongChord(song.id, section.id, index);
+          const duplicate = selectedChord?.name === chord.name && !selected;
           return <div key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="space-y-1">
-            <button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-3 py-1.5 font-mono text-base font-semibold transition-colors ${matched ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_18px_rgb(245_158_11/50%)]' : selectedChord?.name === chord.name ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 text-foreground hover:border-amber-300/50'}`}>{chord.name}</button>
+            <button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-3 py-1.5 font-mono text-base font-semibold transition-colors ${matched ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_18px_rgb(245_158_11/50%)]' : selected ? 'border-amber-300 bg-amber-300/15 text-amber-100' : duplicate ? 'border-amber-300/60 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 text-foreground hover:border-amber-300/50'}`}>{chord.name}</button>
             <PianoKeyboard activeNotes={chordData?.midiNotes ?? []} playedNotes={midiActiveNotes} playedNotesStrong={matched} centerActiveNotes={false} fitToWidth ariaLabel={`${section.name || 'Section'} ${chord.name} keyboard`} showNoteNames={showNoteNames} className="h-24 sm:h-32" />
           </div>;
         })}
         <div className="flex items-center gap-1.5">{chordEditor}</div>
       </div> : <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="group/chord relative flex cursor-grab items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : selectedChord?.name === chord.name ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button><button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-2 -right-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button></span>) : null}
+        {chords.length ? chords.map((chord, index) => <span key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="group/chord relative flex cursor-grab items-center gap-1"><button type="button" onClick={() => selectSongChord(chord.name)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${midiMatchedChord === chord.name ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/60 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button><button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-2 -right-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button></span>) : null}
         {chordEditor}
       </div>}
     </div>;
