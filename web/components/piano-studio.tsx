@@ -1289,7 +1289,7 @@ export function PianoStudio({
             const guideChord = selectedSongUpcomingChord ? parseChord(selectedSongUpcomingChord.name) : null;
             const guideNotes = guideChord?.midiNotes ?? [];
             const guideComplete = selectedSongGuideIndex >= selectedSongGuideChords.length;
-            return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-[17rem] lg:right-5">
+            return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-5 lg:right-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
