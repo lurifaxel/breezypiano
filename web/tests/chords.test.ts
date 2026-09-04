@@ -18,12 +18,21 @@ import {
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
 import { createChordPlaybackPlan } from '../lib/chord-audio.ts';
+import { replaceProgressionChord } from '../lib/song-edit.ts';
 
 void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('C')?.midiNotes, [60, 64, 67]);
   assert.deepEqual(parseChord('Am')?.notes, ['A', 'C', 'E']);
   assert.deepEqual(parseChord('C5')?.midiNotes, [60, 67]);
   assert.equal(parseChord('not a chord'), null);
+});
+
+void test('replaces one song chord without losing repeats', () => {
+  assert.equal(
+    replaceProgressionChord('C ×4 Dm G', 1, 'F#5'),
+    'C ×4 F#5 G',
+  );
+  assert.equal(replaceProgressionChord('C ×4 Dm G', 1, 'not-a-chord'), 'C ×4 ? G');
 });
 
 void test('parses extended and added-note chords', () => {

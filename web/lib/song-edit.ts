@@ -1,0 +1,44 @@
+import { parseChord } from './chords.ts';
+
+type ProgressionChord = { name: string; repeats?: number };
+
+const parseProgression = (progression: string): ProgressionChord[] => {
+  const tokens = progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
+  const chords: ProgressionChord[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token.toLowerCase() === 'x') {
+      const repeats = Number(tokens[index + 1]);
+      if (chords.length && Number.isFinite(repeats)) {
+        chords[chords.length - 1] = { ...chords.at(-1)!, repeats };
+        index += 1;
+      }
+      continue;
+    }
+    const compact = token.match(/^(.*?)x(\d+)$/i);
+    if (compact && !compact[1]) {
+      const repeats = Number(compact[2]);
+      if (chords.length && Number.isFinite(repeats)) chords[chords.length - 1] = { ...chords.at(-1)!, repeats };
+      continue;
+    }
+    const parsed = parseChord(compact?.[1] ?? token);
+    if (parsed) chords.push({ name: parsed.name, repeats: compact ? Number(compact[2]) : undefined });
+    else if ((compact?.[1] ?? token) === '?') chords.push({ name: '?', repeats: compact ? Number(compact[2]) : undefined });
+  }
+  return chords;
+};
+
+const serializeProgression = (chords: ProgressionChord[]) =>
+  chords.map((chord) => `${chord.name}${chord.repeats ? ` ×${chord.repeats}` : ''}`).join(' ');
+
+export const replaceProgressionChord = (
+  progression: string,
+  chordIndex: number,
+  nextName: string,
+) => {
+  const parsed = parseChord(nextName);
+  const chords = parseProgression(progression);
+  if (!chords[chordIndex]) return null;
+  chords[chordIndex] = { ...chords[chordIndex], name: parsed?.name ?? '?' };
+  return serializeProgression(chords);
+};
