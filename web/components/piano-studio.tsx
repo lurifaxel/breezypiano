@@ -420,7 +420,7 @@ export function PianoStudio({
   const selectedMidiInputIdRef = useRef<string>('');
   const activeChordInputRef = useRef<ActiveChordInput | null>(null);
   const [selectedSongChordLocation, setSelectedSongChordLocation] = useState<SelectedSongChord | null>(null);
-  const [editingSongChordLocation, setEditingSongChordLocation] = useState<SelectedSongChord | null>(null);
+  const editingSongChordLocationRef = useRef<SelectedSongChord | null>(null);
   const persistSongChordEditRef = useRef<(location: SelectedSongChord, name: string, voicing?: number[]) => void>(() => {});
   const focusedMidiChordKeyRef = useRef<string | null>(null);
   const songChordEditMidiKeyRef = useRef<string | null>(null);
@@ -551,7 +551,7 @@ export function PianoStudio({
     const detected = identifyChord(nextKeys);
     setMidiMatchedChord(detected?.name ?? null);
     const focusedInput = activeChordInputRef.current;
-    const editingSongChord = editingSongChordLocation;
+    const editingSongChord = editingSongChordLocationRef.current;
     const midiChordKey = nextKeys.join(',');
     if (!detected) {
       focusedMidiChordKeyRef.current = null;
@@ -1017,7 +1017,7 @@ export function PianoStudio({
 
   const beginSongChordEdit = (chord: string, location: SelectedSongChord) => {
     setSelectedSongChordLocation(location);
-    setEditingSongChordLocation(location);
+    editingSongChordLocationRef.current = location;
     songChordEditMidiKeyRef.current = null;
     loadSongChord(chord, location);
   };
@@ -1127,7 +1127,7 @@ export function PianoStudio({
     }
     const nextLocation = songChordSelectionAfterClick(selectedSongChordLocation, clickedLocation);
     setSelectedSongChordLocation(nextLocation);
-    setEditingSongChordLocation(null);
+    editingSongChordLocationRef.current = null;
     const song = songs.find((item) => item.id === nextLocation.songId);
     setSongGuideProgress((current) => ({
       ...current,
@@ -1144,7 +1144,7 @@ export function PianoStudio({
       || relatedTarget.closest('[aria-label="Edit selected song chord"]')
     )) return;
     setSelectedSongChordLocation(null);
-    setEditingSongChordLocation(null);
+    editingSongChordLocationRef.current = null;
   };
 
   const isSelectedSongChord = (songId: string, sectionId: string, chordIndex: number) => {
