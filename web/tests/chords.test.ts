@@ -10,6 +10,7 @@ import {
   inversionName,
   noteNames,
   parseChord,
+  projectChordNotesToVoicing,
 } from '../lib/chords.ts';
 import {
   demoFrameCount,
@@ -61,6 +62,13 @@ void test('identifies root-and-fifth power chords', () => {
   assert.equal(identifyChord([60, 64]), null);
   assert.equal(chordTheory(parseChord('C5')!).formula, '1–5');
   assert.match(chordTheory(parseChord('C5')!).character, /neither major nor minor/);
+});
+
+void test('projects guide highlights onto the octave being played', () => {
+  assert.deepEqual(
+    projectChordNotesToVoicing(parseChord('A#5')!.midiNotes, [46, 53]),
+    [46, 53],
+  );
 });
 
 void test('describes incomplete triads as likely chords', () => {

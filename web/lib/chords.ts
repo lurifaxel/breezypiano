@@ -460,3 +460,24 @@ export function noteNames(midiNotes: number[]): string[] {
     ...new Set(midiNotes.map((midi) => sharpNames[((midi % 12) + 12) % 12])),
   ];
 }
+
+/** Place guide notes in the same octaves as the notes currently being played. */
+export function projectChordNotesToVoicing(
+  chordNotes: number[],
+  voicingNotes: number[],
+): number[] {
+  const uniqueChordNotes = [...new Set(chordNotes)].sort((a, b) => a - b);
+  if (!voicingNotes.length) return uniqueChordNotes;
+  return [...new Set(uniqueChordNotes.map((chordNote) => {
+    const pitch = ((chordNote % 12) + 12) % 12;
+    const matchingVoicingNotes = voicingNotes.filter(
+      (voicingNote) => ((voicingNote % 12) + 12) % 12 === pitch,
+    );
+    if (!matchingVoicingNotes.length) return chordNote;
+    return matchingVoicingNotes.reduce((closest, voicingNote) =>
+      Math.abs(voicingNote - chordNote) < Math.abs(closest - chordNote)
+        ? voicingNote
+        : closest,
+    );
+  }))].sort((a, b) => a - b);
+}

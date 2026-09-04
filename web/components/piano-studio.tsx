@@ -52,6 +52,7 @@ import {
   inversionName,
   noteNames,
   parseChord,
+  projectChordNotesToVoicing,
 } from '@/lib/chords';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
@@ -1359,7 +1360,7 @@ export function PianoStudio({
           {activeView === 'settings' ? <div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><p className="rounded-lg border border-white/8 bg-black/15 px-4 py-3 text-xs leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Browser MIDI tip:</span> Use a browser with Web MIDI support, such as current Firefox, Chrome, or Edge, and use HTTPS. In Firefox, open the padlock/site-info menu → More site information → Permissions → Accessing MIDI devices → Allow. In Chrome or Edge, open the site controls icon → Site settings → MIDI devices → Allow. Then press Refresh above. Safari does not support Web MIDI.</p></div> : null}
           {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {
             const guideChord = selectedSongUpcomingChord ? parseChord(selectedSongUpcomingChord.name) : null;
-            const guideNotes = guideChord?.midiNotes ?? [];
+            const guideNotes = guideChord ? projectChordNotesToVoicing(guideChord.midiNotes, midiHeldNotes) : [];
             const followingGuideChord = selectedSongGuideChords[selectedSongGuideIndex + 1];
             const followingGuideNotes = followingGuideChord ? parseChord(followingGuideChord.name)?.midiNotes ?? [] : [];
             const guideComplete = selectedSongGuideIndex >= selectedSongGuideChords.length;
