@@ -381,6 +381,9 @@ export function PianoStudio({
   const [selectedKeys, setSelectedKeys] = useState<number[]>(
     () => parseChord(initialChord)?.midiNotes ?? [],
   );
+  const selectedSingleNote = selectedKeys.length === 1 && !chordQuery.trim()
+    ? noteNames(selectedKeys)[0] ?? null
+    : null;
   const selectedKeysRef = useRef(selectedKeys);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [midiAnalysis, setMidiAnalysis] = useState<ReturnType<typeof analyzeChord>>(null);
@@ -523,6 +526,10 @@ export function PianoStudio({
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
     setMidiMatchedChord(detected?.name ?? null);
+    if (!detected && nextKeys.length === 1) {
+      setChordQuery('');
+      setSelectedInversion(0);
+    }
     const focusedInput = activeChordInputRef.current;
     const midiChordKey = nextKeys.join(',');
     if (!detected) {
@@ -1484,13 +1491,14 @@ export function PianoStudio({
                       className="font-heading text-3xl tracking-tight text-zinc-300"
                     >
                       {detectedChord?.name ??
-                        (detectedNotes.length ? '?' : '--')}
+                        (detectedNotes.length === 1 ? detectedNames[0] :
+                        (detectedNotes.length ? '?' : '--'))}
                     </strong>
                     {detectedChord?.displayName ? (
                       <span className="text-sm text-muted-foreground">
                         {detectedChord.displayName}
                       </span>
-                    ) : null}
+                    ) : detectedNotes.length === 1 ? <span className="text-sm text-muted-foreground">Single note</span> : null}
                     <span className="text-sm text-muted-foreground">
                       {recognitionStatus}
                     </span>
@@ -1595,6 +1603,12 @@ export function PianoStudio({
                       setSelectedKeys(nextKeys);
                     }}
                   />
+                ) : selectedSingleNote ? (
+                  <div className="min-h-48 rounded-xl border border-teal-300/20 bg-teal-300/5 p-4">
+                    <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Detected note</p>
+                    <p className="mt-2 font-heading text-4xl font-semibold tracking-tight text-teal-100">{selectedSingleNote}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">A single note is being held.</p>
+                  </div>
                 ) : hasChordQuery ? (
                   <div
                     role="alert"
