@@ -145,6 +145,11 @@ const readStoredNoteNameSetting = () => {
   return true;
 };
 
+const readStoredMidiSoundSetting = () => {
+  const settings = readStored<Record<string, unknown>>(settingsKey, {});
+  return settings?.playMidiSounds === true;
+};
+
 const subscribeToSettings = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
   window.addEventListener('pianopal-settings-change', onChange);
@@ -154,14 +159,18 @@ const subscribeToSettings = (onChange: () => void) => {
   };
 };
 
-const saveNoteNameSetting = (showNoteNames: boolean) => {
+const saveSettings = (update: Record<string, boolean>) => {
   try {
-    window.localStorage.setItem(settingsKey, JSON.stringify({ showNoteNames }));
+    const current = readStored<Record<string, unknown>>(settingsKey, {});
+    window.localStorage.setItem(settingsKey, JSON.stringify({ ...current, ...update }));
   } catch {
     // Keep the setting usable for this session when storage is unavailable.
   }
   window.dispatchEvent(new Event('pianopal-settings-change'));
 };
+
+const saveNoteNameSetting = (showNoteNames: boolean) => saveSettings({ showNoteNames });
+const saveMidiSoundSetting = (playMidiSounds: boolean) => saveSettings({ playMidiSounds });
 
 type ParsedChord = NonNullable<ReturnType<typeof parseChord>>;
 type ChordTheory = NonNullable<ReturnType<typeof chordTheory>>;
@@ -302,6 +311,15 @@ export function PianoStudio({
     readStoredNoteNameSetting,
     () => true,
   );
+  const playMidiSounds = useSyncExternalStore(
+    subscribeToSettings,
+    readStoredMidiSoundSetting,
+    () => false,
+  );
+  const playMidiSoundsRef = useRef(playMidiSounds);
+  useEffect(() => {
+    playMidiSoundsRef.current = playMidiSounds;
+  }, [playMidiSounds]);
   const [selectedInversion, setSelectedInversion] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<number[]>(
     () => parseChord(initialChord)?.midiNotes ?? [],
@@ -425,7 +443,7 @@ export function PianoStudio({
     if (detected?.name) {
       window.requestAnimationFrame(() => setMidiFadingChord(detected.name));
     }
-    void playChord(nextKeys);
+    if (playMidiSoundsRef.current) void playChord(nextKeys);
     if (midiHighlightTimerRef.current !== null) window.clearTimeout(midiHighlightTimerRef.current);
     midiHighlightTimerRef.current = window.setTimeout(() => {
       setMidiMatchedChord(null);
@@ -1074,7 +1092,7 @@ export function PianoStudio({
               <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" showNoteNames={showNoteNames} /><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} compact /></CardContent> : null}</Card>
             </section>
           ) : activeView === 'settings' ? (
-            <section className="mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12"><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
+            <section className="mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12"><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play PianoPal&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
           ) : null}
           {activeView !== 'studio' ? null : <div
         className={
