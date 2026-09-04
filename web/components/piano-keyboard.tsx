@@ -165,8 +165,8 @@ export function PianoKeyboard({
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
-                hint &&
-                  'z-[1] border-teal-400/80 bg-gradient-to-b from-teal-50/10 to-teal-300/10 ring-2 ring-inset ring-teal-300/80 shadow-[inset_0_0_18px_rgb(45_212_191/12%)]',
+                hint && !active &&
+                  'z-[1] border-amber-300/75 ring-2 ring-inset ring-amber-300/65 shadow-[inset_0_0_18px_rgb(245_158_11/10%)]',
                 played && !active &&
                   'bg-gradient-to-b from-teal-50 to-teal-100/80',
                 played &&
@@ -214,8 +214,8 @@ export function PianoKeyboard({
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
-              hint &&
-                'border-teal-300/90 ring-2 ring-inset ring-teal-300/80 shadow-[0_0_14px_rgb(45_212_191/18%)]',
+              hint && !active &&
+                'border-amber-300/75 ring-2 ring-inset ring-amber-300/65 shadow-[0_0_14px_rgb(245_158_11/14%)]',
               played && !active &&
                 'bg-gradient-to-b from-teal-500/55 via-teal-700/70 to-teal-950/80',
               played &&
