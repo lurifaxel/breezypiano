@@ -1047,7 +1047,7 @@ export function PianoStudio({
   };
 
   const saveSong = () => {
-    if (!songTitle.trim()) return;
+    if (!songTitle.trim() || !songArtist.trim()) return;
     const songId = `song-${Date.now()}`;
     setSongs((current) => [...current, {
       id: songId,
@@ -1242,9 +1242,9 @@ export function PianoStudio({
             </section>
           ) : activeView === 'songs-create' ? (
             <section className="mx-auto max-w-2xl px-5 py-8 sm:px-8 lg:py-12">
-              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Create a song</CardTitle><CardDescription>Enter a title and artist to save it.</CardDescription></CardHeader><CardContent className="space-y-4"><Input aria-label="Song title" placeholder="Song title" value={songTitle} onChange={(event) => setSongTitle(event.target.value)} /><Input aria-label="Artist" placeholder="Artist" value={songArtist} onChange={(event) => setSongArtist(event.target.value)} />
-                  <div><Button type="button" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" onClick={saveSong} disabled={!songTitle.trim()}>Save song</Button></div>
-                </CardContent></Card>
+              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Create a song</CardTitle><CardDescription>Enter a title and artist to save it.</CardDescription></CardHeader><CardContent className="space-y-4"><form onSubmit={(event) => { event.preventDefault(); saveSong(); }} className="space-y-4"><Input aria-label="Song title" placeholder="Song title" value={songTitle} onChange={(event) => setSongTitle(event.target.value)} /><Input aria-label="Artist" placeholder="Artist" value={songArtist} onChange={(event) => setSongArtist(event.target.value)} />
+                  <div><Button type="submit" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" disabled={!songTitle.trim() || !songArtist.trim()}>Save song</Button></div>
+                </form></CardContent></Card>
             </section>
           ) : activeView === 'songs' && selectedSongId === '__legacy__' ? (
             <section className="mx-auto grid max-w-6xl gap-5 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:py-12">
