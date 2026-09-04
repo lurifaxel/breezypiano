@@ -1358,6 +1358,7 @@ export function PianoStudio({
           {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {
             const guideChord = selectedSongUpcomingChord ? parseChord(selectedSongUpcomingChord.name) : null;
             const guideNotes = guideChord?.midiNotes ?? [];
+            const guideHintNotes = songGuideGoldenNotes.length > 0 ? guideNotes : [];
             const guideComplete = selectedSongGuideIndex >= selectedSongGuideChords.length;
             return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-5 lg:right-5">
               <div className="flex items-center justify-between gap-3">
@@ -1375,9 +1376,7 @@ export function PianoStudio({
               </div>
               <PianoKeyboard
                 activeNotes={songGuideGoldenNotes}
-                hintNotes={guideNotes}
-                playedNotes={midiActiveNotes}
-                playedNotesStrong={songGuideGoldenNotes.length > 0}
+                hintNotes={guideHintNotes}
                 centerActiveNotes={false}
                 fitToWidth
                 ariaLabel="Guided song keyboard"
