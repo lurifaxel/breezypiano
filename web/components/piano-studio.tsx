@@ -76,6 +76,7 @@ const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 type SongSection = { id: string; name: string; progression: string; repeats?: number };
 type Song = { id: string; title: string; artist: string; sections: SongSection[] };
 type SongGroup = { id: string; name: string; songIds: string[] };
+type ActiveChordInput = { songId: string; sectionId: string };
 type ProgressionChord = { name: string; repeats?: number };
 type SongGuideChord = ProgressionChord & {
   sectionIndex: number;
@@ -389,6 +390,9 @@ export function PianoStudio({
   const midiAccessRef = useRef<MIDIAccess | null>(null);
   const midiInputRef = useRef<MIDIInput | null>(null);
   const midiChordLatchRef = useRef(new MidiChordLatch());
+  const activeChordInputRef = useRef<ActiveChordInput | null>(null);
+  const focusedMidiChordKeyRef = useRef<string | null>(null);
+  const addChordNameToSectionRef = useRef<(songId: string, sectionId: string, chordNames: string) => void>(() => {});
   const midiAnalysisTimerRef = useRef<number | null>(null);
   const midiHighlightTimerRef = useRef<number | null>(null);
   const [midiMatchedChord, setMidiMatchedChord] = useState<string | null>(null);
@@ -494,6 +498,14 @@ export function PianoStudio({
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
     setMidiMatchedChord(detected?.name ?? null);
+    const focusedInput = activeChordInputRef.current;
+    const midiChordKey = nextKeys.join(',');
+    if (!detected) {
+      focusedMidiChordKeyRef.current = null;
+    } else if (focusedInput && focusedMidiChordKeyRef.current !== midiChordKey) {
+      addChordNameToSectionRef.current(focusedInput.songId, focusedInput.sectionId, detected.name);
+      focusedMidiChordKeyRef.current = midiChordKey;
+    }
     setMidiFadingChord(null);
     if (detected?.name) {
       window.requestAnimationFrame(() => setMidiFadingChord(detected.name));
@@ -918,9 +930,36 @@ export function PianoStudio({
   const addChordToSection = (songId: string, section: SongSection) => {
     const chords = parseProgression(newChordBySection[section.id] ?? '');
     if (!chords.length) return;
-    const existing = parseProgression(section.progression);
-    updateSongSection(songId, section.id, { progression: serializeProgression([...existing, ...chords]) });
-    setNewChordBySection((current) => ({ ...current, [section.id]: '' }));
+    addChordNameToSectionRef.current(songId, section.id, chords.map((chord) => chord.name).join(' '));
+  };
+
+  const addChordNameToSection = (songId: string, sectionId: string, chordNames: string) => {
+    const chords = parseProgression(chordNames);
+    if (!chords.length) return;
+    setSongs((current) => current.map((song) => song.id === songId ? {
+      ...song,
+      sections: song.sections.map((section) => section.id === sectionId ? {
+        ...section,
+        progression: serializeProgression([...parseProgression(section.progression), ...chords]),
+      } : section),
+    } : song));
+    setNewChordBySection((current) => ({ ...current, [sectionId]: '' }));
+  };
+
+  useEffect(() => {
+    addChordNameToSectionRef.current = addChordNameToSection;
+  });
+
+  const focusChordInput = (songId: string, sectionId: string) => {
+    activeChordInputRef.current = { songId, sectionId };
+    focusedMidiChordKeyRef.current = null;
+  };
+
+  const blurChordInput = (songId: string, section: SongSection) => {
+    if (activeChordInputRef.current?.songId === songId && activeChordInputRef.current.sectionId === section.id) {
+      activeChordInputRef.current = null;
+    }
+    addChordToSection(songId, section);
   };
 
   const removeChordFromSection = (songId: string, section: SongSection, chordIndex: number) => {
@@ -1117,7 +1156,7 @@ export function PianoStudio({
     const chordEditor = <>
       <div className={`relative w-24 ${chords.length ? 'opacity-100 lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-within:opacity-100' : 'opacity-100'}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{newChord}{newChordCompletion?.slice(newChord.trim().length)}</span>
-        <Input aria-label={`Add chord to ${section.name || 'section'}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onBlur={() => addChordToSection(song.id, section)} onKeyDown={(event) => { if (event.key === 'Tab' && newChordCompletion) { event.preventDefault(); setNewChordBySection((current) => ({ ...current, [section.id]: newChordCompletion })); } else if (event.key === 'Enter') addChordToSection(song.id, section); }} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${newChordCompletion ? 'text-transparent caret-foreground' : ''}`} />
+        <Input aria-label={`Add chord to ${section.name || 'section'}`} placeholder="Add chord" value={newChord} onChange={(event) => setNewChordBySection((current) => ({ ...current, [section.id]: event.target.value }))} onFocus={() => focusChordInput(song.id, section.id)} onBlur={() => blurChordInput(song.id, section)} onKeyDown={(event) => { if (event.key === 'Tab' && newChordCompletion) { event.preventDefault(); setNewChordBySection((current) => ({ ...current, [section.id]: newChordCompletion })); } else if (event.key === 'Enter') addChordToSection(song.id, section); }} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${newChordCompletion ? 'text-transparent caret-foreground' : ''}`} />
       </div>
       <select aria-label={`Repeat section ${section.name || 'section'}`} value={section.repeats ?? chords.at(-1)?.repeats ?? 1} onChange={(event) => updateSongSection(song.id, section.id, { repeats: Number(event.target.value) })} className="h-7 rounded-md border border-white/10 bg-transparent px-1 text-xs text-muted-foreground"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="8">×8</option></select>
     </>;
