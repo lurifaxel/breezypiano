@@ -1082,6 +1082,28 @@ export function PianoStudio({
     return selected?.songId === songId && selected.sectionId === sectionId && selected.chordIndex === chordIndex;
   };
 
+  const midiChordMatches = (chordName: string) => {
+    if (midiMatchedChord === chordName) return true;
+    const chord = parseChord(chordName);
+    if (!chord || midiActiveNotes.length < 2) return false;
+    const expected = new Set(chord.midiNotes.map((note) => note % 12));
+    const played = new Set(midiActiveNotes.map((note) => note % 12));
+    return expected.size === played.size && [...expected].every((note) => played.has(note));
+  };
+
+  const sectionPlaybackRef = useRef(0);
+  const playSongSection = async (section: SongSection) => {
+    const playbackId = sectionPlaybackRef.current + 1;
+    sectionPlaybackRef.current = playbackId;
+    for (const chord of parseProgression(section.progression)) {
+      if (sectionPlaybackRef.current !== playbackId) return;
+      const parsedChord = parseChord(chord.name);
+      if (!parsedChord) continue;
+      await playChord(parsedChord.midiNotes);
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+  };
+
   const saveSong = () => {
     if (!songTitle.trim() || !songArtist.trim()) return;
     const songId = `song-${Date.now()}`;
@@ -1230,6 +1252,7 @@ export function PianoStudio({
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
         <Input aria-label={`${section.name || 'Section'} name`} value={section.name} onFocus={(event) => event.currentTarget.select()} onChange={(event) => updateSongSection(song.id, section.id, { name: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-white/10 focus-visible:px-2" />
+        <button type="button" aria-label={`Play ${section.name || 'section'} chords`} title="Play section chords" onClick={() => { void playSongSection(section); }} disabled={!chords.length} className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-amber-200 focus-visible:text-amber-200 disabled:cursor-not-allowed disabled:opacity-30"><Volume2 className="size-4" /></button>
         <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button>
         <button type="button" aria-label={`Clone ${section.name || 'section'}`} onClick={() => cloneSongSection(song.id, section)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><Copy className="size-3.5" /></button>
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
@@ -1237,7 +1260,7 @@ export function PianoStudio({
       {collapsed ? null : mode === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
-          const matched = midiMatchedChord === chord.name;
+          const matched = midiChordMatches(chord.name);
           const selected = isSelectedSongChord(song.id, section.id, index);
           const duplicate = selectedChord?.name === chord.name && !selected;
           return <div key={`${chord.name}-${index}`} draggable onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="space-y-1">
