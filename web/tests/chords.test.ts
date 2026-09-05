@@ -10,6 +10,7 @@ import {
   inversionName,
   noteNames,
   parseChord,
+  chordVoicingMatches,
   projectChordNotesToVoicing,
   notesInExpectedChord,
 } from '../lib/chords.ts';
@@ -26,6 +27,11 @@ void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('Am')?.notes, ['A', 'C', 'E']);
   assert.deepEqual(parseChord('C5')?.midiNotes, [60, 67]);
   assert.equal(parseChord('not a chord'), null);
+});
+
+void test('accepts only voicings whose pitch classes belong to the named chord', () => {
+  assert.equal(chordVoicingMatches(parseChord('C')!, [64, 67, 72]), true);
+  assert.equal(chordVoicingMatches(parseChord('C')!, [64, 67, 71]), false);
 });
 
 void test('replaces one song chord without losing repeats', () => {

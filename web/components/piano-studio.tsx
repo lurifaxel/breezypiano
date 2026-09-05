@@ -48,6 +48,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
   chordTheory,
+  chordVoicingMatches,
   analyzeChord,
   identifyChord,
   inversionName,
@@ -116,7 +117,11 @@ const parseProgression = (progression: string, chordVoicings: number[][] = []): 
     }
     const chordValue = compact?.[1] ?? token;
     const parsed = parseChord(chordValue);
-    if (parsed) chords.push({ name: parsed.name, repeats: compact ? Number(compact[2]) : undefined, midiNotes: chordVoicings[chords.length] });
+    const savedVoicing = chordVoicings[chords.length];
+    const midiNotes = parsed && savedVoicing?.length && chordVoicingMatches(parsed, savedVoicing)
+      ? savedVoicing
+      : undefined;
+    if (parsed) chords.push({ name: parsed.name, repeats: compact ? Number(compact[2]) : undefined, midiNotes });
     else if (chordValue === '?') chords.push({ name: '?', repeats: compact ? Number(compact[2]) : undefined, midiNotes: chordVoicings[chords.length] });
   }
   return chords;

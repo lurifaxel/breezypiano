@@ -100,6 +100,8 @@ const flatNames = [
   'B',
 ];
 
+const normalizeMidiPitch = (midi: number) => ((midi % 12) + 12) % 12;
+
 export function parseChord(value: string): ParsedChord | null {
   const compact = value
     .trim()
@@ -459,6 +461,14 @@ export function noteNames(midiNotes: number[]): string[] {
   return [
     ...new Set(midiNotes.map((midi) => sharpNames[((midi % 12) + 12) % 12])),
   ];
+}
+
+/** Return whether a saved voicing contains exactly the named chord's tones. */
+export function chordVoicingMatches(chord: ParsedChord, voicing: number[]): boolean {
+  if (!voicing.length || !chord.midiNotes.length) return false;
+  const expected = new Set(chord.midiNotes.map(normalizeMidiPitch));
+  const actual = new Set(voicing.map(normalizeMidiPitch));
+  return actual.size === expected.size && [...expected].every((pitch) => actual.has(pitch));
 }
 
 /** Place guide notes in the same octaves as the notes currently being played. */

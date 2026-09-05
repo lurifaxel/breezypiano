@@ -26,7 +26,10 @@ try {
   await page.evaluate(() => {
     localStorage.setItem('pianopal-songs', JSON.stringify([{
       id: 'guide-song', title: 'Guide Test', artist: 'PianoPal',
-      sections: [{ id: 'guide-section', name: 'Verse', progression: 'C Am ×2', repeats: 2 }],
+      sections: [{
+        id: 'guide-section', name: 'Verse', progression: 'C Am ×2', repeats: 2,
+        chordVoicings: [[64, 67, 71], [69, 72, 76]],
+      }],
     }]));
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'guide-song' }));
     sessionStorage.removeItem('pianopal-scroll-position');
@@ -53,6 +56,9 @@ try {
 
   if (!(await page.getByText('C', { exact: true }).count())) throw new Error('Guide did not start at the first chord');
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord did not receive a yellow outline');
+  if (!(await note(64).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord third did not receive a yellow outline');
+  if (!(await note(67).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord fifth did not receive a yellow outline');
+  if ((await className(71)).includes('border-yellow')) throw new Error('Mismatched saved voicing leaked into the current chord');
   if (!(await note(69).getAttribute('class')).includes('border-teal')) throw new Error('Following chord did not receive a teal outline');
   frames.push(await captureFrame(page, 'song-guide-01-initial', '1. Initial target and upcoming chord'));
 

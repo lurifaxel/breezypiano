@@ -29,6 +29,12 @@ Song view is the editable, playable representation of a song. A section contains
 - Chords and groups do not have speaker controls.
 - Empty chord areas do not show speaker controls.
 
+## Keyboard guidance
+
+- In the Keyboards view and guided practice, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
+- A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
+- Yellow outlines identify the current chord to play; teal outlines identify the following chord; held keys use the separate keyboard-state styling.
+
 ## Verification contract
 
 Every change to this view must preserve or update this specification, add focused assertions for changed behavior, and produce fresh visual evidence. The canonical commands are:
