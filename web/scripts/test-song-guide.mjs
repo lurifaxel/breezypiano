@@ -1,5 +1,7 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from '/Users/hobby/Dev/pianopal/web/node_modules/playwright-core/index.mjs';
+import GIFEncoder from '/Users/hobby/Dev/pianopal/web/node_modules/gif-encoder-2/index.js';
+import { PNG } from '/Users/hobby/Dev/pianopal/web/node_modules/pngjs/lib/png.js';
 
 const baseUrl = process.env.PIANOPAL_BASE_URL || 'http://localhost:3000';
 const outputDir = process.env.PIANOPAL_GUIDE_OUTPUT || '/Users/hobby/Documents/Codex/2026-09-05/fix/outputs';
@@ -34,6 +36,7 @@ try {
   await page.getByLabel('Song visual mode').getByLabel('Show guided practice').click();
   const keyboard = page.getByLabel('Guided song keyboard');
   await keyboard.waitFor();
+  const frames = [];
 
   const note = (midi) => keyboard.locator(`[data-midi="${midi}"]`);
   const className = (midi) => note(midi).getAttribute('class');
@@ -51,25 +54,77 @@ try {
   if (!(await page.getByText('C', { exact: true }).count())) throw new Error('Guide did not start at the first chord');
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord did not receive a yellow outline');
   if (!(await note(69).getAttribute('class')).includes('border-teal')) throw new Error('Following chord did not receive a teal outline');
+  frames.push(await captureFrame(page, 'song-guide-01-initial', '1. Initial target and upcoming chord'));
 
   await send(0x90, 62);
   if ((await className(62)).includes('bg-gradient-to-b from-amber')) throw new Error('An unrelated held key became bright yellow');
   if ((await className(69)).includes('ring-2 ring-inset ring-amber')) throw new Error('Upcoming outline became bright yellow from an unrelated key');
+  frames.push(await captureFrame(page, 'song-guide-02-wrong-key', '2. Incorrect held key stays subtle'));
   await release(62);
 
   await pressChord([60, 64, 67]);
   await page.getByText('1 / 6', { exact: true }).waitFor();
+  frames.push(await captureFrame(page, 'song-guide-03-first-advance', '3. Current target advances'));
   for (const midi of [60, 64, 67]) await release(midi);
   await pressChord([69, 72, 76]);
   await page.getByText('2 / 6', { exact: true }).waitFor();
   for (const midi of [69, 72, 76]) await release(midi);
   await pressChord([69, 72, 76]);
   await page.getByText('3 / 6', { exact: true }).waitFor();
+  frames.push(await captureFrame(page, 'song-guide-04-repeat-advance', '4. Repeated target advances after release'));
 
   await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
+  await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
   console.log('PASS: guided mode targets, held-key emphasis, upcoming outline, and repeated chord advancement');
 } finally {
   await browser.close();
+}
+
+async function captureFrame(page, name, label) {
+  await page.evaluate((text) => {
+    const existing = document.getElementById('guide-proof-label');
+    existing?.remove();
+    const banner = document.createElement('div');
+    banner.id = 'guide-proof-label';
+    banner.textContent = text;
+    Object.assign(banner.style, {
+      position: 'fixed', zIndex: '99999', left: '16px', bottom: '16px',
+      padding: '10px 14px', borderRadius: '8px', color: '#fff',
+      background: 'rgba(0,0,0,.88)', border: '1px solid rgba(255,255,255,.3)',
+      font: '600 16px system-ui', pointerEvents: 'none',
+    });
+    document.body.appendChild(banner);
+  }, label);
+  const path = `${outputDir}/${name}.png`;
+  await page.screenshot({ path, fullPage: true });
+  await page.evaluate(() => document.getElementById('guide-proof-label')?.remove());
+  return path;
+}
+
+async function makeGif(paths, gifPath) {
+  const width = 1440;
+  const height = 1000;
+  const encoder = new GIFEncoder(width, height, 'octree', false, paths.length);
+  encoder.setDelay(900);
+  encoder.setRepeat(0);
+  encoder.setQuality(1);
+  encoder.start();
+  for (const path of paths) {
+    const source = PNG.sync.read(await readFile(path));
+    const pixels = Buffer.alloc(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      const sourceY = Math.min(source.height - 1, Math.floor(y * source.height / height));
+      for (let x = 0; x < width; x += 1) {
+        const sourceX = Math.min(source.width - 1, Math.floor(x * source.width / width));
+        const sourceOffset = (sourceY * source.width + sourceX) * 4;
+        const targetOffset = (y * width + x) * 4;
+        source.data.copy(pixels, targetOffset, sourceOffset, sourceOffset + 4);
+      }
+    }
+    encoder.addFrame({ getImageData: () => ({ data: pixels }) });
+  }
+  encoder.finish();
+  await writeFile(gifPath, encoder.out.getData());
 }
