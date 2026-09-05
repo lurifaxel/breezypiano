@@ -1,1 +1,41 @@
-# View specification
+# Song view specification
+
+## Purpose
+
+Song view is the editable, playable representation of a song. A section contains an ordered progression of chords and one section-level playback control.
+
+## Chord grouping
+
+- Chords remain in song order.
+- A section may contain zero, one, or two implicit chord groups.
+- The first group is the left-hand group and the second group is the right-hand group; this is positional meaning only.
+- Do not render `L`, `R`, `left`, or `right` labels in the chord UI.
+- A group is visually indicated by one subtle box around two or more chords.
+- A single chord never has a grouping box.
+- Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
+
+## Drag and drop
+
+- Dragging one single chord onto another creates a group.
+- Chords can be reordered within a group.
+- A chord can move between groups.
+- A whole group can be reordered among single chords and other groups.
+- Dragging a grouped chord to the single-chord lane removes it from its group.
+- Reordering and grouping persist after reload.
+
+## Audio controls
+
+- The section has one speaker control that plays the section's chords.
+- Chords and groups do not have speaker controls.
+- Empty chord areas do not show speaker controls.
+
+## Verification contract
+
+Every change to this view must preserve or update this specification, add focused assertions for changed behavior, and produce fresh visual evidence. The canonical commands are:
+
+```sh
+npm run test:e2e:song-dnd
+npm run verify
+```
+
+The drag/drop flow must generate a labeled HTML report, screenshots, and deterministic GIF under the configured proof output directory. Assertions are authoritative; visual artifacts document the behavior for human review.

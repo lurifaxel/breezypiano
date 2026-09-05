@@ -38,12 +38,27 @@ try {
   await page.getByText('Drag Test', { exact: true }).waitFor();
   const section = page.locator('[data-section-id="dnd-section"]');
   const singleChords = section.locator('span[draggable="true"]');
+  if (await section.getByRole('button', { name: 'Play Verse chords' }).count() !== 1) {
+    throw new Error('Song section must have exactly one speaker control');
+  }
+  if (await section.getByRole('button', { name: /Play .* chord/i }).count() !== 1) {
+    throw new Error('Individual chords and groups must not have speaker controls');
+  }
+  if (await section.getByTestId('left-hand-group').count() !== 0 || await section.getByTestId('right-hand-group').count() !== 0) {
+    throw new Error('Single chords must not render grouping boxes');
+  }
+  if (/\b(left|right|L|R)\b/i.test(normalize(await section.innerText()))) {
+    throw new Error('Chord grouping must be implicit without hand labels');
+  }
   await page.screenshot({ path: `${outputDir}/song-dnd-01-initial.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '01-initial', '1. Initial: single chords');
   await singleChords.nth(1).dragTo(singleChords.nth(0));
   await page.getByTestId('left-hand-group').waitFor({ timeout: 3000 });
   if (normalize(await page.getByTestId('left-hand-group').innerText()) !== 'C Am') {
     throw new Error('Dragging a chord onto a single chord did not create the expected group');
+  }
+  if (await section.getByRole('button', { name: /Play .* chord/i }).count() !== 1) {
+    throw new Error('Grouping chords must not add speaker controls');
   }
   await page.screenshot({ path: `${outputDir}/song-dnd-02-group-created.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '02-group-created', '2. Drop Am onto C: group created');
