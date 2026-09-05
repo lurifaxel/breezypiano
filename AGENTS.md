@@ -2,16 +2,11 @@
 
 ## Delivery
 
+- Always use TDD: tests must precede functionality
 - Commit and push `main` after implementing each new functionality.
 - Keep commits small, coherent, and independently verifiable.
 - Do not commit large files, including recordings, models, or generated media.
 - Store reproducible references for large assets outside Git.
-
-## Collaboration
-
-- Sol plans work and verifies completed development.
-- Delegate bounded implementation tasks to Luna or Terra when practical.
-- Return concise evidence to Sol for every completed delegated task.
 
 ## Verification
 
