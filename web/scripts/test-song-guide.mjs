@@ -58,6 +58,7 @@ try {
 
   await send(0x90, 62);
   if ((await className(62)).includes('bg-gradient-to-b from-amber')) throw new Error('An unrelated held key became bright yellow');
+  if (!(await className(62)).includes('ring-stone-400')) throw new Error('An unrelated held key did not use neutral styling');
   if ((await className(69)).includes('ring-2 ring-inset ring-amber')) throw new Error('Upcoming outline became bright yellow from an unrelated key');
   frames.push(await captureFrame(page, 'song-guide-02-wrong-key', '2. Incorrect held key stays subtle'));
   await release(62);

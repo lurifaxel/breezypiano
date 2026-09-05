@@ -173,11 +173,11 @@ export function PianoKeyboard({
                 upcomingHint && !active &&
                   'z-[1] border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[inset_0_0_14px_rgb(45_212_191/7%)]',
                 played && !active &&
-                  'bg-gradient-to-b from-teal-50 to-teal-100/80',
+                  'bg-gradient-to-b from-stone-200 to-stone-400/80',
                 played &&
                   (playedNotesStrong
                     ? 'ring-2 ring-inset ring-amber-200 shadow-[0_0_24px_rgb(245_158_11/80%)]'
-                    : 'ring-2 ring-inset ring-teal-300/70 shadow-[0_0_16px_rgb(45_212_191/35%)]'),
+                    : 'ring-2 ring-inset ring-stone-400/80 shadow-[0_0_12px_rgb(168_162_158/28%)]'),
               );
               return interactive ? (
                 <button
@@ -225,11 +225,11 @@ export function PianoKeyboard({
               upcomingHint && !active &&
                 'border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[0_0_12px_rgb(45_212_191/8%)]',
               played && !active &&
-                'bg-gradient-to-b from-teal-500/55 via-teal-700/70 to-teal-950/80',
+                'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
               played &&
                 (playedNotesStrong
                   ? 'ring-2 ring-inset ring-amber-100 shadow-[0_0_22px_rgb(245_158_11/90%)]'
-                  : 'ring-2 ring-inset ring-teal-300/80 shadow-[0_0_14px_rgb(45_212_191/45%)]'),
+                  : 'ring-2 ring-inset ring-stone-400/80 shadow-[0_0_10px_rgb(168_162_158/32%)]'),
             );
             const sharedProps = {
               'data-active': active ? ('true' as const) : undefined,
