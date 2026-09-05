@@ -15,6 +15,12 @@
 
 ## Verification
 
+- Use the focused command while iterating: `cd web && npm run test:e2e:song-dnd` for song drag/drop, or `npm run test:unit` for pure logic.
+- Use `cd web && npm run verify` before reporting a normal implementation complete: unit tests, lint, build, and all registered E2E flows.
+- Use `cd web && npm run verify:all` before merge/release when fresh screenshots and proof artifacts are required.
+- Add every new browser flow to `web/scripts/`, expose it as `test:e2e:<feature>`, and include it in `test:e2e` so aggregate verification cannot silently omit it.
+- Keep proof artifacts feature-specific and deterministic; assertions decide pass/fail, while screenshots, GIFs, and HTML reports explain and document the result.
+
 - Use the smallest check that covers the changed surface. Do not run `scripts/verify.py` for simple, non-vision changes.
 - Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
 - Compare those screenshots with the pre-change baseline or supplied reference at the same viewport.
