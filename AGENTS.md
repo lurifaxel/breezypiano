@@ -1,5 +1,9 @@
 # Pianopal Working Agreement
 
+Important note: The vision recognition part of this repo is paused. Ignore the python code and any documentation regarding vision recognition of keyboard keys etc.
+
+The web app is the active branch of development.
+
 ## Delivery
 
 - Always use TDD: tests must precede functionality
@@ -20,8 +24,6 @@
 - Put reusable domain rules in `web/lib/` tests and put browser interaction proof in `web/scripts/test-e2e-*.mjs`; link the commands and artifacts from the relevant `VIEW.md`.
 - For a view change, update the colocated spec first or in the same change, then add focused assertions for each new or changed requirement. A spec without corresponding test coverage is documentation only; a test without a spec is an undocumented contract.
 - Keep proof artifacts feature-specific and deterministic; assertions decide pass/fail, while screenshots, GIFs, and HTML reports explain and document the result.
-
-- Use the smallest check that covers the changed surface. Do not run `scripts/verify.py` for simple, non-vision changes.
 - Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
 - Compare those screenshots with the pre-change baseline or supplied reference at the same viewport.
 - After creating each screenshot, inspect it with the image viewer before reporting success.
@@ -29,7 +31,6 @@
 - Check the inspected image for clipping, overflow, wrapping, spacing, contrast, and state correctness.
 - For web layout or styling changes, run `cd web && npm run lint && npm run screenshot`.
 - For web behavior changes, also run `cd web && npm run test` and `npm run build`.
-- For backend or vision changes, run focused Python tests. Use `scripts/verify.py` for camera, replay, API, or release-level integration changes.
 - Keep verification proportional to the change while preserving honest, repeatable evidence.
 - Prove functionality with honest, repeatable checks.
 - Do not claim a feature works without recorded verification evidence.
