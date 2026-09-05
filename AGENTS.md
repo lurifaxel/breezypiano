@@ -36,6 +36,7 @@
 - Do not claim a feature works without recorded verification evidence.
 - Add or improve harness coverage when a failure exposes a gap.
 - Attach the PNG for every browser-visible change, not only layout changes.
+- Inline the visual proof in the final response for changed functionality whenever the app supports inline rendering; link the underlying artifact as well when useful.
 - Run `cd web && npm run proof` when browser camera, replay, API, or integration behavior changes.
 
 ## Durable Documentation
