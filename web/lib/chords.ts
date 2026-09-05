@@ -481,3 +481,17 @@ export function projectChordNotesToVoicing(
     );
   }))].sort((a, b) => a - b);
 }
+
+/** Return only held notes that belong to the expected chord voicing. */
+export function notesInExpectedChord(
+  heldNotes: number[],
+  expectedNotes: number[],
+  lenient = false,
+): number[] {
+  const expected = new Set(
+    expectedNotes.map((note) => (lenient ? ((note % 12) + 12) % 12 : note)),
+  );
+  return [...new Set(heldNotes)].filter((note) =>
+    expected.has(lenient ? ((note % 12) + 12) % 12 : note),
+  );
+}

@@ -11,6 +11,7 @@ import {
   noteNames,
   parseChord,
   projectChordNotesToVoicing,
+  notesInExpectedChord,
 } from '../lib/chords.ts';
 import {
   demoFrameCount,
@@ -42,6 +43,10 @@ void test('clicking an already selected song chord keeps it selected', () => {
 
 void test('unparseable note edits are named with a question mark', () => {
   assert.equal(songChordEditName(null), '?');
+});
+
+void test('only highlights held notes that belong to the target chord', () => {
+  assert.deepEqual(notesInExpectedChord([60, 64, 66], [60, 64], false), [60, 64]);
 });
 
 void test('parses extended and added-note chords', () => {
