@@ -4,6 +4,32 @@
 
 Song view is the editable, playable representation of a song. A section contains an ordered progression of chords and one section-level playback control.
 
+## Creation
+
+- The Songs view has an Add chord text input.
+- The user can type a chord name into the input.
+- Typing shows autocomplete suggestions for known chords.
+- The user can select an autocomplete suggestion.
+- Pressing Enter creates a chord from the selected chord.
+- Pressing Command-Enter creates a sequence from the selected chord.
+- Chord and sequence creation use the same input and autocomplete behavior.
+
+## Chords
+
+- A chord represents notes played together.
+
+## Sequences
+
+- A sequence records each note's pitch and duration.
+- A sequence preserves the relative timing between notes.
+- A sequence preserves simultaneous notes and note order.
+- A sequence is named after its first played note.
+- A sequence name ends with an asterisk.
+- The asterisk is the only visual distinction between a sequence and a chord.
+- A sequence can be placed, grouped, reordered, and removed like a chord.
+- During playback, a sequence plays notes with their recorded relative timing.
+- A sequence keeps its timing after the song is saved and reopened.
+
 ## Chord grouping
 
 - Chords remain in song order.

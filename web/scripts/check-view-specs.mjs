@@ -10,11 +10,11 @@ const expectedViews = ['studio', 'pinned', 'songs', 'songs-create', 'settings'];
 const missing = [];
 
 for (const view of expectedViews) {
-  const specPath = resolve(viewsRoot, view, 'VIEW.md');
+  const specPath = resolve(viewsRoot, view, 'SPEC.md');
   try {
     await access(specPath);
   } catch {
-    missing.push(`app/views/${view}/VIEW.md`);
+    missing.push(`app/views/${view}/SPEC.md`);
   }
 }
 
@@ -22,7 +22,7 @@ const orphaned = [];
 for (const entry of await readdir(viewsRoot, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
   if (!expectedViews.includes(entry.name)) {
-    orphaned.push(`app/views/${entry.name}/VIEW.md`);
+    orphaned.push(`app/views/${entry.name}/SPEC.md`);
   }
 }
 
