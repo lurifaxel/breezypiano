@@ -15,7 +15,7 @@
     "test": "npm run test:unit",
     "test:view-specs": "node scripts/check-view-specs.mjs",
     "test:unit": "node --test tests/*.test.ts",
-    "test:e2e": "npm run test:e2e:song-dnd && npm run test:e2e:song-guide",
+    "test:e2e": "npm run test:e2e:sidebar && npm run test:e2e:song-dnd && npm run test:e2e:song-guide",
     "screenshot": "node scripts/capture-ui.mjs",
     "proof": "node scripts/capture-proof.mjs",
     "proof:e2e": "npm run test:e2e",
@@ -23,7 +23,8 @@
     "verify": "npm run test:view-specs && npm run test:unit && npm run lint && npm run build && npm run test:e2e",
     "verify:all": "npm run verify && npm run screenshot && npm run proof",
     "test:e2e:song-dnd": "node scripts/test-song-dnd.mjs",
-    "test:e2e:song-guide": "node scripts/test-song-guide.mjs"
+    "test:e2e:song-guide": "node scripts/test-song-guide.mjs",
+    "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

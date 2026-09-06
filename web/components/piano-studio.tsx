@@ -21,6 +21,8 @@ import {
   Menu,
   MoreHorizontal,
   Music2,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Pin,
   Plus,
@@ -78,6 +80,7 @@ const songsKey = 'pianopal-songs';
 const songGroupsKey = 'pianopal-song-groups';
 const scrollPositionKey = 'pianopal-scroll-position';
 const navigationKey = 'pianopal-navigation';
+const sidebarCollapsedKey = 'pianopal-sidebar-collapsed';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 
 type SongSection = { id: string; name: string; progression: string; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordGroups?: { left: number[]; right: number[] } };
@@ -900,6 +903,7 @@ export function PianoStudio({
 
   const [activeView, setActiveView] = useState<'studio' | 'pinned' | 'songs' | 'songs-create' | 'settings'>('studio');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const storageHydratedRef = useRef(false);
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
@@ -1010,6 +1014,24 @@ export function PianoStudio({
     window.addEventListener('scroll', savePosition, { passive: true });
     return () => window.removeEventListener('scroll', savePosition);
   }, []);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    try {
+      timer = window.setTimeout(() => {
+        setSidebarCollapsed(window.localStorage.getItem(sidebarCollapsedKey) === 'true');
+      });
+    } catch { /* storage is optional */ }
+    return () => { if (timer !== undefined) window.clearTimeout(timer); };
+  }, []);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      try { window.localStorage.setItem(sidebarCollapsedKey, String(next)); } catch { /* storage is optional */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     let storedNavigation: string | null = null;
@@ -1443,31 +1465,34 @@ export function PianoStudio({
   const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
-    <aside className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 backdrop-blur-xl transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-      <div className="flex items-center justify-between px-2 pb-7">
+    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 backdrop-blur-xl transition-[width,transform] duration-200 lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-16 lg:px-2' : ''}`}>
+      <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
-          <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950"><Music2 className="size-5" /></span>
-          <span className="font-heading text-lg font-semibold tracking-tight">Pianopal</span>
+          <span className={`grid shrink-0 place-items-center rounded-xl bg-amber-400 text-zinc-950 ${sidebarCollapsed ? 'size-9 lg:size-8' : 'size-9'}`}><Music2 className={sidebarCollapsed ? 'size-5 lg:size-4' : 'size-5'} /></span>
+          <span className={`font-heading text-lg font-semibold tracking-tight ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>Pianopal</span>
         </div>
-        <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button data-testid="sidebar-toggle" type="button" variant="ghost" size="icon-sm" className="hidden lg:inline-flex" onClick={toggleSidebarCollapsed} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
+          <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></Button>
+        </div>
       </div>
       <nav className="space-y-1">
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
             <div className={`group flex items-center rounded-lg transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
-              <button type="button" onClick={() => { setActiveView(id); if (id === 'songs') setSelectedSongId(null); setSidebarOpen(false); }} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-sm">
-                <Icon className="size-4" /> <span>{label}</span>
-                {id === 'pinned' && pinnedChords.length ? <span className="ml-auto text-xs text-muted-foreground">{pinnedChords.length}</span> : null}
-                {id === 'songs' && songs.length ? <span className="ml-auto text-xs text-muted-foreground">{songs.length}</span> : null}
+              <button type="button" aria-label={sidebarCollapsed ? label : undefined} title={sidebarCollapsed ? label : undefined} onClick={() => { setActiveView(id); if (id === 'songs') setSelectedSongId(null); setSidebarOpen(false); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
+                <Icon className="size-4 shrink-0" /> <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
+                {id === 'pinned' && pinnedChords.length ? <span className={`ml-auto text-xs text-muted-foreground ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{pinnedChords.length}</span> : null}
+                {id === 'songs' && songs.length ? <span className={`ml-auto text-xs text-muted-foreground ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songs.length}</span> : null}
               </button>
-                {id === 'songs' ? <button type="button" aria-label="Create song" className="mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100" onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
+                {id === 'songs' ? <button type="button" aria-label="Create song" className={`mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100 ${sidebarCollapsed ? 'lg:hidden' : ''}`} onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
-            {id === 'songs' && songs.length ? <div className="ml-7 mt-1 space-y-1">{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
+            {id === 'songs' && songs.length ? <div className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
           </div>
         ))}
       </nav>
       <div className="mt-auto border-t border-white/8 pt-3">
-        <button type="button" onClick={() => { setActiveView('settings'); setSidebarOpen(false); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${activeView === 'settings' ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Settings className="size-4" /> Settings</button>
+        <button type="button" aria-label={sidebarCollapsed ? 'Settings' : undefined} title={sidebarCollapsed ? 'Settings' : undefined} onClick={() => { setActiveView('settings'); setSidebarOpen(false); }} className={`flex w-full items-center rounded-lg px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${activeView === 'settings' ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Settings className="size-4 shrink-0" /> <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>Settings</span></button>
       </div>
     </aside>
   );
