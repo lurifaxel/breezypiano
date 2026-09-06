@@ -42,6 +42,11 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try { if (localStorage.getItem('pianopal-sidebar-collapsed') === 'true') document.documentElement.dataset.pianopalSidebar = 'collapsed'; } catch {}`,
+          }}
+        />
         {children}
       </body>
     </html>

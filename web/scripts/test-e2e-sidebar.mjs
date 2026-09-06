@@ -66,6 +66,8 @@ try {
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await sidebar.waitFor();
+  const preHydrationSidebarWidth = await sidebar.evaluate((element) => element.getBoundingClientRect().width);
+  if (preHydrationSidebarWidth < 79) throw new Error('Collapsed state flashes at expanded width');
   await page.waitForFunction(
     () =>
       document
