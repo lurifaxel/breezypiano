@@ -1,51 +1,39 @@
-# Pianopal Working Agreement
+# Pianopal
 
-Important note: The vision recognition part of this repo is paused. Ignore the python code and any documentation regarding vision recognition of keyboard keys etc.
+This is an app for helping people get proficient in playing the piano as fast as possible. 
 
-The web app is the active branch of development.
+The goal is not perfectionism, rather time-to-fun and joyful piano playing.
+
+## Scope
+
+The vision-recognition work is paused. Ignore its Python code and documentation.
+The active development branch is the web app.
 
 ## Delivery
 
-- Always use TDD: tests must precede functionality
-- Commit and push `main` after implementing each new functionality.
-- Keep commits small, coherent, and independently verifiable.
-- Do not commit large files, including recordings, models, or generated media.
+- Use TDD. Failing tests precede functionality.
+- Ensure start from latest main, commit and push `main` after each new functionality.
+- Keep commits small, coherent, independently verifiable, and free of large generated assets.
 - Store reproducible references for large assets outside Git.
 
-### Specification workflow
+## Specifications
 
 - Keep one colocated `SPEC.md` for each user-facing view under `web/app/views/<view>/`.
-- Write each spec as short, atomic statements of user-visible truths. Avoid implementation details.
-- Treat specs as the product source of truth, and read the relevant spec before changing behavior.
-- If a request conflicts with the spec, stop. Tell the user what conflicts, ask whether to preserve or revise the spec, and proceed only after they choose.
-- When behavior changes, update the spec and focused tests together.
+- Write short, atomic statements of user-visible truths, without implementation details.
+- Treat specs as the product source of truth. Read the relevant spec before changing behavior.
+- If a request conflicts with a spec, stop and ask whether to preserve or revise it.
+- Update the spec and focused tests together whenever behavior changes.
 
 ## Verification
 
-- Use the focused command while iterating: `cd web && npm run test:e2e:song-dnd` for song drag/drop, or `npm run test:unit` for pure logic.
-- Use `cd web && npm run verify` before reporting a normal implementation complete: unit tests, lint, build, and all registered E2E flows.
-- Use `cd web && npm run verify:all` before merge/release when fresh screenshots and proof artifacts are required.
-- Add every new browser flow to `web/scripts/`, expose it as `test:e2e:<feature>`, and include it in `test:e2e` so aggregate verification cannot silently omit it.
-- Put reusable domain rules in `web/lib/` tests and put browser interaction proof in `web/scripts/test-e2e-*.mjs`; link the commands and artifacts from the relevant `SPEC.md`.
-- For a view change, update the colocated spec first or in the same change, then add focused assertions for each new or changed requirement. A spec without corresponding test coverage is documentation only; a test without a spec is an undocumented contract.
-- Keep proof artifacts feature-specific and deterministic; assertions decide pass/fail, while screenshots, GIFs, and HTML reports explain and document the result.
-- Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
-- Compare those screenshots with the pre-change baseline or supplied reference at the same viewport.
-- After creating each screenshot, inspect it with the image viewer before reporting success.
-- For visual regressions, verify proportions, density, and interaction state directly. A screenshot command passing is not visual verification.
-- Check the inspected image for clipping, overflow, wrapping, spacing, contrast, and state correctness.
-- For web layout or styling changes, run `cd web && npm run lint && npm run screenshot`.
-- For web behavior changes, also run `cd web && npm run test` and `npm run build`.
-- Keep verification proportional to the change while preserving honest, repeatable evidence.
-- Prove functionality with honest, repeatable checks.
-- Do not claim a feature works without recorded verification evidence.
-- Add or improve harness coverage when a failure exposes a gap.
-- Attach the PNG for every browser-visible change, not only layout changes.
-- Inline the visual proof in the final response for changed functionality whenever the app supports inline rendering; link the underlying artifact as well when useful.
-- Run `cd web && npm run proof` when browser camera, replay, API, or integration behavior changes.
-
-## Durable Documentation
-
-- Maintain this file as the operating agreement.
-- Maintain `README.md` with the prototype goal and short description.
-- Maintain `lessons.md` with concise, durable lessons from development.
+- Iterate with focused checks: `npm run test:unit` or the relevant `test:e2e:<feature>` command.
+- Run `cd web && npm run verify` or  `cd web && npm run verify:all` before reporting implementation complete.
+- Add browser flows to `web/scripts/`, expose them as scripts, and include them in aggregate `test:e2e`.
+- Test reusable rules in `web/lib/`; test browser interactions in `web/scripts/test-e2e-*.mjs`.
+- Link focused commands and proof artifacts from the relevant spec.
+- Keep proof deterministic and feature-specific. Assertions determine pass or fail.
+- For browser-visible changes, capture and inspect fresh desktop and mobile PNGs and gifs. Inspect them to verify results before reporting back to the user.
+- Run lint, screenshots, tests, builds, and proof commands required by the changed surface.
+- Do not claim success without repeatable evidence. Improve harness coverage when it exposes a gap.
+- Inline visual proof in final responses, and link the artifact when useful.
+- Run `cd web && npm run proof` for camera, replay, API, or integration behavior changes.
