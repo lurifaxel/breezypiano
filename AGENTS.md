@@ -12,10 +12,13 @@ The web app is the active branch of development.
 - Do not commit large files, including recordings, models, or generated media.
 - Store reproducible references for large assets outside Git.
 
-- Keep the product contract for every page or app view in `web/app/views/<view>/VIEW.md`; update it whenever that view changes. `npm run verify` checks that every registered view has its spec.
-- A spec written in `VIEW.md` in each spec directory must explain what the user should see and be able to do: purpose, visible states/layout, interactions and state transitions, keyboard/accessibility expectations, audio or external effects, persistence, and important edge cases.
-- Consider specs as ground truth for what the app should be. If the app doesn't do what the spec says, change the app accordingly. If the user asks for changes that contradicts a spec, tell the user that this is the case and how you are changing the spec to proceed.
-- In specs: Describe outcomes and user-facing meaning; avoid prescribing React component names, CSS classes, or internal state.
+### Specification workflow
+
+- Keep one colocated `SPEC.md` for each user-facing view under `web/app/views/<view>/`.
+- Write each spec as short, atomic statements of user-visible truths. Avoid implementation details.
+- Treat specs as the product source of truth, and read the relevant spec before changing behavior.
+- If a request conflicts with the spec, stop. Tell the user what conflicts, ask whether to preserve or revise the spec, and proceed only after they choose.
+- When behavior changes, update the spec and focused tests together.
 
 ## Verification
 
@@ -23,7 +26,7 @@ The web app is the active branch of development.
 - Use `cd web && npm run verify` before reporting a normal implementation complete: unit tests, lint, build, and all registered E2E flows.
 - Use `cd web && npm run verify:all` before merge/release when fresh screenshots and proof artifacts are required.
 - Add every new browser flow to `web/scripts/`, expose it as `test:e2e:<feature>`, and include it in `test:e2e` so aggregate verification cannot silently omit it.
-- Put reusable domain rules in `web/lib/` tests and put browser interaction proof in `web/scripts/test-e2e-*.mjs`; link the commands and artifacts from the relevant `VIEW.md`.
+- Put reusable domain rules in `web/lib/` tests and put browser interaction proof in `web/scripts/test-e2e-*.mjs`; link the commands and artifacts from the relevant `SPEC.md`.
 - For a view change, update the colocated spec first or in the same change, then add focused assertions for each new or changed requirement. A spec without corresponding test coverage is documentation only; a test without a spec is an undocumented contract.
 - Keep proof artifacts feature-specific and deterministic; assertions decide pass/fail, while screenshots, GIFs, and HTML reports explain and document the result.
 - Every browser-visible change must include fresh desktop and mobile screenshots of the affected state.
