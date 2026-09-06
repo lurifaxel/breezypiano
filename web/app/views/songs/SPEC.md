@@ -62,6 +62,12 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Audio controls
 
+## Section repeats
+
+- A section repeat control includes every repeat count from 1 through 8.
+- The repeat control uses a neutral resting appearance.
+- The repeat control may use a highlighted appearance only while focused or hovered.
+
 - The section has one speaker control that plays the section's chords.
 - Chords and groups do not have speaker controls.
 - Empty chord areas do not show speaker controls.

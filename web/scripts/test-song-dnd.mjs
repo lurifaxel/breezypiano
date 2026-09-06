@@ -38,6 +38,10 @@ try {
   await page.getByText('Drag Test', { exact: true }).waitFor();
   const section = page.locator('[data-section-id="dnd-section"]');
   const singleChords = section.locator('span[draggable="true"]');
+  const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
+  const repeatValues = await repeatControl.locator('option').evaluateAll((options) => options.map((option) => option.getAttribute('value')));
+  if (repeatValues.join(',') !== '1,2,3,4,5,6,7,8') throw new Error(`Repeat control values are incomplete: ${repeatValues.join(',')}`);
+  if ((await repeatControl.getAttribute('class'))?.includes('bg-amber-300/10')) throw new Error('Repeat control looks selected when idle');
   if (await section.getByRole('button', { name: 'Play Verse chords' }).count() !== 1) {
     throw new Error('Song section must have exactly one speaker control');
   }
