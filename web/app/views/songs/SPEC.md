@@ -20,6 +20,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Sequences
 
+- While the Add chord input is focused, Command-Enter captures the attached MIDI keyboard events since focus.
 - A sequence records each note's pitch and duration.
 - A sequence preserves the relative timing between notes.
 - A sequence preserves simultaneous notes and note order.
@@ -29,6 +30,16 @@ Song view is the editable, playable representation of a song. A section contains
 - A sequence can be placed, grouped, reordered, and removed like a chord.
 - During playback, a sequence plays notes with their recorded relative timing.
 - A sequence keeps its timing after the song is saved and reopened.
+
+## Sequence preview in Chord Explorer
+
+- The Chord Explorer shows the active sequence's recorded notes in their stored order and relative timing.
+- Simultaneous recorded notes appear together.
+- After a sequence preview finishes, the Chord Explorer waits two seconds before restarting it.
+- The preview repeats while the sequence remains active and the Chord Explorer is visible.
+- The preview stops when the sequence is no longer active or the Chord Explorer is hidden.
+- Clicking the Chord Explorer speaker icon restarts the active sequence from its first recorded note.
+- The restarted sequence plays its recorded notes with sound and stored timing.
 
 ## Chord grouping
 
