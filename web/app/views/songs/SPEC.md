@@ -4,6 +4,8 @@
 
 Song view is the editable, playable representation of a song. A section contains an ordered progression of chords and one section-level playback control.
 
+- The section name input expands to fit its current text.
+
 ## Creation
 
 - The Songs view has an Add chord text input.

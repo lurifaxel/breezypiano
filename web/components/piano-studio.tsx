@@ -4,6 +4,7 @@ import {
   type FocusEvent as ReactFocusEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -96,6 +97,38 @@ type SongGuideChord = ProgressionChord & {
   sectionName: string;
   sectionRepeat: number;
   chordRepeat: number;
+};
+
+type SongSectionNameInputProps = {
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+const SongSectionNameInput = ({ ariaLabel, value, onChange }: SongSectionNameInputProps) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const resizeToContent = useCallback(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.width = '0px';
+    input.style.width = `${Math.max(48, input.scrollWidth + 20)}px`;
+  }, []);
+
+  useLayoutEffect(resizeToContent, [resizeToContent, value]);
+
+  return <Input
+    ref={inputRef}
+    aria-label={ariaLabel}
+    value={value}
+    onFocus={(event) => {
+      event.currentTarget.select();
+      window.requestAnimationFrame(resizeToContent);
+    }}
+    onChange={(event) => onChange(event.target.value)}
+    style={{ width: `${Math.max(6, value.length + 1)}ch` }}
+    className="h-7 w-auto min-w-0 flex-none border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:px-2"
+  />;
 };
 
 const parseProgression = (progression: string, chordVoicings: number[][] = [], midiSequences: MidiSequenceNote[][] = []): ProgressionChord[] => {
@@ -1583,9 +1616,16 @@ export function PianoStudio({
           </div>;
         })}
         <div className="flex items-center gap-1.5">{chordEditor}</div>
-      </div> : <div className="relative mt-2 flex flex-wrap items-center gap-4" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); if (draggedChord && groupedIndexes.has(draggedChord.index)) setDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup' }); }} onDrop={(event) => { event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); clearDragPreview(); }}>
-        {dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? <span className="pointer-events-none absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-300/50 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-amber-100 shadow-lg">Remove from group</span> : null}
-        {orderedItems.map((item) => item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : renderChordChip(chords[item.index]!, item.index))}
+      </div> : <div className="relative mt-2 flex min-h-10 flex-wrap items-center gap-4" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); const sourceIsGrouped = draggedChord ? groupedIndexes.has(draggedChord.index) : false; if (sourceIsGrouped) { setDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup', position: 'over' }); return; } const bounds = event.currentTarget.getBoundingClientRect(); const itemPosition = Math.max(0, Math.min(orderedItems.length - 1, Math.floor(((event.clientX - bounds.left) / Math.max(bounds.width, 1)) * orderedItems.length))); const target = orderedItems[itemPosition]; if (target) setDragPreview({ songId: song.id, sectionId: section.id, index: target.index, hand: target.hand ?? null, kind: 'reorder', position: event.clientX < bounds.left + bounds.width * (itemPosition + 0.5) / orderedItems.length ? 'before' : 'after' }); }} onDrop={(event) => { event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (dragPreview?.kind === 'reorder' && draggedChord) reorderChords(song.id, section, dragPreview.index ?? 0, dragPreview.position === 'after' ? 'after' : 'before'); else if (dragPreview?.kind === 'reorder' && draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), dragPreview.index ?? 0); } clearDragPreview(); }}>
+        {orderedItems.map((item) => {
+          const insertPreview = !item.hand && dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === item.index && dragPreview.kind === 'reorder';
+          const slot = <span aria-hidden="true" className="h-8 w-10 rounded-md border-2 border-dashed border-amber-300/70 bg-amber-300/10 shadow-[0_0_16px_rgb(245_158_11/18%)]" />;
+          return <Fragment key={`${item.hand ?? 'single'}-${item.index}`}>
+            {insertPreview && dragPreview.position === 'before' ? slot : null}
+            {item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : renderChordChip(chords[item.index]!, item.index)}
+            {insertPreview && dragPreview.position === 'after' ? slot : null}
+          </Fragment>;
+        })}
         {chordEditor}
       </div>}
     </div>;
