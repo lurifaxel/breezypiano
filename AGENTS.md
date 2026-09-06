@@ -1,8 +1,13 @@
 # Pianopal
 
-This is an app for helping people get proficient in playing the piano as fast as possible. 
+This is an app for helping people get proficient in playing the piano as fast as possible.
 
 The goal is not perfectionism, rather time-to-fun and joyful piano playing.
+
+## Node runtime
+
+- Use NVM for Node commands. Run `nvm use` from the repository root before installing dependencies, running tests, building, or starting the web app.
+- The repository `.nvmrc` selects Node 22. If NVM is not loaded, source `${NVM_DIR:-$HOME/.nvm}/nvm.sh` first.
 
 ## Scope
 

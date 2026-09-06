@@ -61,3 +61,11 @@ void test('keeps the latched chord after release until the next note', () => {
     [67],
   );
 });
+
+void test('resets held and latched notes when a new capture starts', () => {
+  const latch = new MidiChordLatch();
+  latch.handle({ type: 'noteon', note: 60, velocity: 100 });
+  latch.handle({ type: 'noteon', note: 64, velocity: 100 });
+  latch.reset();
+  assert.deepEqual(latch.handle({ type: 'noteon', note: 67, velocity: 100 }), [67]);
+});

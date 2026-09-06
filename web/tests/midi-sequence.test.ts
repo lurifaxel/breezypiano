@@ -26,6 +26,7 @@ void test('names a sequence from its first played note with one asterisk', () =>
 void test('plays simultaneous notes together and keeps the full recorded duration', async () => {
   const played: number[] = [];
   const waits: number[] = [];
+  const started = Date.now();
   await playMidiSequence(
     [
       { pitch: 60, start: 0, duration: 300 },
@@ -33,8 +34,9 @@ void test('plays simultaneous notes together and keeps the full recorded duratio
       { pitch: 67, start: 150, duration: 50 },
     ],
     (pitch) => { played.push(pitch); },
-    async (milliseconds) => { waits.push(milliseconds); },
+    async (milliseconds) => { waits.push(milliseconds); await new Promise((resolve) => setTimeout(resolve, milliseconds)); },
   );
   assert.deepEqual(played, [60, 64, 67]);
-  assert.ok(waits.some((milliseconds) => milliseconds >= 300));
+  assert.ok(Date.now() - started >= 280);
+  assert.ok(waits.length >= 3);
 });

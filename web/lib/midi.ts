@@ -10,6 +10,11 @@ export class MidiChordLatch {
 
   private readonly activeNotes = new Set<number>();
 
+  reset(): void {
+    this.heldNotes.clear();
+    this.activeNotes.clear();
+  }
+
   handle(message: MidiNoteMessage): number[] | null {
     if (message.type === 'noteoff') {
       this.heldNotes.delete(message.note);

@@ -61,6 +61,13 @@ Song view is the editable, playable representation of a song. A section contains
 - A whole group can be reordered among single chords and other groups.
 - Dragging a grouped chord to the single-chord lane removes it from its group.
 - Reordering and grouping persist after reload.
+- While dragging, the source shard leaves its original visible position and follows the browser drag image.
+- When a shard rests over another chord, the target visibly takes on the finished group shape.
+- A new group uses distinct teal outlines for its left and right group positions.
+- When a shard leaves a group target, the temporary group shape disappears immediately.
+- Reordering accepts a broad lane target and opens an insertion slot between chords.
+- The live arrangement uses the same spacing and grouping shape as the finished result.
+- A chord group is draggable from its outer area; it has no separate drag handle.
 
 ## Audio controls
 
@@ -86,6 +93,7 @@ Every change to this view must preserve or update this specification, add focuse
 
 ```sh
 npm run test:e2e:song-dnd
+npm run test:e2e:song-midi-sequence
 npm run verify
 ```
 
