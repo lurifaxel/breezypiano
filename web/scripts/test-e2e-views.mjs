@@ -54,7 +54,11 @@ try {
   await captureResponsive(page, outputDir, 'pinned');
   await page.evaluate(() => localStorage.setItem('pianopal-pinned-chords', '[]'));
   await page.reload();
+  try {
   await page.getByText('Pin a chord from the Chord explorer to see it here.', { exact: true }).waitFor();
+  } catch (error) {
+    throw new Error('PINNED-2: empty pinned state is visible', { cause: error });
+  }
   console.log('PASS: SETTINGS-1/2, CREATE-1/2, PINNED-1/2');
 } finally {
   await harness.close();
