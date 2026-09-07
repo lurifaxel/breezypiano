@@ -28,7 +28,8 @@ npm run verify
 
 `verify:quick` is for iteration. `verify` is the completion command; `verify:all`
 is an alias. It runs harness/spec checks, unit tests, type-aware lint, a build,
-every registered browser flow, and explorer screenshots once.
+every registered browser flow, and explorer screenshots once. The browser runner discovers
+all `test:e2e:<feature>` commands and reports every failing scenario before exiting nonzero.
 
 Each browser scenario starts and cleans up its own server on an allocated port.
 Servers from other checkouts are never reused. Browser errors fail the scenario.

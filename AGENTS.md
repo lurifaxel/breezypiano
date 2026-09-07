@@ -43,8 +43,8 @@ Existing specs are being migrated incrementally; a spec file's existence does no
 `npm run verify` runs harness/spec checks, unit tests, type-aware lint, build,
 all registered browser tests, and explorer screenshots once. `verify:all` is an alias.
 Browser tests start their own local servers and never reuse an arbitrary preview.
-Add browser flows to `web/scripts/`, expose a focused command, and register it in
-`test:e2e`; the spec checker rejects omissions.
+Add browser flows to `web/scripts/`, expose a focused command, and name it
+`test:e2e:<feature>`; the aggregate discovers these commands and the spec checker rejects omissions.
 
 The report under `web/artifacts/verify-*/report.json` records source fingerprints,
 stage exit codes, artifact hashes, and pending visual inspection. It does not certify

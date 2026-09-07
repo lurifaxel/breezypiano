@@ -33,7 +33,7 @@ for (const path of ['../AGENTS.md', '../README.md', 'README.md', 'app/SPEC.md'])
 for (const filename of await readdir(resolve(webRoot, 'scripts'))) {
   if (!/^test-(?:e2e-|song-).*\.mjs$/.test(filename)) continue;
   const command = Object.keys(scripts).find((key) => scripts[key] === 'node scripts/' + filename);
-  if (!command || !scripts['test:e2e'].includes('npm run ' + command))
+  if (!command?.startsWith('test:e2e:') || scripts['test:e2e'] !== 'node scripts/run-e2e.mjs')
     errors.push('Browser test missing from aggregate test:e2e: ' + filename);
 }
 if (errors.length) throw new Error(errors.join('\n'));

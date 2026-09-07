@@ -15,7 +15,7 @@
     "test": "npm run test:unit",
     "test:view-specs": "node scripts/check-view-specs.mjs",
     "test:unit": "node --test tests/*.test.ts",
-    "test:e2e": "npm run test:e2e:sidebar && npm run test:e2e:song-dnd && npm run test:e2e:song-guide && npm run test:e2e:song-midi-sequence && npm run test:e2e:views",
+    "test:e2e": "node scripts/run-e2e.mjs",
     "screenshot": "node scripts/capture-ui.mjs",
     "proof:e2e": "npm run test:e2e",
     "verify:quick": "npm run test:unit && npm run lint",

@@ -52,12 +52,14 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
   };
   try {
     const deadline = Date.now() + 60_000;
+    let observation = 'no response';
     while (Date.now() < deadline) {
       if (spawnError) throw spawnError;
       if (child.exitCode !== null || child.signalCode !== null)
         throw new Error('Service exited before readiness; see ' + logPath);
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
+        observation = 'HTTP ' + response.status + ', identity=' + response.headers.get('x-pianopal-run');
         if (response.ok && (!expectedHeader || response.headers.get('x-pianopal-run') === expectedHeader)) {
           // The owned process must still be alive; a port collision must not
           // silently select another checkout's server.
@@ -67,11 +69,12 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
           return { stop, pid: child.pid };
         }
       } catch (error) {
+        observation = error.message;
         if (child.exitCode !== null || child.signalCode !== null) throw error;
       }
       await delay(100);
     }
-    throw new Error('Service readiness timed out; see ' + logPath);
+    throw new Error('Service readiness timed out (' + observation + '); see ' + logPath);
   } catch (error) {
     await stop();
     throw error;
@@ -110,7 +113,7 @@ export async function startBrowser(scenario, { camera = false } = {}) {
     }
     services.push(await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
       'dev', '--hostname', '127.0.0.1', '--port', String(port),
-    ], { env, url: baseUrl, expectedHeader: runId, logPath: resolve(outputDir, 'server.log') }));
+    ], { env, url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log') }));
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
