@@ -9,17 +9,7 @@ const { browser, baseUrl, outputDir } = harness;
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await page.evaluate(() => {
-    localStorage.setItem('pianopal-songs', JSON.stringify([{
-      id: 'dnd-song', title: 'Drag Test', artist: 'PianoPal',
-      sections: [{ id: 'dnd-section', name: 'Verse', progression: 'C Am F G', repeats: 1 }],
-    }]));
-    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
-    sessionStorage.removeItem('pianopal-scroll-position');
-  });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByText('Drag Test', { exact: true }).waitFor();
+  await seedSongPage(page);
   const section = page.locator('[data-section-id="dnd-section"]');
   const singleChords = section.locator('span[draggable="true"]');
   const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
@@ -51,6 +41,66 @@ try {
   await page.screenshot({ path: `${outputDir}/song-dnd-02-group-created.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '02-group-created', '2. Drop Am onto C: group created');
 
+  const previewTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const previewSourceLocator = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  const previewTargetLocator = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  await previewSourceLocator.dispatchEvent('dragstart', { dataTransfer: previewTransfer });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.classList.contains('opacity-0'));
+  const previewTargetBounds = await previewTargetLocator.boundingBox();
+  if (!previewTargetBounds) throw new Error('Preview target has no layout bounds');
+  await page.evaluate((bounds) => {
+    const section = document.querySelector('[data-section-id="dnd-section"]');
+    const source = [...section.querySelectorAll('span[draggable="true"]')].find((item) => item.innerText.trim() === 'G');
+    const target = [...section.querySelectorAll('span[draggable="true"]')].find((item) => item.innerText.trim() === 'F');
+    if (!source || !target) throw new Error('Preview fixture chords were not found');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width / 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, previewTargetBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group');
+  const previewSource = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  if (!(await previewSource.getAttribute('class'))?.includes('opacity-0')) {
+    throw new Error('Dragged source remained visible during the live preview');
+  }
+  const reorderTargetBounds = await previewTargetLocator.boundingBox();
+  if (!reorderTargetBounds) throw new Error('Preview target disappeared');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    if (!target) throw new Error('Preview target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, reorderTargetBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'G');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await previewTransfer.dispose();
+  console.log('  ✓ live preview shows grouping, insertion, and hidden source states');
+
+  const singleF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const singleG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await singleG.dragTo(singleF, { targetPosition: { x: 2, y: 10 } });
+  if (normalize(await page.getByTestId('left-hand-group').innerText()) !== 'C Am') {
+    throw new Error('Reordering a single chord broke existing group membership');
+  }
+  if (normalize(await section.innerText()).indexOf('G F') < 0) {
+    throw new Error('Reordering a single chord did not preserve the requested lane order');
+  }
+  console.log('  ✓ single chord reordered without breaking group membership');
+
   const leftGroup = page.getByTestId('left-hand-group');
   await leftGroup.locator('span[draggable="true"]').nth(1).dragTo(leftGroup.locator('span[draggable="true"]').nth(0));
   if (normalize(await leftGroup.innerText()) !== 'Am C') throw new Error('Grouped chords did not reorder');
@@ -62,7 +112,11 @@ try {
   await leftGroup.dragTo(section.locator('span[draggable="true"]').filter({ hasText: 'G' }), { sourcePosition: { x: 4, y: 4 } });
   console.log('  ✓ group dragged around single');
   if (await section.innerText() === groupBeforeMove) throw new Error('Grouped block did not reorder around a single chord');
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const songs = JSON.parse(localStorage.getItem('pianopal-songs') || '[]');
+    const savedGroups = songs.find((song) => song.id === 'dnd-song')?.sections?.find((item) => item.id === 'dnd-section')?.chordGroups;
+    return savedGroups?.left?.length === 2 || savedGroups?.right?.length === 2;
+  }, undefined, { timeout: 3000 });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Drag Test', { exact: true }).waitFor();
   await page.getByTestId('left-hand-group').waitFor({ timeout: 3000 });
@@ -77,11 +131,47 @@ try {
   if (await page.getByTestId('left-hand-group').count() !== 0) {
     throw new Error('Dragging a grouped chord to a single chord did not ungroup it');
   }
+  await page.waitForFunction(() => {
+    const songs = JSON.parse(localStorage.getItem('pianopal-songs') || '[]');
+    const groups = songs.find((song) => song.id === 'dnd-song')?.sections?.find((item) => item.id === 'dnd-section')?.chordGroups;
+    return !groups || (groups.left?.length ?? 0) < 2 && (groups.right?.length ?? 0) < 2;
+  }, undefined, { timeout: 3000 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+  if (await page.getByTestId('left-hand-group').count() !== 0 || await page.getByTestId('right-hand-group').count() !== 0) {
+    throw new Error('Ungrouping did not persist after reload');
+  }
   await page.screenshot({ path: `${outputDir}/song-dnd-05-ungrouped.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '05-ungrouped', '5. Drag grouped chord out: ungrouped');
   await captureResponsive(page, outputDir, 'song-dnd-ungrouped');
+
+  await seedSongPage(page, { left: [0, 1], right: [2, 3] });
+  const groupedLeft = page.getByTestId('left-hand-group');
+  const groupedRight = page.getByTestId('right-hand-group');
+  await groupedRight.locator('span[draggable="true"]').first().dragTo(groupedLeft.locator('span[draggable="true"]').nth(1));
+  if (await page.getByTestId('right-hand-group').count() !== 0) {
+    throw new Error('Moving a chord between groups left a one-chord group visible');
+  }
+  if (normalize(await page.getByTestId('left-hand-group').innerText()) !== 'C F Am') {
+    throw new Error('Moving a chord between groups produced the wrong target order');
+  }
+  await page.screenshot({ path: `${outputDir}/song-dnd-06-between-groups.png`, fullPage: true });
+  await captureGifFrame(page, outputDir, '06-between-groups', '6. Move F from right group into left group');
+  console.log('  ✓ chord moved between groups');
+
+  const mobilePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await seedSongPage(mobilePage);
+  const mobileSection = mobilePage.locator('[data-section-id="dnd-section"]');
+  await mobileSection.locator('span[draggable="true"]').nth(1).dragTo(mobileSection.locator('span[draggable="true"]').nth(0));
+  await mobilePage.getByTestId('left-hand-group').waitFor({ timeout: 3000 });
+  if (normalize(await mobilePage.getByTestId('left-hand-group').innerText()) !== 'C Am') {
+    throw new Error('Mobile drag/drop did not create the expected group');
+  }
+  await mobilePage.screenshot({ path: `${outputDir}/song-dnd-mobile.png`, fullPage: true });
+  await mobilePage.close();
+  console.log('  ✓ mobile song drag/drop covered');
   await makeGif(
-    ['01-initial', '02-group-created', '03-group-reordered', '04-persisted', '05-ungrouped']
+    ['01-initial', '02-group-created', '03-group-reordered', '04-persisted', '05-ungrouped', '06-between-groups']
       .map((stage) => `${outputDir}/song-dnd-gif-${stage}.png`),
     `${outputDir}/song-dnd-proof.gif`,
   );
@@ -91,6 +181,10 @@ try {
     ['Reorder block', 'Drag group outer area onto G', 'Group moves in song order'],
     ['Persist', 'Reload song view', 'Am C group remains'],
     ['Ungroup', 'Drag grouped chord onto G', 'No grouping box remains'],
+    ['Live preview', 'Hover group and lane targets during drag', 'Target shape changes and source hides'],
+    ['Move between groups', 'Drag F from right group into left group', 'Left group becomes C F Am'],
+    ['Ungroup persistence', 'Reload after ungrouping', 'No group remains'],
+    ['Mobile', 'Create a group at 390px viewport width', 'C Am group appears'],
   ]);
   console.log('PASS: song drag/drop group creation, internal reorder, block reorder, persistence, and ungroup');
 } finally {
@@ -101,6 +195,20 @@ function normalize(value) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
+async function seedSongPage(page, chordGroups) {
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.evaluate((groups) => {
+    localStorage.setItem('pianopal-songs', JSON.stringify([{
+      id: 'dnd-song', title: 'Drag Test', artist: 'PianoPal',
+      sections: [{ id: 'dnd-section', name: 'Verse', progression: 'C Am F G', repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
+    }]));
+    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
+    sessionStorage.removeItem('pianopal-scroll-position');
+  }, chordGroups);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+}
+
 async function writeReport(directory, checks) {
   const stages = [
     ['Initial', 'song-dnd-01-initial.png'],
@@ -108,10 +216,12 @@ async function writeReport(directory, checks) {
     ['Group reordered', 'song-dnd-03-group-reordered.png'],
     ['After reload', 'song-dnd-04-persisted.png'],
     ['Ungrouped', 'song-dnd-05-ungrouped.png'],
+    ['Between groups', 'song-dnd-06-between-groups.png'],
   ];
   const images = Object.fromEntries(await Promise.all(stages.map(async ([label, filename]) => [label, `data:image/png;base64,${(await readFile(`${directory}/${filename}`)).toString('base64')}`])));
+  images.Mobile = `data:image/png;base64,${(await readFile(`${directory}/song-dnd-mobile.png`)).toString('base64')}`;
   const rows = checks.map(([name, action, expected]) => `<tr><td>PASS</td><td>${name}</td><td>${action}</td><td>${expected}</td></tr>`).join('');
-  const cards = stages.map(([label]) => `<figure><img src="${images[label]}" alt="${label} stage"><figcaption>${label}</figcaption></figure>`).join('');
+  const cards = [...stages.map(([label]) => label), 'Mobile'].map((label) => `<figure><img src="${images[label]}" alt="${label} stage"><figcaption>${label}</figcaption></figure>`).join('');
   const gif = `data:image/gif;base64,${(await readFile(`${directory}/song-dnd-proof.gif`)).toString('base64')}`;
   await writeFile(`${directory}/song-dnd-report.html`, `<!doctype html><meta charset="utf-8"><title>PianoPal drag/drop proof</title><style>body{font:16px system-ui;background:#101010;color:#eee;max-width:1400px;margin:32px auto;padding:0 24px}table{border-collapse:collapse;width:100%;margin:24px 0}td,th{border:1px solid #444;padding:10px;text-align:left}td:first-child{color:#69e6a0;font-weight:700}section{display:flex;flex-wrap:wrap;gap:18px}figure{margin:0;width:420px}img{width:100%;border:1px solid #444;border-radius:8px}figcaption{padding:8px 0;font-weight:600}.proof-gif{max-width:720px}</style><h1>PianoPal drag/drop proof</h1><p>Generated by <code>npm run test:e2e:song-dnd</code>. Every check below passed in a fresh seeded song fixture.</p><h2>Animated scenario overview</h2><img class="proof-gif" src="${gif}" alt="Animated drag and drop scenario overview"><table><thead><tr><th>Status</th><th>Scenario</th><th>Action</th><th>Expected result</th></tr></thead><tbody>${rows}</tbody></table><section>${cards}</section>`);
   await writeFile(`${directory}/song-dnd-report.json`, JSON.stringify({ passed: true, checks: checks.map(([name, action, expected]) => ({ name, action, expected })) }, null, 2));

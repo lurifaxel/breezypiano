@@ -1,4 +1,39 @@
 export type ChordHand = 'left' | 'right';
+export type ChordDropPreview = 'group' | 'reorder' | 'move' | 'ungroup' | null;
+export type ChordDropPosition = 'before' | 'after' | 'over';
+
+export const chordDropIntent = (
+  left: number,
+  width: number,
+  clientX: number,
+  baseKind: ChordDropPreview,
+) => {
+  const safeWidth = Math.max(width, 1);
+  const relativeX = Math.max(0, Math.min(safeWidth, clientX - left));
+  const nearCenter = relativeX >= safeWidth * 0.425 && relativeX <= safeWidth * 0.575;
+  const kind = baseKind === 'group' && !nearCenter ? 'reorder' : baseKind;
+  const position: ChordDropPosition = kind === 'group' || kind === 'move' || kind === 'ungroup'
+    ? 'over'
+    : relativeX < safeWidth / 2
+      ? 'before'
+      : 'after';
+  return { kind, position };
+};
+
+export const chordLaneDropIntent = (
+  items: Array<{ index: number; left: number; right: number }>,
+  clientX: number,
+) => {
+  const orderedItems = items
+    .filter((item) => Number.isFinite(item.index) && item.right >= item.left)
+    .sort((a, b) => a.left - b.left);
+  if (!orderedItems.length) return null;
+  const target = orderedItems.find((item) => clientX < (item.left + item.right) / 2) ?? orderedItems.at(-1)!;
+  return {
+    targetIndex: target.index,
+    position: clientX < (target.left + target.right) / 2 ? 'before' as const : 'after' as const,
+  };
+};
 
 export type ChordHandGroups = {
   left: number[];
@@ -77,7 +112,13 @@ export const swapChordGroups = (groups: ChordHandGroups): ChordHandGroups => ({
   right: [...groups.left],
 });
 
-export const reorderChordItems = (groups: ChordHandGroups, chordCount: number, sourceIndex: number, targetIndex: number) => {
+export const reorderChordItems = (
+  groups: ChordHandGroups,
+  chordCount: number,
+  sourceIndex: number,
+  targetIndex: number,
+  position: 'before' | 'after' | 'auto' = 'auto',
+) => {
   const left = groups.left.filter((index) => index >= 0 && index < chordCount);
   const right = groups.right.filter((index) => index >= 0 && index < chordCount);
   const grouped = new Map<number, number[]>();
@@ -94,9 +135,11 @@ export const reorderChordItems = (groups: ChordHandGroups, chordCount: number, s
   const targetItem = items.findIndex((item) => item.includes(targetIndex));
   if (sourceItem < 0 || targetItem < 0 || sourceItem === targetItem) return { order: items.flat(), groups };
   const [moved] = items.splice(sourceItem, 1);
-  // Insert after the dropped item when dragging a block from before it;
-  // otherwise insert before it. This keeps a drop on an item intuitive.
-  items.splice(targetItem, 0, moved!);
+  const targetPosition = items.findIndex((item) => item.includes(targetIndex));
+  const insertionPosition = position === 'auto'
+    ? targetItem
+    : targetPosition + (position === 'after' ? 1 : 0);
+  items.splice(Math.max(0, insertionPosition), 0, moved!);
   const order = items.flat();
   const remap = new Map(order.map((oldIndex, newIndex) => [oldIndex, newIndex]));
   return {

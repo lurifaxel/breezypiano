@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignChordHand, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups } from '../lib/song-groups.ts';
+import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent } from '../lib/song-groups.ts';
 
 void test('assigns a chord to one hand and removes it from the other', () => {
   const groups = assignChordHand({ left: [0], right: [1] }, 1, 'left');
@@ -37,4 +37,51 @@ void test('swaps the contents when one group is dropped on the other', () => {
 
 void test('reorders a grouped block around a single chord', () => {
   assert.deepEqual(reorderChordItems({ left: [0, 1], right: [] }, 3, 0, 2), { order: [2, 0, 1], groups: { left: [1, 2], right: [] } });
+});
+
+void test('reorders a single chord without breaking existing group membership', () => {
+  assert.deepEqual(reorderChordItems({ left: [1, 2], right: [] }, 4, 0, 3), {
+    order: [1, 2, 3, 0],
+    groups: { left: [0, 1], right: [] },
+  });
+});
+
+void test('supports explicit after insertion while preserving group membership', () => {
+  assert.deepEqual(reorderChordItems({ left: [1, 2], right: [] }, 4, 0, 3, 'after'), {
+    order: [1, 2, 3, 0],
+    groups: { left: [0, 1], right: [] },
+  });
+  assert.deepEqual(reorderChordItems({ left: [1, 2], right: [] }, 4, 3, 0, 'after'), {
+    order: [0, 3, 1, 2],
+    groups: { left: [2, 3], right: [] },
+  });
+});
+
+void test('describes the visible preview for each chord drop outcome', () => {
+  const groups = { left: [0, 1], right: [] };
+  assert.equal(chordDropPreview(groups, 4, 2, null, 3), 'group');
+  assert.equal(chordDropPreview(groups, 4, 0, null, 1, 'left'), 'reorder');
+  assert.equal(chordDropPreview(groups, 4, 2, null, 0, 'left'), 'move');
+  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'ungroup');
+  assert.equal(chordDropPreview(groups, 4, 0, 'left', 2), 'reorder');
+});
+
+void test('keeps the center grouping zone narrow and stable', () => {
+  assert.equal(chordDropIntent(100, 100, 142.4, 'group').kind, 'reorder');
+  assert.equal(chordDropIntent(100, 100, 142.5, 'group').kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 157.4, 'group').kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 157.6, 'group').kind, 'reorder');
+  assert.equal(chordDropIntent(100, 100, 101, 'group').position, 'before');
+  assert.equal(chordDropIntent(100, 100, 199, 'group').position, 'after');
+});
+
+void test('keeps lane insertion stable while the pointer crosses a gap', () => {
+  const items = [
+    { index: 0, left: 100, right: 150 },
+    { index: 1, left: 170, right: 220 },
+    { index: 2, left: 240, right: 290 },
+  ];
+  assert.deepEqual(chordLaneDropIntent(items, 158), { targetIndex: 1, position: 'before' });
+  assert.deepEqual(chordLaneDropIntent(items, 165), { targetIndex: 1, position: 'before' });
+  assert.deepEqual(chordLaneDropIntent(items, 225), { targetIndex: 2, position: 'before' });
 });
