@@ -60,7 +60,7 @@ export async function availablePort() {
   return port;
 }
 
-export async function managedService(command, args, { cwd = webRoot, env = {}, url, logPath, expectedHeader }) {
+export async function managedService(command, args, { cwd = webRoot, env = {}, url, logPath, expectedHeader, onStart }) {
   const log = createWriteStream(logPath);
   const child = spawn(command, args, {
     cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -88,6 +88,7 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
     }
     await new Promise((accept) => log.end(accept));
   };
+  onStart?.({ stop, pid: child.pid });
   try {
     const deadline = Date.now() + 60_000;
     let observation = 'no response';
@@ -162,15 +163,15 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       const visionPort = await availablePort();
       visionUrl = 'http://127.0.0.1:' + visionPort;
       env.NEXT_PUBLIC_VISION_API_URL = visionUrl;
-      services.push(await managedService(process.env.PIANOPAL_PYTHON || 'python3', [
+      await managedService(process.env.PIANOPAL_PYTHON || 'python3', [
         '-c',
         'import sys; from services.vision_api.predictors import build_predictor; from services.vision_api.server import serve; serve(build_predictor(), port=int(sys.argv[1]))',
         String(visionPort),
       ], { cwd: repoRoot, env: { PIANOPAL_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log') }));
     }
-    services.push(await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
+    await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
       'dev', '--hostname', '127.0.0.1', '--port', String(port),
-    ], { env, url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log') }));
+    ], { env, url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) }));
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
