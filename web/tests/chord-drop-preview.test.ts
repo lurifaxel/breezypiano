@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chordDropPreview } from '../lib/song-groups.ts';
 
-test('drop preview distinguishes grouping, moving, ungrouping, and reordering', () => {
+await test('drop preview distinguishes grouping, moving, ungrouping, and reordering', () => {
   const groups = { left: [0, 1], right: [2, 3] };
   assert.equal(chordDropPreview(groups, 6, 4, null, 5, null), 'group');
   assert.equal(chordDropPreview(groups, 6, 4, null, 0, 'left'), 'move');
@@ -12,7 +12,7 @@ test('drop preview distinguishes grouping, moving, ungrouping, and reordering', 
   assert.equal(chordDropPreview(groups, 6, null, 'left', 4, null), 'reorder');
 });
 
-test('drop preview ignores absent drags, self drops, and out-of-range indexes', () => {
+await test('drop preview ignores absent drags, self drops, and out-of-range indexes', () => {
   const groups = { left: [0, 1], right: [] };
   assert.equal(chordDropPreview(groups, 4, null, null, 2, null), null);
   assert.equal(chordDropPreview(groups, 4, 2, null, 2, null), null);
