@@ -59,7 +59,7 @@ try {
 
   const groupBeforeMove = await section.innerText();
   console.log('  ✓ group created and reordered internally');
-  await leftGroup.dragTo(section.locator('span[draggable="true"]').filter({ hasText: 'G' }));
+  await leftGroup.dragTo(section.locator('span[draggable="true"]').filter({ hasText: 'G' }), { sourcePosition: { x: 4, y: 4 } });
   console.log('  ✓ group dragged around single');
   if (await section.innerText() === groupBeforeMove) throw new Error('Grouped block did not reorder around a single chord');
   await page.waitForTimeout(250);
