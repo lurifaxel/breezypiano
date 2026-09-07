@@ -167,11 +167,11 @@ export async function startBrowser(scenario, { camera = false } = {}) {
         '-c',
         'import sys; from services.vision_api.predictors import build_predictor; from services.vision_api.server import serve; serve(build_predictor(), port=int(sys.argv[1]))',
         String(visionPort),
-      ], { cwd: repoRoot, env: { PIANOPAL_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log'), onStart: (service) => services.push(service) }));
+      ], { cwd: repoRoot, env: { PIANOPAL_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log'), onStart: (service) => services.push(service) });
     }
     await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
       'dev', '--hostname', '127.0.0.1', '--port', String(port),
-    ], { env, url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) }));
+    ], { env, url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
