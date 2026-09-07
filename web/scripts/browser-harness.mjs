@@ -142,9 +142,9 @@ export async function startBrowser(scenario, { camera = false } = {}) {
 
 export async function captureResponsive(page, directory, name) {
   const original = page.viewportSize();
-  for (const [device, viewport] of [
-    ['desktop', { width: 1440, height: 1000 }],
-    ['mobile', { width: 390, height: 844 }],
+  for (const { device, viewport } of [
+    { device: 'desktop', viewport: { width: 1440, height: 1000 } },
+    { device: 'mobile', viewport: { width: 390, height: 844 } },
   ]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready);

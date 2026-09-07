@@ -13,7 +13,7 @@ const runDir = await mkdtemp(resolve(artifactRoot, 'verify-'));
 const git = (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 async function fingerprint() {
-  const paths = [...new Set(git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0').filter(Boolean))].sort();
+  const paths = [...new Set(git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0').filter(Boolean))].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
   const digest = createHash('sha256');
   for (const path of paths) {
     digest.update(path + '\0');
