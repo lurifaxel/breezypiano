@@ -15,16 +15,19 @@
     "test": "npm run test:unit",
     "test:view-specs": "node scripts/check-view-specs.mjs",
     "test:unit": "node --test tests/*.test.ts",
-    "test:e2e": "npm run test:e2e:sidebar && npm run test:e2e:song-dnd && npm run test:e2e:song-guide && npm run test:e2e:song-midi-sequence",
+    "test:e2e": "node scripts/run-e2e.mjs",
     "screenshot": "node scripts/capture-ui.mjs",
     "proof:e2e": "npm run test:e2e",
     "verify:quick": "npm run test:unit && npm run lint",
-    "verify": "npm run test:view-specs && npm run test:unit && npm run lint && npm run build && npm run test:e2e",
-    "verify:all": "npm run verify && npm run screenshot && npm run proof:e2e",
+    "verify": "node scripts/verify.mjs",
+    "verify:all": "npm run verify",
     "test:e2e:song-dnd": "node scripts/test-song-dnd.mjs",
     "test:e2e:song-guide": "node scripts/test-song-guide.mjs",
     "test:e2e:song-midi-sequence": "node scripts/test-song-midi-sequence.mjs",
-    "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs"
+    "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs",
+    "test:harness": "node --test tests/*.test.mjs",
+    "proof": "node scripts/capture-proof.mjs",
+    "test:e2e:views": "node scripts/test-e2e-views.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

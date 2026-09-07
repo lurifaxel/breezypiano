@@ -107,3 +107,29 @@ export const reorderChordItems = (groups: ChordHandGroups, chordCount: number, s
     },
   };
 };
+
+export type ChordDropPreview = 'group' | 'move' | 'ungroup' | 'reorder' | null;
+
+/** Describe the same operation that the song view performs on drop. */
+export const chordDropPreview = (
+  groups: ChordHandGroups,
+  chordCount: number,
+  sourceIndex: number | null,
+  sourceHand: ChordHand | null,
+  targetIndex: number,
+  targetHand: ChordHand | null,
+): ChordDropPreview => {
+  const valid = (index: number) => Number.isInteger(index) && index >= 0 && index < chordCount;
+  if (!valid(targetIndex)) return null;
+  if (sourceHand) {
+    const members = chordIndexesForHand(groups, sourceHand, chordCount);
+    return members.length >= 2 && !members.includes(targetIndex) ? 'reorder' : null;
+  }
+  if (sourceIndex === null || !valid(sourceIndex) || sourceIndex === targetIndex) return null;
+  const sourceGroup = (['left', 'right'] as const).find((hand) => {
+    const members = chordIndexesForHand(groups, hand, chordCount);
+    return members.length >= 2 && members.includes(sourceIndex);
+  });
+  if (targetHand) return sourceGroup === targetHand ? 'reorder' : 'move';
+  return sourceGroup ? 'ungroup' : 'group';
+};

@@ -1,44 +1,59 @@
 # Pianopal
 
-This is an app for helping people get proficient in playing the piano as fast as possible.
+Help people become proficient at piano through joyful practice and a short time to fun.
+Active work is the web app. Camera recognition and its Python implementation are paused.
 
-The goal is not perfectionism, rather time-to-fun and joyful piano playing.
+## Runtime
 
-## Node runtime
+Use Node from the root `.nvmrc`. Source `${NVM_DIR:-$HOME/.nvm}/nvm.sh` if needed,
+then run `nvm use` at the repository root. In `web/`, install with `npm ci`.
+Install the pinned test browser with `npx --no-install playwright-core install chromium`.
 
-- Use NVM for Node commands. Run `nvm use` from the repository root before installing dependencies, running tests, building, or starting the web app.
-- The repository `.nvmrc` selects Node 22. If NVM is not loaded, source `${NVM_DIR:-$HOME/.nvm}/nvm.sh` first.
+## Work sequence
 
-## Scope
-
-The vision-recognition work is paused. Ignore its Python code and documentation.
-The active development branch is the web app.
-
-## Delivery
-
-- Use TDD. Failing tests precede functionality.
-- Ensure start from latest main, commit and push `main` after each new functionality.
-- Keep commits small, coherent, independently verifiable, and free of large generated assets.
-- Store reproducible references for large assets outside Git.
+1. Start from current main on a task branch. Read `web/app/SPEC.md` and the relevant
+   `web/app/views/<view>/SPEC.md` before changing behavior.
+2. Add a focused regression and observe it fail for the intended reason before
+   implementing the fix. Record the failing command/result.
+3. Implement the change and update the relevant acceptance statements and tests together.
+4. Iterate with `npm run verify:quick` or a focused `test:e2e:<feature>` command in `web/`.
+5. Before reporting implementation complete, run `cd web && npm run verify` on the final
+   source. A nonzero exit means verification failed. After further edits, rerun.
+6. Open and inspect the fresh desktop/mobile PNGs and relevant interaction GIFs listed
+   in that run's report. Check state correctness, clipping, wrapping, spacing, and contrast.
+   Artifact capture alone does not count as inspection.
+7. Report the source revision, verification report, observed results, inspected artifacts,
+   and any remaining gaps. Inline relevant visual proof when the interface supports it.
+8. Commit small coherent changes and open a PR. Do not push directly to main or merge
+   unless explicitly requested. Keep generated evidence and large assets out of Git.
 
 ## Specifications
 
-- Keep one colocated `SPEC.md` for each user-facing view under `web/app/views/<view>/`.
-- Write short, atomic statements of user-visible truths, without implementation details.
-- Treat specs as the product source of truth. Read the relevant spec before changing behavior.
-- If a request conflicts with a spec, stop and ask whether to preserve or revise it.
-- Update the spec and focused tests together whenever behavior changes.
+Keep short, atomic statements of user-visible behavior in each view's SPEC.md.
+An explicit user request to change behavior authorizes revising its spec.
+Ask only when the intended behavior is ambiguous; do not silently weaken existing
+requirements or tests to make verification pass.
 
-## Verification
+For each changed requirement, identify a focused assertion or label the gap as manual.
+Use stable requirement IDs for new statements and include IDs in test failures.
+Existing specs are being migrated incrementally; a spec file's existence does not prove coverage.
 
-- Iterate with focused checks: `npm run test:unit` or the relevant `test:e2e:<feature>` command.
-- Run `cd web && npm run verify` or  `cd web && npm run verify:all` before reporting implementation complete.
-- Add browser flows to `web/scripts/`, expose them as scripts, and include them in aggregate `test:e2e`.
-- Test reusable rules in `web/lib/`; test browser interactions in `web/scripts/test-e2e-*.mjs`.
-- Link focused commands and proof artifacts from the relevant spec.
-- Keep proof deterministic and feature-specific. Assertions determine pass or fail.
-- For browser-visible changes, capture and inspect fresh desktop and mobile PNGs and gifs. Inspect them to verify results before reporting back to the user.
-- Run lint, screenshots, tests, builds, and proof commands required by the changed surface.
-- Do not claim success without repeatable evidence. Improve harness coverage when it exposes a gap.
-- Inline visual proof in final responses, and link the artifact when useful.
-- Run `cd web && npm run proof` for camera, replay, API, or integration behavior changes.
+## Verification contract
+
+`npm run verify` runs harness/spec checks, unit tests, type-aware lint, build,
+all registered browser tests, and explorer screenshots once. `verify:all` is an alias.
+Browser tests start their own local servers and never reuse an arbitrary preview.
+Add browser flows to `web/scripts/`, expose a focused command, and name it
+`test:e2e:<feature>`; the aggregate discovers these commands and the spec checker rejects omissions.
+
+The report under `web/artifacts/verify-*/report.json` records source fingerprints,
+stage exit codes, artifact hashes, and pending visual inspection. It does not certify
+visual quality, complete product coverage, production-runtime behavior, or real hardware.
+
+For an explicitly requested camera/replay integration change, also run
+`npm run verify -- --camera` (Python and ImageMagick required). `npm run proof`
+runs that legacy integration scenario alone; do not treat it as the completion gate.
+
+If setup, tests, or inspection are blocked, fix what is in scope and report the exact
+blocker and unverified behavior. Keep the PR draft; do not claim completion or substitute
+a weaker command. A missing tool or dependency is not a passing test.

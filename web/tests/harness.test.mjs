@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { test } from 'node:test';
+
+const webRoot = new URL('../', import.meta.url);
+const read = (path) => readFile(new URL(path, webRoot), 'utf8');
+
+test('browser scenarios do not depend on a developer checkout', async () => {
+  for (const filename of await readdir(new URL('scripts/', webRoot))) {
+    if (!/^(test-.*|capture-.*)\.mjs$/.test(filename)) continue;
+    const source = await read('scripts/' + filename);
+    assert.doesNotMatch(source, /\/Users\/[^/'"]+\//, filename);
+  }
+});
+
+test('completion runs browser scenarios once and exposes the documented proof command', async () => {
+  const { scripts } = JSON.parse(await read('package.json'));
+  assert.ok(scripts.proof, 'npm run proof must exist');
+  assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
+  assert.match(scripts.verify, /verify\.mjs/);
+});
+
+test('registered product specs contain acceptance statements and verification guidance', async () => {
+  for (const view of ['studio', 'pinned', 'songs', 'songs-create', 'settings']) {
+    const spec = await read('app/views/' + view + '/SPEC.md');
+    assert.match(spec, /^- .+/m, view + ' has no acceptance criteria');
+    assert.match(spec, /^## Verification/m, view + ' has no verification guidance');
+  }
+});
+
+test('all browser entry points use the shared managed harness', async () => {
+  for (const filename of await readdir(new URL('scripts/', webRoot))) {
+    if (!/^(test-(?:e2e-|song-)|capture-).*\.mjs$/.test(filename)) continue;
+    const source = await read('scripts/' + filename);
+    assert.match(source, /browser-harness\.mjs/, filename);
+    assert.doesNotMatch(source, /async function urlAvailable/, filename + ' must not reuse an arbitrary server');
+  }
+});

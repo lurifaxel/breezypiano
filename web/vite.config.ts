@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import tailwindVite from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
 import vinext from 'vinext';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import hostingConfig from './.openai/hosting.json';
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -36,6 +36,19 @@ const localBindingConfig = {
     : [],
 };
 
+const harnessId = process.env.PIANOPAL_HARNESS_ID;
+const harnessIdentity: Plugin = {
+  name: 'pianopal-harness-identity',
+  apply: 'serve',
+  enforce: 'pre',
+  configureServer(server) {
+    server.middlewares.use('/__pianopal_harness', (_request, response) => {
+      response.setHeader('X-Pianopal-Run', harnessId!);
+      response.end('PianoPal verification server');
+    });
+  },
+};
+
 export default defineConfig(async () => {
   const isVercelBuild =
     process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1';
@@ -57,10 +70,14 @@ export default defineConfig(async () => {
 
   return {
     css: { postcss: { plugins: [tailwindcss()] } },
-    server: isCodexSeatbeltSandbox
-      ? { watch: { useFsEvents: false, usePolling: true } }
-      : undefined,
+    server: {
+      ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
+      ...(process.env.PIANOPAL_HARNESS_ID
+        ? { strictPort: true, headers: { 'X-Pianopal-Run': process.env.PIANOPAL_HARNESS_ID } }
+        : {}),
+    },
     plugins: [
+      ...(harnessId ? [harnessIdentity] : []),
       vinext(),
       sites(),
       cloudflare({

@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { test } from 'node:test';
+import { availablePort, managedService } from '../scripts/browser-harness.mjs';
+
+test('managed service owns its listener and closes it after use', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-harness-'));
+  const port = await availablePort();
+  const url = 'http://127.0.0.1:' + port;
+  let service;
+  try {
+    service = await managedService(process.execPath, ['--input-type=module', '-e',
+      'import { createServer } from "node:http"; createServer((q,s) => { s.setHeader("X-Pianopal-Run","owned"); s.end("ok"); }).listen(' + port + ', "127.0.0.1");',
+    ], { url, expectedHeader: 'owned', logPath: resolve(directory, 'server.log') });
+    assert.equal(await (await fetch(url)).text(), 'ok');
+    await service.stop();
+    service = null;
+    await assert.rejects(fetch(url, { signal: AbortSignal.timeout(1000) }));
+  } finally {
+    await service?.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('an existing server cannot satisfy readiness for a failed child', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-collision-'));
+  const port = await availablePort();
+  const url = 'http://127.0.0.1:' + port;
+  let existing;
+  try {
+    existing = await managedService(process.execPath, ['--input-type=module', '-e',
+      'import { createServer } from "node:http"; createServer((q,s) => s.end("old checkout")).listen(' + port + ', "127.0.0.1");',
+    ], { url, logPath: resolve(directory, 'existing.log') });
+    await assert.rejects(managedService(process.execPath, ['--input-type=module', '-e',
+      'import { createServer } from "node:http"; createServer().listen(' + port + ', "127.0.0.1");',
+    ], { url, expectedHeader: 'new-checkout', logPath: resolve(directory, 'collision.log') }), /exited/);
+    assert.equal(await (await fetch(url)).text(), 'old checkout', 'cleanup must not kill a server owned by someone else');
+  } finally {
+    await existing?.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

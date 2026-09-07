@@ -1,67 +1,29 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { chromium } from 'playwright-core';
+import { startBrowser } from './browser-harness.mjs';
 
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(scriptRoot, '..');
 const repoRoot = resolve(webRoot, '..');
 const outputArgument = process.argv.indexOf('--output');
+const requestedOutput = outputArgument >= 0 ? process.argv[outputArgument + 1] : null;
+const harness = await startBrowser('camera-replay', { camera: true });
 const outputRoot = resolve(
-  outputArgument >= 0
-    ? process.argv[outputArgument + 1]
-    : resolve(repoRoot, 'artifacts/visual-proof'),
+  requestedOutput || harness.outputDir,
 );
-let baseUrl = 'http://localhost:4173';
-const visionUrl = 'http://127.0.0.1:8765';
+const { baseUrl, browser } = harness;
 const fixturePath = resolve(webRoot, 'public/demo-keyboard.jpg');
 const expectedFixtureHash =
   '8ca4d50929295fa46a5c96aeebf7637ed1532f1fc4b49acc91f6464a9250b15b';
-const chromePath = findChrome();
-const python = process.env.PIANOPAL_PYTHON || 'python3';
-const children = [];
-let browser;
-
-await mkdir(outputRoot, { recursive: true });
-const fixtureHash = await hashFile(fixturePath);
-assertEqual(fixtureHash, expectedFixtureHash, 'fixture SHA-256');
 
 try {
-  children.push(
-    spawn(python, ['-m', 'services.vision_api'], {
-      cwd: repoRoot,
-      env: { ...process.env, PIANOPAL_FAKE_NOTES: '60,64,67' },
-      stdio: 'ignore',
-    }),
-  );
-  if (await urlAvailable(baseUrl)) {
-    // Reuse an already-running local preview instead of starting a second one.
-  } else if (await urlAvailable('http://localhost:3000')) {
-    baseUrl = 'http://localhost:3000';
-  } else {
-    children.push(
-      spawn(
-        resolve(webRoot, 'node_modules/.bin/vinext'),
-        ['dev', '--host', '127.0.0.1', '--port', '4173'],
-        {
-          cwd: webRoot,
-          env: { ...process.env, NEXT_PUBLIC_ENABLE_LIVE_CAMERA: '1' },
-          stdio: 'ignore',
-        },
-      ),
-    );
-  }
-  await waitForUrl(`${visionUrl}/health`);
-  await waitForUrl(baseUrl);
-
-  browser = await chromium.launch({
-    executablePath: chromePath,
-    headless: true,
-  });
+  await mkdir(outputRoot, { recursive: true });
+  const fixtureHash = await hashFile(fixturePath);
+  assertEqual(fixtureHash, expectedFixtureHash, 'fixture SHA-256');
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
   });
@@ -320,8 +282,7 @@ try {
   await writeFile(resolve(outputRoot, 'report.html'), reportHtml(manifest));
   console.log(`PASS: visual proof written to ${outputRoot}`);
 } finally {
-  await browser?.close();
-  for (const child of children.reverse()) child.kill('SIGTERM');
+  await harness.close();
 }
 
 async function capture(page, name) {
@@ -358,37 +319,6 @@ function makeGif(paths, gifPath) {
   );
   if (result.status !== 0)
     throw new Error(result.stderr || 'GIF creation failed');
-}
-
-function findChrome() {
-  const candidates = [
-    process.env.PIANOPAL_CHROME,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-  ].filter(Boolean);
-  const path = candidates.find(existsSync);
-  if (!path) throw new Error('Chrome or Chromium is required for visual proof');
-  return path;
-}
-
-async function waitForUrl(url) {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolveWait) => setTimeout(resolveWait, 250));
-  }
-  throw new Error(`Local service did not start: ${url}`);
-}
-
-async function urlAvailable(url) {
-  try {
-    return (await fetch(url)).ok;
-  } catch {
-    return false;
-  }
 }
 
 async function hashFile(path) {

@@ -1,15 +1,7 @@
-import { mkdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
 
-const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const dependencyRoot = resolve(projectRoot, 'node_modules');
-const { chromium } = await import(`${dependencyRoot}/playwright-core/index.mjs`);
-const outputDir = process.env.PIANOPAL_SEQUENCE_OUTPUT || resolve(projectRoot, 'artifacts/song-sequence-proof');
-await mkdir(outputDir, { recursive: true });
-
-const baseUrl = process.env.PIANOPAL_BASE_URL || 'http://localhost:3000';
-const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+const harness = await startBrowser('song-sequence');
+const { browser, baseUrl, outputDir } = harness;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
@@ -58,7 +50,8 @@ try {
   await page.waitForTimeout(100);
   const storedSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.midiSequences?.[1]);
   if (!storedSequence?.length || storedSequence[1]?.start !== 300) throw new Error(`Sequence timing was not persisted: ${JSON.stringify(storedSequence)}`);
+  await captureResponsive(page, outputDir, 'song-sequence');
   console.log('PASS: MIDI chord entry and sequence capture from the focused Add chord input');
 } finally {
-  await browser.close();
+  await harness.close();
 }

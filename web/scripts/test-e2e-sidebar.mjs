@@ -1,31 +1,8 @@
-import { existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import { chromium } from 'playwright-core';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
 
-const webRoot = new URL('..', import.meta.url).pathname;
-const baseUrl = 'http://localhost:3000';
-const children = [];
-let browser;
-
+const harness = await startBrowser('sidebar');
+const { browser, baseUrl, outputDir } = harness;
 try {
-  if (!(await urlAvailable(baseUrl))) {
-    children.push(
-      spawn(
-        `${webRoot}/node_modules/.bin/vinext`,
-        ['dev', '--host', '127.0.0.1', '--port', '3000'],
-        {
-          cwd: webRoot,
-          env: { ...process.env, NEXT_PUBLIC_ENABLE_LIVE_CAMERA: '0' },
-          stdio: 'ignore',
-        },
-      ),
-    );
-  }
-  await waitForUrl(baseUrl);
-  browser = await chromium.launch({
-    executablePath: findChrome(),
-    headless: true,
-  });
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
@@ -67,7 +44,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await sidebar.waitFor();
   const preHydrationSidebarWidth = await sidebar.evaluate((element) => element.getBoundingClientRect().width);
-  if (preHydrationSidebarWidth < 79) throw new Error('Collapsed state flashes at expanded width');
+  if (preHydrationSidebarWidth < 79 || preHydrationSidebarWidth > 81) throw new Error('Collapsed state flashes at expanded width');
   await page.waitForFunction(
     () =>
       document
@@ -76,6 +53,12 @@ try {
   );
   if ((await sidebar.getAttribute('data-collapsed')) !== 'true')
     throw new Error('Collapsed state did not persist');
+
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-toggle"]')?.getAttribute('aria-expanded') === 'true');
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar"]').getBoundingClientRect().width >= 255);
+  if (!(await sidebar.getByText('Chord explorer', { exact: true }).isVisible()))
+    throw new Error('Expanding did not restore navigation labels');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -90,38 +73,13 @@ try {
   );
   if ((await page.getByRole('button', { name: 'Close menu' }).count()) < 1)
     throw new Error('Mobile menu did not open');
+  await sidebar.getByRole('button', { name: 'Close menu', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar"]').getBoundingClientRect().right <= 0);
+  await captureResponsive(page, outputDir, 'sidebar');
   console.log(
     'PASS: desktop menu collapses, expands, persists, and remains usable on mobile',
   );
 } finally {
-  await browser?.close();
-  for (const child of children.reverse()) child.kill('SIGTERM');
+  await harness.close();
 }
 
-async function urlAvailable(url) {
-  try {
-    return (await fetch(url)).ok;
-  } catch {
-    return false;
-  }
-}
-
-async function waitForUrl(url) {
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    if (await urlAvailable(url)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`Timed out waiting for ${url}`);
-}
-
-function findChrome() {
-  const candidates = [
-    process.env.PIANOPAL_CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
-    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  ].filter(Boolean);
-  const path = candidates.find((candidate) => existsSync(candidate));
-  if (!path) throw new Error('No supported Chromium browser executable found');
-  return path;
-}
