@@ -28,6 +28,10 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Harness regression tests
         run: node --test tests/harness.test.mjs
+      - name: Diagnose lockfile drift
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code -- package-lock.json
       - run: npm ci
       - name: Install pinned browser
         run: npx --no-install playwright-core install --with-deps chromium
