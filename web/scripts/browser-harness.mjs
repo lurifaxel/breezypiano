@@ -11,6 +11,38 @@ import { chromium } from 'playwright-core';
 export const webRoot = fileURLToPath(new URL('../', import.meta.url));
 export const repoRoot = resolve(webRoot, '..');
 
+const activeCleanups = new Set();
+let signalHandlersInstalled = false;
+let shutdownInProgress = false;
+
+async function shutdown(signal) {
+  if (shutdownInProgress) return;
+  shutdownInProgress = true;
+  try {
+    await Promise.allSettled([...activeCleanups].map((cleanup) => cleanup()));
+  } finally {
+    process.exit(128 + (signal === "SIGINT" ? 2 : 15));
+  }
+}
+
+function registerCleanup(cleanup) {
+  if (!signalHandlersInstalled) {
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    signalHandlersInstalled = true;
+  }
+  activeCleanups.add(cleanup);
+}
+
+function unregisterCleanup(cleanup) {
+  activeCleanups.delete(cleanup);
+  if (!activeCleanups.size && signalHandlersInstalled) {
+    process.removeAllListeners("SIGINT");
+    process.removeAllListeners("SIGTERM");
+    signalHandlersInstalled = false;
+  }
+}
+
 export async function availablePort() {
   const server = createServer();
   await new Promise((accept, reject) => {
@@ -90,7 +122,8 @@ export async function startBrowser(scenario, { camera = false } = {}) {
   const services = [];
   let browser;
   const browserErrors = [];
-  const close = async () => {
+  let closePromise;
+  const close = () => closePromise ??= (async () => {
     try {
       const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];
       for (const [index, page] of pages.entries()) {
@@ -106,7 +139,15 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       for (const service of services.reverse()) await service.stop();
     }
     if (browserErrors.length) throw new Error('Browser errors:\n' + browserErrors.join('\n'));
+  })();
+  const cleanup = async () => {
+    try {
+      await close();
+    } finally {
+      unregisterCleanup(cleanup);
+    }
   };
+  registerCleanup(cleanup);
   try {
     const runId = randomUUID();
     const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0', PIANOPAL_HARNESS_ID: runId };
@@ -146,9 +187,9 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       scenario, baseUrl, visionUrl, runId, cwd: webRoot, pids: services.map((s) => s.pid),
       browser: browser.version(), startedAt: new Date().toISOString(),
     }, null, 2));
-    return { browser, baseUrl, outputDir, close };
+    return { browser, baseUrl, outputDir, close: cleanup };
   } catch (error) {
-    await close();
+    await cleanup();
     throw error;
   }
 }
