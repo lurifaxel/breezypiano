@@ -60,7 +60,7 @@ export default defineConfig(async () => {
     server: {
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
       ...(process.env.PIANOPAL_HARNESS_ID
-        ? { headers: { 'X-Pianopal-Run': process.env.PIANOPAL_HARNESS_ID } }
+        ? { strictPort: true, headers: { 'X-Pianopal-Run': process.env.PIANOPAL_HARNESS_ID } }
         : {}),
     },
     plugins: [

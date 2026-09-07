@@ -109,7 +109,7 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       ], { cwd: repoRoot, env: { PIANOPAL_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log') }));
     }
     services.push(await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
-      'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort',
+      'dev', '--hostname', '127.0.0.1', '--port', String(port),
     ], { env, url: baseUrl, expectedHeader: runId, logPath: resolve(outputDir, 'server.log') }));
     browser = await chromium.launch({
       headless: true,
