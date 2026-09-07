@@ -14,6 +14,8 @@ export const repoRoot = resolve(webRoot, '..');
 const activeCleanups = new Set();
 let signalHandlersInstalled = false;
 let shutdownInProgress = false;
+let onSigint;
+let onSigterm;
 
 async function shutdown(signal) {
   if (shutdownInProgress) return;
@@ -27,8 +29,10 @@ async function shutdown(signal) {
 
 function registerCleanup(cleanup) {
   if (!signalHandlersInstalled) {
-    process.on("SIGINT", () => shutdown("SIGINT"));
-    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    onSigint = () => shutdown("SIGINT");
+    onSigterm = () => shutdown("SIGTERM");
+    process.on("SIGINT", onSigint);
+    process.on("SIGTERM", onSigterm);
     signalHandlersInstalled = true;
   }
   activeCleanups.add(cleanup);
@@ -37,8 +41,10 @@ function registerCleanup(cleanup) {
 function unregisterCleanup(cleanup) {
   activeCleanups.delete(cleanup);
   if (!activeCleanups.size && signalHandlersInstalled) {
-    process.removeAllListeners("SIGINT");
-    process.removeAllListeners("SIGTERM");
+    process.removeListener("SIGINT", onSigint);
+    process.removeListener("SIGTERM", onSigterm);
+    onSigint = undefined;
+    onSigterm = undefined;
     signalHandlersInstalled = false;
   }
 }
