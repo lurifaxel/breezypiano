@@ -1,35 +1,40 @@
-import { access, readdir } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const scriptRoot = dirname(fileURLToPath(import.meta.url));
-const webRoot = resolve(scriptRoot, '..');
+const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const viewsRoot = resolve(webRoot, 'app/views');
-
 const expectedViews = ['studio', 'pinned', 'songs', 'songs-create', 'settings'];
-const missing = [];
-
+const { scripts } = JSON.parse(await readFile(resolve(webRoot, 'package.json'), 'utf8'));
+const errors = [];
+const checkCommands = (source, label) => {
+  for (const match of source.matchAll(/npm run ([\w:-]+)/g)) {
+    if (!scripts[match[1]]) errors.push(label + ': undefined command ' + match[1]);
+  }
+};
 for (const view of expectedViews) {
-  const specPath = resolve(viewsRoot, view, 'SPEC.md');
+  const path = resolve(viewsRoot, view, 'SPEC.md');
   try {
-    await access(specPath);
-  } catch {
-    missing.push(`app/views/${view}/SPEC.md`);
+    const spec = await readFile(path, 'utf8');
+    if (!/^- .+/m.test(spec)) errors.push(view + ': no acceptance criteria');
+    if (!/^## Verification/m.test(spec)) errors.push(view + ': no verification guidance');
+    checkCommands(spec, view);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    errors.push(view + ': missing SPEC.md');
   }
 }
-
-const orphaned = [];
 for (const entry of await readdir(viewsRoot, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  if (!expectedViews.includes(entry.name)) {
-    orphaned.push(`app/views/${entry.name}/SPEC.md`);
-  }
+  if (entry.isDirectory() && !expectedViews.includes(entry.name)) errors.push('Unregistered view: ' + entry.name);
 }
-
-if (missing.length || orphaned.length) {
-  if (missing.length) console.error(`Missing view specs:\n- ${missing.join('\n- ')}`);
-  if (orphaned.length) console.error(`Unregistered view specs:\n- ${orphaned.join('\n- ')}`);
-  process.exit(1);
+for (const path of ['../AGENTS.md', '../README.md', 'README.md', 'app/SPEC.md']) {
+  checkCommands(await readFile(resolve(webRoot, path), 'utf8'), path);
 }
-
-console.log(`PASS: ${expectedViews.length} registered view specs exist`);
+for (const filename of await readdir(resolve(webRoot, 'scripts'))) {
+  if (!/^test-(?:e2e-|song-).*\.mjs$/.test(filename)) continue;
+  const command = Object.keys(scripts).find((key) => scripts[key] === 'node scripts/' + filename);
+  if (!command || !scripts['test:e2e'].includes('npm run ' + command))
+    errors.push('Browser test missing from aggregate test:e2e: ' + filename);
+}
+if (errors.length) throw new Error(errors.join('\n'));
+console.log('PASS: populated view specs, documented commands, and browser test registration');

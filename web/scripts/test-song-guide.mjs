@@ -1,16 +1,10 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { chromium } from '/Users/hobby/Dev/pianopal/web/node_modules/playwright-core/index.mjs';
-import GIFEncoder from '/Users/hobby/Dev/pianopal/web/node_modules/gif-encoder-2/index.js';
-import { PNG } from '/Users/hobby/Dev/pianopal/web/node_modules/pngjs/lib/png.js';
+import { readFile, writeFile } from 'node:fs/promises';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
+import GIFEncoder from 'gif-encoder-2';
+import { PNG } from 'pngjs';
 
-const baseUrl = process.env.PIANOPAL_BASE_URL || 'http://localhost:3000';
-const outputDir = process.env.PIANOPAL_GUIDE_OUTPUT || '/Users/hobby/Documents/Codex/2026-09-05/fix/outputs';
-await mkdir(outputDir, { recursive: true });
-
-const browser = await chromium.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  headless: true,
-});
+const harness = await startBrowser('song-guide');
+const { browser, baseUrl, outputDir } = harness;
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -80,13 +74,11 @@ try {
   await page.getByText('3 / 6', { exact: true }).waitFor();
   frames.push(await captureFrame(page, 'song-guide-04-repeat-advance', '4. Repeated target advances after release'));
 
-  await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
+  await captureResponsive(page, outputDir, 'song-guide');
   await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
   console.log('PASS: guided mode targets, held-key emphasis, upcoming outline, and repeated chord advancement');
 } finally {
-  await browser.close();
+  await harness.close();
 }
 
 async function captureFrame(page, name, label) {

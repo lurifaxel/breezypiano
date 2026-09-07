@@ -1,54 +1,75 @@
 # Pianopal Web
 
-This Vinext application follows the component and route structure used by Staffli B2B.
-It captures the device camera and sends corrected keyboard frames to the vision API.
+The active app provides chord exploration, saved songs, MIDI sequences, guided practice,
+pinned chords, and preferences. Camera recognition is paused.
 
-The chord lookup works without the camera or inference service.
-It uses Tonal's chord dictionary for broad chord-symbol coverage, aliases,
-pitch formulas, and chord detection. Inversions are generated locally.
-Reverse lookup identifies chords from exact keys clicked on the piano.
+## Setup
 
-## Local setup
+From the repository root, activate the pinned runtime with `nvm use`.
+Then in `web/`:
 
-Use Node 22, then install and start the web application:
-
-```text
-nvm use
-npm install
+```sh
+npm ci
+npx --no-install playwright-core install chromium
 npm run dev
 ```
 
-Start deterministic camera recognition from the repository root:
-
-```text
-PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
-```
-
-The default endpoint is `http://127.0.0.1:8765`.
-Copy `.env.example` to `.env.local` when another local endpoint is required.
-
-Production uses the same-origin `/api/vision` service automatically.
-Pushes to `main` deploy the web application and packaged V2N API together.
-
-Real V2N setup is documented in `services/vision_api/README.md`.
-Frames remain in memory and are never stored by the service.
+On Linux CI, use `npx --no-install playwright-core install --with-deps chromium`.
+An explicit `PIANOPAL_CHROME_PATH` can select another executable for local troubleshooting;
+CI uses the browser revision pinned by playwright-core.
 
 ## Verification
 
-```text
-npm test
-npm run lint
-npm run build
+```sh
+npm run verify:quick
+npm run test:e2e:song-dnd
+npm run verify
 ```
 
-## Visual proof
+`verify:quick` is for iteration. `verify` is the completion command; `verify:all`
+is an alias. It runs harness/spec checks, unit tests, type-aware lint, a build,
+every registered browser flow, and explorer screenshots once.
 
-Generate a deterministic integration replay with Chrome and ImageMagick:
+Each browser scenario starts and cleans up its own server on an allocated port.
+Servers from other checkouts are never reused. Browser errors fail the scenario.
+The browser flows currently exercise the development server; build success is checked
+separately and does not establish production-runtime behavior.
 
-```text
-npm run proof
+Evidence is written to unique directories under ignored `web/artifacts/`.
+The verification report records source revision and fingerprint, stage exit codes,
+artifact hashes, and a list of PNGs/GIFs to inspect. The final fingerprint must match
+the initial fingerprint. CI uploads these files even when verification fails.
+
+Inspect the changed states on desktop and mobile before reporting completion.
+Generated artifacts and successful assertions are separate from visual inspection.
+A green suite covers its assertions, not every statement in every spec.
+
+## Focused visual evidence
+
+```sh
+npm run screenshot
+npm run screenshot -- --scenario inversion
 ```
 
-The command starts isolated local services and captures desktop and mobile evidence.
-It validates the exact 25-frame request and rendered C-major result.
+The screenshot command captures the explorer on desktop and mobile. For compatibility,
+`--url` supplies only a pathname/query on the harness's own server; it never selects
+an external preview. Other views have their own focused flows:
+
+- `npm run test:e2e:sidebar`
+- `npm run test:e2e:views` (pinned, settings, song creation)
+- `npm run test:e2e:song-dnd`
+- `npm run test:e2e:song-guide`
+- `npm run test:e2e:song-midi-sequence`
+
+## Paused camera integration
+
+Only when changing camera/replay integration:
+
+```sh
+npm run verify -- --camera
+```
+
+This adds `npm run proof`, using Python and ImageMagick's `magick` command.
+The proof starts an isolated fake vision service and checks a deterministic frame replay.
 It does not measure recognition accuracy on real camera footage.
+See `services/vision_api/README.md` for historical model setup.

@@ -1,27 +1,11 @@
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { chromium } from '/Users/hobby/Dev/pianopal/web/node_modules/playwright-core/index.mjs';
-import GIFEncoder from '/Users/hobby/Dev/pianopal/web/node_modules/gif-encoder-2/index.js';
-import { PNG } from '/Users/hobby/Dev/pianopal/web/node_modules/pngjs/lib/png.js';
+import { readFile, writeFile } from 'node:fs/promises';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
+import GIFEncoder from 'gif-encoder-2';
+import { PNG } from 'pngjs';
 
-let baseUrl = process.env.PIANOPAL_BASE_URL || 'http://localhost:3000';
-const outputDir = process.env.PIANOPAL_PROOF_OUTPUT || '/Users/hobby/Documents/Codex/2026-09-05/fix/outputs';
-await mkdir(outputDir, { recursive: true });
-const children = [];
-if (!(await urlAvailable(baseUrl))) {
-  baseUrl = 'http://localhost:4173';
-  if (!(await urlAvailable(baseUrl))) {
-    children.push(spawn('/Users/hobby/Dev/pianopal/web/node_modules/.bin/vinext', ['dev', '--host', '127.0.0.1', '--port', '4173'], {
-      cwd: '/Users/hobby/Dev/pianopal/web', stdio: 'ignore',
-    }));
-  }
-  await waitForUrl(baseUrl);
-}
-const browser = await chromium.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  headless: true,
-});
+const harness = await startBrowser('song-dnd');
+const { browser, baseUrl, outputDir } = harness;
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -75,7 +59,7 @@ try {
 
   const groupBeforeMove = await section.innerText();
   console.log('  ✓ group created and reordered internally');
-  await leftGroup.locator('[data-group-drag-handle]').dragTo(section.locator('span[draggable="true"]').filter({ hasText: 'G' }));
+  await leftGroup.dragTo(section.locator('span[draggable="true"]').filter({ hasText: 'G' }));
   console.log('  ✓ group dragged around single');
   if (await section.innerText() === groupBeforeMove) throw new Error('Grouped block did not reorder around a single chord');
   await page.waitForTimeout(250);
@@ -95,6 +79,7 @@ try {
   }
   await page.screenshot({ path: `${outputDir}/song-dnd-05-ungrouped.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '05-ungrouped', '5. Drag grouped chord out: ungrouped');
+  await captureResponsive(page, outputDir, 'song-dnd-ungrouped');
   await makeGif(
     ['01-initial', '02-group-created', '03-group-reordered', '04-persisted', '05-ungrouped']
       .map((stage) => `${outputDir}/song-dnd-gif-${stage}.png`),
@@ -103,26 +88,13 @@ try {
   await writeReport(outputDir, [
     ['Create group', 'Drag Am onto C', 'C Am grouped'],
     ['Reorder group', 'Drag Am before C', 'Am C grouped'],
-    ['Reorder block', 'Drag group using its handle onto G', 'Group moves in song order'],
+    ['Reorder block', 'Drag group outer area onto G', 'Group moves in song order'],
     ['Persist', 'Reload song view', 'Am C group remains'],
     ['Ungroup', 'Drag grouped chord onto G', 'No grouping box remains'],
   ]);
   console.log('PASS: song drag/drop group creation, internal reorder, block reorder, persistence, and ungroup');
 } finally {
-  await browser.close();
-  for (const child of children.reverse()) child.kill('SIGTERM');
-}
-
-async function urlAvailable(url) {
-  try { return (await fetch(url)).ok; } catch { return false; }
-}
-
-async function waitForUrl(url) {
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    if (await urlAvailable(url)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`Timed out waiting for ${url}`);
+  await harness.close();
 }
 
 function normalize(value) {

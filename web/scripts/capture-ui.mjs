@@ -1,60 +1,24 @@
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { startBrowser } from './browser-harness.mjs';
 
-import { chromium } from 'playwright-core';
-
-const scriptRoot = dirname(fileURLToPath(import.meta.url));
-const webRoot = resolve(scriptRoot, '..');
-const repoRoot = resolve(webRoot, '..');
-const outputArgument = process.argv.indexOf('--output');
-const urlArgument = process.argv.indexOf('--url');
 const scenarioArgument = process.argv.indexOf('--scenario');
-const outputPath = resolve(
-  outputArgument >= 0
-    ? process.argv[outputArgument + 1]
-    : resolve(repoRoot, 'artifacts/ui-screenshot.png'),
-);
-const mobileOutputPath = outputPath.replace(/(\.[^.]+)$/, '-mobile$1');
-const pageUrl =
-  urlArgument >= 0
-    ? process.argv[urlArgument + 1]
-    : 'http://localhost:3000/?chord=Fadd9';
-const scenario =
-  scenarioArgument >= 0 ? process.argv[scenarioArgument + 1] : null;
-const baseUrl = new URL(pageUrl).origin;
-const children = [];
-let browser;
-
-await mkdir(dirname(outputPath), { recursive: true });
-
+const scenario = scenarioArgument >= 0 ? process.argv[scenarioArgument + 1] : null;
+if (scenario && scenario !== 'inversion') throw new Error('Unknown screenshot scenario: ' + scenario);
+const harness = await startBrowser(scenario || 'explorer');
+const { browser, baseUrl, outputDir } = harness;
 try {
-  if (!(await urlAvailable(baseUrl))) {
-    children.push(
-      spawn(resolve(webRoot, 'node_modules/.bin/vinext'), [
-        'dev',
-        '--host',
-        '127.0.0.1',
-        '--port',
-        '3000',
-      ], {
-        cwd: webRoot,
-        env: { ...process.env, NEXT_PUBLIC_ENABLE_LIVE_CAMERA: '0' },
-        stdio: 'ignore',
-      }),
-    );
-  }
-  await waitForUrl(baseUrl);
-
-  browser = await chromium.launch({
-    executablePath: findChrome(),
-    headless: true,
-  });
-  const page = await browser.newPage({
-    viewport: { width: 1440, height: 1000 },
-  });
+  const outputArgument = process.argv.indexOf('--output');
+  const outputPath = outputArgument >= 0
+    ? resolve(process.argv[outputArgument + 1]) : resolve(outputDir, 'explorer-desktop.png');
+  const mobileOutputPath = outputPath.replace(/(\.[^.]+)$/, '-mobile$1');
+  if (mobileOutputPath === outputPath) throw new Error('--output must have a file extension');
+  await mkdir(dirname(outputPath), { recursive: true });
+  const urlArgument = process.argv.indexOf('--url');
+  // Accept a route/query for compatibility, but always test the owned server.
+  const route = new URL(urlArgument >= 0 ? process.argv[urlArgument + 1] : '/?chord=Fadd9', baseUrl);
+  const pageUrl = baseUrl + route.pathname + route.search;
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Chord name').waitFor();
   await waitForActiveKeyboard(page);
@@ -66,21 +30,17 @@ try {
     await page.getByLabel('Chord name').waitFor();
     await waitForActiveKeyboard(page);
   }
-  const mobileOverflow = await page.evaluate(
-    () => document.body.scrollWidth - window.innerWidth,
-  );
-  if (mobileOverflow > 0)
-    throw new Error(`Mobile view overflows by ${mobileOverflow} pixels`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (overflow > 0) throw new Error('Mobile view overflows by ' + overflow + 'px');
   await page.screenshot({ path: mobileOutputPath, fullPage: true });
-  console.log(`PASS: UI screenshots written to ${outputPath} and ${mobileOutputPath}`);
+  console.log('PASS: explorer screenshots written to ' + outputPath + ' and ' + mobileOutputPath);
 } finally {
-  await browser?.close();
-  for (const child of children.reverse()) child.kill('SIGTERM');
+  await harness.close();
 }
 
 async function prepareInversionScenario(page) {
   const noteButton = (midi) => page.locator(`button[data-midi="${midi}"]`);
-  const activeButton = (midi) => noteButton(midi).getAttribute('data-active');
+  const activeButton = (midi) => noteButton(midi).getAttribute('data-active').then((value) => value === 'true');
 
   await page.goto(`${new URL(page.url()).origin}/?chord=`, {
     waitUntil: 'domcontentloaded',
@@ -138,32 +98,3 @@ async function waitForActiveKeyboard(page) {
   });
 }
 
-async function urlAvailable(url) {
-  try {
-    const response = await fetch(url);
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function waitForUrl(url) {
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    if (await urlAvailable(url)) return;
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, 250));
-  }
-  throw new Error(`Timed out waiting for ${url}`);
-}
-
-function findChrome() {
-  const candidates = [
-    process.env.PIANOPAL_CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
-    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  ].filter(Boolean);
-  const path = candidates.find((candidate) => existsSync(candidate));
-  if (!path) throw new Error('No supported Chromium browser executable found');
-  return path;
-}

@@ -36,3 +36,7 @@ next-env.d.ts
 /.wrangler/
 /outputs/
 /work/
+
+# Verification evidence is uploaded by CI, never committed.
+/artifacts/
+*.tsbuildinfo

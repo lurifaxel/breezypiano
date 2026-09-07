@@ -65,5 +65,6 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 
 - Domain behavior belongs in `web/tests/chords.test.ts` and related unit tests.
 - Browser behavior and visual proof belong in `web/scripts/capture-proof.mjs`.
-- Run `npm run proof` for the camera/detection flow and `npm run verify` for the full suite.
+- Run `npm run verify` for the active web suite. The paused camera/detection flow is opt-in with `npm run verify -- --camera`.
+- Run `npm run screenshot -- --scenario inversion` for inversion-specific visual checks.
 - Proof must cover waiting, detection progress, result, inversion change, note-name toggle, autocomplete, reverse keyboard lookup, and mobile overflow/inversion layout.

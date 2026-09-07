@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
+
+const harness = await startBrowser('views');
+const { browser, baseUrl, outputDir } = harness;
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: undefined });
+  });
+  await page.goto(baseUrl);
+  await page.getByLabel('Chord name').waitFor();
+  const sidebar = page.getByTestId('sidebar');
+
+  await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
+  const names = page.getByRole('switch', { name: 'Show note names', exact: true });
+  await names.waitFor();
+  const initial = await names.getAttribute('aria-checked');
+  await names.click();
+  await page.waitForFunction((value) =>
+    document.querySelector('[role="switch"][aria-label="Show note names"]')?.getAttribute('aria-checked') !== value, initial);
+  await page.reload();
+  await names.waitFor();
+  assert.notEqual(await names.getAttribute('aria-checked'), initial, 'SETTINGS-1: note-name preference persists');
+  assert.equal(await page.getByLabel('Selected MIDI piano').isDisabled(), true, 'SETTINGS-2: unavailable MIDI is disabled');
+  await captureResponsive(page, outputDir, 'settings');
+
+  await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Save song', exact: true });
+  assert.equal(await save.isDisabled(), true, 'CREATE-1: empty form cannot save');
+  await page.getByLabel('Song title', { exact: true }).fill('Harness song');
+  assert.equal(await save.isDisabled(), true, 'CREATE-1: artist is required');
+  await page.getByLabel('Artist', { exact: true }).fill('PianoPal');
+  assert.equal(await save.isEnabled(), true, 'CREATE-1: complete form can save');
+  await captureResponsive(page, outputDir, 'songs-create');
+  await save.click();
+  await page.getByLabel('Harness song song name', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByLabel('Harness song song name', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Harness song artist name').inputValue(), 'PianoPal', 'CREATE-2: song persists');
+
+  // Seed known pinned content independently of explorer pinning so this test
+  // isolates the Pinned view's recall contract.
+  await page.evaluate(() => {
+    localStorage.setItem('pianopal-pinned-chords', JSON.stringify(['C']));
+    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'pinned' }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'C', exact: true }).click();
+  const keyboard = page.getByLabel('Pinned chord keyboard');
+  await keyboard.waitFor();
+  assert.ok(await keyboard.locator('[data-active="true"]').count() >= 3, 'PINNED-1: selecting saved chord renders keys');
+  await captureResponsive(page, outputDir, 'pinned');
+  await page.evaluate(() => localStorage.setItem('pianopal-pinned-chords', '[]'));
+  await page.reload();
+  await page.getByText('Pin a chord from the Chord explorer to see it here.', { exact: true }).waitFor();
+  console.log('PASS: SETTINGS-1/2, CREATE-1/2, PINNED-1/2');
+} finally {
+  await harness.close();
+}
