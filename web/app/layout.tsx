@@ -38,7 +38,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // The bootstrap below intentionally adds a localStorage-derived attribute
+    // before hydration to prevent sidebar width flashing. Only root attributes
+    // differ; React continues to validate the children normally.
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

@@ -91,7 +91,17 @@ export async function startBrowser(scenario, { camera = false } = {}) {
   let browser;
   const browserErrors = [];
   const close = async () => {
-    try { await browser?.close(); }
+    try {
+      const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];
+      for (const [index, page] of pages.entries()) {
+        try {
+          await page.screenshot({ path: resolve(outputDir, 'last-page-' + index + '.png'), fullPage: true, timeout: 5000 });
+        } catch (error) {
+          await writeFile(resolve(outputDir, 'last-page-' + index + '.txt'), error.message);
+        }
+      }
+      await browser?.close();
+    }
     finally {
       for (const service of services.reverse()) await service.stop();
     }

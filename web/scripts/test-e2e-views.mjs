@@ -10,6 +10,7 @@ try {
   });
   await page.goto(baseUrl);
   await page.getByLabel('Chord name').waitFor();
+  await page.waitForLoadState('networkidle');
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
