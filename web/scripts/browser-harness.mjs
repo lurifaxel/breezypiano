@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ export async function availablePort() {
   return port;
 }
 
-export async function managedService(command, args, { cwd = webRoot, env = {}, url, logPath }) {
+export async function managedService(command, args, { cwd = webRoot, env = {}, url, logPath, expectedHeader }) {
   const log = createWriteStream(logPath);
   const child = spawn(command, args, {
     cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -57,7 +58,7 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
         throw new Error('Service exited before readiness; see ' + logPath);
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
-        if (response.ok) {
+        if (response.ok && (!expectedHeader || response.headers.get('x-pianopal-run') === expectedHeader)) {
           // The owned process must still be alive; a port collision must not
           // silently select another checkout's server.
           await delay(100);
@@ -94,7 +95,8 @@ export async function startBrowser(scenario, { camera = false } = {}) {
     if (browserErrors.length) throw new Error('Browser errors:\n' + browserErrors.join('\n'));
   };
   try {
-    const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0' };
+    const runId = randomUUID();
+    const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0', PIANOPAL_HARNESS_ID: runId };
     let visionUrl;
     if (camera) {
       const visionPort = await availablePort();
@@ -108,7 +110,7 @@ export async function startBrowser(scenario, { camera = false } = {}) {
     }
     services.push(await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
       'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort',
-    ], { env, url: baseUrl, logPath: resolve(outputDir, 'server.log') }));
+    ], { env, url: baseUrl, expectedHeader: runId, logPath: resolve(outputDir, 'server.log') }));
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
@@ -128,7 +130,7 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       return context;
     };
     await writeFile(resolve(outputDir, 'server.json'), JSON.stringify({
-      scenario, baseUrl, visionUrl, cwd: webRoot, pids: services.map((s) => s.pid),
+      scenario, baseUrl, visionUrl, runId, cwd: webRoot, pids: services.map((s) => s.pid),
       browser: browser.version(), startedAt: new Date().toISOString(),
     }, null, 2));
     return { browser, baseUrl, outputDir, close };

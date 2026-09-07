@@ -57,9 +57,12 @@ export default defineConfig(async () => {
 
   return {
     css: { postcss: { plugins: [tailwindcss()] } },
-    server: isCodexSeatbeltSandbox
-      ? { watch: { useFsEvents: false, usePolling: true } }
-      : undefined,
+    server: {
+      ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
+      ...(process.env.PIANOPAL_HARNESS_ID
+        ? { headers: { 'X-Pianopal-Run': process.env.PIANOPAL_HARNESS_ID } }
+        : {}),
+    },
     plugins: [
       vinext(),
       sites(),

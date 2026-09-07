@@ -25,7 +25,7 @@
     "test:e2e:song-guide": "node scripts/test-song-guide.mjs",
     "test:e2e:song-midi-sequence": "node scripts/test-song-midi-sequence.mjs",
     "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs",
-    "test:harness": "node --test tests/harness.test.mjs",
+    "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",
     "test:e2e:views": "node scripts/test-e2e-views.mjs"
   },
