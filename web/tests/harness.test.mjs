@@ -21,7 +21,7 @@ test('completion runs browser scenarios once and exposes the documented proof co
 });
 
 test('registered product specs contain acceptance statements and verification guidance', async () => {
-  for (const view of ['studio', 'pinned', 'songs', 'songs-create', 'settings']) {
+  for (const view of ['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings']) {
     const spec = await read('app/views/' + view + '/SPEC.md');
     assert.match(spec, /^- .+/m, view + ' has no acceptance criteria');
     assert.match(spec, /^## Verification/m, view + ' has no verification guidance');

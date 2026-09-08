@@ -71,6 +71,8 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Audio controls
 
+- SONG-MIDI-1: When MIDI speaker output is enabled and an output is connected, the song speaker action sends its chord and sequence notes to that output.
+
 ## Section repeats
 
 - A section repeat control includes every repeat count from 1 through 8.

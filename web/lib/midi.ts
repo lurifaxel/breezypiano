@@ -4,6 +4,24 @@ export type MidiNoteMessage = {
   velocity: number;
 };
 
+export type MidiOutputLike = {
+  send: (data: number[]) => void;
+};
+
+/** Send one channel voice note message to a MIDI output. */
+export function sendMidiNote(
+  output: MidiOutputLike,
+  note: number,
+  velocity: number,
+  type: 'noteon' | 'noteoff',
+  channel = 0,
+): void {
+  if (!Number.isInteger(note) || note < 0 || note > 127) return;
+  if (!Number.isInteger(velocity) || velocity < 0 || velocity > 127) return;
+  if (!Number.isInteger(channel) || channel < 0 || channel > 15) return;
+  output.send([(type === 'noteon' ? 0x90 : 0x80) | channel, note, velocity]);
+}
+
 /** Preserve a chord until every physical key has been released. */
 export class MidiChordLatch {
   private readonly heldNotes = new Set<number>();
