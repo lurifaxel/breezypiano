@@ -45,8 +45,6 @@ try {
   const previewSourceLocator = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
   const previewTargetLocator = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   await previewSourceLocator.dispatchEvent('dragstart', { dataTransfer: previewTransfer });
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
-    .find((item) => item.innerText.trim() === 'G')?.classList.contains('opacity-0'));
   const previewTargetBounds = await previewTargetLocator.boundingBox();
   if (!previewTargetBounds) throw new Error('Preview target has no layout bounds');
   await page.evaluate((bounds) => {
@@ -64,8 +62,8 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group');
   const previewSource = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
-  if (!(await previewSource.getAttribute('class'))?.includes('opacity-0')) {
-    throw new Error('Dragged source remained visible during the live preview');
+  if ((await previewSource.getAttribute('class'))?.includes('hidden')) {
+    throw new Error('Grouping preview hid the dragged source before a reorder was selected');
   }
   const reorderTargetBounds = await previewTargetLocator.boundingBox();
   if (!reorderTargetBounds) throw new Error('Preview target disappeared');
@@ -82,9 +80,11 @@ try {
   }, reorderTargetBounds);
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'reorder');
-  const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
-  if (livePreviewOrder !== 'C Am|G|F') {
-    throw new Error(`Reorder preview did not move the dragged chord into the insertion slot: ${livePreviewOrder}`);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.classList.contains('hidden'));
+  const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (livePreviewOrder !== 'C Am|F') {
+    throw new Error(`Reorder preview did not collapse the source slot: ${livePreviewOrder}`);
   }
   if ((await previewTargetLocator.getAttribute('class'))?.includes('ring-2')) {
     throw new Error('Reorder preview highlighted the destination chord instead of placing the dragged chord');
@@ -102,8 +102,8 @@ try {
       }));
     }, reorderTargetBounds);
   }
-  const stablePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
-  if (stablePreviewOrder !== 'C Am|G|F') {
+  const stablePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (stablePreviewOrder !== 'C Am|F') {
     throw new Error(`Reorder preview oscillated while the pointer stayed on one side: ${stablePreviewOrder}`);
   }
   await page.evaluate(() => {
