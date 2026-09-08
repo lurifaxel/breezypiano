@@ -1076,8 +1076,9 @@ export function ChordExplorer({
 
   useLayoutEffect(() => {
     const sourceIndex = draggedChord?.index;
-    const movingRight = sourceIndex !== undefined
+    const movingRightAfterMidpoint = sourceIndex !== undefined
       && dragPreview?.kind === 'reorder'
+      && dragPreview.position === 'after'
       && dragPreview.index !== null
       && dragPreview.index > sourceIndex;
     const nextRects = new Map<string, { left: number; right: number; top: number }>();
@@ -1091,8 +1092,12 @@ export function ChordExplorer({
       // Fall back to the pre-drag bounds captured at drag start when no prior render of
       // this drag has recorded a motion rect yet, so the very first crossing still slides.
       const previous = dragMotionRectsRef.current.get(motionKey) ?? dragLayoutRef.current.get(Number(chordIndex));
-      const isUntouchedLeftSibling = movingRight && sourceIndex !== undefined && Number(chordIndex) < sourceIndex;
-      if (dragPreview?.kind === 'reorder' && previous && !isUntouchedLeftSibling && Math.abs(previous.left - bounds.left) > 1) {
+      // Only the newly crossed target should receive a new slide. Items already
+      // before the insertion target keep their settled position and animation.
+      const isSettledBeforeCurrentTarget = movingRightAfterMidpoint
+        && dragPreview.index !== null
+        && Number(chordIndex) < dragPreview.index;
+      if (dragPreview?.kind === 'reorder' && previous && !isSettledBeforeCurrentTarget && Math.abs(previous.left - bounds.left) > 1) {
         // Only replace this element's own competing transition; an unrelated chord's
         // preview update must not cut short a sibling's still-playing slide.
         dragMotionAnimationsRef.current.get(motionKey)?.cancel();

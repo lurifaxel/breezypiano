@@ -555,6 +555,61 @@ try {
   await leftStableTransfer.dispose();
   console.log('  ✓ SONG-DND-015: left-side chords remain still while a later chord is passed');
 
+  await seedSongPage(page, undefined, 'C Am Dm Em F G A Bm');
+  const firstChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const firstChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const firstChordPassed = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const firstChordLane = section.locator('[data-chord-lane]');
+  const firstChordSourceBounds = await firstChordSource.boundingBox();
+  const firstChordPassedBounds = await firstChordPassed.boundingBox();
+  const firstChordLaneBounds = await firstChordLane.boundingBox();
+  if (!firstChordSourceBounds || !firstChordPassedBounds || !firstChordLaneBounds) {
+    throw new Error('SONG-DND-016: first-chord fixture has no layout bounds');
+  }
+  await firstChordSource.dispatchEvent('dragstart', { dataTransfer: firstChordTransfer });
+  const firstChordY = firstChordSourceBounds.y + firstChordSourceBounds.height / 2;
+  const firstCrossingX = firstChordPassedBounds.x + firstChordPassedBounds.width / 2 + 2;
+  for (let clientX = firstChordSourceBounds.x + firstChordSourceBounds.width / 2; clientX <= firstCrossingX; clientX += 2) {
+    await page.evaluate(({ clientX, clientY }) => {
+      const target = document.elementFromPoint(clientX, clientY);
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX, clientY,
+      }));
+    }, { clientX, clientY: firstChordY });
+  }
+  await page.waitForTimeout(220);
+  const firstChordSettled = await firstChordPassed.boundingBox();
+  if (!firstChordSettled) throw new Error('SONG-DND-016: passed chord disappeared after first crossing');
+  await page.evaluate(() => {
+    window.__songDndPassedPositions = [];
+    window.__songDndPassedSampler = window.setInterval(() => {
+      const element = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      if (element) window.__songDndPassedPositions.push(element.getBoundingClientRect().x);
+    }, 2);
+  });
+  for (let clientX = firstCrossingX + 2; clientX <= firstChordLaneBounds.x + firstChordLaneBounds.width - 2; clientX += 2) {
+    await page.evaluate(({ clientX, clientY }) => {
+      const target = document.elementFromPoint(clientX, clientY);
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX, clientY,
+      }));
+    }, { clientX, clientY: firstChordY });
+  }
+  await page.waitForTimeout(30);
+  const passedPositions = await page.evaluate(() => {
+    window.clearInterval(window.__songDndPassedSampler);
+    return window.__songDndPassedPositions;
+  });
+  const passedMinimum = Math.min(...passedPositions);
+  const passedMaximum = Math.max(...passedPositions);
+  if (!passedPositions.length || passedMaximum - passedMinimum > 2) {
+    throw new Error(`SONG-DND-016: passed Am jumped during continuous rightward movement (range=${passedMinimum}-${passedMaximum}, settled=${firstChordSettled.x})`);
+  }
+  await firstChordSource.dispatchEvent('dragend', { dataTransfer: firstChordTransfer });
+  await firstChordTransfer.dispose();
+  console.log('  ✓ SONG-DND-016: first passed chord stays settled before the next crossing');
+
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -654,6 +709,7 @@ try {
   );
   await writeReport(outputDir, [
     ['SONG-DND-015', 'Drag F rightward across G, Dm, and Em', 'C and Am remain fixed and never receive a transition'],
+    ['SONG-DND-016', 'Drag C past Am toward Dm', 'Am stays in its settled slot until Dm is crossed'],
     ['SONG-DND-012', 'Hover over target chord center for less than 450 ms and then after 450 ms', 'Grouping is previewed only after resting for at least 450 ms'],
     ['SONG-DND-011', 'Drag past chord 2, reverse before and across its new midpoint, then reload', 'No early return or animation bounce; C Am F persists'],
     ['SONG-DND-010', 'Repeat hit-tested drag events past chord 2 midpoint, then drop and reload', 'Chord 2 stays first; Am C F persists on desktop and mobile'],
