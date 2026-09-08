@@ -1062,6 +1062,7 @@ export function ChordExplorer({
   const [dragPlaceholderSize, setDragPlaceholderSize] = useState<{ width: number; height: number; marginLeft: number; marginRight: number; marginTop: number; marginBottom: number } | null>(null);
   const dragLayoutRef = useRef(new Map<number, { left: number; right: number; top: number; bottom: number }>());
   const dragMotionRectsRef = useRef(new Map<string, { left: number; top: number }>());
+  const dragMotionAnimationsRef = useRef(new Map<string, Animation>());
   const dragImageRef = useRef<HTMLElement | null>(null);
   const navigationRestoredRef = useRef(false);
 
@@ -1072,13 +1073,20 @@ export function ChordExplorer({
       const chordIndex = item.dataset.chordIndex;
       if (!sectionId || chordIndex === undefined) return;
       const bounds = item.getBoundingClientRect();
-      nextRects.set(`${sectionId}:${chordIndex}`, { left: bounds.left, top: bounds.top });
-      const previous = dragMotionRectsRef.current.get(`${sectionId}:${chordIndex}`);
+      const motionKey = `${sectionId}:${chordIndex}`;
+      nextRects.set(motionKey, { left: bounds.left, top: bounds.top });
+      dragMotionAnimationsRef.current.get(motionKey)?.cancel();
+      dragMotionAnimationsRef.current.delete(motionKey);
+      const previous = dragMotionRectsRef.current.get(motionKey);
       if (dragPreview?.kind === 'reorder' && previous && Math.abs(previous.left - bounds.left) > 1) {
-        item.animate(
+        const animation = item.animate(
           [{ transform: `translate(${previous.left - bounds.left}px, ${previous.top - bounds.top}px)` }, { transform: 'translate(0, 0)' }],
           { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
         );
+        dragMotionAnimationsRef.current.set(motionKey, animation);
+        void animation.finished.then(() => {
+          if (dragMotionAnimationsRef.current.get(motionKey) === animation) dragMotionAnimationsRef.current.delete(motionKey);
+        }).catch(() => undefined);
       }
     });
     dragMotionRectsRef.current = nextRects;
@@ -1673,6 +1681,8 @@ export function ChordExplorer({
       setDragPreview(null);
       setDragPlaceholderSize(null);
       dragLayoutRef.current.clear();
+      dragMotionAnimationsRef.current.forEach((animation) => animation.cancel());
+      dragMotionAnimationsRef.current.clear();
       dragImageRef.current?.remove();
       dragImageRef.current = null;
     };
@@ -2095,6 +2105,8 @@ export function ChordExplorer({
 
                 <PianoKeyboard
                   activeNotes={selectedKeys}
+                  playedNotes={midiHeldNotes}
+                  playedNotesStrong={midiMatchedChord !== null}
                   ariaLabel="Piano keyboard"
                   interactive
                   onToggleNote={toggleSelectedKey}

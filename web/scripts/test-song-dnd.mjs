@@ -204,6 +204,47 @@ try {
   console.log('  ✓ left-to-right preview stays stable before crossing the target midpoint');
 
   await seedSongPage(page, { left: [0, 1], right: [] });
+  const oscillationTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const oscillationSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const oscillationTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await oscillationSource.dispatchEvent('dragstart', { dataTransfer: oscillationTransfer });
+  const oscillationTargetBounds = await oscillationTarget.boundingBox();
+  if (!oscillationTargetBounds) throw new Error('Left-to-right oscillation target has no layout bounds');
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'G');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + bounds.width - 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, oscillationTargetBounds);
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'G');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, oscillationTargetBounds);
+  }
+  const competingAnimations = await oscillationTarget.evaluate((item) => item.getAnimations().length);
+  if (competingAnimations > 1) {
+    throw new Error(`Left-to-right preview accumulated ${competingAnimations} competing sibling animations`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await oscillationTransfer.dispose();
+  console.log('  ✓ left-to-right preview replaces competing sibling animations');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
   const movedGBounds = await movedG.boundingBox();
