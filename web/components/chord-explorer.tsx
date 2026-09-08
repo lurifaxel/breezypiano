@@ -22,6 +22,7 @@ import {
   Library,
   Menu,
   MoreHorizontal,
+  Minus,
   Music2,
   PanelLeftClose,
   PanelLeftOpen,
@@ -67,6 +68,7 @@ import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
 import { MidiChordLatch, parseMidiNoteMessage, sendMidiNote, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
+import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 
 import { PianoKeyboard } from './piano-keyboard';
@@ -86,7 +88,7 @@ const sidebarCollapsedKey = 'pianopal-sidebar-collapsed';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 
 type SongSection = { id: string; name: string; progression: string; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordGroups?: { left: number[]; right: number[] } };
-type Song = { id: string; title: string; artist: string; sections: SongSection[] };
+type Song = { id: string; title: string; artist: string; sections: SongSection[]; transposeOffset?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type ActiveChordInput = { songId: string; sectionId: string };
 type SelectedSongChord = { songId: string; sectionId: string; chordIndex: number };
@@ -132,7 +134,7 @@ const SongSectionNameInput = ({ ariaLabel, value, onChange }: SongSectionNameInp
   />;
 };
 
-const parseProgression = (progression: string, chordVoicings: number[][] = [], midiSequences: MidiSequenceNote[][] = []): ProgressionChord[] => {
+const parseProgression = (progression: string, chordVoicings: number[][] = [], midiSequences: MidiSequenceNote[][] = [], transposeOffset = 0): ProgressionChord[] => {
   const tokens = progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
   const chords: ProgressionChord[] = [];
   for (let index = 0; index < tokens.length; index += 1) {
@@ -155,12 +157,14 @@ const parseProgression = (progression: string, chordVoicings: number[][] = [], m
     }
     const chordValue = compact?.[1] ?? token;
     const sequence = midiSequences[chords.length];
-    const parsed = parseChord(chordValue.replace(/\*$/, ''));
-    const savedVoicing = chordVoicings[chords.length];
+    const shiftedSequence = sequence?.length ? transposeMidiSequence(sequence, transposeOffset) : sequence;
+    const displayedChordValue = transposeChordName(chordValue, transposeOffset);
+    const parsed = parseChord(displayedChordValue.replace(/\*$/, ''));
+    const savedVoicing = transposeMidiNotes(chordVoicings[chords.length] ?? [], transposeOffset);
     const midiNotes = parsed && savedVoicing?.length && chordVoicingMatches(parsed, savedVoicing)
       ? savedVoicing
       : undefined;
-    if (parsed) chords.push({ name: sequence?.length ? `${sequenceName(sequence)}` : parsed.name, repeats: compact ? Number(compact[2]) : undefined, midiNotes, midiSequence: sequence });
+    if (parsed) chords.push({ name: shiftedSequence?.length ? `${sequenceName(shiftedSequence)}` : parsed.name, repeats: compact ? Number(compact[2]) : undefined, midiNotes, midiSequence: shiftedSequence });
     else if (chordValue === '?') chords.push({ name: '?', repeats: compact ? Number(compact[2]) : undefined, midiNotes: chordVoicings[chords.length] });
   }
   return chords;
@@ -172,7 +176,7 @@ const serializeProgression = (chords: ProgressionChord[]) =>
 const songGuideChords = (song: Song): SongGuideChord[] =>
   song.sections.flatMap((section, sectionIndex) =>
     Array.from({ length: Math.max(1, section.repeats ?? 1) }, (_, sectionRepeat) =>
-        parseProgression(section.progression, section.chordVoicings, section.midiSequences).flatMap((chord, chordIndex) =>
+        parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0).flatMap((chord, chordIndex) =>
         Array.from({ length: Math.max(1, chord.repeats ?? 1) }, (_, chordRepeat) => ({
           ...chord,
           sectionId: section.id,
@@ -1037,8 +1041,8 @@ export function ChordExplorer({
     if (!selectedSongChordLocation) return undefined;
     const song = songs.find((item) => item.id === selectedSongChordLocation.songId);
     const section = song?.sections.find((item) => item.id === selectedSongChordLocation.sectionId);
-    return section
-      ? parseProgression(section.progression, section.chordVoicings, section.midiSequences)[selectedSongChordLocation.chordIndex]?.midiSequence
+    return section && song
+      ? parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0)[selectedSongChordLocation.chordIndex]?.midiSequence
       : undefined;
   }, [songs, selectedSongChordLocation]);
   const [songGroups, setSongGroups] = useState<SongGroup[]>([]);
@@ -1256,14 +1260,15 @@ export function ChordExplorer({
   function persistSongChordEdit(location: SelectedSongChord, name: string, voicing?: number[]) {
     setSongs((current) => current.map((song) => {
       if (song.id !== location.songId) return song;
+      const transposeOffset = song.transposeOffset ?? 0;
       return {
         ...song,
         sections: song.sections.map((section) => {
           if (section.id !== location.sectionId) return section;
-          const progression = replaceProgressionChord(section.progression, location.chordIndex, name);
+          const progression = replaceProgressionChord(section.progression, location.chordIndex, transposeChordName(name, -transposeOffset));
           if (progression === null) return section;
           const chordVoicings = [...(section.chordVoicings ?? [])];
-          if (voicing?.length) chordVoicings[location.chordIndex] = [...voicing];
+          if (voicing?.length) chordVoicings[location.chordIndex] = transposeMidiNotes(voicing, -transposeOffset);
           return { ...section, progression, chordVoicings };
         }),
       };
@@ -1282,8 +1287,9 @@ export function ChordExplorer({
   };
 
   const loadSongChord = (chord: string, location: SelectedSongChord) => {
-    const section = songs.find((song) => song.id === location.songId)?.sections.find((item) => item.id === location.sectionId);
-    const storedChord = section ? parseProgression(section.progression, section.chordVoicings, section.midiSequences)[location.chordIndex] : null;
+    const song = songs.find((item) => item.id === location.songId);
+    const section = song?.sections.find((item) => item.id === location.sectionId);
+    const storedChord = section && song ? parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0)[location.chordIndex] : null;
     if (storedChord?.midiSequence?.length) {
       const notes = [...new Set(storedChord.midiSequence.map((note) => note.pitch))];
       selectedKeysRef.current = notes;
@@ -1304,13 +1310,15 @@ export function ChordExplorer({
   };
 
   const addChordToSection = (songId: string, section: SongSection) => {
-    const chords = parseProgression(newChordBySection[section.id] ?? '');
+    const song = songs.find((item) => item.id === songId);
+    const chords = parseProgression(newChordBySection[section.id] ?? '', [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
     addChordNameToSectionRef.current(songId, section.id, chords.map((chord) => chord.name).join(' '));
   };
 
   const addSequenceToSection = (songId: string, section: SongSection) => {
-    const sequence = captureMidiSequence(midiSequenceEventsRef.current);
+    const song = songs.find((item) => item.id === songId);
+    const sequence = transposeMidiSequence(captureMidiSequence(midiSequenceEventsRef.current), -(song?.transposeOffset ?? 0));
     if (!sequence.length) return;
     const name = sequenceName(sequence);
     setSongs((current) => current.map((song) => song.id === songId ? {
@@ -1334,7 +1342,8 @@ export function ChordExplorer({
   };
 
   const addChordNameToSection = (songId: string, sectionId: string, chordNames: string) => {
-    const chords = parseProgression(chordNames);
+    const song = songs.find((item) => item.id === songId);
+    const chords = parseProgression(chordNames, [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
     setSongs((current) => current.map((song) => song.id === songId ? {
       ...song,
@@ -1527,7 +1536,8 @@ export function ChordExplorer({
   const playSongSection = async (section: SongSection) => {
     const playbackId = sectionPlaybackRef.current + 1;
     sectionPlaybackRef.current = playbackId;
-    for (const chord of parseProgression(section.progression, section.chordVoicings, section.midiSequences)) {
+    const song = songs.find((item) => item.sections.some((candidate) => candidate.id === section.id));
+    for (const chord of parseProgression(section.progression, section.chordVoicings, section.midiSequences, song?.transposeOffset ?? 0)) {
       if (sectionPlaybackRef.current !== playbackId) return;
       if (chord.midiSequence?.length) {
         await playMidiSequence(
@@ -1680,7 +1690,8 @@ export function ChordExplorer({
   );
 
   const renderSongSection = (song: Song, section: SongSection, sectionIndex: number) => {
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+    const transposeOffset = song.transposeOffset ?? 0;
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, transposeOffset);
     const chordGroups = section.chordGroups ?? emptyChordHandGroups();
     const newChord = newChordBySection[section.id] ?? '';
     const newChordCompletion = getChordCompletion(newChord);
@@ -1945,12 +1956,20 @@ export function ChordExplorer({
               <div className="space-y-3">
                 {songs.filter((song) => !selectedSongId || song.id === selectedSongId).length ? songs.filter((song) => !selectedSongId || song.id === selectedSongId).map((song) => {
                   const mode = songVisualModes[song.id] ?? 'chords';
+                  const transposeOffset = song.transposeOffset ?? 0;
+                  const transposeDisplay = transposeOffsetDisplay(transposeOffset);
                   return <Card key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" />
                           <div className="flex items-center text-sm text-muted-foreground"><span>By </span><Input aria-label={`${song.title} artist name`} value={song.artist} onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-1 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div>
+                        </div>
+                        <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
+                          <span aria-live="polite" className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {transposeDisplay.pitchClass}{transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}</span>
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset - 1 })}><Minus /></Button>
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset + 1 })}><Plus /></Button>
+                          <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" onClick={() => updateSong(song.id, { transposeOffset: 0 })} disabled={transposeOffset === 0}>Reset</Button>
                         </div>
                         <ToggleGroup value={[mode]} onValueChange={(value) => { const nextMode = value[0]; if (nextMode === 'chords' || nextMode === 'keyboards' || nextMode === 'guide') { if (nextMode === 'guide' && mode !== 'guide') { setSongGuideAdvanceKey(null); const selectedLocation = selectedSongChordLocation?.songId === song.id ? selectedSongChordLocation : null; setSongGuideProgress((current) => ({ ...current, [song.id]: selectedLocation ? songGuideIndexAfterChord(song, selectedLocation) : 0 })); } setSongVisualModes((current) => ({ ...current, [song.id]: nextMode })); } }} variant="outline" size="sm" aria-label="Song visual mode" className="shrink-0">
                           <ToggleGroupItem value="chords" aria-label="Show chord chips">Chords</ToggleGroupItem>

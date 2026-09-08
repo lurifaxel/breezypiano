@@ -20,6 +20,30 @@ Song view is the editable, playable representation of a song. A section contains
 
 - A chord represents notes played together.
 
+## Transposition
+
+- [SONG-TRANSPOSE-001] The Songs view shows a transpose control for the current song.
+- [SONG-TRANSPOSE-002] Transposition stores a song-level semitone offset without rewriting the original chord or sequence data.
+- [SONG-TRANSPOSE-003] The user can increase or decrease the offset by one semitone.
+- [SONG-TRANSPOSE-004] The offset may contain any integer number of semitones.
+- [SONG-TRANSPOSE-005] The displayed pitch-class offset wraps after twelve semitones and remains normalized from 0 through 11.
+- [SONG-TRANSPOSE-006] Whole-octave displacement remains represented by the persisted offset and is indicated separately when nonzero.
+- [SONG-TRANSPOSE-007] Resetting transpose sets the persisted offset to zero.
+- [SONG-TRANSPOSE-008] Transposing a chord changes its root by the persisted offset.
+- [SONG-TRANSPOSE-009] Transposing a slash chord changes its chord root and bass note by the same offset.
+- [SONG-TRANSPOSE-010] Chord quality, extensions, inversions, and repeat counts remain unchanged.
+- [SONG-TRANSPOSE-011] Transposed chord names use a consistent accidental spelling.
+- [SONG-TRANSPOSE-012] Chord input represents the currently displayed transposed key.
+- [SONG-TRANSPOSE-013] Saving an edited chord stores the equivalent untransposed chord while preserving the existing song offset.
+- [SONG-TRANSPOSE-014] Transposing a recorded sequence shifts every recorded pitch by the persisted offset.
+- [SONG-TRANSPOSE-015] Transposing a sequence preserves timing, duration, order, and simultaneous-note relationships.
+- [SONG-TRANSPOSE-016] Section playback uses transposed chord and sequence pitches.
+- [SONG-TRANSPOSE-017] MIDI output uses transposed chord and sequence pitches when MIDI output is enabled.
+- [SONG-TRANSPOSE-018] The transpose offset applies to every section in the current song.
+- [SONG-TRANSPOSE-019] The transpose offset persists after saving and reopening the song.
+- [SONG-TRANSPOSE-020] Reordering, grouping, removing, and repeating chords remain unchanged by transposition.
+- [SONG-TRANSPOSE-021] A song with no chords remains valid and shows a zero transposition.
+
 ## Sequences
 
 - While the Add chord input is focused, Command-Enter captures the attached MIDI keyboard events since focus.
