@@ -12,6 +12,10 @@ void test('falls back to app audio when preferred MIDI playback has no output', 
   assert.equal(shouldUseMidiPlayback(true, null), false, 'CHORD-EXPLORER-MIDI-2: missing MIDI output must use app audio');
   assert.equal(shouldUseMidiPlayback(false, { send: () => {} }), false, 'SETTINGS-9: disabled MIDI preference must use app audio');
   assert.equal(shouldUseMidiPlayback(true, { send: () => {} }), true, 'SETTINGS-8: enabled MIDI preference uses an available output');
+  const disconnectedOutput = { send: () => {}, state: 'disconnected' as const };
+  const closedOutput = { send: () => {}, connection: 'closed' as const };
+  assert.equal(shouldUseMidiPlayback(true, disconnectedOutput), false, 'SETTINGS-12: disconnected MIDI output must use app audio');
+  assert.equal(shouldUseMidiPlayback(true, closedOutput), false, 'SETTINGS-12: closed MIDI output must use app audio');
 });
 
 void test('sends note-on and note-off messages to a MIDI output', () => {

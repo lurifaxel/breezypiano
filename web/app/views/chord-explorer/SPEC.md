@@ -29,6 +29,7 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - CHORD-EXPLORER-MIDI-1: When MIDI speaker output is enabled and an output is connected, the Chord Explorer speaker action sends the selected notes to that output by default.
 - CHORD-EXPLORER-MIDI-2: When MIDI speaker output is disabled or unavailable, the Chord Explorer speaker action always falls back to app audio.
 - CHORD-EXPLORER-MIDI-4: If the selected MIDI output disappears during playback, subsequent Chord Explorer playback uses app audio.
+- CHORD-EXPLORER-MIDI-5: If the selected MIDI output remains listed but is disconnected or closed, Chord Explorer playback uses app audio.
 - Detected notes show the detected chord, note names, and confidence when available.
 
 ## Chord details and actions

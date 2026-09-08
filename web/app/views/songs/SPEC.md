@@ -112,6 +112,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-MIDI-1: When MIDI speaker output is enabled and an output is connected, the song speaker action sends its chord and sequence notes to that output.
 - SONG-MIDI-2: When no MIDI output is available, the song speaker action always plays chords and recorded sequences through app audio.
 - SONG-MIDI-3: If the selected MIDI output disappears during playback, subsequent song playback uses app audio.
+- SONG-MIDI-4: If the selected MIDI output remains listed but is disconnected or closed, song playback uses app audio.
 
 ## Section repeats
 

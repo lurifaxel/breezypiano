@@ -11,6 +11,7 @@
 - SETTINGS-9: When disabled, app playback uses the laptop speakers.
 - SETTINGS-10: When enabled but no MIDI output is available, app playback uses the laptop speakers.
 - SETTINGS-11: The preference remains saved while MIDI is disconnected and applies again when an output reconnects.
+- SETTINGS-12: A MIDI output port with a disconnected state or closed connection is treated as unavailable.
 
 ## Verification
 

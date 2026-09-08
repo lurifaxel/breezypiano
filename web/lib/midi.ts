@@ -6,6 +6,8 @@ export type MidiNoteMessage = {
 
 export type MidiOutputLike = {
   send: (data: number[]) => void;
+  state?: 'connected' | 'disconnected';
+  connection?: 'open' | 'closed' | 'pending';
 };
 
 /** Decide whether app playback should use the connected MIDI output. */
@@ -13,7 +15,10 @@ export function shouldUseMidiPlayback(
   preferMidi: boolean,
   output: MidiOutputLike | null | undefined,
 ): output is MidiOutputLike {
-  return preferMidi && output != null;
+  return preferMidi
+    && output != null
+    && output.state !== 'disconnected'
+    && output.connection !== 'closed';
 }
 
 /** Send one channel voice note message to a MIDI output. */
