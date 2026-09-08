@@ -80,6 +80,11 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
         } catch (error) {
           if (error.code !== 'ESRCH') throw error;
         }
+        try {
+          child.kill(signal);
+        } catch (error) {
+          if (error.code !== 'ESRCH') throw error;
+        }
       };
       kill('SIGTERM');
       await Promise.race([exited, delay(3000)]);
