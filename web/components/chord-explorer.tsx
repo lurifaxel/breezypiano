@@ -1067,6 +1067,8 @@ export function ChordExplorer({
   const navigationRestoredRef = useRef(false);
 
   useLayoutEffect(() => {
+    dragMotionAnimationsRef.current.forEach((animation) => animation.cancel());
+    dragMotionAnimationsRef.current.clear();
     const nextRects = new Map<string, { left: number; top: number }>();
     document.querySelectorAll<HTMLElement>('[data-chord-lane] > [data-lane-item]').forEach((item) => {
       const sectionId = item.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
@@ -1075,8 +1077,6 @@ export function ChordExplorer({
       const bounds = item.getBoundingClientRect();
       const motionKey = `${sectionId}:${chordIndex}`;
       nextRects.set(motionKey, { left: bounds.left, top: bounds.top });
-      dragMotionAnimationsRef.current.get(motionKey)?.cancel();
-      dragMotionAnimationsRef.current.delete(motionKey);
       const previous = dragMotionRectsRef.current.get(motionKey);
       if (dragPreview?.kind === 'reorder' && previous && Math.abs(previous.left - bounds.left) > 1) {
         const animation = item.animate(
@@ -1785,7 +1785,7 @@ export function ChordExplorer({
           const duplicate = selectedChord?.name === chord.name && !selected;
           return <div key={`${chord.name}-${index}`} draggable onDoubleClick={() => beginSongChordEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDragStart={(event) => { event.stopPropagation(); setDraggedChord({ songId: song.id, sectionId: section.id, index }); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); reorderChords(song.id, section, index); }} className="space-y-1">
             <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-3 py-1.5 font-mono text-base font-semibold transition-colors ${matched ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_18px_rgb(245_158_11/50%)]' : selected ? 'border-amber-300 bg-amber-300/15 text-amber-100' : duplicate ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 text-foreground hover:border-amber-300/50'}`}>{chord.name}</button>
-            <PianoKeyboard activeNotes={chordNotes} playedNotes={midiActiveNotes} playedNotesStrong={matched} centerActiveNotes={false} fitToWidth ariaLabel={`${section.name || 'Section'} ${chord.name} keyboard`} showNoteNames={showNoteNames} className="h-24 sm:h-32" />
+            <PianoKeyboard activeNotes={chordNotes} playedNotes={midiHeldNotes} playedNotesStrong={matched} centerActiveNotes={false} fitToWidth ariaLabel={`${section.name || 'Section'} ${chord.name} keyboard`} showNoteNames={showNoteNames} className="h-24 sm:h-32" />
           </div>;
         })}
         <div className="flex items-center gap-1.5">{chordEditor}</div>

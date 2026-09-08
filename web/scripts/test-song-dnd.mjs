@@ -244,6 +244,63 @@ try {
   await oscillationTransfer.dispose();
   console.log('  ✓ left-to-right preview replaces competing sibling animations');
 
+  await seedSongPage(page, undefined, 'C Am F');
+  const threeChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const threeChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const threeChordMiddle = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  await threeChordSource.dispatchEvent('dragstart', { dataTransfer: threeChordTransfer });
+  const threeChordSourceBounds = await threeChordSource.boundingBox();
+  const threeChordMiddleBounds = await threeChordMiddle.boundingBox();
+  if (!threeChordSourceBounds || !threeChordMiddleBounds) throw new Error('Three-chord reorder fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    if (!target) throw new Error('Three-chord middle target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, threeChordMiddleBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'Am')?.getAttribute('data-drag-preview') === 'reorder');
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, threeChordMiddleBounds);
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + bounds.width - 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, threeChordMiddleBounds);
+  }
+  await page.waitForTimeout(220);
+  const threeChordPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const threeChordMiddleAfter = await threeChordMiddle.boundingBox();
+  if (!threeChordPlaceholder || !threeChordMiddleAfter || Math.abs(threeChordMiddleAfter.x - threeChordSourceBounds.x) > 1 || threeChordPlaceholder.x <= threeChordMiddleAfter.x) {
+    throw new Error('Three-chord left-to-right reorder did not settle the middle chord at the source slot');
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await threeChordTransfer.dispose();
+  console.log('  ✓ three-chord left-to-right reorder settles at the source slot');
+
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -361,16 +418,16 @@ function normalize(value) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-async function seedSongPage(page, chordGroups) {
+async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await page.evaluate((groups) => {
+  await page.evaluate(({ groups, progression: seededProgression }) => {
     localStorage.setItem('pianopal-songs', JSON.stringify([{
       id: 'dnd-song', title: 'Drag Test', artist: 'PianoPal',
-      sections: [{ id: 'dnd-section', name: 'Verse', progression: 'C Am F G', repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
+      sections: [{ id: 'dnd-section', name: 'Verse', progression: seededProgression, repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
     }]));
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
     sessionStorage.removeItem('pianopal-scroll-position');
-  }, chordGroups);
+  }, { groups: chordGroups, progression });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
