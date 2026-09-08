@@ -13,4 +13,5 @@ description: Implement coding tasks with specification review, test-driven devel
 - Implement the smallest change that makes the test pass.
 - Run focused tests, then the verification commands required by `AGENTS.md`.
 - Inspect required visual artifacts and report any unverified behavior.
+- Commit changes in semantic chunks and push each chunk to `main` immediately, unless instructed otherwise.
 - Do not report completion unless the required verification passes.
