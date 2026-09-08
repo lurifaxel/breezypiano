@@ -1752,14 +1752,9 @@ export function ChordExplorer({
       && dragPreview.sectionId === section.id
       && (draggedChord || draggedGroupHand);
     const previewTargetIndex = reorderPreview ? dragPreview.index : null;
-    const sourceItemPosition = draggedChord || draggedGroupHand
-      ? baseOrderedItems.findIndex((item) => item.index === (draggedChord?.index ?? Math.min(...chordIndexesForHand(chordGroups, draggedGroupHand!, chords.length))))
-      : -1;
-    const targetItemPosition = previewTargetIndex === null ? -1 : baseOrderedItems.findIndex((item) => item.index === previewTargetIndex);
-    const targetIsCrossed = sourceItemPosition >= 0 && targetItemPosition >= 0
-      && (targetItemPosition < sourceItemPosition ? dragPreview?.position === 'before' : dragPreview?.position === 'after');
-    const previewPlaceholderIndex = targetIsCrossed ? previewTargetIndex : (draggedChord?.index ?? (draggedGroupHand ? Math.min(...chordIndexesForHand(chordGroups, draggedGroupHand, chords.length)) : null));
-    const previewPlaceholderPosition = targetIsCrossed ? dragPreview?.position : 'before';
+    // Chord and lane targets can describe the same slot from either side.
+    const previewPlaceholderIndex = previewTargetIndex;
+    const previewPlaceholderPosition = dragPreview?.position;
     const orderedItems = baseOrderedItems;
     const renderPlaceholder = (position: 'before' | 'after') => reorderPreview
       && previewPlaceholderIndex !== null

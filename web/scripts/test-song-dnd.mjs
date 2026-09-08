@@ -291,7 +291,7 @@ try {
   const threeChordPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
   const threeChordMiddleAfter = await threeChordMiddle.boundingBox();
   if (!threeChordPlaceholder || !threeChordMiddleAfter || Math.abs(threeChordMiddleAfter.x - threeChordSourceBounds.x) > 1 || threeChordPlaceholder.x <= threeChordMiddleAfter.x) {
-    throw new Error('Three-chord left-to-right reorder did not settle the middle chord at the source slot');
+    throw new Error(`SONG-DND-008: three-chord left-to-right reorder did not settle: ${JSON.stringify({ threeChordPlaceholder, threeChordMiddleAfter, threeChordSourceBounds })}`);
   }
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
@@ -337,6 +337,53 @@ try {
   });
   await midpointTransfer.dispose();
   console.log('  ✓ midpoint-plus-one-pixel reorder settles chord 2');
+
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await seedSongPage(page, undefined, 'C Am F');
+    const source = section.locator('[data-chord-index="0"]');
+    const middle = section.locator('[data-chord-index="1"]');
+    const sourceBounds = await source.boundingBox();
+    const middleBounds = await middle.boundingBox();
+    if (!sourceBounds || !middleBounds) throw new Error('SONG-DND-010: missing fixture bounds');
+    if (viewport.width === 1440) await captureGifFrame(page, outputDir, 'midpoint-initial', 'Midpoint regression: C Am F before dragging');
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await source.dispatchEvent('dragstart', { dataTransfer: transfer });
+    const point = { x: middleBounds.x + middleBounds.width / 2 + 1, y: middleBounds.y + middleBounds.height / 2 };
+    for (let sample = 0; sample < 8; sample += 1) {
+      await page.evaluate(({ x, y }) => {
+        document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }));
+      }, point);
+      await page.waitForTimeout(220);
+      if (viewport.width === 1440 && [0, 1, 7].includes(sample)) {
+        await captureGifFrame(page, outputDir, `midpoint-${sample}`, `Stationary pointer: update ${sample + 1}, Am stays in the first slot`);
+      }
+      const bounds = await middle.boundingBox();
+      if (!bounds || Math.abs(bounds.x - sourceBounds.x) > 1) {
+        throw new Error(`SONG-DND-010: stationary pointer bounced chord 2 at sample ${sample}, width ${viewport.width}: ${bounds?.x}, expected ${sourceBounds.x}`);
+      }
+    }
+    await page.screenshot({ path: `${outputDir}/song-dnd-midpoint-${viewport.width}.png`, fullPage: true });
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('drop', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, point);
+    await source.dispatchEvent('dragend', { dataTransfer: transfer });
+    await transfer.dispose();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByText('Drag Test', { exact: true }).waitFor();
+    const order = await section.locator('[data-chord-lane] > [data-lane-item]').allTextContents();
+    if (order.map(normalize).join(' ') !== 'Am C F') throw new Error('SONG-DND-010: stable preview did not persist as Am C F');
+  }
+  await makeGif(
+    ['initial', '0', '1', '7'].map((stage) => `${outputDir}/song-dnd-gif-midpoint-${stage}.png`),
+    `${outputDir}/song-dnd-midpoint-proof.gif`,
+  );
+  console.log('  ✓ SONG-DND-010: stationary midpoint preview and drop persist on desktop and mobile');
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
@@ -436,6 +483,7 @@ try {
     `${outputDir}/song-dnd-proof.gif`,
   );
   await writeReport(outputDir, [
+    ['SONG-DND-010', 'Repeat hit-tested drag events past chord 2 midpoint, then drop and reload', 'Chord 2 stays first; Am C F persists on desktop and mobile'],
     ['Create group', 'Drag Am onto C', 'C Am grouped'],
     ['Reorder group', 'Drag Am before C', 'Am C grouped'],
     ['Reorder block', 'Drag group outer area onto G', 'Group moves in song order'],
@@ -471,6 +519,8 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
 
 async function writeReport(directory, checks) {
   const stages = [
+    ['Stationary midpoint desktop', 'song-dnd-midpoint-1440.png'],
+    ['Stationary midpoint mobile', 'song-dnd-midpoint-390.png'],
     ['Initial', 'song-dnd-01-initial.png'],
     ['Group created', 'song-dnd-02-group-created.png'],
     ['Group reordered', 'song-dnd-03-group-reordered.png'],
