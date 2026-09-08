@@ -1075,8 +1075,6 @@ export function ChordExplorer({
   }, []);
 
   useLayoutEffect(() => {
-    dragMotionAnimationsRef.current.forEach((animation) => animation.cancel());
-    dragMotionAnimationsRef.current.clear();
     const nextRects = new Map<string, { left: number; right: number; top: number }>();
     document.querySelectorAll<HTMLElement>('[data-chord-lane] > [data-lane-item]').forEach((item) => {
       const sectionId = item.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
@@ -1085,8 +1083,13 @@ export function ChordExplorer({
       const bounds = item.getBoundingClientRect();
       const motionKey = `${sectionId}:${chordIndex}`;
       nextRects.set(motionKey, { left: bounds.left, right: bounds.right, top: bounds.top });
-      const previous = dragMotionRectsRef.current.get(motionKey);
+      // Fall back to the pre-drag bounds captured at drag start when no prior render of
+      // this drag has recorded a motion rect yet, so the very first crossing still slides.
+      const previous = dragMotionRectsRef.current.get(motionKey) ?? dragLayoutRef.current.get(Number(chordIndex));
       if (dragPreview?.kind === 'reorder' && previous && Math.abs(previous.left - bounds.left) > 1) {
+        // Only replace this element's own competing transition; an unrelated chord's
+        // preview update must not cut short a sibling's still-playing slide.
+        dragMotionAnimationsRef.current.get(motionKey)?.cancel();
         const animation = item.animate(
           [{ transform: `translate(${previous.left - bounds.left}px, ${previous.top - bounds.top}px)` }, { transform: 'translate(0, 0)' }],
           { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },

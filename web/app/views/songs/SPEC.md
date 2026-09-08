@@ -76,6 +76,8 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-010] After crossing a chord midpoint, repeated drag events on the element under the stationary pointer keep the insertion slot stable.
 - [SONG-DND-011] Reversing a reorder moves a passed chord back only after crossing its new slot midpoint, independent of animation progress.
 - [SONG-DND-012] When dragging a chord over another chord, grouping is previewed only after resting over the target chord for at least 450 ms.
+- [SONG-DND-013] In a section with more than three chords, a chord that has already been passed stays settled in its slid-into slot as the pointer continues across later chords; it does not snap back while the pointer approaches the next chord.
+- [SONG-DND-014] A passed chord's slide-into-place animation keeps playing (rather than being cut short and snapping to its end position) when a later, unrelated preview update occurs elsewhere in the lane while it is still running, including the very first slide of a drag.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

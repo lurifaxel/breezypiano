@@ -394,6 +394,115 @@ try {
   console.log('  ✓ SONG-DND-010: stationary midpoint preview and drop persist on desktop and mobile');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
+  await seedSongPage(page, undefined, 'C Am F G');
+  const fourChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const fourChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const fourChordAm = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const fourChordF = section.locator('span[draggable="true"]').filter({ hasText: /^F$/ });
+  const fourChordG = section.locator('span[draggable="true"]').filter({ hasText: /^G$/ });
+  await fourChordSource.dispatchEvent('dragstart', { dataTransfer: fourChordTransfer });
+  const fourChordSourceBounds = await fourChordSource.boundingBox();
+  const fourChordAmBounds = await fourChordAm.boundingBox();
+  const fourChordFBounds = await fourChordF.boundingBox();
+  const fourChordGBoundsBefore = await fourChordG.boundingBox();
+  if (!fourChordSourceBounds || !fourChordAmBounds || !fourChordFBounds || !fourChordGBoundsBefore) {
+    throw new Error('SONG-DND-013: four-chord reorder fixture has no layout bounds');
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, fourChordAmBounds);
+  await page.waitForTimeout(220);
+  const fourChordAmAfterPass = await fourChordAm.boundingBox();
+  if (!fourChordAmAfterPass || Math.abs(fourChordAmAfterPass.x - fourChordSourceBounds.x) > 1) {
+    throw new Error(`SONG-DND-013: passing chord 2 did not settle it into the source slot (x=${fourChordAmAfterPass?.x ?? 'unknown'})`);
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, fourChordFBounds);
+  await page.waitForTimeout(220);
+  const fourChordAmDuringNextHover = await fourChordAm.boundingBox();
+  if (!fourChordAmDuringNextHover || Math.abs(fourChordAmDuringNextHover.x - fourChordSourceBounds.x) > 1) {
+    throw new Error(`SONG-DND-013: chord 2 snapped back while the pointer entered chord 3's near zone (x=${fourChordAmDuringNextHover?.x ?? 'unknown'})`);
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, fourChordFBounds);
+  await page.waitForTimeout(220);
+  const fourChordAmFinal = await fourChordAm.boundingBox();
+  const fourChordFFinal = await fourChordF.boundingBox();
+  const fourChordGFinal = await fourChordG.boundingBox();
+  if (!fourChordAmFinal || Math.abs(fourChordAmFinal.x - fourChordSourceBounds.x) > 1) {
+    throw new Error(`SONG-DND-013: chord 2 did not stay settled after passing chord 3 (x=${fourChordAmFinal?.x ?? 'unknown'})`);
+  }
+  const passedChordShift = fourChordAmBounds.x - fourChordSourceBounds.x;
+  const fourChordFExpected = fourChordFBounds.x - passedChordShift;
+  if (!fourChordFFinal || Math.abs(fourChordFFinal.x - fourChordFExpected) > 1) {
+    throw new Error(`SONG-DND-013: chord 3 did not slide left by chord 2's slot width (x=${fourChordFFinal?.x ?? 'unknown'}, expected ${fourChordFExpected})`);
+  }
+  if (!fourChordGFinal || Math.abs(fourChordGFinal.x - fourChordGBoundsBefore.x) > 1) {
+    throw new Error(`SONG-DND-013: chord 4 moved even though it was not passed (x=${fourChordGFinal?.x ?? 'unknown'})`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await fourChordTransfer.dispose();
+  console.log('  ✓ SONG-DND-013: passed chords stay settled while dragging across later chords in a four-chord section');
+
+  await seedSongPage(page, undefined, 'C Am F G');
+  const animTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const animSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const animAm = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const animF = section.locator('span[draggable="true"]').filter({ hasText: /^F$/ });
+  await animSource.dispatchEvent('dragstart', { dataTransfer: animTransfer });
+  const animAmBounds = await animAm.boundingBox();
+  const animFBounds = await animF.boundingBox();
+  if (!animAmBounds || !animFBounds) throw new Error('SONG-DND-014: animation fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, animAmBounds);
+  await page.waitForTimeout(30);
+  const amPlayStateAfterPass = await animAm.evaluate((element) => element.getAnimations().map((animation) => animation.playState));
+  if (!amPlayStateAfterPass.includes('running')) {
+    throw new Error(`SONG-DND-014: chord 2's slide-in animation did not start (playState=${JSON.stringify(amPlayStateAfterPass)})`);
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, animFBounds);
+  const amPlayStateAfterNextHover = await animAm.evaluate((element) => element.getAnimations().map((animation) => animation.playState));
+  if (!amPlayStateAfterNextHover.includes('running')) {
+    throw new Error(`SONG-DND-014: chord 2's slide-in animation was cancelled by an unrelated preview update on chord 3 (playState=${JSON.stringify(amPlayStateAfterNextHover)})`);
+  }
+  await page.waitForTimeout(220);
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await animTransfer.dispose();
+  console.log('  ✓ SONG-DND-014: a passed chord\'s slide animation survives an unrelated later preview update');
+
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
