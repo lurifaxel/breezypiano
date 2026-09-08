@@ -18,7 +18,7 @@ try {
     throw new Error('Expanded toggle has the wrong label');
   if (!(await sidebar.getByText('Chord explorer', { exact: true }).isVisible()))
     throw new Error('Expanded menu shows its labels');
-  const expandedContentWidth = await page.locator('[data-testid="studio-content"]').evaluate((element) => element.getBoundingClientRect().width);
+  const expandedContentWidth = await page.locator('[data-testid="chord-explorer-content"]').evaluate((element) => element.getBoundingClientRect().width);
 
   await toggle.click();
   await page.waitForFunction(
@@ -31,8 +31,8 @@ try {
     throw new Error('Sidebar did not collapse');
   if ((await toggle.getAttribute('aria-label')) !== 'Expand menu')
     throw new Error('Collapsed toggle has the wrong label');
-  const collapsedContentWidth = await page.locator('[data-testid="studio-content"]').evaluate((element) => element.getBoundingClientRect().width);
-  if (collapsedContentWidth <= expandedContentWidth) throw new Error('Collapsed menu did not release content width');
+  const collapsedContentWidth = await page.locator('[data-testid="chord-explorer-content"]').evaluate((element) => element.getBoundingClientRect().width);
+  if (collapsedContentWidth <= expandedContentWidth) throw new Error('NAV-5: collapsed menu did not release content width');
   const collapsedLabelBounds = await sidebar
     .getByText('Chord explorer', { exact: true })
     .boundingBox();
@@ -82,4 +82,3 @@ try {
 } finally {
   await harness.close();
 }
-
