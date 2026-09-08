@@ -1,10 +1,17 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { startBrowser, captureResponsive } from './browser-harness.mjs';
-import GIFEncoder from 'gif-encoder-2';
-import { PNG } from 'pngjs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startBrowser } from './browser-harness.mjs';
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dependencyRoot = resolve(projectRoot, 'node_modules');
+const { default: GIFEncoder } = await import(`${dependencyRoot}/gif-encoder-2/index.js`);
+const { PNG } = await import(`${dependencyRoot}/pngjs/lib/png.js`);
 
 const harness = await startBrowser('song-guide');
-const { browser, baseUrl, outputDir } = harness;
+const { browser, baseUrl } = harness;
+const outputDir = process.env.PIANOPAL_GUIDE_OUTPUT || harness.outputDir;
+await mkdir(outputDir, { recursive: true });
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -74,7 +81,9 @@ try {
   await page.getByText('3 / 6', { exact: true }).waitFor();
   frames.push(await captureFrame(page, 'song-guide-04-repeat-advance', '4. Repeated target advances after release'));
 
-  await captureResponsive(page, outputDir, 'song-guide');
+  await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
   await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
   console.log('PASS: guided mode targets, held-key emphasis, upcoming outline, and repeated chord advancement');
 } finally {
