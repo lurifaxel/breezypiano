@@ -66,6 +66,8 @@ Song view is the editable, playable representation of a song. A section contains
 - When a shard leaves a group target, the temporary group shape disappears immediately.
 - [SONG-DND-001] Reordering accepts a broad lane target and places only the dragged chord in the live insertion slot as the pointer moves.
 - [SONG-DND-002] A reorder preview hides the dragged chord's original position and does not highlight the chords on either side of the insertion slot.
+- [SONG-DND-003] A reorder preview remains stable when the pointer pauses on one side of a chord; adjacent chords do not repeatedly exchange places.
+- [SONG-DND-004] The dragged chord's browser drag image follows the pointer throughout the drag.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

@@ -82,13 +82,37 @@ try {
   }, reorderTargetBounds);
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'reorder');
+  const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (livePreviewOrder !== 'C Am|G|F') {
+    throw new Error(`Reorder preview did not move the dragged chord into the insertion slot: ${livePreviewOrder}`);
+  }
+  if ((await previewTargetLocator.getAttribute('class'))?.includes('ring-2')) {
+    throw new Error('Reorder preview highlighted the destination chord instead of placing the dragged chord');
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'F');
+      if (!target) throw new Error('Preview target disappeared during stability check');
+      target.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, reorderTargetBounds);
+  }
+  const stablePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (stablePreviewOrder !== 'C Am|G|F') {
+    throw new Error(`Reorder preview oscillated while the pointer stayed on one side: ${stablePreviewOrder}`);
+  }
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'G');
     source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
   });
   await previewTransfer.dispose();
-  console.log('  ✓ live preview shows grouping, insertion, and hidden source states');
+  console.log('  ✓ live preview places only the dragged chord without adjacent highlighting');
 
   const singleF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const singleG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -181,7 +205,7 @@ try {
     ['Reorder block', 'Drag group outer area onto G', 'Group moves in song order'],
     ['Persist', 'Reload song view', 'Am C group remains'],
     ['Ungroup', 'Drag grouped chord onto G', 'No grouping box remains'],
-    ['Live preview', 'Hover group and lane targets during drag', 'Target shape changes and source hides'],
+    ['Live preview', 'Move a chord across a lane target during drag', 'Only the dragged chord occupies the live insertion slot'],
     ['Move between groups', 'Drag F from right group into left group', 'Left group becomes C F Am'],
     ['Ungroup persistence', 'Reload after ungrouping', 'No group remains'],
     ['Mobile', 'Create a group at 390px viewport width', 'C Am group appears'],
