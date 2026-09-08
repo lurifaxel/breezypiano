@@ -503,6 +503,58 @@ try {
   await animTransfer.dispose();
   console.log('  ✓ SONG-DND-014: a passed chord\'s slide animation survives an unrelated later preview update');
 
+  await seedSongPage(page, undefined, 'C Am F G Dm Em');
+  const leftStableTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const leftStableC = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const leftStableAm = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const leftStableSource = section.locator('span[draggable="true"]').filter({ hasText: /^F$/ });
+  const leftStableTargets = [
+    section.locator('span[draggable="true"]').filter({ hasText: /^G$/ }),
+    section.locator('span[draggable="true"]').filter({ hasText: /^Dm$/ }),
+    section.locator('span[draggable="true"]').filter({ hasText: /^Em$/ }),
+  ];
+  const leftStableInitial = await Promise.all([leftStableC.boundingBox(), leftStableAm.boundingBox()]);
+  if (leftStableInitial.some((bounds) => !bounds)) throw new Error('SONG-DND-015: left-side fixture chords have no layout bounds');
+  await leftStableSource.dispatchEvent('dragstart', { dataTransfer: leftStableTransfer });
+  const settledPassedChords = [];
+  for (const target of leftStableTargets) {
+    const bounds = await target.boundingBox();
+    if (!bounds) throw new Error('SONG-DND-015: later target has no layout bounds');
+    await target.dispatchEvent('dragover', {
+      dataTransfer: leftStableTransfer,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    });
+    await page.waitForTimeout(30);
+    const [cBounds, amBounds, cAnimations, amAnimations] = await Promise.all([
+      leftStableC.boundingBox(),
+      leftStableAm.boundingBox(),
+      leftStableC.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === 'running').length),
+      leftStableAm.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === 'running').length),
+    ]);
+    if (!cBounds || !amBounds
+      || Math.abs(cBounds.x - leftStableInitial[0].x) > 1
+      || Math.abs(amBounds.x - leftStableInitial[1].x) > 1
+      || cAnimations || amAnimations) {
+      throw new Error(`SONG-DND-015: left-side chords moved or animated while passing ${await target.innerText()}`);
+    }
+    for (const previous of settledPassedChords) {
+      const [before, animations] = await Promise.all([
+        previous.boundingBox(),
+        previous.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === 'running').length),
+      ]);
+      if (!before || animations) {
+        throw new Error(`SONG-DND-015: a chord already passed jumped while passing ${await target.innerText()}`);
+      }
+    }
+    await page.waitForTimeout(190);
+    settledPassedChords.push(target);
+  }
+  await page.screenshot({ path: `${outputDir}/song-dnd-left-stable.png`, fullPage: true });
+  await leftStableSource.dispatchEvent('dragend', { dataTransfer: leftStableTransfer });
+  await leftStableTransfer.dispose();
+  console.log('  ✓ SONG-DND-015: left-side chords remain still while a later chord is passed');
+
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -601,6 +653,7 @@ try {
     `${outputDir}/song-dnd-proof.gif`,
   );
   await writeReport(outputDir, [
+    ['SONG-DND-015', 'Drag F rightward across G, Dm, and Em', 'C and Am remain fixed and never receive a transition'],
     ['SONG-DND-012', 'Hover over target chord center for less than 450 ms and then after 450 ms', 'Grouping is previewed only after resting for at least 450 ms'],
     ['SONG-DND-011', 'Drag past chord 2, reverse before and across its new midpoint, then reload', 'No early return or animation bounce; C Am F persists'],
     ['SONG-DND-010', 'Repeat hit-tested drag events past chord 2 midpoint, then drop and reload', 'Chord 2 stays first; Am C F persists on desktop and mobile'],
@@ -639,6 +692,7 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
 
 async function writeReport(directory, checks) {
   const stages = [
+    ['Left-side stability', 'song-dnd-left-stable.png'],
     ['Reverse drag desktop', 'song-dnd-reverse-1440.png'],
     ['Reverse drag mobile', 'song-dnd-reverse-390.png'],
     ['Stationary midpoint desktop', 'song-dnd-midpoint-1440.png'],

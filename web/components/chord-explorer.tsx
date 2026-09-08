@@ -1075,6 +1075,11 @@ export function ChordExplorer({
   }, []);
 
   useLayoutEffect(() => {
+    const sourceIndex = draggedChord?.index;
+    const movingRight = sourceIndex !== undefined
+      && dragPreview?.kind === 'reorder'
+      && dragPreview.index !== null
+      && dragPreview.index > sourceIndex;
     const nextRects = new Map<string, { left: number; right: number; top: number }>();
     document.querySelectorAll<HTMLElement>('[data-chord-lane] > [data-lane-item]').forEach((item) => {
       const sectionId = item.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
@@ -1086,7 +1091,8 @@ export function ChordExplorer({
       // Fall back to the pre-drag bounds captured at drag start when no prior render of
       // this drag has recorded a motion rect yet, so the very first crossing still slides.
       const previous = dragMotionRectsRef.current.get(motionKey) ?? dragLayoutRef.current.get(Number(chordIndex));
-      if (dragPreview?.kind === 'reorder' && previous && Math.abs(previous.left - bounds.left) > 1) {
+      const isUntouchedLeftSibling = movingRight && sourceIndex !== undefined && Number(chordIndex) < sourceIndex;
+      if (dragPreview?.kind === 'reorder' && previous && !isUntouchedLeftSibling && Math.abs(previous.left - bounds.left) > 1) {
         // Only replace this element's own competing transition; an unrelated chord's
         // preview update must not cut short a sibling's still-playing slide.
         dragMotionAnimationsRef.current.get(motionKey)?.cancel();
@@ -1101,7 +1107,7 @@ export function ChordExplorer({
       }
     });
     dragMotionRectsRef.current = nextRects;
-  }, [dragPreview]);
+  }, [dragPreview, draggedChord?.index]);
 
   const selectedSong = useMemo(
     () => songs.find((song) => song.id === selectedSongId) ?? null,
@@ -1715,6 +1721,12 @@ export function ChordExplorer({
           .filter(([index]) => Number.isInteger(index))
           .map(([index, bounds]) => [index, { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom }] as const),
       );
+      const sectionId = lane?.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
+      if (sectionId) {
+        dragMotionRectsRef.current = new Map(
+          [...dragLayoutRef.current.entries()].map(([index, bounds]) => [`${sectionId}:${index}`, { left: bounds.left, right: bounds.right, top: bounds.top }]),
+        );
+      }
       const sourceBounds = dragLayoutRef.current.get(Number(event.currentTarget.dataset.chordIndex));
       if (sourceBounds) {
         const sourceStyles = getComputedStyle(event.currentTarget);
