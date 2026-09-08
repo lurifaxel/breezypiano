@@ -75,6 +75,7 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-009] A pointer one pixel past the middle chord's midpoint is sufficient to settle the middle chord into the left chord's source slot.
 - [SONG-DND-010] After crossing a chord midpoint, repeated drag events on the element under the stationary pointer keep the insertion slot stable.
 - [SONG-DND-011] Reversing a reorder moves a passed chord back only after crossing its new slot midpoint, independent of animation progress.
+- [SONG-DND-012] When dragging a chord over another chord, grouping is previewed only after resting over the target chord for at least 450 ms.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

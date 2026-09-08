@@ -61,8 +61,15 @@ try {
       clientY: bounds.y + bounds.height / 2,
     }));
   }, previewTargetBounds);
+  await page.waitForTimeout(200);
+  const prematurePreview = await page.evaluate(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview'));
+  if (prematurePreview === 'group') {
+    throw new Error(`SONG-DND-012: grouping preview appeared before 450 ms delay: ${prematurePreview}`);
+  }
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
-    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group');
+    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group', undefined, { timeout: 3000 });
+  console.log('  ✓ SONG-DND-012: grouping preview is delayed by 450 ms');
   const previewSource = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
   if ((await previewSource.getAttribute('class'))?.includes('hidden')) {
     throw new Error('Grouping preview hid the dragged source before a reorder was selected');
@@ -485,6 +492,7 @@ try {
     `${outputDir}/song-dnd-proof.gif`,
   );
   await writeReport(outputDir, [
+    ['SONG-DND-012', 'Hover over target chord center for less than 450 ms and then after 450 ms', 'Grouping is previewed only after resting for at least 450 ms'],
     ['SONG-DND-011', 'Drag past chord 2, reverse before and across its new midpoint, then reload', 'No early return or animation bounce; C Am F persists'],
     ['SONG-DND-010', 'Repeat hit-tested drag events past chord 2 midpoint, then drop and reload', 'Chord 2 stays first; Am C F persists on desktop and mobile'],
     ['Create group', 'Drag Am onto C', 'C Am grouped'],
