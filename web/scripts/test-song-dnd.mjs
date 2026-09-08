@@ -301,6 +301,43 @@ try {
   await threeChordTransfer.dispose();
   console.log('  ✓ three-chord left-to-right reorder settles at the source slot');
 
+  await seedSongPage(page, undefined, 'C Am F');
+  const midpointTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const midpointSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const midpointTarget = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  await midpointSource.dispatchEvent('dragstart', { dataTransfer: midpointTransfer });
+  const midpointSourceBounds = await midpointSource.boundingBox();
+  const midpointTargetBounds = await midpointTarget.boundingBox();
+  if (!midpointSourceBounds || !midpointTargetBounds) throw new Error('Midpoint reorder fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    if (!target) throw new Error('Midpoint reorder target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width / 2 + 1,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, midpointTargetBounds);
+  await page.waitForTimeout(100);
+  const midpointPreviewKind = await midpointTarget.getAttribute('data-drag-preview');
+  if (midpointPreviewKind !== 'reorder') {
+    throw new Error(`Midpoint-plus-one-pixel reorder stayed in ${midpointPreviewKind ?? 'no'} preview state`);
+  }
+  await page.waitForTimeout(220);
+  const midpointTargetAfter = await midpointTarget.boundingBox();
+  if (!midpointTargetAfter || Math.abs(midpointTargetAfter.x - midpointSourceBounds.x) > 1) {
+    throw new Error(`Midpoint reorder left chord 2 at ${midpointTargetAfter?.x ?? 'unknown'}, expected ${midpointSourceBounds.x}`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await midpointTransfer.dispose();
+  console.log('  ✓ midpoint-plus-one-pixel reorder settles chord 2');
+
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
