@@ -11,6 +11,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await seedSongPage(page);
   const section = page.locator('[data-section-id="dnd-section"]');
+  await verifyReverseDrag(page, section);
+  await seedSongPage(page);
   const singleChords = section.locator('span[draggable="true"]');
   const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
   const repeatValues = await repeatControl.locator('option').evaluateAll((options) => options.map((option) => option.getAttribute('value')));
@@ -341,7 +343,7 @@ try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await seedSongPage(page, undefined, 'C Am F');
-    const source = section.locator('[data-chord-index="0"]');
+    const source = section.locator('[data-chord-index="0"]:not([data-testid])');
     const middle = section.locator('[data-chord-index="1"]');
     const sourceBounds = await source.boundingBox();
     const middleBounds = await middle.boundingBox();
@@ -483,6 +485,7 @@ try {
     `${outputDir}/song-dnd-proof.gif`,
   );
   await writeReport(outputDir, [
+    ['SONG-DND-011', 'Drag past chord 2, reverse before and across its new midpoint, then reload', 'No early return or animation bounce; C Am F persists'],
     ['SONG-DND-010', 'Repeat hit-tested drag events past chord 2 midpoint, then drop and reload', 'Chord 2 stays first; Am C F persists on desktop and mobile'],
     ['Create group', 'Drag Am onto C', 'C Am grouped'],
     ['Reorder group', 'Drag Am before C', 'Am C grouped'],
@@ -519,6 +522,8 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
 
 async function writeReport(directory, checks) {
   const stages = [
+    ['Reverse drag desktop', 'song-dnd-reverse-1440.png'],
+    ['Reverse drag mobile', 'song-dnd-reverse-390.png'],
     ['Stationary midpoint desktop', 'song-dnd-midpoint-1440.png'],
     ['Stationary midpoint mobile', 'song-dnd-midpoint-390.png'],
     ['Initial', 'song-dnd-01-initial.png'],
@@ -582,4 +587,101 @@ async function makeGif(paths, gifPath) {
   await writeFile(gifPath, encoder.out.getData());
   const hash = createHash('sha256').update(await readFile(gifPath)).digest('hex');
   if (!hash) throw new Error('GIF hash was empty');
+}
+
+async function verifyReverseDrag(page, section) {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await seedSongPage(page, undefined, 'C Am F');
+    const source = section.locator('[data-chord-index="0"]:not([data-testid])');
+    const middle = section.locator('[data-chord-index="1"]');
+    const first = await source.boundingBox();
+    const original = await middle.boundingBox();
+    if (!first || !original) throw new Error('SONG-DND-011: missing fixture bounds');
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await source.dispatchEvent('dragstart', { dataTransfer: transfer });
+    const y = original.y + original.height / 2;
+    const originalMidpoint = original.x + original.width / 2;
+    const shiftedMidpoint = first.x + original.width / 2;
+    const stages = [
+      ['forward', originalMidpoint + 1, first.x],
+      ['old-midpoint', originalMidpoint - 1, first.x],
+      ['new-midpoint-before', shiftedMidpoint + 1, first.x],
+      ['returned', shiftedMidpoint - 1, original.x],
+      ['returned-hold', shiftedMidpoint - 1, original.x],
+      ['forward-again', originalMidpoint + 1, first.x],
+      ['return-again', shiftedMidpoint - 1, original.x],
+    ];
+    for (const [stage, x, expected] of stages) {
+      await page.evaluate(({ x, y }) => {
+        document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }));
+      }, { x, y });
+      await page.waitForTimeout(220);
+      const bounds = await middle.boundingBox();
+      if (!bounds || Math.abs(bounds.x - expected) > 1) {
+        throw new Error(`SONG-DND-011: ${stage} at width ${width}: chord 2 at ${bounds?.x}, expected ${expected}`);
+      }
+      if (width === 1440) await captureGifFrame(page, outputDir, `reverse-${stage}`, `Reverse drag: ${stage}`);
+    }
+    for (const x of [originalMidpoint + 1, originalMidpoint - 1]) {
+      await page.evaluate(({ x, y }) => {
+        document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }));
+      }, { x, y });
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(220);
+    const duringAnimation = await middle.boundingBox();
+    if (!duringAnimation || Math.abs(duringAnimation.x - first.x) > 1) {
+      throw new Error('SONG-DND-011: reversal during animation used the old midpoint');
+    }
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, { x: shiftedMidpoint - 1, y });
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: `${outputDir}/song-dnd-reverse-${width}.png`, fullPage: true });
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('drop', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, { x: shiftedMidpoint - 1, y });
+    await source.dispatchEvent('dragend', { dataTransfer: transfer });
+    await transfer.dispose();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByText('Drag Test', { exact: true }).waitFor();
+    const order = await section.locator('[data-chord-lane] > [data-lane-item]').allTextContents();
+    if (order.map(normalize).join(' ') !== 'C Am F') throw new Error('SONG-DND-011: return order did not persist');
+    const groupingTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await source.dispatchEvent('dragstart', { dataTransfer: groupingTransfer });
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, { x: originalMidpoint + 1, y });
+    await page.waitForTimeout(220);
+    const third = section.locator('[data-chord-index="2"]');
+    const thirdBounds = await third.boundingBox();
+    await third.dispatchEvent('dragover', {
+      dataTransfer: groupingTransfer, clientX: thirdBounds.x + thirdBounds.width / 2, clientY: y,
+    });
+    await page.waitForFunction(() => document.querySelector('[data-chord-index="2"]')?.getAttribute('data-drag-preview') === 'group');
+    await third.dispatchEvent('drop', { dataTransfer: groupingTransfer });
+    await source.dispatchEvent('dragend', { dataTransfer: groupingTransfer });
+    await groupingTransfer.dispose();
+    if (normalize(await section.getByTestId('left-hand-group').innerText()) !== 'C F') {
+      throw new Error('SONG-DND-011: reordering disabled grouping on an unmoved chord');
+    }
+
+  }
+  await makeGif(
+    ['forward', 'old-midpoint', 'new-midpoint-before', 'returned', 'returned-hold', 'forward-again', 'return-again']
+      .map((stage) => `${outputDir}/song-dnd-gif-reverse-${stage}.png`),
+    `${outputDir}/song-dnd-reverse-proof.gif`,
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
 }
