@@ -2,10 +2,15 @@
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.
-- SETTINGS-3: When a MIDI output is connected and no saved preference exists, Play speaker sounds through MIDI keyboard is enabled by default.
-- SETTINGS-4: While a MIDI output is connected, the user can enable or disable Play speaker sounds through MIDI keyboard.
-- SETTINGS-5: Play speaker sounds through MIDI keyboard remains visible and disabled when no MIDI output is connected.
-- SETTINGS-6: The Play speaker sounds through MIDI keyboard preference retains its value after reload.
+- SETTINGS-3: When a MIDI output is connected and no saved preference exists, Prefer connected MIDI piano for playback is enabled by default.
+- SETTINGS-4: While a MIDI output is connected, the user can enable or disable Prefer connected MIDI piano for playback.
+- SETTINGS-5: Prefer connected MIDI piano for playback remains visible and disabled when no MIDI output is connected.
+- SETTINGS-6: The Prefer connected MIDI piano for playback preference retains its value after reload.
+- SETTINGS-7: The setting is labelled Prefer connected MIDI piano for playback.
+- SETTINGS-8: When enabled and a MIDI output is available, app playback uses that MIDI output.
+- SETTINGS-9: When disabled, app playback uses the laptop speakers.
+- SETTINGS-10: When enabled but no MIDI output is available, app playback uses the laptop speakers.
+- SETTINGS-11: The preference remains saved while MIDI is disconnected and applies again when an output reconnects.
 
 ## Verification
 

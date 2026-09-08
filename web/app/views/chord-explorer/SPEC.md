@@ -27,7 +27,8 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - An unrecognized collection of notes shows an explicit not-recognized state.
 - Incoming MIDI can update held notes, detected chord, selected keys, and optional app playback.
 - CHORD-EXPLORER-MIDI-1: When MIDI speaker output is enabled and an output is connected, the Chord Explorer speaker action sends the selected notes to that output by default.
-- CHORD-EXPLORER-MIDI-2: When MIDI speaker output is disabled or unavailable, the Chord Explorer speaker action falls back to app audio.
+- CHORD-EXPLORER-MIDI-2: When MIDI speaker output is disabled or unavailable, the Chord Explorer speaker action always falls back to app audio.
+- CHORD-EXPLORER-MIDI-4: If the selected MIDI output disappears during playback, subsequent Chord Explorer playback uses app audio.
 - Detected notes show the detected chord, note names, and confidence when available.
 
 ## Chord details and actions
@@ -55,7 +56,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - Respect the global `Show note names` setting on keyboards.
 - `K` toggles note names, `I` advances the current chord inversion, `Space` plays the current chord, and `Escape` clears or leaves the active input.
 - Preferences must remain usable when MIDI is unavailable or denied.
-- CHORD-EXPLORER-MIDI-3: The MIDI speaker output preference is visible, enabled by default when an output is connected, and independent from app sound for incoming MIDI.
+- CHORD-EXPLORER-MIDI-3: The MIDI speaker output preference is visible, labelled Prefer connected MIDI piano for playback, enabled by default when an output is connected, and independent from app sound for incoming MIDI.
 
 ## Persistence and boundaries
 
