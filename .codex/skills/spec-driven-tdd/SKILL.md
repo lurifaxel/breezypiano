@@ -9,7 +9,7 @@ description: Implement coding tasks with specification review, test-driven devel
 - Check specifications for gaps, conflicts, and ambiguities.
 - Ask the user about material issues before writing tests or code.
 - Add or update the relevant acceptance statement and requirement ID.
-- Write a focused regression test and confirm it fails for the intended reason.
+- Write a focused regression test and confirm it fails for the intended reason. DO NOT START IMPLEMENTING UNTIL THE TEST FAILS.
 - Implement the smallest change that makes the test pass.
 - Run focused tests, then the verification commands required by `AGENTS.md`.
 - Inspect required visual artifacts and report any unverified behavior.
