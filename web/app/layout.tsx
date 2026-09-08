@@ -16,18 +16,18 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
   ),
-  title: 'Pianopal Camera Chord Studio',
+  title: 'Pianopal Chord Explorer',
   description: 'Recognize piano chords from a camera and learn chord shapes.',
   icons: { icon: '/favicon.svg' },
   openGraph: {
     title: 'Pianopal',
-    description: 'Camera Chord Studio',
+    description: 'Pianopal Chord Explorer',
     images: ['/og.png'],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Pianopal',
-    description: 'Camera Chord Studio',
+    description: 'Pianopal Chord Explorer',
     images: ['/og.png'],
   },
 };

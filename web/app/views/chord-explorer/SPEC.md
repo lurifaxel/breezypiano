@@ -1,4 +1,4 @@
-# Chord explorer view specification
+# Chord Explorer view specification
 
 ## Purpose
 
@@ -26,6 +26,8 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - A single selected note is shown as a detected note, not as a chord.
 - An unrecognized collection of notes shows an explicit not-recognized state.
 - Incoming MIDI can update held notes, detected chord, selected keys, and optional app playback.
+- CHORD-EXPLORER-MIDI-1: When MIDI speaker output is enabled and an output is connected, the Chord Explorer speaker action sends the selected notes to that output by default.
+- CHORD-EXPLORER-MIDI-2: When MIDI speaker output is disabled or unavailable, the Chord Explorer speaker action falls back to app audio.
 - Detected notes show the detected chord, note names, and confidence when available.
 
 ## Chord details and actions
@@ -53,6 +55,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - Respect the global `Show note names` setting on keyboards.
 - `K` toggles note names, `I` advances the current chord inversion, `Space` plays the current chord, and `Escape` clears or leaves the active input.
 - Preferences must remain usable when MIDI is unavailable or denied.
+- CHORD-EXPLORER-MIDI-3: The MIDI speaker output preference is visible, enabled by default when an output is connected, and independent from app sound for incoming MIDI.
 
 ## Persistence and boundaries
 
@@ -64,7 +67,5 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 ## Verification
 
 - Domain behavior belongs in `web/tests/chords.test.ts` and related unit tests.
-- Browser behavior and visual proof belong in `web/scripts/capture-proof.mjs`.
-- Run `npm run verify` for the active web suite. The paused camera/detection flow is opt-in with `npm run verify -- --camera`.
-- Run `npm run screenshot -- --scenario inversion` for inversion-specific visual checks.
-- Proof must cover waiting, detection progress, result, inversion change, note-name toggle, autocomplete, reverse keyboard lookup, and mobile overflow/inversion layout.
+- Browser behavior belongs in the focused scripts under `web/scripts/`.
+- Run `npm run verify` for the web application suite.

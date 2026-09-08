@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const viewsRoot = resolve(webRoot, 'app/views');
-const expectedViews = ['studio', 'pinned', 'songs', 'songs-create', 'settings'];
+const expectedViews = ['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'];
 const { scripts } = JSON.parse(await readFile(resolve(webRoot, 'package.json'), 'utf8'));
 const errors = [];
 const checkCommands = (source, label) => {

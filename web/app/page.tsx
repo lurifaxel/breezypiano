@@ -1,4 +1,4 @@
-import { PianoStudio } from '@/components/piano-studio';
+import { ChordExplorer } from '@/components/chord-explorer';
 
 type HomeProps = {
   searchParams: Promise<{
@@ -10,7 +10,7 @@ type HomeProps = {
 export default async function Home({ searchParams }: HomeProps) {
   const params = await searchParams;
   return (
-    <PianoStudio
+    <ChordExplorer
       initialChord={params.chord ?? 'C'}
       initialDemoMode={params.demo === '1'}
     />

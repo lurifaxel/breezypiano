@@ -151,8 +151,6 @@ export const reorderChordItems = (
   };
 };
 
-export type ChordDropPreview = 'group' | 'move' | 'ungroup' | 'reorder' | null;
-
 /** Describe the same operation that the song view performs on drop. */
 export const chordDropPreview = (
   groups: ChordHandGroups,
@@ -160,7 +158,7 @@ export const chordDropPreview = (
   sourceIndex: number | null,
   sourceHand: ChordHand | null,
   targetIndex: number,
-  targetHand: ChordHand | null,
+  targetHand: ChordHand | null = null,
 ): ChordDropPreview => {
   const valid = (index: number) => Number.isInteger(index) && index >= 0 && index < chordCount;
   if (!valid(targetIndex)) return null;

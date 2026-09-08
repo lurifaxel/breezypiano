@@ -65,13 +65,13 @@ import { replaceProgressionChord, songChordEditName, songChordSelectionAfterClic
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
-import { MidiChordLatch, parseMidiNoteMessage } from '@/lib/midi';
+import { MidiChordLatch, parseMidiNoteMessage, sendMidiNote, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 
 import { PianoKeyboard } from './piano-keyboard';
 
-type PianoStudioProps = {
+type ChordExplorerProps = {
   initialChord?: string;
   initialDemoMode?: boolean;
 };
@@ -264,6 +264,16 @@ const readStoredMidiSoundSetting = () => {
   return settings?.playMidiSounds === true;
 };
 
+const readStoredMidiOutputSetting = () => {
+  const settings = readStored<Record<string, unknown>>(settingsKey, {});
+  return settings?.playSpeakerThroughMidi === true;
+};
+
+const hasStoredMidiOutputSetting = () => {
+  const settings = readStored<Record<string, unknown>>(settingsKey, {});
+  return typeof settings?.playSpeakerThroughMidi === 'boolean';
+};
+
 const readStoredLenientMidiMatchSetting = () => {
   const settings = readStored<Record<string, unknown>>(settingsKey, {});
   return settings?.lenientMidiMatching === true;
@@ -304,6 +314,7 @@ const saveSettings = (update: Record<string, boolean | string>) => {
 
 const saveNoteNameSetting = (showNoteNames: boolean) => saveSettings({ showNoteNames });
 const saveMidiSoundSetting = (playMidiSounds: boolean) => saveSettings({ playMidiSounds });
+const saveMidiOutputSetting = (playSpeakerThroughMidi: boolean) => saveSettings({ playSpeakerThroughMidi });
 const saveLenientMidiMatchSetting = (lenientMidiMatching: boolean) => saveSettings({ lenientMidiMatching });
 
 type ParsedChord = NonNullable<ReturnType<typeof parseChord>>;
@@ -463,10 +474,10 @@ function ChordExplorerDetails({
   );
 }
 
-export function PianoStudio({
+export function ChordExplorer({
   initialChord = 'C',
   initialDemoMode = false,
-}: PianoStudioProps) {
+}: ChordExplorerProps) {
   const liveCameraEnabled = process.env.NEXT_PUBLIC_ENABLE_LIVE_CAMERA === '1';
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -487,6 +498,11 @@ export function PianoStudio({
   const playMidiSounds = useSyncExternalStore(
     subscribeToSettings,
     readStoredMidiSoundSetting,
+    () => false,
+  );
+  const playSpeakerThroughMidi = useSyncExternalStore(
+    subscribeToSettings,
+    readStoredMidiOutputSetting,
     () => false,
   );
   const lenientMidiMatching = useSyncExternalStore(
@@ -514,6 +530,7 @@ export function PianoStudio({
   const [confidence, setConfidence] = useState(0);
   const midiAccessRef = useRef<MIDIAccess | null>(null);
   const midiInputRef = useRef<MIDIInput | null>(null);
+  const midiOutputRef = useRef<MidiOutputLike | null>(null);
   const midiConnectPromiseRef = useRef<Promise<void> | null>(null);
   const attachFirstMidiInputRef = useRef<(access: MIDIAccess) => void>(() => {});
   const midiChordLatchRef = useRef(new MidiChordLatch());
@@ -537,16 +554,25 @@ export function PianoStudio({
   const [songGuideAdvanceKey, setSongGuideAdvanceKey] = useState<string | null>(null);
   const [midiAnalysisPending, setMidiAnalysisPending] = useState(false);
   const [midiInputs, setMidiInputs] = useState<Array<{ id: string; name: string }>>([]);
+  const [midiOutputs, setMidiOutputs] = useState<Array<{ id: string; name: string }>>([]);
   const [midiStatus, setMidiStatus] = useState<'connecting' | 'connected' | 'none' | 'unsupported' | 'denied'>(() => typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator ? 'connecting' : 'unsupported');
   const [midiConnectedName, setMidiConnectedName] = useState<string | null>(null);
   const [selectedMidiInputId, setSelectedMidiInputId] = useState(() => {
     const settings = readStored<Record<string, unknown>>(settingsKey, {});
     return typeof settings.selectedMidiInputId === 'string' ? settings.selectedMidiInputId : '';
   });
+  const [selectedMidiOutputId, setSelectedMidiOutputId] = useState(() => {
+    const settings = readStored<Record<string, unknown>>(settingsKey, {});
+    return typeof settings.selectedMidiOutputId === 'string' ? settings.selectedMidiOutputId : '';
+  });
   const [midiRefreshToken, setMidiRefreshToken] = useState(0);
   useEffect(() => {
     selectedMidiInputIdRef.current = selectedMidiInputId;
   }, [selectedMidiInputId]);
+  const selectedMidiOutputIdRef = useRef(selectedMidiOutputId);
+  useEffect(() => {
+    selectedMidiOutputIdRef.current = selectedMidiOutputId;
+  }, [selectedMidiOutputId]);
   const baseChord = useMemo(() => parseChord(chordQuery.replace(/\*$/, '')), [chordQuery]);
   const inversions = useMemo(
     () => (baseChord ? chordInversions(baseChord) : []),
@@ -631,6 +657,18 @@ export function PianoStudio({
 
   const playChord = async (midiNotes: number[]) => {
     if (!midiNotes.length) return;
+    if (playSpeakerThroughMidi && midiOutputRef.current) {
+      try {
+        const output = midiOutputRef.current;
+        for (const note of midiNotes) sendMidiNote(output, note, 100, 'noteon');
+        window.setTimeout(() => {
+          for (const note of midiNotes) sendMidiNote(output, note, 0, 'noteoff');
+        }, 1200);
+        return;
+      } catch {
+        // Fall through to app audio when the MIDI output disappears.
+      }
+    }
     const AudioContextConstructor =
       window.AudioContext ??
       (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -646,6 +684,18 @@ export function PianoStudio({
   };
 
   const playSequenceNote = async (notes: MidiSequenceNote[]) => {
+    if (playSpeakerThroughMidi && midiOutputRef.current) {
+      try {
+        const output = midiOutputRef.current;
+        for (const note of notes) {
+          sendMidiNote(output, note.pitch, 100, 'noteon');
+          window.setTimeout(() => sendMidiNote(output, note.pitch, 0, 'noteoff'), Math.max(1, note.duration));
+        }
+        return;
+      } catch {
+        // Fall through to app audio when the MIDI output disappears.
+      }
+    }
     await playChord(notes.map((note) => note.pitch));
   };
 
@@ -706,7 +756,9 @@ export function PianoStudio({
 
   const attachFirstMidiInput = (access: MIDIAccess) => {
     const inputs = [...access.inputs.values()];
+    const outputs = access.outputs ? [...access.outputs.values()] : [];
     setMidiInputs(inputs.map((input) => ({ id: input.id, name: input.name || 'Unnamed MIDI input' })));
+    setMidiOutputs(outputs.map((output) => ({ id: output.id, name: output.name || 'Unnamed MIDI output' })));
     const selectedInput = inputs.find((input) => input.id === selectedMidiInputIdRef.current);
     const nextInput = selectedInput ?? inputs[0];
     if (midiInputRef.current && midiInputRef.current !== nextInput) {
@@ -721,6 +773,10 @@ export function PianoStudio({
       setMidiConnectedName(null);
       setMidiStatus('none');
     }
+    const selectedOutput = outputs.find((output) => output.id === selectedMidiOutputIdRef.current);
+    const nextOutput = selectedOutput ?? outputs[0];
+    midiOutputRef.current = nextOutput ?? null;
+    if (nextOutput && !hasStoredMidiOutputSetting()) saveMidiOutputSetting(true);
   };
   useEffect(() => {
     attachFirstMidiInputRef.current = attachFirstMidiInput;
@@ -743,7 +799,7 @@ export function PianoStudio({
         access.onstatechange = () => attachFirstMidiInputRef.current(access);
       } catch {
         setMidiStatus('denied');
-        // MIDI is optional, so keep the rest of the studio usable.
+        // MIDI is optional, so keep the rest of the Chord Explorer usable.
        } finally {
         midiConnectPromiseRef.current = null;
        }
@@ -769,6 +825,7 @@ export function PianoStudio({
       window.removeEventListener('focus', retryFromUserInteraction);
       if (midiAccessRef.current) midiAccessRef.current.onstatechange = null;
       if (midiInputRef.current) midiInputRef.current.onmidimessage = null;
+      midiOutputRef.current = null;
       if (midiAnalysisTimerRef.current !== null) {
         window.clearTimeout(midiAnalysisTimerRef.current);
       }
@@ -782,6 +839,13 @@ export function PianoStudio({
     selectedMidiInputIdRef.current = inputId;
     setSelectedMidiInputId(inputId);
     saveSettings({ selectedMidiInputId: inputId });
+    if (midiAccessRef.current) attachFirstMidiInput(midiAccessRef.current);
+  };
+
+  const selectMidiOutput = (outputId: string) => {
+    selectedMidiOutputIdRef.current = outputId;
+    setSelectedMidiOutputId(outputId);
+    saveSettings({ selectedMidiOutputId: outputId });
     if (midiAccessRef.current) attachFirstMidiInput(midiAccessRef.current);
   };
 
@@ -818,7 +882,7 @@ export function PianoStudio({
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [advanceInversion, clearChord]);
+  }, [advanceInversion, clearChord, playChord]);
 
   useEffect(() => {
     selectedKeysRef.current = selectedKeys;
@@ -958,7 +1022,7 @@ export function PianoStudio({
     }
   };
 
-  const [activeView, setActiveView] = useState<'studio' | 'pinned' | 'songs' | 'songs-create' | 'settings'>('studio');
+  const [activeView, setActiveView] = useState<'chord-explorer' | 'pinned' | 'songs' | 'songs-create' | 'settings'>('chord-explorer');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
     subscribeToSidebarCollapsed,
@@ -1093,8 +1157,11 @@ export function PianoStudio({
     window.setTimeout(() => {
       if (storedNavigation) {
         try {
-          const navigation = JSON.parse(storedNavigation) as { activeView?: typeof activeView; selectedSongId?: string | null };
-          if (navigation.activeView) setActiveView(navigation.activeView);
+          const navigation = JSON.parse(storedNavigation) as { activeView?: string; selectedSongId?: string | null };
+          const restoredView = navigation.activeView === 'studio' ? 'chord-explorer' : navigation.activeView;
+          if (restoredView && ['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'].includes(restoredView)) {
+            setActiveView(restoredView as typeof activeView);
+          }
           if (navigation.selectedSongId) setSelectedSongId(navigation.selectedSongId);
         } catch { /* session storage is optional */ }
       }
@@ -1412,7 +1479,7 @@ export function PianoStudio({
       if (chord.midiSequence?.length) {
         await playMidiSequence(
           chord.midiSequence,
-          (pitch) => playChord([pitch]),
+          (pitch, duration) => playSequenceNote([{ pitch, start: 0, duration }]),
           (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds)),
           () => sectionPlaybackRef.current === playbackId,
         );
@@ -1497,7 +1564,7 @@ export function PianoStudio({
   };
 
   const navItems = [
-    { id: 'studio' as const, label: 'Chord explorer', icon: Music2 },
+    { id: 'chord-explorer' as const, label: 'Chord explorer', icon: Music2 },
     { id: 'pinned' as const, label: 'Pinned chords', icon: Pin },
     { id: 'songs' as const, label: 'Songs', icon: Library },
   ];
@@ -1583,8 +1650,10 @@ export function PianoStudio({
       const preview = dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === index ? dragPreview.kind : null;
       const isDragged = draggedChord?.songId === song.id && draggedChord.sectionId === section.id && draggedChord.index === index;
       const previewGroupHand = chordGroups.left.length === 0 ? 'left' : chordGroups.right.length === 0 ? 'right' : 'left';
-      const previewClass = preview === 'group' ? `rounded-xl bg-teal-300/10 shadow-[0_0_18px_rgb(45_212_191/20%)] ring-2 ring-inset ring-teal-300 ${previewGroupHand === 'left' ? 'ring-offset-1 ring-offset-sky-300/40' : ''}` : preview === 'reorder' ? 'relative ring-2 ring-inset ring-amber-300/80' : preview === 'move' ? 'rounded-xl bg-teal-300/10 ring-2 ring-inset ring-teal-300' : preview === 'ungroup' ? 'ring-2 ring-inset ring-amber-300/80' : groupHand ? '' : 'px-2 py-2 -mx-2 -my-2';
-      return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDoubleClick={() => beginSongChordEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); }} onDragEnd={clearDragPreview} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); const bounds = event.currentTarget.getBoundingClientRect(); const intent = chordDropIntent(bounds.left, bounds.width, event.clientX, previewFor(index, groupHand ?? null)); updateDragPreview({ songId: song.id, sectionId: section.id, index, hand: groupHand ?? null, kind: intent.kind, position: intent.position }); }} onDrop={(event) => { event.stopPropagation(); if (groupHand && (section.chordGroups?.[groupHand] ?? []).includes(draggedChord?.index ?? -1)) reorderGroupedChord(song.id, section, groupHand, index); else if (groupHand) moveDraggedChordToGroup(song.id, section, groupHand, index); else if (draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), index); } else if (draggedChord && dragPreview?.kind === 'reorder') reorderChords(song.id, section, index, dragPreview.position === 'after' ? 'after' : 'before'); else if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (draggedChord) groupDraggedChordWith(song.id, section, index); clearDragPreview(); }} data-drag-preview={preview ?? undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged ? 'opacity-0' : ''}`}>
+      const previewClass = preview === 'group' ? `rounded-xl bg-teal-300/10 shadow-[0_0_18px_rgb(45_212_191/20%)] ring-2 ring-inset ring-teal-300 ${previewGroupHand === 'left' ? 'ring-offset-1 ring-offset-sky-300/40' : ''}` : preview === 'move' ? 'rounded-xl bg-teal-300/10 ring-2 ring-inset ring-teal-300' : preview === 'ungroup' ? 'ring-2 ring-inset ring-amber-300/80' : groupHand ? '' : 'px-2 py-2 -mx-2 -my-2';
+      const reorderPreview = dragPreview?.kind === 'reorder' ? dragPreview : null;
+      const isPlacedPreview = isDragged && Boolean(reorderPreview);
+      return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDoubleClick={() => beginSongChordEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); }} onDragEnd={clearDragPreview} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); const bounds = event.currentTarget.getBoundingClientRect(); const intent = chordDropIntent(bounds.left, bounds.width, event.clientX, previewFor(index, groupHand ?? null)); updateDragPreview({ songId: song.id, sectionId: section.id, index, hand: groupHand ?? null, kind: intent.kind, position: intent.position }); }} onDrop={(event) => { event.stopPropagation(); if (groupHand && (section.chordGroups?.[groupHand] ?? []).includes(draggedChord?.index ?? -1)) reorderGroupedChord(song.id, section, groupHand, index); else if (groupHand) moveDraggedChordToGroup(song.id, section, groupHand, index); else if (draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), index); } else if (draggedChord && dragPreview?.kind === 'reorder') reorderChords(song.id, section, index, dragPreview.position === 'after' ? 'after' : 'before'); else if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (draggedChord) groupDraggedChordWith(song.id, section, index); clearDragPreview(); }} data-drag-preview={preview ?? undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged && !isPlacedPreview ? 'opacity-0' : ''}`}>
       <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${midiChordMatches(chord.name) ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-2 -right-2 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
@@ -1593,7 +1662,15 @@ export function PianoStudio({
       const indexes = chordIndexesForHand(chordGroups, hand, chords.length);
       if (indexes.length < 2) return null;
       const preview = dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.hand === hand ? dragPreview.kind : null;
-      return <span draggable data-lane-item data-chord-index={Math.min(...indexes)} onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; setDraggedGroupHand(hand); setDraggedChord(null); setDragPreview(null); }} onDragEnd={clearDragPreview} className={`relative inline-flex items-center gap-2 rounded-md border px-4 py-4 ${accent} ${preview ? 'ring-2 ring-amber-300 ring-offset-2 ring-offset-background' : ''} ${draggedGroupHand === hand ? 'opacity-0' : ''}`} data-testid={`${hand}-hand-group`} data-drag-preview={preview ?? undefined} title={`${label} chord group`} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); const kind = previewFor(Math.min(...indexes), hand); updateDragPreview({ songId: song.id, sectionId: section.id, index: Math.min(...indexes), hand, kind, position: 'over' }); }} onDrop={(event) => { event.stopPropagation(); if (draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), Math.min(...indexes)); } else moveDraggedChordToGroup(song.id, section, hand); clearDragPreview(); }}><span className="flex flex-wrap gap-1.5">{indexes.map((index) => renderChordChip(chords[index]!, index, hand))}</span></span>;
+      const isPlacedPreview = draggedGroupHand === hand && preview === 'reorder';
+      let displayIndexes = indexes;
+      const reorderPreview = dragPreview?.kind === 'reorder' && dragPreview.hand === hand ? dragPreview : null;
+      if (reorderPreview && draggedChord && reorderPreview.index !== null && indexes.includes(draggedChord.index) && indexes.includes(reorderPreview.index)) {
+        displayIndexes = indexes.filter((index) => index !== draggedChord.index);
+        const targetPosition = displayIndexes.indexOf(reorderPreview.index);
+        displayIndexes.splice(targetPosition + (reorderPreview.position === 'after' ? 1 : 0), 0, draggedChord.index);
+      }
+      return <span draggable data-lane-item data-chord-index={Math.min(...indexes)} onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; setDraggedGroupHand(hand); setDraggedChord(null); setDragPreview(null); }} onDragEnd={clearDragPreview} className={`relative inline-flex items-center gap-2 rounded-md border px-4 py-4 ${accent} ${draggedGroupHand === hand && !isPlacedPreview ? 'opacity-0' : ''}`} data-testid={`${hand}-hand-group`} data-drag-preview={preview ?? undefined} title={`${label} chord group`} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); const kind = previewFor(Math.min(...indexes), hand); updateDragPreview({ songId: song.id, sectionId: section.id, index: Math.min(...indexes), hand, kind, position: 'over' }); }} onDrop={(event) => { event.stopPropagation(); if (draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), Math.min(...indexes)); } else moveDraggedChordToGroup(song.id, section, hand); clearDragPreview(); }}><span className="flex flex-wrap gap-1.5">{displayIndexes.map((index) => renderChordChip(chords[index]!, index, hand))}</span></span>;
     };
     const leftGroupIndexes = chordIndexesForHand(chordGroups, 'left', chords.length);
     const rightGroupIndexes = chordIndexesForHand(chordGroups, 'right', chords.length);
@@ -1601,10 +1678,16 @@ export function PianoStudio({
       ...(leftGroupIndexes.length >= 2 ? leftGroupIndexes : []),
       ...(rightGroupIndexes.length >= 2 ? rightGroupIndexes : []),
     ]);
-    const orderedItems: Array<{ index: number; hand?: ChordHand }> = chords.flatMap((_, index) => groupedIndexes.has(index) ? [] : [{ index }]);
-    if (leftGroupIndexes.length >= 2) orderedItems.push({ index: Math.min(...leftGroupIndexes), hand: 'left' });
-    if (rightGroupIndexes.length >= 2) orderedItems.push({ index: Math.min(...rightGroupIndexes), hand: 'right' });
-    orderedItems.sort((a, b) => a.index - b.index);
+    const baseOrderedItems: Array<{ index: number; hand?: ChordHand }> = chords.flatMap((_, index) => groupedIndexes.has(index) ? [] : [{ index }]);
+    if (leftGroupIndexes.length >= 2) baseOrderedItems.push({ index: Math.min(...leftGroupIndexes), hand: 'left' });
+    if (rightGroupIndexes.length >= 2) baseOrderedItems.push({ index: Math.min(...rightGroupIndexes), hand: 'right' });
+    baseOrderedItems.sort((a, b) => a.index - b.index);
+    const previewSourceIndex = draggedChord?.index ?? (draggedGroupHand ? Math.min(...chordIndexesForHand(chordGroups, draggedGroupHand, chords.length)) : null);
+    const reorderPreview = dragPreview?.kind === 'reorder' ? dragPreview : null;
+    const previewOrder = reorderPreview && previewSourceIndex !== null && reorderPreview.index !== null
+      ? reorderChordItems(chordGroups, chords.length, previewSourceIndex, reorderPreview.index, reorderPreview.position === 'after' ? 'after' : 'before').order
+      : null;
+    const orderedItems = (previewOrder ?? baseOrderedItems.map((item) => item.index)).map((index) => baseOrderedItems.find((item) => item.index === index)!).filter(Boolean);
     return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section rounded-lg border border-white/8 bg-black/15 p-3">
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
@@ -1640,8 +1723,8 @@ export function PianoStudio({
     </div>;
   };
 
-  const pageHeading = activeView === 'studio' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings';
-  const pageSubheading = activeView === 'studio' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
+  const pageHeading = activeView === 'chord-explorer' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings';
+  const pageSubheading = activeView === 'chord-explorer' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
 
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -1707,7 +1790,7 @@ export function PianoStudio({
               <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><PianoKeyboard activeNotes={selectedKeys} ariaLabel="Song chord keyboard" interactive onToggleNote={toggleSelectedKey} showNoteNames={showNoteNames} /><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} sequence={activeSongSequence} onPlaySequence={playSequenceNote} compact /></CardContent> : null}</Card>
             </section>
           ) : activeView === 'settings' ? (
-            <section className={`mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your studio.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-start justify-between gap-4"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose which connected piano sends notes to PianoPal.</p></div><Button type="button" variant="outline" size="sm" onClick={() => setMidiRefreshToken((current) => current + 1)}>Refresh</Button></div><div className="mt-4 flex flex-col gap-2"><label htmlFor="midi-piano" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected input</label><select id="midi-piano" aria-label="Selected MIDI piano" value={selectedMidiInputId} onChange={(event) => selectMidiInput(event.target.value)} disabled={!midiInputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiInputs.map((input) => <option key={input.id} value={input.id}>{input.name}</option>)}</select><p className="text-xs text-muted-foreground">{midiStatus === 'connected' ? `Connected: ${midiConnectedName || 'MIDI piano'}` : midiStatus === 'none' ? 'No MIDI inputs detected.' : midiStatus === 'denied' ? 'MIDI permission was denied. Allow MIDI access in your browser, then refresh.' : midiStatus === 'unsupported' ? 'This browser does not support Web MIDI. Use Chrome or Edge.' : 'Looking for connected MIDI inputs…'}</p></div></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play PianoPal&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
+            <section className={`mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your Chord Explorer.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-start justify-between gap-4"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose connected piano inputs and outputs.</p></div><Button type="button" variant="outline" size="sm" onClick={() => setMidiRefreshToken((current) => current + 1)}>Refresh</Button></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="flex flex-col gap-2"><label htmlFor="midi-piano" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected input</label><select id="midi-piano" aria-label="Selected MIDI piano input" value={selectedMidiInputId} onChange={(event) => selectMidiInput(event.target.value)} disabled={!midiInputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiInputs.map((input) => <option key={input.id} value={input.id}>{input.name}</option>)}</select></div><div className="flex flex-col gap-2"><label htmlFor="midi-piano-output" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected output</label><select id="midi-piano-output" aria-label="Selected MIDI piano output" value={selectedMidiOutputId} onChange={(event) => selectMidiOutput(event.target.value)} disabled={!midiOutputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiOutputs.map((output) => <option key={output.id} value={output.id}>{output.name}</option>)}</select></div></div><p className="mt-3 text-xs text-muted-foreground">{midiStatus === 'connected' ? `Connected: ${midiConnectedName || 'MIDI piano'}` : midiStatus === 'none' ? 'No MIDI inputs detected.' : midiStatus === 'denied' ? 'MIDI permission was denied. Allow MIDI access in your browser, then refresh.' : midiStatus === 'unsupported' ? 'This browser does not support Web MIDI. Use Chrome or Edge.' : 'Looking for connected MIDI devices…'}</p></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play speaker sounds through MIDI keyboard</p><p className="text-sm text-muted-foreground">Route Chord Explorer and song speaker actions to the selected piano.</p></div><Switch aria-label="Play speaker sounds through MIDI keyboard" checked={playSpeakerThroughMidi} onCheckedChange={saveMidiOutputSetting} disabled={!midiOutputs.length} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play PianoPal&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
           ) : null}
           {activeView === 'settings' ? <div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><p className="rounded-lg border border-white/8 bg-black/15 px-4 py-3 text-xs leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Browser MIDI tip:</span> Use a browser with Web MIDI support, such as current Firefox, Chrome, or Edge, and use HTTPS. In Firefox, open the padlock/site-info menu → More site information → Permissions → Accessing MIDI devices → Allow. In Chrome or Edge, open the site controls icon → Site settings → MIDI devices → Allow. Then press Refresh above. Safari does not support Web MIDI.</p></div> : null}
           {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {
@@ -1748,8 +1831,8 @@ export function PianoStudio({
               <p className="mt-2 text-xs text-muted-foreground">{guideComplete ? 'You reached the end of the song.' : `Play ${guideChord?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p>
             </div>;
           })() : null}
-          {activeView !== 'studio' ? null : <div
-        data-testid="studio-content"
+          {activeView !== 'chord-explorer' ? null : <div
+        data-testid="chord-explorer-content"
         className={
           liveCameraEnabled
             ? `relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`

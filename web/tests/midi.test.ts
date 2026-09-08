@@ -4,7 +4,19 @@ import assert from 'node:assert/strict';
 import {
   MidiChordLatch,
   parseMidiNoteMessage,
+  sendMidiNote,
 } from '../lib/midi.ts';
+
+void test('sends note-on and note-off messages to a MIDI output', () => {
+  const messages: number[][] = [];
+  const output = { send: (message: number[]) => messages.push(message) };
+  sendMidiNote(output, 60, 96, 'noteon', 2);
+  sendMidiNote(output, 60, 0, 'noteoff', 2);
+  assert.deepEqual(messages, [
+    [0x92, 60, 96],
+    [0x82, 60, 0],
+  ]);
+});
 
 void test('parses note-on messages across MIDI channels', () => {
   assert.deepEqual(parseMidiNoteMessage([0x90, 60, 100]), {

@@ -64,7 +64,7 @@ body {
     display: none !important;
   }
 
-  html[data-pianopal-sidebar='collapsed'] [data-testid='studio-content'] {
+  html[data-pianopal-sidebar='collapsed'] [data-testid='chord-explorer-content'] {
     max-width: none !important;
   }
 }

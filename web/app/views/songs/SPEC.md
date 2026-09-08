@@ -49,7 +49,7 @@ Song view is the editable, playable representation of a song. A section contains
 - A section may contain zero, one, or two implicit chord groups.
 - The first group is the left-hand group and the second group is the right-hand group; this is positional meaning only.
 - Do not render `L`, `R`, `left`, or `right` labels in the chord UI.
-- A group is visually indicated by one subtle box around two or more chords.
+- A group is visually indicated by one subtle teal box around two or more chords.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 
@@ -61,15 +61,17 @@ Song view is the editable, playable representation of a song. A section contains
 - A whole group can be reordered among single chords and other groups.
 - Dragging a grouped chord to the single-chord lane removes it from its group.
 - Reordering and grouping persist after reload.
-- While dragging, the source shard leaves its original visible position and follows the browser drag image.
+- While dragging, the source shard leaves its original visible position and follows the browser drag image. There is no original widget in addition to the previewed end-state.
 - When a shard rests over another chord, the target visibly takes on the finished group shape.
-- A new group uses distinct teal outlines for its left and right group positions.
 - When a shard leaves a group target, the temporary group shape disappears immediately.
-- Reordering accepts a broad lane target and opens an insertion slot between chords.
+- [SONG-DND-001] Reordering accepts a broad lane target and places only the dragged chord in the live insertion slot as the pointer moves.
+- [SONG-DND-002] A reorder preview hides the dragged chord's original position and does not highlight the chords on either side of the insertion slot.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 
 ## Audio controls
+
+- SONG-MIDI-1: When MIDI speaker output is enabled and an output is connected, the song speaker action sends its chord and sequence notes to that output.
 
 ## Section repeats
 
