@@ -45,8 +45,6 @@ try {
   const previewSourceLocator = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
   const previewTargetLocator = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   await previewSourceLocator.dispatchEvent('dragstart', { dataTransfer: previewTransfer });
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
-    .find((item) => item.innerText.trim() === 'G')?.classList.contains('opacity-0'));
   const previewTargetBounds = await previewTargetLocator.boundingBox();
   if (!previewTargetBounds) throw new Error('Preview target has no layout bounds');
   await page.evaluate((bounds) => {
@@ -64,11 +62,12 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group');
   const previewSource = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
-  if (!(await previewSource.getAttribute('class'))?.includes('opacity-0')) {
-    throw new Error('Dragged source remained visible during the live preview');
+  if ((await previewSource.getAttribute('class'))?.includes('hidden')) {
+    throw new Error('Grouping preview hid the dragged source before a reorder was selected');
   }
   const reorderTargetBounds = await previewTargetLocator.boundingBox();
   if (!reorderTargetBounds) throw new Error('Preview target disappeared');
+  const laneWidthBeforePreview = (await section.locator('[data-chord-lane]').boundingBox())?.width;
   await page.evaluate((bounds) => {
     const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'F');
@@ -82,13 +81,274 @@ try {
   }, reorderTargetBounds);
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.classList.contains('hidden'));
+  await page.waitForTimeout(220);
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) {
+    throw new Error('Reorder preview did not reserve the dragged chord slot');
+  }
+  const placeholderBounds = await section.locator('[data-drag-placeholder]').boundingBox();
+  const visibleFBounds = await section.locator('span[draggable="true"]').filter({ hasText: 'F' }).boundingBox();
+  if (!placeholderBounds || !visibleFBounds || visibleFBounds.x <= placeholderBounds.x) {
+    throw new Error('The chord passed by the pointer did not move into the dragged chord slot');
+  }
+  const laneWidthAfterPreview = (await section.locator('[data-chord-lane]').boundingBox())?.width;
+  if (laneWidthBeforePreview === undefined || laneWidthAfterPreview === undefined || Math.abs(laneWidthAfterPreview - laneWidthBeforePreview) > 0.5) {
+    throw new Error('The chord lane changed width during reorder preview');
+  }
+  const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (livePreviewOrder !== 'C Am|F') {
+    throw new Error(`Reorder preview did not collapse the source slot: ${livePreviewOrder}`);
+  }
+  if ((await previewTargetLocator.getAttribute('class'))?.includes('ring-2')) {
+    throw new Error('Reorder preview highlighted the destination chord instead of placing the dragged chord');
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'F');
+      if (!target) throw new Error('Preview target disappeared during stability check');
+      target.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, reorderTargetBounds);
+  }
+  const stablePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (stablePreviewOrder !== 'C Am|F') {
+    throw new Error(`Reorder preview oscillated while the pointer stayed on one side: ${stablePreviewOrder}`);
+  }
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'G');
     source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
   });
   await previewTransfer.dispose();
-  console.log('  ✓ live preview shows grouping, insertion, and hidden source states');
+  console.log('  ✓ live preview places only the dragged chord without adjacent highlighting');
+
+  await seedSongPage(page);
+  const leftToRightTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const leftToRightSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const leftToRightTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await leftToRightSource.dispatchEvent('dragstart', { dataTransfer: leftToRightTransfer });
+  const leftToRightTargetBounds = await leftToRightTarget.boundingBox();
+  if (!leftToRightTargetBounds) throw new Error('Left-to-right target has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'G');
+    if (!target) throw new Error('Left-to-right target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, leftToRightTargetBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'F')?.classList.contains('hidden'));
+  await page.waitForTimeout(220);
+  const leftToRightPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const shiftedG = await section.locator('span[draggable="true"]').filter({ hasText: 'G' }).boundingBox();
+  if (!leftToRightPlaceholder || !shiftedG || shiftedG.x >= leftToRightPlaceholder.x) {
+    throw new Error('Left-to-right reorder did not move the passed chord into the dragged chord slot');
+  }
+  const leftToRightOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (leftToRightOrder !== 'C|Am|G') {
+    throw new Error(`Left-to-right reorder preview produced the wrong order: ${leftToRightOrder}`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await leftToRightTransfer.dispose();
+  console.log('  ✓ left-to-right preview moves the passed chord into the source slot');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
+  const leftToRightBeforeTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const leftToRightBeforeSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const leftToRightBeforeTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await leftToRightBeforeSource.dispatchEvent('dragstart', { dataTransfer: leftToRightBeforeTransfer });
+  const sourceBeforeBounds = await leftToRightBeforeSource.boundingBox();
+  const targetBeforeBounds = await leftToRightBeforeTarget.boundingBox();
+  if (!sourceBeforeBounds || !targetBeforeBounds) throw new Error('Left-to-right before-midpoint fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'G');
+    if (!target) throw new Error('Left-to-right before-midpoint target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, targetBeforeBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.waitForTimeout(220);
+  const beforeMidpointPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const beforeMidpointG = await section.locator('span[draggable="true"]').filter({ hasText: 'G' }).boundingBox();
+  if (!beforeMidpointPlaceholder || !beforeMidpointG || Math.abs(beforeMidpointPlaceholder.x - sourceBeforeBounds.x) > 1 || Math.abs(beforeMidpointG.x - targetBeforeBounds.x) > 1) {
+    throw new Error('Left-to-right preview moved the target before the dragged chord passed it');
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await leftToRightBeforeTransfer.dispose();
+  console.log('  ✓ left-to-right preview stays stable before crossing the target midpoint');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
+  const oscillationTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const oscillationSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const oscillationTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await oscillationSource.dispatchEvent('dragstart', { dataTransfer: oscillationTransfer });
+  const oscillationTargetBounds = await oscillationTarget.boundingBox();
+  if (!oscillationTargetBounds) throw new Error('Left-to-right oscillation target has no layout bounds');
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'G');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + bounds.width - 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, oscillationTargetBounds);
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'G');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, oscillationTargetBounds);
+  }
+  const competingAnimations = await oscillationTarget.evaluate((item) => item.getAnimations().length);
+  if (competingAnimations > 1) {
+    throw new Error(`Left-to-right preview accumulated ${competingAnimations} competing sibling animations`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await oscillationTransfer.dispose();
+  console.log('  ✓ left-to-right preview replaces competing sibling animations');
+
+  await seedSongPage(page, undefined, 'C Am F');
+  const threeChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const threeChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const threeChordMiddle = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  await threeChordSource.dispatchEvent('dragstart', { dataTransfer: threeChordTransfer });
+  const threeChordSourceBounds = await threeChordSource.boundingBox();
+  const threeChordMiddleBounds = await threeChordMiddle.boundingBox();
+  if (!threeChordSourceBounds || !threeChordMiddleBounds) throw new Error('Three-chord reorder fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    if (!target) throw new Error('Three-chord middle target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, threeChordMiddleBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'Am')?.getAttribute('data-drag-preview') === 'reorder');
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, threeChordMiddleBounds);
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + bounds.width - 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, threeChordMiddleBounds);
+  }
+  await page.waitForTimeout(220);
+  const threeChordPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const threeChordMiddleAfter = await threeChordMiddle.boundingBox();
+  if (!threeChordPlaceholder || !threeChordMiddleAfter || Math.abs(threeChordMiddleAfter.x - threeChordSourceBounds.x) > 1 || threeChordPlaceholder.x <= threeChordMiddleAfter.x) {
+    throw new Error('Three-chord left-to-right reorder did not settle the middle chord at the source slot');
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await threeChordTransfer.dispose();
+  console.log('  ✓ three-chord left-to-right reorder settles at the source slot');
+
+  await seedSongPage(page, undefined, 'C Am F');
+  const midpointTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const midpointSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const midpointTarget = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  await midpointSource.dispatchEvent('dragstart', { dataTransfer: midpointTransfer });
+  const midpointSourceBounds = await midpointSource.boundingBox();
+  const midpointTargetBounds = await midpointTarget.boundingBox();
+  if (!midpointSourceBounds || !midpointTargetBounds) throw new Error('Midpoint reorder fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    if (!target) throw new Error('Midpoint reorder target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width / 2 + 1,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, midpointTargetBounds);
+  await page.waitForTimeout(100);
+  const midpointPreviewKind = await midpointTarget.getAttribute('data-drag-preview');
+  if (midpointPreviewKind !== 'reorder') {
+    throw new Error(`Midpoint-plus-one-pixel reorder stayed in ${midpointPreviewKind ?? 'no'} preview state`);
+  }
+  await page.waitForTimeout(220);
+  const midpointTargetAfter = await midpointTarget.boundingBox();
+  if (!midpointTargetAfter || Math.abs(midpointTargetAfter.x - midpointSourceBounds.x) > 1) {
+    throw new Error(`Midpoint reorder left chord 2 at ${midpointTargetAfter?.x ?? 'unknown'}, expected ${midpointSourceBounds.x}`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await midpointTransfer.dispose();
+  console.log('  ✓ midpoint-plus-one-pixel reorder settles chord 2');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
+  const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  const movedGBounds = await movedG.boundingBox();
+  if (!movedGBounds) throw new Error('Left-to-right drop target has no layout bounds');
+  await movedF.dragTo(movedG, { targetPosition: { x: movedGBounds.width - 2, y: movedGBounds.height / 2 } });
+  const leftToRightDropOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (leftToRightDropOrder !== 'C Am|G|F') {
+    throw new Error(`Left-to-right drop produced the wrong order: ${leftToRightDropOrder}`);
+  }
+  console.log('  ✓ left-to-right drop preserves the requested order');
 
   const singleF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const singleG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -181,7 +441,7 @@ try {
     ['Reorder block', 'Drag group outer area onto G', 'Group moves in song order'],
     ['Persist', 'Reload song view', 'Am C group remains'],
     ['Ungroup', 'Drag grouped chord onto G', 'No grouping box remains'],
-    ['Live preview', 'Hover group and lane targets during drag', 'Target shape changes and source hides'],
+    ['Live preview', 'Move a chord across a lane target during drag', 'Only the dragged chord occupies the live insertion slot'],
     ['Move between groups', 'Drag F from right group into left group', 'Left group becomes C F Am'],
     ['Ungroup persistence', 'Reload after ungrouping', 'No group remains'],
     ['Mobile', 'Create a group at 390px viewport width', 'C Am group appears'],
@@ -195,16 +455,16 @@ function normalize(value) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-async function seedSongPage(page, chordGroups) {
+async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await page.evaluate((groups) => {
+  await page.evaluate(({ groups, progression: seededProgression }) => {
     localStorage.setItem('pianopal-songs', JSON.stringify([{
       id: 'dnd-song', title: 'Drag Test', artist: 'PianoPal',
-      sections: [{ id: 'dnd-section', name: 'Verse', progression: 'C Am F G', repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
+      sections: [{ id: 'dnd-section', name: 'Verse', progression: seededProgression, repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
     }]));
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
     sessionStorage.removeItem('pianopal-scroll-position');
-  }, chordGroups);
+  }, { groups: chordGroups, progression });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
