@@ -67,6 +67,7 @@ try {
   }
   const reorderTargetBounds = await previewTargetLocator.boundingBox();
   if (!reorderTargetBounds) throw new Error('Preview target disappeared');
+  const laneWidthBeforePreview = (await section.locator('[data-chord-lane]').boundingBox())?.width;
   await page.evaluate((bounds) => {
     const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'F');
@@ -82,6 +83,19 @@ try {
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'reorder');
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'G')?.classList.contains('hidden'));
+  await page.waitForTimeout(220);
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) {
+    throw new Error('Reorder preview did not reserve the dragged chord slot');
+  }
+  const placeholderBounds = await section.locator('[data-drag-placeholder]').boundingBox();
+  const visibleFBounds = await section.locator('span[draggable="true"]').filter({ hasText: 'F' }).boundingBox();
+  if (!placeholderBounds || !visibleFBounds || visibleFBounds.x <= placeholderBounds.x) {
+    throw new Error('The chord passed by the pointer did not move into the dragged chord slot');
+  }
+  const laneWidthAfterPreview = (await section.locator('[data-chord-lane]').boundingBox())?.width;
+  if (laneWidthBeforePreview === undefined || laneWidthAfterPreview === undefined || Math.abs(laneWidthAfterPreview - laneWidthBeforePreview) > 0.5) {
+    throw new Error('The chord lane changed width during reorder preview');
+  }
   const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (livePreviewOrder !== 'C Am|F') {
     throw new Error(`Reorder preview did not collapse the source slot: ${livePreviewOrder}`);
