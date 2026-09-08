@@ -49,7 +49,7 @@ Song view is the editable, playable representation of a song. A section contains
 - A section may contain zero, one, or two implicit chord groups.
 - The first group is the left-hand group and the second group is the right-hand group; this is positional meaning only.
 - Do not render `L`, `R`, `left`, or `right` labels in the chord UI.
-- A group is visually indicated by one subtle box around two or more chords.
+- A group is visually indicated by one subtle teal box around two or more chords.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 
@@ -61,11 +61,25 @@ Song view is the editable, playable representation of a song. A section contains
 - A whole group can be reordered among single chords and other groups.
 - Dragging a grouped chord to the single-chord lane removes it from its group.
 - Reordering and grouping persist after reload.
-- While dragging, the source shard leaves its original visible position and follows the browser drag image.
+- While dragging, the source shard leaves its original visible position and follows the browser drag image. There is no original widget in addition to the previewed end-state.
 - When a shard rests over another chord, the target visibly takes on the finished group shape.
-- A new group uses distinct teal outlines for its left and right group positions.
 - When a shard leaves a group target, the temporary group shape disappears immediately.
-- Reordering accepts a broad lane target and opens an insertion slot between chords.
+- [SONG-DND-001] Reordering accepts a broad lane target and places only the dragged chord in the live insertion slot as the pointer moves.
+- [SONG-DND-002] A reorder preview hides the dragged chord's original position and does not highlight the chords on either side of the insertion slot.
+- [SONG-DND-003] A reorder preview remains stable when the pointer pauses on one side of a chord; adjacent chords do not repeatedly exchange places.
+- [SONG-DND-004] The dragged chord's browser drag image follows the pointer throughout the drag.
+- [SONG-DND-005] During reordering, the source slot collapses, remaining chords close the gap, and no second in-lane preview of the dragged chord is rendered.
+- [SONG-DND-006] During reordering, the lane keeps its width, and each chord passed by the pointer slides quickly into the dragged chord's previous slot.
+- [SONG-DND-007] Repeated left-to-right pointer updates replace the prior sibling transition, so passed chords settle without accumulating competing animations.
+- [SONG-DND-008] Moving the left-most chord to the right side of the middle chord shifts that middle chord into the source slot as soon as the pointer crosses the middle chord, without waiting for the next gap.
+- [SONG-DND-009] A pointer one pixel past the middle chord's midpoint is sufficient to settle the middle chord into the left chord's source slot.
+- [SONG-DND-010] After crossing a chord midpoint, repeated drag events on the element under the stationary pointer keep the insertion slot stable.
+- [SONG-DND-011] Reversing a reorder moves a passed chord back only after crossing its new slot midpoint, independent of animation progress.
+- [SONG-DND-012] When dragging a chord over another chord, grouping is previewed only after resting over the target chord for at least 450 ms.
+- [SONG-DND-013] In a section with more than three chords, a chord that has already been passed stays settled in its slid-into slot as the pointer continues across later chords; it does not snap back while the pointer approaches the next chord.
+- [SONG-DND-014] A passed chord's slide-into-place animation keeps playing (rather than being cut short and snapping to its end position) when a later, unrelated preview update occurs elsewhere in the lane while it is still running, including the very first slide of a drag.
+- [SONG-DND-015] Dragging a chord rightward across several later chords does not move or animate the chords that began to its left when each later chord is passed.
+- [SONG-DND-016] After the first chord passes a later chord, that passed chord stays in its settled slot while the pointer travels toward the next chord.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

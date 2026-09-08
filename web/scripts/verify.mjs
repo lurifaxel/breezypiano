@@ -1,7 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, writeFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,8 +17,11 @@ async function fingerprint() {
   const digest = createHash('sha256');
   for (const path of paths) {
     digest.update(path + '\0');
-    try { digest.update(await readFile(resolve(repoRoot, path))); }
-    catch (error) {
+    const absolutePath = resolve(repoRoot, path);
+    try {
+      const stats = await lstat(absolutePath);
+      digest.update(stats.isSymbolicLink() ? `<symlink>${await readlink(absolutePath)}` : await readFile(absolutePath));
+    } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       digest.update('<deleted>');
     }

@@ -11,6 +11,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await seedSongPage(page);
   const section = page.locator('[data-section-id="dnd-section"]');
+  await verifyReverseDrag(page, section);
+  await seedSongPage(page);
   const singleChords = section.locator('span[draggable="true"]');
   const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
   const repeatValues = await repeatControl.locator('option').evaluateAll((options) => options.map((option) => option.getAttribute('value')));
@@ -45,8 +47,6 @@ try {
   const previewSourceLocator = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
   const previewTargetLocator = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   await previewSourceLocator.dispatchEvent('dragstart', { dataTransfer: previewTransfer });
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
-    .find((item) => item.innerText.trim() === 'G')?.classList.contains('opacity-0'));
   const previewTargetBounds = await previewTargetLocator.boundingBox();
   if (!previewTargetBounds) throw new Error('Preview target has no layout bounds');
   await page.evaluate((bounds) => {
@@ -61,14 +61,22 @@ try {
       clientY: bounds.y + bounds.height / 2,
     }));
   }, previewTargetBounds);
+  await page.waitForTimeout(200);
+  const prematurePreview = await page.evaluate(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview'));
+  if (prematurePreview === 'group') {
+    throw new Error(`SONG-DND-012: grouping preview appeared before 450 ms delay: ${prematurePreview}`);
+  }
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
-    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group');
+    .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'group', undefined, { timeout: 3000 });
+  console.log('  ✓ SONG-DND-012: grouping preview is delayed by 450 ms');
   const previewSource = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
-  if (!(await previewSource.getAttribute('class'))?.includes('opacity-0')) {
-    throw new Error('Dragged source remained visible during the live preview');
+  if ((await previewSource.getAttribute('class'))?.includes('hidden')) {
+    throw new Error('Grouping preview hid the dragged source before a reorder was selected');
   }
   const reorderTargetBounds = await previewTargetLocator.boundingBox();
   if (!reorderTargetBounds) throw new Error('Preview target disappeared');
+  const laneWidthBeforePreview = (await section.locator('[data-chord-lane]').boundingBox())?.width;
   await page.evaluate((bounds) => {
     const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'F');
@@ -82,13 +90,537 @@ try {
   }, reorderTargetBounds);
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.classList.contains('hidden'));
+  await page.waitForTimeout(220);
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) {
+    throw new Error('Reorder preview did not reserve the dragged chord slot');
+  }
+  const placeholderBounds = await section.locator('[data-drag-placeholder]').boundingBox();
+  const visibleFBounds = await section.locator('span[draggable="true"]').filter({ hasText: 'F' }).boundingBox();
+  if (!placeholderBounds || !visibleFBounds || visibleFBounds.x <= placeholderBounds.x) {
+    throw new Error('The chord passed by the pointer did not move into the dragged chord slot');
+  }
+  const laneWidthAfterPreview = (await section.locator('[data-chord-lane]').boundingBox())?.width;
+  if (laneWidthBeforePreview === undefined || laneWidthAfterPreview === undefined || Math.abs(laneWidthAfterPreview - laneWidthBeforePreview) > 0.5) {
+    throw new Error('The chord lane changed width during reorder preview');
+  }
+  const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (livePreviewOrder !== 'C Am|F') {
+    throw new Error(`Reorder preview did not collapse the source slot: ${livePreviewOrder}`);
+  }
+  if ((await previewTargetLocator.getAttribute('class'))?.includes('ring-2')) {
+    throw new Error('Reorder preview highlighted the destination chord instead of placing the dragged chord');
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'F');
+      if (!target) throw new Error('Preview target disappeared during stability check');
+      target.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, reorderTargetBounds);
+  }
+  const stablePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (stablePreviewOrder !== 'C Am|F') {
+    throw new Error(`Reorder preview oscillated while the pointer stayed on one side: ${stablePreviewOrder}`);
+  }
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'G');
     source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
   });
   await previewTransfer.dispose();
-  console.log('  ✓ live preview shows grouping, insertion, and hidden source states');
+  console.log('  ✓ live preview places only the dragged chord without adjacent highlighting');
+
+  await seedSongPage(page);
+  const leftToRightTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const leftToRightSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const leftToRightTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await leftToRightSource.dispatchEvent('dragstart', { dataTransfer: leftToRightTransfer });
+  const leftToRightTargetBounds = await leftToRightTarget.boundingBox();
+  if (!leftToRightTargetBounds) throw new Error('Left-to-right target has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'G');
+    if (!target) throw new Error('Left-to-right target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, leftToRightTargetBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'F')?.classList.contains('hidden'));
+  await page.waitForTimeout(220);
+  const leftToRightPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const shiftedG = await section.locator('span[draggable="true"]').filter({ hasText: 'G' }).boundingBox();
+  if (!leftToRightPlaceholder || !shiftedG || shiftedG.x >= leftToRightPlaceholder.x) {
+    throw new Error('Left-to-right reorder did not move the passed chord into the dragged chord slot');
+  }
+  const leftToRightOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (leftToRightOrder !== 'C|Am|G') {
+    throw new Error(`Left-to-right reorder preview produced the wrong order: ${leftToRightOrder}`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await leftToRightTransfer.dispose();
+  console.log('  ✓ left-to-right preview moves the passed chord into the source slot');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
+  const leftToRightBeforeTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const leftToRightBeforeSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const leftToRightBeforeTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await leftToRightBeforeSource.dispatchEvent('dragstart', { dataTransfer: leftToRightBeforeTransfer });
+  const sourceBeforeBounds = await leftToRightBeforeSource.boundingBox();
+  const targetBeforeBounds = await leftToRightBeforeTarget.boundingBox();
+  if (!sourceBeforeBounds || !targetBeforeBounds) throw new Error('Left-to-right before-midpoint fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'G');
+    if (!target) throw new Error('Left-to-right before-midpoint target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, targetBeforeBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'G')?.getAttribute('data-drag-preview') === 'reorder');
+  await page.waitForTimeout(220);
+  const beforeMidpointPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const beforeMidpointG = await section.locator('span[draggable="true"]').filter({ hasText: 'G' }).boundingBox();
+  if (!beforeMidpointPlaceholder || !beforeMidpointG || Math.abs(beforeMidpointPlaceholder.x - sourceBeforeBounds.x) > 1 || Math.abs(beforeMidpointG.x - targetBeforeBounds.x) > 1) {
+    throw new Error('Left-to-right preview moved the target before the dragged chord passed it');
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await leftToRightBeforeTransfer.dispose();
+  console.log('  ✓ left-to-right preview stays stable before crossing the target midpoint');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
+  const oscillationTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const oscillationSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const oscillationTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  await oscillationSource.dispatchEvent('dragstart', { dataTransfer: oscillationTransfer });
+  const oscillationTargetBounds = await oscillationTarget.boundingBox();
+  if (!oscillationTargetBounds) throw new Error('Left-to-right oscillation target has no layout bounds');
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'G');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + bounds.width - 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, oscillationTargetBounds);
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'G');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, oscillationTargetBounds);
+  }
+  const competingAnimations = await oscillationTarget.evaluate((item) => item.getAnimations().length);
+  if (competingAnimations > 1) {
+    throw new Error(`Left-to-right preview accumulated ${competingAnimations} competing sibling animations`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await oscillationTransfer.dispose();
+  console.log('  ✓ left-to-right preview replaces competing sibling animations');
+
+  await seedSongPage(page, undefined, 'C Am F');
+  const threeChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const threeChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const threeChordMiddle = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  await threeChordSource.dispatchEvent('dragstart', { dataTransfer: threeChordTransfer });
+  const threeChordSourceBounds = await threeChordSource.boundingBox();
+  const threeChordMiddleBounds = await threeChordMiddle.boundingBox();
+  if (!threeChordSourceBounds || !threeChordMiddleBounds) throw new Error('Three-chord reorder fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    if (!target) throw new Error('Three-chord middle target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, threeChordMiddleBounds);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.innerText.trim() === 'Am')?.getAttribute('data-drag-preview') === 'reorder');
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, threeChordMiddleBounds);
+    await page.evaluate((bounds) => {
+      const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        clientX: bounds.x + bounds.width - 2,
+        clientY: bounds.y + bounds.height / 2,
+      }));
+    }, threeChordMiddleBounds);
+  }
+  await page.waitForTimeout(220);
+  const threeChordPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
+  const threeChordMiddleAfter = await threeChordMiddle.boundingBox();
+  if (!threeChordPlaceholder || !threeChordMiddleAfter || Math.abs(threeChordMiddleAfter.x - threeChordSourceBounds.x) > 1 || threeChordPlaceholder.x <= threeChordMiddleAfter.x) {
+    throw new Error(`SONG-DND-008: three-chord left-to-right reorder did not settle: ${JSON.stringify({ threeChordPlaceholder, threeChordMiddleAfter, threeChordSourceBounds })}`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await threeChordTransfer.dispose();
+  console.log('  ✓ three-chord left-to-right reorder settles at the source slot');
+
+  await seedSongPage(page, undefined, 'C Am F');
+  const midpointTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const midpointSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const midpointTarget = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  await midpointSource.dispatchEvent('dragstart', { dataTransfer: midpointTransfer });
+  const midpointSourceBounds = await midpointSource.boundingBox();
+  const midpointTargetBounds = await midpointTarget.boundingBox();
+  if (!midpointSourceBounds || !midpointTargetBounds) throw new Error('Midpoint reorder fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    if (!target) throw new Error('Midpoint reorder target disappeared');
+    target.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.x + bounds.width / 2 + 1,
+      clientY: bounds.y + bounds.height / 2,
+    }));
+  }, midpointTargetBounds);
+  await page.waitForTimeout(100);
+  const midpointPreviewKind = await midpointTarget.getAttribute('data-drag-preview');
+  if (midpointPreviewKind !== 'reorder') {
+    throw new Error(`Midpoint-plus-one-pixel reorder stayed in ${midpointPreviewKind ?? 'no'} preview state`);
+  }
+  await page.waitForTimeout(220);
+  const midpointTargetAfter = await midpointTarget.boundingBox();
+  if (!midpointTargetAfter || Math.abs(midpointTargetAfter.x - midpointSourceBounds.x) > 1) {
+    throw new Error(`Midpoint reorder left chord 2 at ${midpointTargetAfter?.x ?? 'unknown'}, expected ${midpointSourceBounds.x}`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await midpointTransfer.dispose();
+  console.log('  ✓ midpoint-plus-one-pixel reorder settles chord 2');
+
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await seedSongPage(page, undefined, 'C Am F');
+    const source = section.locator('[data-chord-index="0"]:not([data-testid])');
+    const middle = section.locator('[data-chord-index="1"]');
+    const sourceBounds = await source.boundingBox();
+    const middleBounds = await middle.boundingBox();
+    if (!sourceBounds || !middleBounds) throw new Error('SONG-DND-010: missing fixture bounds');
+    if (viewport.width === 1440) await captureGifFrame(page, outputDir, 'midpoint-initial', 'Midpoint regression: C Am F before dragging');
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await source.dispatchEvent('dragstart', { dataTransfer: transfer });
+    const point = { x: middleBounds.x + middleBounds.width / 2 + 1, y: middleBounds.y + middleBounds.height / 2 };
+    for (let sample = 0; sample < 8; sample += 1) {
+      await page.evaluate(({ x, y }) => {
+        document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }));
+      }, point);
+      await page.waitForTimeout(220);
+      if (viewport.width === 1440 && [0, 1, 7].includes(sample)) {
+        await captureGifFrame(page, outputDir, `midpoint-${sample}`, `Stationary pointer: update ${sample + 1}, Am stays in the first slot`);
+      }
+      const bounds = await middle.boundingBox();
+      if (!bounds || Math.abs(bounds.x - sourceBounds.x) > 1) {
+        throw new Error(`SONG-DND-010: stationary pointer bounced chord 2 at sample ${sample}, width ${viewport.width}: ${bounds?.x}, expected ${sourceBounds.x}`);
+      }
+    }
+    await page.screenshot({ path: `${outputDir}/song-dnd-midpoint-${viewport.width}.png`, fullPage: true });
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('drop', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, point);
+    await source.dispatchEvent('dragend', { dataTransfer: transfer });
+    await transfer.dispose();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByText('Drag Test', { exact: true }).waitFor();
+    const order = await section.locator('[data-chord-lane] > [data-lane-item]').allTextContents();
+    if (order.map(normalize).join(' ') !== 'Am C F') throw new Error('SONG-DND-010: stable preview did not persist as Am C F');
+  }
+  await makeGif(
+    ['initial', '0', '1', '7'].map((stage) => `${outputDir}/song-dnd-gif-midpoint-${stage}.png`),
+    `${outputDir}/song-dnd-midpoint-proof.gif`,
+  );
+  console.log('  ✓ SONG-DND-010: stationary midpoint preview and drop persist on desktop and mobile');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  await seedSongPage(page, undefined, 'C Am F G');
+  const fourChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const fourChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const fourChordAm = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const fourChordF = section.locator('span[draggable="true"]').filter({ hasText: /^F$/ });
+  const fourChordG = section.locator('span[draggable="true"]').filter({ hasText: /^G$/ });
+  await fourChordSource.dispatchEvent('dragstart', { dataTransfer: fourChordTransfer });
+  const fourChordSourceBounds = await fourChordSource.boundingBox();
+  const fourChordAmBounds = await fourChordAm.boundingBox();
+  const fourChordFBounds = await fourChordF.boundingBox();
+  const fourChordGBoundsBefore = await fourChordG.boundingBox();
+  if (!fourChordSourceBounds || !fourChordAmBounds || !fourChordFBounds || !fourChordGBoundsBefore) {
+    throw new Error('SONG-DND-013: four-chord reorder fixture has no layout bounds');
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, fourChordAmBounds);
+  await page.waitForTimeout(220);
+  const fourChordAmAfterPass = await fourChordAm.boundingBox();
+  if (!fourChordAmAfterPass || Math.abs(fourChordAmAfterPass.x - fourChordSourceBounds.x) > 1) {
+    throw new Error(`SONG-DND-013: passing chord 2 did not settle it into the source slot (x=${fourChordAmAfterPass?.x ?? 'unknown'})`);
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, fourChordFBounds);
+  await page.waitForTimeout(220);
+  const fourChordAmDuringNextHover = await fourChordAm.boundingBox();
+  if (!fourChordAmDuringNextHover || Math.abs(fourChordAmDuringNextHover.x - fourChordSourceBounds.x) > 1) {
+    throw new Error(`SONG-DND-013: chord 2 snapped back while the pointer entered chord 3's near zone (x=${fourChordAmDuringNextHover?.x ?? 'unknown'})`);
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, fourChordFBounds);
+  await page.waitForTimeout(220);
+  const fourChordAmFinal = await fourChordAm.boundingBox();
+  const fourChordFFinal = await fourChordF.boundingBox();
+  const fourChordGFinal = await fourChordG.boundingBox();
+  if (!fourChordAmFinal || Math.abs(fourChordAmFinal.x - fourChordSourceBounds.x) > 1) {
+    throw new Error(`SONG-DND-013: chord 2 did not stay settled after passing chord 3 (x=${fourChordAmFinal?.x ?? 'unknown'})`);
+  }
+  const passedChordShift = fourChordAmBounds.x - fourChordSourceBounds.x;
+  const fourChordFExpected = fourChordFBounds.x - passedChordShift;
+  if (!fourChordFFinal || Math.abs(fourChordFFinal.x - fourChordFExpected) > 1) {
+    throw new Error(`SONG-DND-013: chord 3 did not slide left by chord 2's slot width (x=${fourChordFFinal?.x ?? 'unknown'}, expected ${fourChordFExpected})`);
+  }
+  if (!fourChordGFinal || Math.abs(fourChordGFinal.x - fourChordGBoundsBefore.x) > 1) {
+    throw new Error(`SONG-DND-013: chord 4 moved even though it was not passed (x=${fourChordGFinal?.x ?? 'unknown'})`);
+  }
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await fourChordTransfer.dispose();
+  console.log('  ✓ SONG-DND-013: passed chords stay settled while dragging across later chords in a four-chord section');
+
+  await seedSongPage(page, undefined, 'C Am F G');
+  const animTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const animSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const animAm = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const animF = section.locator('span[draggable="true"]').filter({ hasText: /^F$/ });
+  await animSource.dispatchEvent('dragstart', { dataTransfer: animTransfer });
+  const animAmBounds = await animAm.boundingBox();
+  const animFBounds = await animF.boundingBox();
+  if (!animAmBounds || !animFBounds) throw new Error('SONG-DND-014: animation fixture has no layout bounds');
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'Am');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, animAmBounds);
+  await page.waitForTimeout(30);
+  const amPlayStateAfterPass = await animAm.evaluate((element) => element.getAnimations().map((animation) => animation.playState));
+  if (!amPlayStateAfterPass.includes('running')) {
+    throw new Error(`SONG-DND-014: chord 2's slide-in animation did not start (playState=${JSON.stringify(amPlayStateAfterPass)})`);
+  }
+  await page.evaluate((bounds) => {
+    const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'F');
+    target?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, clientX: bounds.x + 2, clientY: bounds.y + bounds.height / 2,
+    }));
+  }, animFBounds);
+  const amPlayStateAfterNextHover = await animAm.evaluate((element) => element.getAnimations().map((animation) => animation.playState));
+  if (!amPlayStateAfterNextHover.includes('running')) {
+    throw new Error(`SONG-DND-014: chord 2's slide-in animation was cancelled by an unrelated preview update on chord 3 (playState=${JSON.stringify(amPlayStateAfterNextHover)})`);
+  }
+  await page.waitForTimeout(220);
+  await page.evaluate(() => {
+    const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+      .find((item) => item.innerText.trim() === 'C');
+    source?.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  });
+  await animTransfer.dispose();
+  console.log('  ✓ SONG-DND-014: a passed chord\'s slide animation survives an unrelated later preview update');
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em');
+  const leftStableTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const leftStableC = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const leftStableAm = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const leftStableSource = section.locator('span[draggable="true"]').filter({ hasText: /^F$/ });
+  const leftStableTargets = [
+    section.locator('span[draggable="true"]').filter({ hasText: /^G$/ }),
+    section.locator('span[draggable="true"]').filter({ hasText: /^Dm$/ }),
+    section.locator('span[draggable="true"]').filter({ hasText: /^Em$/ }),
+  ];
+  const leftStableInitial = await Promise.all([leftStableC.boundingBox(), leftStableAm.boundingBox()]);
+  if (leftStableInitial.some((bounds) => !bounds)) throw new Error('SONG-DND-015: left-side fixture chords have no layout bounds');
+  await leftStableSource.dispatchEvent('dragstart', { dataTransfer: leftStableTransfer });
+  const settledPassedChords = [];
+  for (const target of leftStableTargets) {
+    const bounds = await target.boundingBox();
+    if (!bounds) throw new Error('SONG-DND-015: later target has no layout bounds');
+    await target.dispatchEvent('dragover', {
+      dataTransfer: leftStableTransfer,
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+    });
+    await page.waitForTimeout(30);
+    const [cBounds, amBounds, cAnimations, amAnimations] = await Promise.all([
+      leftStableC.boundingBox(),
+      leftStableAm.boundingBox(),
+      leftStableC.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === 'running').length),
+      leftStableAm.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === 'running').length),
+    ]);
+    if (!cBounds || !amBounds
+      || Math.abs(cBounds.x - leftStableInitial[0].x) > 1
+      || Math.abs(amBounds.x - leftStableInitial[1].x) > 1
+      || cAnimations || amAnimations) {
+      throw new Error(`SONG-DND-015: left-side chords moved or animated while passing ${await target.innerText()}`);
+    }
+    for (const previous of settledPassedChords) {
+      const [before, animations] = await Promise.all([
+        previous.boundingBox(),
+        previous.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === 'running').length),
+      ]);
+      if (!before || animations) {
+        throw new Error(`SONG-DND-015: a chord already passed jumped while passing ${await target.innerText()}`);
+      }
+    }
+    await page.waitForTimeout(190);
+    settledPassedChords.push(target);
+  }
+  await page.screenshot({ path: `${outputDir}/song-dnd-left-stable.png`, fullPage: true });
+  await leftStableSource.dispatchEvent('dragend', { dataTransfer: leftStableTransfer });
+  await leftStableTransfer.dispose();
+  console.log('  ✓ SONG-DND-015: left-side chords remain still while a later chord is passed');
+
+  await seedSongPage(page, undefined, 'C Am Dm Em F G A Bm');
+  const firstChordTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const firstChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
+  const firstChordPassed = section.locator('span[draggable="true"]').filter({ hasText: /^Am$/ });
+  const firstChordLane = section.locator('[data-chord-lane]');
+  const firstChordSourceBounds = await firstChordSource.boundingBox();
+  const firstChordPassedBounds = await firstChordPassed.boundingBox();
+  const firstChordLaneBounds = await firstChordLane.boundingBox();
+  if (!firstChordSourceBounds || !firstChordPassedBounds || !firstChordLaneBounds) {
+    throw new Error('SONG-DND-016: first-chord fixture has no layout bounds');
+  }
+  await firstChordSource.dispatchEvent('dragstart', { dataTransfer: firstChordTransfer });
+  const firstChordY = firstChordSourceBounds.y + firstChordSourceBounds.height / 2;
+  const firstCrossingX = firstChordPassedBounds.x + firstChordPassedBounds.width / 2 + 2;
+  for (let clientX = firstChordSourceBounds.x + firstChordSourceBounds.width / 2; clientX <= firstCrossingX; clientX += 2) {
+    await page.evaluate(({ clientX, clientY }) => {
+      const target = document.elementFromPoint(clientX, clientY);
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX, clientY,
+      }));
+    }, { clientX, clientY: firstChordY });
+  }
+  await page.waitForTimeout(220);
+  const firstChordSettled = await firstChordPassed.boundingBox();
+  if (!firstChordSettled) throw new Error('SONG-DND-016: passed chord disappeared after first crossing');
+  await page.evaluate(() => {
+    window.__songDndPassedPositions = [];
+    window.__songDndPassedSampler = window.setInterval(() => {
+      const element = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+        .find((item) => item.innerText.trim() === 'Am');
+      if (element) window.__songDndPassedPositions.push(element.getBoundingClientRect().x);
+    }, 2);
+  });
+  for (let clientX = firstCrossingX + 2; clientX <= firstChordLaneBounds.x + firstChordLaneBounds.width - 2; clientX += 2) {
+    await page.evaluate(({ clientX, clientY }) => {
+      const target = document.elementFromPoint(clientX, clientY);
+      target?.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX, clientY,
+      }));
+    }, { clientX, clientY: firstChordY });
+  }
+  await page.waitForTimeout(30);
+  const passedPositions = await page.evaluate(() => {
+    window.clearInterval(window.__songDndPassedSampler);
+    return window.__songDndPassedPositions;
+  });
+  const passedMinimum = Math.min(...passedPositions);
+  const passedMaximum = Math.max(...passedPositions);
+  if (!passedPositions.length || passedMaximum - passedMinimum > 2) {
+    throw new Error(`SONG-DND-016: passed Am jumped during continuous rightward movement (range=${passedMinimum}-${passedMaximum}, settled=${firstChordSettled.x})`);
+  }
+  await firstChordSource.dispatchEvent('dragend', { dataTransfer: firstChordTransfer });
+  await firstChordTransfer.dispose();
+  console.log('  ✓ SONG-DND-016: first passed chord stays settled before the next crossing');
+
+  await seedSongPage(page, { left: [0, 1], right: [] });
+  const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
+  const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  const movedGBounds = await movedG.boundingBox();
+  if (!movedGBounds) throw new Error('Left-to-right drop target has no layout bounds');
+  await movedF.dragTo(movedG, { targetPosition: { x: movedGBounds.width - 2, y: movedGBounds.height / 2 } });
+  const leftToRightDropOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  if (leftToRightDropOrder !== 'C Am|G|F') {
+    throw new Error(`Left-to-right drop produced the wrong order: ${leftToRightDropOrder}`);
+  }
+  console.log('  ✓ left-to-right drop preserves the requested order');
 
   const singleF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const singleG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -176,12 +708,17 @@ try {
     `${outputDir}/song-dnd-proof.gif`,
   );
   await writeReport(outputDir, [
+    ['SONG-DND-015', 'Drag F rightward across G, Dm, and Em', 'C and Am remain fixed and never receive a transition'],
+    ['SONG-DND-016', 'Drag C past Am toward Dm', 'Am stays in its settled slot until Dm is crossed'],
+    ['SONG-DND-012', 'Hover over target chord center for less than 450 ms and then after 450 ms', 'Grouping is previewed only after resting for at least 450 ms'],
+    ['SONG-DND-011', 'Drag past chord 2, reverse before and across its new midpoint, then reload', 'No early return or animation bounce; C Am F persists'],
+    ['SONG-DND-010', 'Repeat hit-tested drag events past chord 2 midpoint, then drop and reload', 'Chord 2 stays first; Am C F persists on desktop and mobile'],
     ['Create group', 'Drag Am onto C', 'C Am grouped'],
     ['Reorder group', 'Drag Am before C', 'Am C grouped'],
     ['Reorder block', 'Drag group outer area onto G', 'Group moves in song order'],
     ['Persist', 'Reload song view', 'Am C group remains'],
     ['Ungroup', 'Drag grouped chord onto G', 'No grouping box remains'],
-    ['Live preview', 'Hover group and lane targets during drag', 'Target shape changes and source hides'],
+    ['Live preview', 'Move a chord across a lane target during drag', 'Only the dragged chord occupies the live insertion slot'],
     ['Move between groups', 'Drag F from right group into left group', 'Left group becomes C F Am'],
     ['Ungroup persistence', 'Reload after ungrouping', 'No group remains'],
     ['Mobile', 'Create a group at 390px viewport width', 'C Am group appears'],
@@ -195,22 +732,27 @@ function normalize(value) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-async function seedSongPage(page, chordGroups) {
+async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await page.evaluate((groups) => {
+  await page.evaluate(({ groups, progression: seededProgression }) => {
     localStorage.setItem('pianopal-songs', JSON.stringify([{
       id: 'dnd-song', title: 'Drag Test', artist: 'PianoPal',
-      sections: [{ id: 'dnd-section', name: 'Verse', progression: 'C Am F G', repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
+      sections: [{ id: 'dnd-section', name: 'Verse', progression: seededProgression, repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
     }]));
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
     sessionStorage.removeItem('pianopal-scroll-position');
-  }, chordGroups);
+  }, { groups: chordGroups, progression });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
 
 async function writeReport(directory, checks) {
   const stages = [
+    ['Left-side stability', 'song-dnd-left-stable.png'],
+    ['Reverse drag desktop', 'song-dnd-reverse-1440.png'],
+    ['Reverse drag mobile', 'song-dnd-reverse-390.png'],
+    ['Stationary midpoint desktop', 'song-dnd-midpoint-1440.png'],
+    ['Stationary midpoint mobile', 'song-dnd-midpoint-390.png'],
     ['Initial', 'song-dnd-01-initial.png'],
     ['Group created', 'song-dnd-02-group-created.png'],
     ['Group reordered', 'song-dnd-03-group-reordered.png'],
@@ -272,4 +814,101 @@ async function makeGif(paths, gifPath) {
   await writeFile(gifPath, encoder.out.getData());
   const hash = createHash('sha256').update(await readFile(gifPath)).digest('hex');
   if (!hash) throw new Error('GIF hash was empty');
+}
+
+async function verifyReverseDrag(page, section) {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await seedSongPage(page, undefined, 'C Am F');
+    const source = section.locator('[data-chord-index="0"]:not([data-testid])');
+    const middle = section.locator('[data-chord-index="1"]');
+    const first = await source.boundingBox();
+    const original = await middle.boundingBox();
+    if (!first || !original) throw new Error('SONG-DND-011: missing fixture bounds');
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await source.dispatchEvent('dragstart', { dataTransfer: transfer });
+    const y = original.y + original.height / 2;
+    const originalMidpoint = original.x + original.width / 2;
+    const shiftedMidpoint = first.x + original.width / 2;
+    const stages = [
+      ['forward', originalMidpoint + 1, first.x],
+      ['old-midpoint', originalMidpoint - 1, first.x],
+      ['new-midpoint-before', shiftedMidpoint + 1, first.x],
+      ['returned', shiftedMidpoint - 1, original.x],
+      ['returned-hold', shiftedMidpoint - 1, original.x],
+      ['forward-again', originalMidpoint + 1, first.x],
+      ['return-again', shiftedMidpoint - 1, original.x],
+    ];
+    for (const [stage, x, expected] of stages) {
+      await page.evaluate(({ x, y }) => {
+        document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }));
+      }, { x, y });
+      await page.waitForTimeout(220);
+      const bounds = await middle.boundingBox();
+      if (!bounds || Math.abs(bounds.x - expected) > 1) {
+        throw new Error(`SONG-DND-011: ${stage} at width ${width}: chord 2 at ${bounds?.x}, expected ${expected}`);
+      }
+      if (width === 1440) await captureGifFrame(page, outputDir, `reverse-${stage}`, `Reverse drag: ${stage}`);
+    }
+    for (const x of [originalMidpoint + 1, originalMidpoint - 1]) {
+      await page.evaluate(({ x, y }) => {
+        document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }));
+      }, { x, y });
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(220);
+    const duringAnimation = await middle.boundingBox();
+    if (!duringAnimation || Math.abs(duringAnimation.x - first.x) > 1) {
+      throw new Error('SONG-DND-011: reversal during animation used the old midpoint');
+    }
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, { x: shiftedMidpoint - 1, y });
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: `${outputDir}/song-dnd-reverse-${width}.png`, fullPage: true });
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('drop', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, { x: shiftedMidpoint - 1, y });
+    await source.dispatchEvent('dragend', { dataTransfer: transfer });
+    await transfer.dispose();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByText('Drag Test', { exact: true }).waitFor();
+    const order = await section.locator('[data-chord-lane] > [data-lane-item]').allTextContents();
+    if (order.map(normalize).join(' ') !== 'C Am F') throw new Error('SONG-DND-011: return order did not persist');
+    const groupingTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await source.dispatchEvent('dragstart', { dataTransfer: groupingTransfer });
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+      }));
+    }, { x: originalMidpoint + 1, y });
+    await page.waitForTimeout(220);
+    const third = section.locator('[data-chord-index="2"]');
+    const thirdBounds = await third.boundingBox();
+    await third.dispatchEvent('dragover', {
+      dataTransfer: groupingTransfer, clientX: thirdBounds.x + thirdBounds.width / 2, clientY: y,
+    });
+    await page.waitForFunction(() => document.querySelector('[data-chord-index="2"]')?.getAttribute('data-drag-preview') === 'group');
+    await third.dispatchEvent('drop', { dataTransfer: groupingTransfer });
+    await source.dispatchEvent('dragend', { dataTransfer: groupingTransfer });
+    await groupingTransfer.dispose();
+    if (normalize(await section.getByTestId('left-hand-group').innerText()) !== 'C F') {
+      throw new Error('SONG-DND-011: reordering disabled grouping on an unmoved chord');
+    }
+
+  }
+  await makeGif(
+    ['forward', 'old-midpoint', 'new-midpoint-before', 'returned', 'returned-hold', 'forward-again', 'return-again']
+      .map((stage) => `${outputDir}/song-dnd-gif-reverse-${stage}.png`),
+    `${outputDir}/song-dnd-reverse-proof.gif`,
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
 }

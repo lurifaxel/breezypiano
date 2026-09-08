@@ -7,10 +7,13 @@ export const chordDropIntent = (
   width: number,
   clientX: number,
   baseKind: ChordDropPreview,
+  sourceBeforeTarget: boolean | null = null,
 ) => {
   const safeWidth = Math.max(width, 1);
   const relativeX = Math.max(0, Math.min(safeWidth, clientX - left));
-  const nearCenter = relativeX >= safeWidth * 0.425 && relativeX <= safeWidth * 0.575;
+  const nearCenter = sourceBeforeTarget === true
+    ? relativeX >= safeWidth * 0.425 && relativeX <= safeWidth * 0.5
+    : relativeX >= safeWidth * 0.425 && relativeX <= safeWidth * 0.575;
   const kind = baseKind === 'group' && !nearCenter ? 'reorder' : baseKind;
   const position: ChordDropPosition = kind === 'group' || kind === 'move' || kind === 'ungroup'
     ? 'over'
