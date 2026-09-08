@@ -24,7 +24,7 @@ try {
   await names.waitFor();
   assert.notEqual(await names.getAttribute('aria-checked'), initial, 'SETTINGS-1: note-name preference persists');
   assert.equal(await page.getByLabel('Selected MIDI piano input', { exact: true }).isDisabled(), true, 'SETTINGS-2: unavailable MIDI is disabled');
-  assert.equal(await page.getByRole('switch', { name: 'Play speaker sounds through MIDI keyboard', exact: true }).isDisabled(), true, 'SETTINGS-5: unavailable MIDI output is disabled');
+  assert.equal(await page.getByRole('switch', { name: 'Prefer connected MIDI piano for playback', exact: true }).isDisabled(), true, 'SETTINGS-5: unavailable MIDI output is disabled');
   await captureResponsive(page, outputDir, 'settings');
 
   await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();

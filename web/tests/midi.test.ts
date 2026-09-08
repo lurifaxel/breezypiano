@@ -4,8 +4,15 @@ import assert from 'node:assert/strict';
 import {
   MidiChordLatch,
   parseMidiNoteMessage,
+  shouldUseMidiPlayback,
   sendMidiNote,
 } from '../lib/midi.ts';
+
+void test('falls back to app audio when preferred MIDI playback has no output', () => {
+  assert.equal(shouldUseMidiPlayback(true, null), false, 'CHORD-EXPLORER-MIDI-2: missing MIDI output must use app audio');
+  assert.equal(shouldUseMidiPlayback(false, { send: () => {} }), false, 'SETTINGS-9: disabled MIDI preference must use app audio');
+  assert.equal(shouldUseMidiPlayback(true, { send: () => {} }), true, 'SETTINGS-8: enabled MIDI preference uses an available output');
+});
 
 void test('sends note-on and note-off messages to a MIDI output', () => {
   const messages: number[][] = [];
