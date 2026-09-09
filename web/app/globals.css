@@ -140,6 +140,11 @@ body {
 }
 
 @layer base {
+  .group\/chord > button[aria-label^='Remove '] {
+    top: -0.125rem;
+    right: -0.125rem;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
