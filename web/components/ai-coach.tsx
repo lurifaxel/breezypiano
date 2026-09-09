@@ -36,6 +36,7 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const draftInputRef = useRef<HTMLInputElement>(null);
+  const apiKeyInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try { window.localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* local persistence is optional */ }
@@ -73,19 +74,25 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ apiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
+        body: JSON.stringify({ apiKey: apiKey || apiKeyInputRef.current?.value || '', messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
         signal: abortRef.current.signal,
       });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(payload?.error ?? 'The AI request failed.');
       }
-      const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       let answer = '';
       const assistantId = crypto.randomUUID();
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
+      if (response.headers.get('content-type')?.includes('application/json')) {
+        const payload = await response.json() as { text?: string };
+        answer = payload.text ?? '';
+        setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
+        return;
+      }
+      const reader = response.body.getReader();
       while (true) {
         const chunk = await reader.read();
         if (chunk.done) break;
@@ -93,13 +100,21 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
         for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          if (line === 'data: [DONE]') continue;
-          const event = JSON.parse(line.slice(6)) as { type?: string; delta?: string };
+          const data = line.trim().startsWith('data:') ? line.trim().slice(5).trim() : '';
+          if (!data || data === '[DONE]') continue;
+          const event = JSON.parse(data) as { type?: string; delta?: string };
           if (event.type === 'response.output_text.delta' && event.delta) {
             answer += event.delta;
             setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
           }
+        }
+      }
+      const finalData = buffer.trim().startsWith('data:') ? buffer.trim().slice(5).trim() : '';
+      if (finalData && finalData !== '[DONE]') {
+        const event = JSON.parse(finalData) as { type?: string; delta?: string };
+        if (event.type === 'response.output_text.delta' && event.delta) {
+          answer += event.delta;
+          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
         }
       }
     } catch (caught) {
@@ -118,7 +133,7 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
       <Button type="button" variant="ghost" size="icon-sm" onClick={newChat} aria-label="New chat" title="New chat"><Plus /></Button>
       <Button type="button" variant="ghost" size="icon-sm" className="hidden lg:inline-flex" onClick={() => setOpen(false)} aria-label="Collapse AI coach" title="Collapse AI coach"><PanelRightClose /></Button>
     </div>
-    {!apiKey ? <div className="border-b border-amber-300/20 bg-amber-300/5 p-3 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key</p><p className="mt-1 text-muted-foreground">It stays in this browser and is sent only with your requests.</p><Input className="mt-2 h-8" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} onInput={(event) => onApiKeyChange(event.currentTarget.value)} placeholder="sk-…" aria-label="OpenAI API key" /></div> : null}
+    {!apiKey ? <div className="border-b border-amber-300/20 bg-amber-300/5 p-3 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key</p><p className="mt-1 text-muted-foreground">It stays in this browser and is sent only with your requests.</p><Input ref={apiKeyInputRef} className="mt-2 h-8" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} onInput={(event) => onApiKeyChange(event.currentTarget.value)} placeholder="sk-…" aria-label="OpenAI API key" /></div> : null}
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {messages.map((message) => <div key={message.id} className={`rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}><p className="whitespace-pre-wrap">{message.content || '…'}</p></div>)}

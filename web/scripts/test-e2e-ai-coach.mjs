@@ -8,11 +8,12 @@ try {
   await page.route('**/api/ai', async (route) => {
     const request = route.request();
     const body = JSON.parse(request.postData() ?? '{}');
+    assert.equal(body.apiKey, 'test-key', 'AI-PROVIDER-005: BYOK key reaches the server route');
     assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-001: current view is sent');
     await route.fulfill({
       status: 200,
-      contentType: 'text/event-stream',
-      body: 'data: {"type":"response.output_text.delta","delta":"Try a C major chord."}\n\ndata: {"type":"response.completed"}\n\n',
+      contentType: 'application/json',
+      body: JSON.stringify({ text: 'Try a C major chord.' }),
     });
   });
   await page.goto(baseUrl);
