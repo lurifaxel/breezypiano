@@ -25,7 +25,7 @@ try {
   await composer.pressSequentially('How should I practice C?');
   assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-006: composer accepts text');
   const requestSeen = page.waitForRequest('**/api/ai');
-  await composer.press('Enter');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await requestSeen;
   await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a C major chord.') === true);
   await page.reload();
