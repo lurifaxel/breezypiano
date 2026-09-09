@@ -96,6 +96,7 @@ void test('identifies detected triads across inversions', () => {
 
 void test('identifies root-and-fifth power chords', () => {
   assert.equal(identifyChord([60, 67])?.name, 'C5');
+  assert.equal(identifyChord([72, 79])?.name, 'C5');
   assert.equal(identifyChord([67, 72])?.name, 'C5');
   assert.deepEqual(parseChord('C5/G')?.midiNotes, [55, 60]);
   assert.equal(identifyChord([60, 64]), null);
