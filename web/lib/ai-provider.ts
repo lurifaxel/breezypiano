@@ -4,6 +4,19 @@ export type AiProviderRequest = {
   context: unknown;
 };
 
+export const aiTools = [
+  { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'create_song', description: 'Create a song in the user library.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' } }, required: ['title', 'artist'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'add_section', description: 'Add a section to a song.', parameters: { type: 'object', properties: { songId: { type: 'string' }, name: { type: 'string' }, progression: { type: 'string' } }, required: ['songId', 'name'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'edit_song_chord', description: 'Change one chord in a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chordIndex: { type: 'integer' }, chord: { type: 'string' } }, required: ['songId', 'sectionId', 'chordIndex', 'chord'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_song', description: 'Delete a song. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_section', description: 'Delete a song section. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' } }, required: ['songId', 'sectionId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_chord', description: 'Delete a song chord. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chordIndex: { type: 'integer' } }, required: ['songId', 'sectionId', 'chordIndex'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_song_group', description: 'Delete a song group. This always requires user confirmation.', parameters: { type: 'object', properties: { groupId: { type: 'string' } }, required: ['groupId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_guided_result', description: 'Delete a guided playing result. This always requires user confirmation.', parameters: { type: 'object', properties: { resultId: { type: 'string' } }, required: ['resultId'], additionalProperties: false }, strict: true },
+  { type: 'web_search' },
+];
+
 const prompt = `You are Pianopal's music coach. Help with chord tutoring, song arrangement, and guided practice. Be concrete and encouraging. Never claim an app change happened unless a confirmed tool result exists.`;
 
 export async function createOpenAiStream({ apiKey, messages, context }: AiProviderRequest) {
@@ -15,7 +28,7 @@ export async function createOpenAiStream({ apiKey, messages, context }: AiProvid
       reasoning: { effort: 'medium' },
       stream: true,
       store: false,
-      tools: [{ type: 'web_search' }],
+      tools: aiTools,
       input: [
         { role: 'developer', content: prompt },
         { role: 'developer', content: `Current app context:\n${JSON.stringify(context)}` },

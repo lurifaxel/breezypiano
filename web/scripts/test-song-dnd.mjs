@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { startBrowser, captureResponsive } from './browser-harness.mjs';
+import { startBrowser, captureResponsive, closeAiCoach } from './browser-harness.mjs';
 import GIFEncoder from 'gif-encoder-2';
 import { PNG } from 'pngjs';
 
@@ -756,6 +756,8 @@ function normalize(value) {
 
 async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   await page.evaluate(({ groups, progression: seededProgression }) => {
     localStorage.setItem('pianopal-songs', JSON.stringify([{
       id: 'dnd-song', title: 'Drag Test', artist: 'PianoPal',
@@ -765,6 +767,8 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
     sessionStorage.removeItem('pianopal-scroll-position');
   }, { groups: chordGroups, progression });
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
 

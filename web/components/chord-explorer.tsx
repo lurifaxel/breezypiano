@@ -79,6 +79,7 @@ import { buildGuideVisualShardStates, exportGuideLogs, logGuideEvent, logGuideVe
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
 import { AiCoach } from './ai-coach';
+import { type AiAction } from '@/lib/ai-actions';
 
 type ChordExplorerProps = {
   initialChord?: string;
@@ -1907,6 +1908,43 @@ export function ChordExplorer({
     setSongMenuOpen(false);
   };
 
+  const applyAiAction = (action: AiAction) => {
+    if (action.type === 'navigate') {
+      if (['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'].includes(action.view)) setActiveView(action.view as typeof activeView);
+      if (action.songId) setSelectedSongId(action.songId);
+      return;
+    }
+    if (action.type === 'create_song') {
+      const songId = `song-${Date.now()}`;
+      setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections: [] }]);
+      setSelectedSongId(songId);
+      setActiveView('songs');
+      return;
+    }
+    if (action.type === 'add_section') {
+      setSongs((current) => current.map((song) => song.id === action.songId ? { ...song, sections: [...song.sections, { id: `section-${Date.now()}`, name: action.name, progression: action.progression ?? '', repeats: 1 }] } : song));
+      setSelectedSongId(action.songId);
+      setActiveView('songs');
+      return;
+    }
+    if (action.type === 'edit_song_chord') {
+      const song = songs.find((item) => item.id === action.songId);
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      const progression = section ? replaceProgressionChord(section.progression, action.chordIndex, action.chord) : null;
+      if (section && progression) updateSongSection(action.songId, action.sectionId, { progression });
+      return;
+    }
+    if (action.type === 'delete_song') deleteSong(action.songId);
+    if (action.type === 'delete_section') removeSongSection(action.songId, action.sectionId);
+    if (action.type === 'delete_chord') {
+      const song = songs.find((item) => item.id === action.songId);
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      if (section) removeChordFromSection(action.songId, section, action.chordIndex);
+    }
+    if (action.type === 'delete_song_group') setSongGroups((current) => current.filter((group) => group.id !== action.groupId));
+    if (action.type === 'delete_guided_result') setGuidedResults((current) => current.filter((result) => result.id !== action.resultId));
+  };
+
   const moveSongToGroup = (songId: string, groupId: string) => {
     setSongGroups((current) => current.map((group) => ({
       ...group,
@@ -2664,6 +2702,7 @@ export function ChordExplorer({
         apiKey={openAiKey}
         onApiKeyChange={(value) => { setOpenAiKey(value); saveSettings({ openAiKey: value }); }}
         context={{ activeView, selectedSongId, selectedSong, songs, guidedResults }}
+        onAction={applyAiAction}
       />
       {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-20 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>

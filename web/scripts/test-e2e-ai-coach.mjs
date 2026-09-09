@@ -17,6 +17,7 @@ try {
     });
   });
   await page.goto(baseUrl);
+  await page.waitForLoadState('networkidle');
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
   await page.getByLabel('OpenAI API key').fill('test-key');
@@ -31,9 +32,13 @@ try {
   await page.reload();
   await page.getByText('Try a C major chord.', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('Collapse AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
+  await captureResponsive(page, outputDir, 'ai-coach-expanded');
   await page.getByLabel('Collapse AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
-  await captureResponsive(page, outputDir, 'ai-coach');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Open AI coach').click();
+  await page.getByLabel('Close AI coach').click();
+  assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-003: mobile full-screen coach can close');
   console.log('PASS: AI-CHAT-001/002/005 and AI-CONTEXT-001');
 } finally {
   await harness.close();

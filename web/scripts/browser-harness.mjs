@@ -222,3 +222,10 @@ export async function captureResponsive(page, directory, name) {
   }
   if (original) await page.setViewportSize(original);
 }
+
+export async function closeAiCoach(page) {
+  const close = page.getByLabel('Collapse AI coach');
+  if (await close.isVisible().catch(() => false)) return close.click();
+  const mobileClose = page.getByLabel('Close AI coach');
+  if (await mobileClose.isVisible().catch(() => false)) await mobileClose.click();
+}

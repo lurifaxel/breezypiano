@@ -1,4 +1,4 @@
-import { startBrowser, captureResponsive } from './browser-harness.mjs';
+import { startBrowser, captureResponsive, closeAiCoach } from './browser-harness.mjs';
 
 const harness = await startBrowser('sidebar');
 const { browser, baseUrl, outputDir } = harness;
@@ -9,6 +9,7 @@ try {
   });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
 
   const sidebar = page.getByTestId('sidebar');
   const toggle = page.getByTestId('sidebar-toggle');
@@ -60,6 +61,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   const mobileOpen = page.getByRole('button', { name: 'Open menu' });
   await mobileOpen.click();
   await page.waitForFunction(
