@@ -20,6 +20,9 @@ Song view is the editable, playable representation of a song. A section contains
 - Chord and sequence creation use the same input and autocomplete behavior.
 - SONG-ADD-004: When Add chord parses a captured MIDI entry, its preview shows every recorded tone in played order.
 - SONG-ADD-005: The captured-entry preview shows simultaneous tones together and exposes each tone's relative start and duration.
+- SONG-ADD-006: When one MIDI tone is played while Add chord is focused, the shard is added as a lowercase scientific tone label with its octave.
+- SONG-ADD-007: When MIDI tones are parsed as a chord, the shard also retains the captured sequence's starts and durations.
+- SONG-ADD-008: A chord parsed from captured MIDI can switch to Sequence mode and play its retained captured timing.
 
 ## Chords
 

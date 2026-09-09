@@ -577,7 +577,7 @@ export function ChordExplorer({
   const persistSongChordEditRef = useRef<(location: SelectedSongChord, name: string, voicing?: number[]) => void>(() => {});
   const focusedMidiChordKeyRef = useRef<string | null>(null);
   const songChordEditMidiKeyRef = useRef<string | null>(null);
-  const addChordNameToSectionRef = useRef<(songId: string, sectionId: string, chordNames: string) => void>(() => {});
+  const addChordNameToSectionRef = useRef<(songId: string, sectionId: string, chordNames: string, capturedSequence?: MidiSequenceNote[]) => void>(() => {});
   const midiAnalysisTimerRef = useRef<number | null>(null);
   const midiHighlightTimerRef = useRef<number | null>(null);
   const [midiMatchedChord, setMidiMatchedChord] = useState<string | null>(null);
@@ -770,8 +770,10 @@ export function ChordExplorer({
         persistSongChordEditRef.current(editingSongChord, songChordEditName(detected?.name), nextKeys);
         songChordEditMidiKeyRef.current = midiChordKey;
       }
-      if (detected && focusedInput && activeChordInputRef.current?.songId === focusedInput.songId && activeChordInputRef.current.sectionId === focusedInput.sectionId && focusedMidiChordKeyRef.current !== midiChordKey) {
-        addChordNameToSectionRef.current(focusedInput.songId, focusedInput.sectionId, detected.name);
+      if (focusedInput && activeChordInputRef.current?.songId === focusedInput.songId && activeChordInputRef.current.sectionId === focusedInput.sectionId && focusedMidiChordKeyRef.current !== midiChordKey) {
+        const capturedSequence = captureMidiSequence(midiSequenceEventsRef.current);
+        const parsedName = detected?.name ?? (nextKeys.length === 1 ? scientificToneLabel(nextKeys[0]!) : null);
+        if (parsedName) addChordNameToSectionRef.current(focusedInput.songId, focusedInput.sectionId, parsedName, capturedSequence);
         focusedMidiChordKeyRef.current = midiChordKey;
       }
       commitMidiChordAnalysis(nextKeys);
@@ -1389,7 +1391,7 @@ export function ChordExplorer({
     setMidiAnalysisPending(false);
   };
 
-  const addChordNameToSection = (songId: string, sectionId: string, chordNames: string) => {
+  const addChordNameToSection = (songId: string, sectionId: string, chordNames: string, capturedSequence: MidiSequenceNote[] = []) => {
     const song = songs.find((item) => item.id === songId);
     const chords = parseProgression(chordNames, [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
@@ -1399,7 +1401,7 @@ export function ChordExplorer({
         ...section,
         progression: serializeProgression([...parseProgression(section.progression, section.chordVoicings, section.midiSequences), ...chords]),
         chordVoicings: [...(section.chordVoicings ?? []), ...chords.map((chord) => chord.midiNotes ?? [])],
-        midiSequences: [...(section.midiSequences ?? []), ...chords.map((chord) => chord.midiSequence ?? chordShardSequence(chord.midiNotes ?? [], 'chord'))],
+        midiSequences: [...(section.midiSequences ?? []), ...chords.map((chord, index) => index === 0 && capturedSequence.length ? capturedSequence : chord.midiSequence ?? chordShardSequence(chord.midiNotes ?? [], 'chord'))],
         chordModes: [...(section.chordModes ?? []), ...chords.map(() => 'chord' as const)],
       } : section),
     } : song));
@@ -1767,7 +1769,7 @@ export function ChordExplorer({
 
   const renderSongSection = (song: Song, section: SongSection, sectionIndex: number) => {
     const transposeOffset = song.transposeOffset ?? 0;
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, transposeOffset);
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, transposeOffset, section.chordModes);
     const chordGroups = section.chordGroups ?? emptyChordHandGroups();
     const newChord = newChordBySection[section.id] ?? '';
     const newChordCompletion = getChordCompletion(newChord);
