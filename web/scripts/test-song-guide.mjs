@@ -103,7 +103,7 @@ try {
   await settleGuide();
   for (const midi of [69, 72, 76]) await release(midi);
   await pressChord([69, 72, 76]);
-  await waitForClass(60, 'border-yellow');
+  await waitForClass(67, 'border-yellow');
   frames.push(await captureFrame(page, 'song-guide-04-repeat-advance', '4. Repeated target advances after release'));
 
   await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
