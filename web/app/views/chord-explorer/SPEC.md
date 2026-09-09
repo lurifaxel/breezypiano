@@ -60,6 +60,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-SHARD-9: The Chord Explorer speaker action is the sole trigger for active sequence playback.
 - CHORD-EXPLORER-SHARD-10: During speaker playback, the keyboard shows each sequence key as it sounds.
 - CHORD-EXPLORER-SHARD-11: During speaker playback, simultaneous sequence keys appear together.
+- CHORD-EXPLORER-SHARD-12: The speaker action defaults to chord playback for chord-parsed shards and sequence playback for sequence-parsed shards, including legacy shards without explicit mode metadata.
 
 ## Camera detection
 

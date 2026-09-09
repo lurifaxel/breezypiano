@@ -71,7 +71,7 @@ import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
 import { MidiChordLatch, parseMidiNoteMessage, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
-import { chordShardSequence, type ChordShardMode } from '@/lib/song-shards';
+import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 
 import { PianoKeyboard } from './piano-keyboard';
@@ -368,6 +368,7 @@ function ChordExplorerDetails({
   compact = false,
 }: ChordExplorerDetailsProps) {
   const canShowInversions = Boolean(onSelectInversion && inversions.length > 1);
+  const playbackMode = defaultChordShardMode(mode, sequence);
   const [sequencePlaying, setSequencePlaying] = useState(false);
   const onPlaySequenceRef = useRef(onPlaySequence);
   const sequencePlaybackRef = useRef(0);
@@ -387,7 +388,7 @@ function ChordExplorerDetails({
     setSequencePlaying(true);
     const wait = (milliseconds: number) => new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
     await playMidiSequence(
-      chordShardSequence(chord.midiNotes, mode, sequence),
+      chordShardSequence(chord.midiNotes, playbackMode, sequence),
       (pitch, duration) => onPlaySequenceRef.current?.([{ pitch, start: 0, duration }]),
       wait,
       () => sequencePlaybackRef.current === playbackId,
@@ -409,7 +410,7 @@ function ChordExplorerDetails({
               size="icon"
               className="size-8 text-muted-foreground hover:text-foreground"
               aria-label={`Play ${chord.name}`}
-              onClick={() => { if (mode === 'sequence' && sequence?.length && onPlaySequence) void playSequence(); else onPlay(); }}
+              onClick={() => { if (playbackMode === 'sequence' && sequence?.length && onPlaySequence) void playSequence(); else onPlay(); }}
             >
               <Volume2 className="size-4" />
             </Button>
@@ -440,7 +441,7 @@ function ChordExplorerDetails({
       {onToggleMode ? (
         <ToggleGroup
           multiple={false}
-          value={[mode]}
+          value={[playbackMode]}
           onValueChange={(value) => {
             const nextMode = value[0];
             if (nextMode === 'chord' || nextMode === 'sequence') onToggleMode(nextMode);
@@ -454,7 +455,7 @@ function ChordExplorerDetails({
           <ToggleGroupItem value="sequence" aria-label="Play as sequence" onClick={() => onToggleMode('sequence')}>Sequence</ToggleGroupItem>
         </ToggleGroup>
       ) : null}
-      {mode === 'sequence' && sequence?.length ? (
+      {playbackMode === 'sequence' && sequence?.length ? (
         <div className="mt-4 rounded-lg border border-amber-300/15 bg-amber-300/5 p-3" data-testid="sequence-preview">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80">Sequence preview</p>

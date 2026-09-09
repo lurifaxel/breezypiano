@@ -4,6 +4,13 @@ export type ChordShardMode = 'chord' | 'sequence';
 
 export const CHORD_SHARD_DURATION_MS = 1200;
 
+export function defaultChordShardMode(
+  mode: ChordShardMode | undefined,
+  sequence: readonly MidiSequenceNote[] = [],
+): ChordShardMode {
+  return mode ?? (sequence.length ? 'sequence' : 'chord');
+}
+
 export function chordShardSequence(
   pitches: readonly number[],
   mode: ChordShardMode = 'chord',

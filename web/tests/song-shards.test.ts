@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CHORD_SHARD_DURATION_MS, chordShardSequence } from '../lib/song-shards.ts';
+import { CHORD_SHARD_DURATION_MS, chordShardSequence, defaultChordShardMode } from '../lib/song-shards.ts';
+
+void test('CHORD-EXPLORER-SHARD-12: infers speaker mode from legacy shard timing when mode metadata is absent', () => {
+  assert.equal(defaultChordShardMode(undefined, []), 'chord');
+  assert.equal(defaultChordShardMode(undefined, [{ pitch: 60, start: 0, duration: 100 }] ), 'sequence');
+  assert.equal(defaultChordShardMode('chord', [{ pitch: 60, start: 0, duration: 100 }]), 'chord');
+});
 
 void test('SONG-SHARD-006: creates simultaneous standard-duration timing for chord mode', () => {
   assert.deepEqual(chordShardSequence([60, 64, 67]), [
