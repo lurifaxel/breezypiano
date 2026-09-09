@@ -10,6 +10,8 @@ import {
   inversionName,
   noteNames,
   parseChord,
+  parseTone,
+  parseToneAsChord,
   chordVoicingMatches,
   projectChordNotesToVoicing,
   notesInExpectedChord,
@@ -27,6 +29,14 @@ void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('Am')?.notes, ['A', 'C', 'E']);
   assert.deepEqual(parseChord('C5')?.midiNotes, [60, 67]);
   assert.equal(parseChord('not a chord'), null);
+});
+
+void test('SONG-ADD-001: parses scientific pitch notation for individual tones', () => {
+  assert.deepEqual(parseTone('c2'), { name: 'c2', midi: 36 });
+  assert.deepEqual(parseTone('C#4'), { name: 'c#4', midi: 61 });
+  assert.equal(parseTone('c9'), null);
+  assert.equal(parseTone('C'), null);
+  assert.deepEqual(parseToneAsChord('c2')?.midiNotes, [36]);
 });
 
 void test('accepts only voicings whose pitch classes belong to the named chord', () => {

@@ -10,11 +10,16 @@ Song view is the editable, playable representation of a song. A section contains
 
 - The Songs view has an Add chord text input.
 - The user can type a chord name into the input.
+- SONG-ADD-001: Add chord parsing accepts standard scientific pitch notation for an individual tone, including its octave.
+- SONG-ADD-002: An individual tone is displayed in lowercase with its octave, such as `c2` or `c#2`.
+- SONG-ADD-003: The octave in an individual-tone label identifies its scientific pitch octave, not its ordinal position on the keyboard.
 - Typing shows autocomplete suggestions for known chords.
 - The user can select an autocomplete suggestion.
 - Pressing Enter creates a chord from the selected chord.
 - Pressing Command-Enter creates a sequence from the selected chord.
 - Chord and sequence creation use the same input and autocomplete behavior.
+- SONG-ADD-004: When Add chord parses a captured MIDI entry, its preview shows every recorded tone in played order.
+- SONG-ADD-005: The captured-entry preview shows simultaneous tones together and exposes each tone's relative start and duration.
 
 ## Chords
 
@@ -52,20 +57,38 @@ Song view is the editable, playable representation of a song. A section contains
 - A sequence preserves simultaneous notes and note order.
 - A sequence is named after its first played note.
 - A sequence name ends with an asterisk.
-- The asterisk is the only visual distinction between a sequence and a chord.
+- The sequence name keeps its asterisk in the song shard list; the Chord Explorer also shows the active display mode.
 - A sequence can be placed, grouped, reordered, and removed like a chord.
 - During playback, a sequence plays notes with their recorded relative timing.
 - A sequence keeps its timing after the song is saved and reopened.
+
+## Chord shard timing data
+
+- SONG-SHARD-001: Every chord shard stores its note pitches and timing metadata for every stored tone.
+- SONG-SHARD-002: Timing metadata remains stored when the shard is displayed or played as a chord.
+- SONG-SHARD-003: Chord playback plays all shard tones together for the app's standard chord duration.
+- SONG-SHARD-004: Sequence playback uses each shard tone's stored relative start and duration.
+- SONG-SHARD-005: Saving and reopening a song preserves shard pitches, timing, duration, and display mode.
 
 ## Sequence preview in Chord Explorer
 
 - The Chord Explorer shows the active sequence's recorded notes in their stored order and relative timing.
 - Simultaneous recorded notes appear together.
-- After a sequence preview finishes, the Chord Explorer waits two seconds before restarting it.
-- The preview repeats while the sequence remains active and the Chord Explorer is visible.
-- The preview stops when the sequence is no longer active or the Chord Explorer is hidden.
-- Clicking the Chord Explorer speaker icon restarts the active sequence from its first recorded note.
-- The restarted sequence plays its recorded notes with sound and stored timing.
+- The preview remains idle while the sequence is active.
+- The sequence does not autoplay or repeat while its shard remains active.
+- Clicking the Chord Explorer speaker icon starts the active sequence from its first recorded note.
+- Speaker playback shows each recorded key as it sounds, using its stored timing and duration.
+- Starting playback again restarts the active sequence from its first recorded note.
+
+## Chord and sequence display mode
+
+- SONG-MODE-001: The Chord Explorer provides a `Chord` and `Sequence` toggle for the active chord shard.
+- SONG-MODE-002: Changing the toggle changes only the active shard's display and playback mode.
+- SONG-MODE-003: Changing display mode preserves the shard's pitches, timing metadata, and durations.
+- SONG-MODE-004: Switching a sequence to chord mode plays all stored tones simultaneously for the app's standard chord duration.
+- SONG-MODE-005: Switching back to sequence mode restores the stored relative starts and durations.
+- SONG-MODE-006: A shard created as a chord has simultaneous stored starts and the app's standard chord duration.
+- SONG-MODE-007: The selected display mode persists after saving and reopening the song.
 
 ## Chord grouping
 
@@ -126,6 +149,8 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Keyboard guidance
 
+- SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
+- SONG-KEYBOARD-002: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - In the Keyboards view and guided practice, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Yellow outlines identify the current chord to play; teal outlines identify the following chord; held keys use the separate keyboard-state styling.

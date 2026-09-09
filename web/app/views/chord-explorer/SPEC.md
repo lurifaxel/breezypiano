@@ -22,6 +22,8 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 ## Keyboard and MIDI interaction
 
 - The piano keyboard is interactive: clicking a key toggles that MIDI note in the selected voicing.
+- CHORD-EXPLORER-KEYBOARD-1: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
+- CHORD-EXPLORER-KEYBOARD-2: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - The selected notes are highlighted and can be converted into a detected chord.
 - A single selected note is shown as a detected note, not as a chord.
 - An unrecognized collection of notes shows an explicit not-recognized state.
@@ -44,6 +46,20 @@ When a chord is selected, show:
 - full theory details such as history and common use when the non-compact explorer card is shown.
 
 Selecting an inversion changes the selected voicing and keyboard highlights. Slash chords do not expose the ordinary inversion selector.
+
+## Song chord shard mode
+
+- CHORD-EXPLORER-SHARD-1: When a song chord shard is active, the explorer provides a `Chord` and `Sequence` toggle.
+- CHORD-EXPLORER-SHARD-2: The toggle applies only to the currently active chord shard.
+- CHORD-EXPLORER-SHARD-3: Both modes use the shard's stored pitches, timing metadata, and durations.
+- CHORD-EXPLORER-SHARD-4: Chord mode plays all shard tones simultaneously for the app's standard chord duration.
+- CHORD-EXPLORER-SHARD-5: Sequence mode plays the shard tones using their stored relative starts and durations.
+- CHORD-EXPLORER-SHARD-6: Switching modes does not discard or rewrite the shard's stored timing metadata.
+- CHORD-EXPLORER-SHARD-7: The selected mode persists when the song is saved and reopened.
+- CHORD-EXPLORER-SHARD-8: An active sequence shard does not autoplay or repeat.
+- CHORD-EXPLORER-SHARD-9: The Chord Explorer speaker action is the sole trigger for active sequence playback.
+- CHORD-EXPLORER-SHARD-10: During speaker playback, the keyboard shows each sequence key as it sounds.
+- CHORD-EXPLORER-SHARD-11: During speaker playback, simultaneous sequence keys appear together.
 
 ## Camera detection
 

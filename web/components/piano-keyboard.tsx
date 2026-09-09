@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
+import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
@@ -159,7 +160,7 @@ export function PianoKeyboard({
               const played = playedNotes.includes(midi);
               const content = showNoteNames ? (
                 <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80">
-                  {pitchNames[midi % 12]}
+                  {visibleKeyboardNoteLabel(midi)}
                 </small>
               ) : null;
               const classNames = cn(
@@ -186,6 +187,7 @@ export function PianoKeyboard({
                   aria-label={noteLabel(midi)}
                   aria-pressed={active}
                   data-active={active ? 'true' : undefined}
+                  data-played={played ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
                   onClick={() => onToggleNote?.(midi)}
@@ -193,9 +195,10 @@ export function PianoKeyboard({
                   {content}
                 </button>
               ) : (
-                <span
+              <span
                   key={midi}
-                  data-active={active ? 'true' : undefined}
+                data-active={active ? 'true' : undefined}
+                data-played={played ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
                 >
@@ -233,13 +236,14 @@ export function PianoKeyboard({
             );
             const sharedProps = {
               'data-active': active ? ('true' as const) : undefined,
+              'data-played': played ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,
               style: { left: `${left}%`, width: `${blackKeyWidth}%` },
             };
             const content = showNoteNames ? (
               <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">
-                {pitchNames[midi % 12]}
+                {visibleKeyboardNoteLabel(midi)}
               </small>
             ) : null;
             return interactive ? (

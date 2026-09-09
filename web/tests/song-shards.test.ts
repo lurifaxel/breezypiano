@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { CHORD_SHARD_DURATION_MS, chordShardSequence } from '../lib/song-shards.ts';
+
+void test('SONG-SHARD-006: creates simultaneous standard-duration timing for chord mode', () => {
+  assert.deepEqual(chordShardSequence([60, 64, 67]), [
+    { pitch: 60, start: 0, duration: CHORD_SHARD_DURATION_MS },
+    { pitch: 64, start: 0, duration: CHORD_SHARD_DURATION_MS },
+    { pitch: 67, start: 0, duration: CHORD_SHARD_DURATION_MS },
+  ]);
+});
+
+void test('SONG-MODE-003: keeps sequence timing available when chord mode is selected', () => {
+  const sequence = [
+    { pitch: 60, start: 0, duration: 180 },
+    { pitch: 64, start: 300, duration: 240 },
+  ];
+  assert.deepEqual(chordShardSequence([60, 64], 'sequence', sequence), sequence);
+  assert.deepEqual(chordShardSequence([60, 64], 'chord', sequence), [
+    { pitch: 60, start: 0, duration: CHORD_SHARD_DURATION_MS },
+    { pitch: 64, start: 0, duration: CHORD_SHARD_DURATION_MS },
+  ]);
+});

@@ -26,6 +26,11 @@ export type ChordAnalysis = {
   omittedNotes: string[];
 };
 
+export type ParsedTone = {
+  name: string;
+  midi: number;
+};
+
 const pitchClasses: Record<string, number> = {
   C: 0,
   'C#': 1,
@@ -101,6 +106,29 @@ const flatNames = [
 ];
 
 const normalizeMidiPitch = (midi: number) => ((midi % 12) + 12) % 12;
+
+export function parseTone(value: string): ParsedTone | null {
+  const compact = value
+    .trim()
+    .replaceAll('♭', 'b')
+    .replaceAll('♯', '#')
+    .replaceAll(' ', '');
+  const match = compact.match(/^([A-Ga-g])([#b]?)(-?\d+)$/);
+  if (!match) return null;
+  const pitchName = `${match[1].toUpperCase()}${match[2]}`;
+  const pitch = pitchClasses[pitchName];
+  const octave = Number(match[3]);
+  if (pitch === undefined || !Number.isInteger(octave)) return null;
+  const midi = (octave + 1) * 12 + pitch;
+  if (midi < 21 || midi > 108) return null;
+  return { name: `${pitchName.toLowerCase()}${octave}`, midi };
+}
+
+export function parseToneAsChord(value: string): ParsedChord | null {
+  const tone = parseTone(value);
+  if (!tone) return null;
+  return { name: tone.name, notes: [tone.name], midiNotes: [tone.midi], quality: 'tone' };
+}
 
 export function parseChord(value: string): ParsedChord | null {
   const compact = value
