@@ -30,6 +30,28 @@ try {
   if (/\b(left|right|L|R)\b/i.test(normalize(await section.innerText()))) {
     throw new Error('Chord grouping must be implicit without hand labels');
   }
+  const firstChord = singleChords.first();
+  const firstChordBounds = await firstChord.boundingBox();
+  const firstRemove = section.getByRole('button', { name: 'Remove C', exact: true });
+  const firstRemoveBounds = await firstRemove.boundingBox();
+  if (!firstChordBounds || !firstRemoveBounds) throw new Error('SONG-CHORD-REMOVE-001: chord remove control has no layout bounds');
+  const overlapWidth = Math.min(firstChordBounds.x + firstChordBounds.width, firstRemoveBounds.x + firstRemoveBounds.width) - Math.max(firstChordBounds.x, firstRemoveBounds.x);
+  const overlapHeight = Math.min(firstChordBounds.y + firstChordBounds.height, firstRemoveBounds.y + firstRemoveBounds.height) - Math.max(firstChordBounds.y, firstRemoveBounds.y);
+  if (overlapWidth < firstRemoveBounds.width * 0.65 || overlapWidth > firstRemoveBounds.width * 0.98 || overlapHeight < firstRemoveBounds.height * 0.65 || overlapHeight > firstRemoveBounds.height * 0.98) {
+    throw new Error(`SONG-CHORD-REMOVE-001: remove control does not overlap the chord corner enough (x=${overlapWidth}/${firstRemoveBounds.width}, y=${overlapHeight}/${firstRemoveBounds.height})`);
+  }
+  console.log('  ✓ SONG-CHORD-REMOVE-001: remove control overlaps the chord corner');
+  await page.addStyleTag({ content: '[aria-label^="Remove "] { opacity: 1 !important; }' });
+  await page.screenshot({
+    path: `${outputDir}/song-dnd-chord-remove-closeup.png`,
+    clip: {
+      x: Math.max(0, Math.min(firstChordBounds.x, firstRemoveBounds.x) - 20),
+      y: Math.max(0, Math.min(firstChordBounds.y, firstRemoveBounds.y) - 20),
+      width: Math.max(firstChordBounds.x + firstChordBounds.width, firstRemoveBounds.x + firstRemoveBounds.width) - Math.min(firstChordBounds.x, firstRemoveBounds.x) + 40,
+      height: Math.max(firstChordBounds.y + firstChordBounds.height, firstRemoveBounds.y + firstRemoveBounds.height) - Math.min(firstChordBounds.y, firstRemoveBounds.y) + 40,
+    },
+  });
+  await firstRemove.screenshot({ path: `${outputDir}/song-dnd-remove-control.png` });
   await page.screenshot({ path: `${outputDir}/song-dnd-01-initial.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '01-initial', '1. Initial: single chords');
   await singleChords.nth(1).dragTo(singleChords.nth(0));
