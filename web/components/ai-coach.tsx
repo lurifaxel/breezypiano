@@ -61,7 +61,7 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
   };
 
   const send = async () => {
-    const content = (draftInputRef.current?.value ?? draft).trim();
+    const content = (draftInputRef.current?.value || document.querySelector<HTMLInputElement>('input[placeholder="Ask your coach…"]')?.value || draft).trim();
     if (!content || busy) return;
     const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content };
     const nextMessages = [...messages, userMessage];
@@ -74,10 +74,10 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ apiKey: apiKey || apiKeyInputRef.current?.value || '', messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
+        body: JSON.stringify({ apiKey: apiKey || apiKeyInputRef.current?.value || document.querySelector<HTMLInputElement>('[aria-label="OpenAI API key"]')?.value || '', messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
         signal: abortRef.current.signal,
       });
-      if (!response.ok || !response.body) {
+      if (!response.ok) {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(payload?.error ?? 'The AI request failed.');
       }
@@ -92,6 +92,7 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
         setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
         return;
       }
+      if (!response.body) throw new Error('The AI provider returned an empty stream.');
       const reader = response.body.getReader();
       while (true) {
         const chunk = await reader.read();
