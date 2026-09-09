@@ -1915,16 +1915,26 @@ export function ChordExplorer({
       return;
     }
     if (action.type === 'create_song') {
-      const songId = `song-${Date.now()}`;
+      const songId = `song-${crypto.randomUUID()}`;
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections: [] }]);
       setSelectedSongId(songId);
       setActiveView('songs');
+      return;
+    }
+    if (action.type === 'rename_song') {
+      updateSong(action.songId, { ...(action.title === undefined ? {} : { title: action.title }), ...(action.artist === undefined ? {} : { artist: action.artist }) });
       return;
     }
     if (action.type === 'add_section') {
       setSongs((current) => current.map((song) => song.id === action.songId ? { ...song, sections: [...song.sections, { id: `section-${Date.now()}`, name: action.name, progression: action.progression ?? '', repeats: 1 }] } : song));
       setSelectedSongId(action.songId);
       setActiveView('songs');
+      return;
+    }
+    if (action.type === 'clone_section') {
+      const song = songs.find((item) => item.id === action.songId);
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      if (section) cloneSongSection(action.songId, section);
       return;
     }
     if (action.type === 'edit_song_chord') {
@@ -1967,6 +1977,32 @@ export function ChordExplorer({
     }
     if (action.type === 'rename_song_group') {
       setSongGroups((current) => current.map((group) => group.id === action.groupId ? { ...group, name: action.name } : group));
+      return;
+    }
+    if (action.type === 'reorder_chords') {
+      const song = songs.find((item) => item.id === action.songId);
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      if (section) {
+        const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
+        const result = reorderChordItems(section.chordGroups ?? emptyChordHandGroups(), chords.length, action.sourceIndex, action.targetIndex, action.position ?? 'before');
+        const reordered = result.order.map((index) => chords[index]!);
+        updateSongSection(action.songId, action.sectionId, { progression: serializeProgression(reordered), chordVoicings: reordered.map((chord) => chord.midiNotes ?? []), midiSequences: reordered.map((chord) => chord.midiSequence ?? []), chordModes: reordered.map((chord) => chord.mode), chordGroups: result.groups });
+      }
+      return;
+    }
+    if (action.type === 'group_chords') {
+      const song = songs.find((item) => item.id === action.songId);
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      if (section && action.firstIndex !== action.secondIndex) updateSongSection(action.songId, action.sectionId, { chordGroups: groupChordPair(section.chordGroups ?? emptyChordHandGroups(), action.firstIndex, action.secondIndex) });
+      return;
+    }
+    if (action.type === 'select_chord') {
+      handleChordNameChange(action.chord);
+      return;
+    }
+    if (action.type === 'play_chord') {
+      const chord = parseChord(action.chord);
+      if (chord) void playChord(chord.midiNotes);
       return;
     }
     if (action.type === 'delete_song') deleteSong(action.songId);

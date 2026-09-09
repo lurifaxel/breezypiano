@@ -1,7 +1,9 @@
 export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
   | { type: 'create_song'; title: string; artist: string }
+  | { type: 'rename_song'; songId: string; title?: string; artist?: string }
   | { type: 'add_section'; songId: string; name: string; progression?: string }
+  | { type: 'clone_section'; songId: string; sectionId: string }
   | { type: 'edit_song_chord'; songId: string; sectionId: string; chordIndex: number; chord: string }
   | { type: 'add_chord'; songId: string; sectionId: string; chord: string }
   | { type: 'pin_chord'; chord: string }
@@ -10,6 +12,10 @@ export type AiAction =
   | { type: 'set_chord_mode'; songId: string; sectionId: string; chordIndex: number; mode: 'chord' | 'sequence' }
   | { type: 'rename_section'; songId: string; sectionId: string; name: string }
   | { type: 'rename_song_group'; groupId: string; name: string }
+  | { type: 'reorder_chords'; songId: string; sectionId: string; sourceIndex: number; targetIndex: number; position?: 'before' | 'after' }
+  | { type: 'group_chords'; songId: string; sectionId: string; firstIndex: number; secondIndex: number }
+  | { type: 'select_chord'; chord: string }
+  | { type: 'play_chord'; chord: string }
   | { type: 'delete_song'; songId: string }
   | { type: 'delete_section'; songId: string; sectionId: string }
   | { type: 'delete_chord'; songId: string; sectionId: string; chordIndex: number }
@@ -26,7 +32,9 @@ export const describeAiAction = (action: AiAction) => {
   switch (action.type) {
     case 'navigate': return `Open ${action.view}${action.songId ? ` for song ${action.songId}` : ''}`;
     case 'create_song': return `Create song “${action.title}” by ${action.artist}`;
+    case 'rename_song': return `Update song ${action.songId}`;
     case 'add_section': return `Add section “${action.name}” to song ${action.songId}`;
+    case 'clone_section': return `Clone section ${action.sectionId}`;
     case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.chord}`;
     case 'add_chord': return `Add ${action.chord} to section ${action.sectionId}`;
     case 'pin_chord': return `Pin chord ${action.chord}`;
@@ -35,6 +43,10 @@ export const describeAiAction = (action: AiAction) => {
     case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.mode} mode`;
     case 'rename_section': return `Rename section ${action.sectionId} to “${action.name}”`;
     case 'rename_song_group': return `Rename song group ${action.groupId} to “${action.name}”`;
+    case 'reorder_chords': return `Move chord ${action.sourceIndex + 1} in section ${action.sectionId}`;
+    case 'group_chords': return `Group chords ${action.firstIndex + 1} and ${action.secondIndex + 1}`;
+    case 'select_chord': return `Show chord ${action.chord}`;
+    case 'play_chord': return `Play chord ${action.chord}`;
     case 'delete_song': return `Delete song ${action.songId}`;
     case 'delete_section': return `Delete section ${action.sectionId} from song ${action.songId}`;
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from section ${action.sectionId}`;
@@ -48,7 +60,9 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   const action = value as Record<string, unknown>;
   if (action.type === 'navigate' && typeof action.view === 'string') return value as AiAction;
   if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string') return value as AiAction;
+  if (action.type === 'rename_song' && typeof action.songId === 'string' && (typeof action.title === 'string' || typeof action.artist === 'string')) return value as AiAction;
   if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string') return value as AiAction;
+  if (action.type === 'clone_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
   if (action.type === 'edit_song_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'add_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'pin_chord' && typeof action.chord === 'string') return value as AiAction;
@@ -57,6 +71,9 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'set_chord_mode' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && (action.mode === 'chord' || action.mode === 'sequence')) return value as AiAction;
   if (action.type === 'rename_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.name === 'string') return value as AiAction;
   if (action.type === 'rename_song_group' && typeof action.groupId === 'string' && typeof action.name === 'string') return value as AiAction;
+  if (action.type === 'reorder_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.sourceIndex) && Number.isInteger(action.targetIndex) && (action.position === undefined || action.position === 'before' || action.position === 'after')) return value as AiAction;
+  if (action.type === 'group_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.firstIndex) && Number.isInteger(action.secondIndex)) return value as AiAction;
+  if ((action.type === 'select_chord' || action.type === 'play_chord') && typeof action.chord === 'string') return value as AiAction;
   const actionType = action.type as string;
   if (['delete_song', 'delete_song_group', 'delete_guided_result'].includes(actionType) && typeof action[`${actionType === 'delete_song' ? 'song' : actionType === 'delete_song_group' ? 'group' : 'result'}Id`] === 'string') return value as AiAction;
   if (action.type === 'delete_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
