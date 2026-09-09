@@ -1,0 +1,130 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+type Message = { id: string; role: 'user' | 'assistant'; content: string };
+
+type AiCoachProps = {
+  context: unknown;
+  apiKey: string;
+  onApiKeyChange: (value: string) => void;
+};
+
+const storageKey = 'pianopal-ai-chat';
+
+const readMessages = (): Message[] => {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    const parsed = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
+  const [open, setOpen] = useState(true);
+  const [messages, setMessages] = useState<Message[]>(readMessages);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const draftInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* local persistence is optional */ }
+    endRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [messages]);
+
+  const newChat = () => {
+    setMessages([]);
+    setError(null);
+  };
+
+  const transcribe = () => {
+    const SpeechRecognition = (window as Window & { SpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void } }).SpeechRecognition;
+    if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); return; }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => setDraft((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`.trimStart());
+    recognition.onend = () => setListening(false);
+    setListening(true);
+    recognition.start();
+  };
+
+  const send = async () => {
+    const content = (draftInputRef.current?.value ?? draft).trim();
+    if (!content || busy) return;
+    const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content };
+    const nextMessages = [...messages, userMessage];
+    setMessages(nextMessages);
+    setDraft('');
+    setError(null);
+    setBusy(true);
+    abortRef.current = new AbortController();
+    try {
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ apiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
+        signal: abortRef.current.signal,
+      });
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error ?? 'The AI request failed.');
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let answer = '';
+      const assistantId = crypto.randomUUID();
+      setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          if (line === 'data: [DONE]') continue;
+          const event = JSON.parse(line.slice(6)) as { type?: string; delta?: string };
+          if (event.type === 'response.output_text.delta' && event.delta) {
+            answer += event.delta;
+            setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
+          }
+        }
+      }
+    } catch (caught) {
+      if ((caught as Error).name !== 'AbortError') setError((caught as Error).message || 'The AI request failed.');
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+    }
+  };
+
+  if (!open) return <Button type="button" variant="outline" size="icon" className="fixed right-5 top-5 z-40 border-teal-300/30 bg-zinc-950/90" onClick={() => setOpen(true)} aria-label="Open AI coach"><PanelRightOpen /></Button>;
+
+  return <aside className="fixed inset-0 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:inset-y-4 lg:right-4 lg:left-auto lg:w-[min(410px,calc(100vw-2rem))] lg:rounded-2xl" aria-label="AI coach">
+    <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+      <div className="min-w-0 flex-1"><p className="font-semibold">AI coach</p><p className="text-xs text-muted-foreground">Chords, songs, and practice</p></div>
+      <Button type="button" variant="ghost" size="icon-sm" onClick={newChat} aria-label="New chat" title="New chat"><Plus /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" className="hidden lg:inline-flex" onClick={() => setOpen(false)} aria-label="Collapse AI coach" title="Collapse AI coach"><PanelRightClose /></Button>
+    </div>
+    {!apiKey ? <div className="border-b border-amber-300/20 bg-amber-300/5 p-3 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key</p><p className="mt-1 text-muted-foreground">It stays in this browser and is sent only with your requests.</p><Input className="mt-2 h-8" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} placeholder="sk-…" aria-label="OpenAI API key" /></div> : null}
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
+      {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
+      {messages.map((message) => <div key={message.id} className={`rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}><p className="whitespace-pre-wrap">{message.content || '…'}</p></div>)}
+      {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
+      <div ref={endRef} />
+    </div>
+    <div className="border-t border-white/10 p-3"><div className="flex items-end gap-2"><Input ref={draftInputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title="Transcribe voice" disabled={busy}>{listening ? <Square /> : <Mic />}</Button><Button type="button" size="icon" onClick={() => void send()} aria-label="Send message" disabled={busy}>{busy ? <Square /> : <Send />}</Button></div></div>
+  </aside>;
+}

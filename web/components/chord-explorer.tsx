@@ -78,6 +78,7 @@ import { buildGuideVisualShardStates, exportGuideLogs, logGuideEvent, logGuideVe
 
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
+import { AiCoach } from './ai-coach';
 
 type ChordExplorerProps = {
   initialChord?: string;
@@ -91,12 +92,14 @@ const songGroupsKey = 'pianopal-song-groups';
 const scrollPositionKey = 'pianopal-scroll-position';
 const navigationKey = 'pianopal-navigation';
 const sidebarCollapsedKey = 'pianopal-sidebar-collapsed';
+const guidedResultsKey = 'pianopal-guided-results';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
 type SongSection = { id: string; name: string; progression: string; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] } };
 type Song = { id: string; title: string; artist: string; sections: SongSection[]; transposeOffset?: number; bpm?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
+type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number };
 type ActiveChordInput = { songId: string; sectionId: string };
 type SelectedSongChord = { songId: string; sectionId: string; chordIndex: number };
 type ProgressionChord = { name: string; repeats?: number; midiNotes?: number[]; midiSequence?: MidiSequenceNote[]; mode: ChordShardMode };
@@ -1179,6 +1182,8 @@ export function ChordExplorer({
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
   const [songGuidePlaying, setSongGuidePlaying] = useState<Record<string, boolean>>({});
   const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { guideIndex: number; sectionId: string; chordIndex: number; notes: number[] } | null>>({});
+  const [guidedResults, setGuidedResults] = useState<GuidedResult[]>([]);
+  const [openAiKey, setOpenAiKey] = useState('');
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedGroupHand, setDraggedGroupHand] = useState<ChordHand | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
@@ -1375,6 +1380,15 @@ export function ChordExplorer({
         [selectedSongId]: { guideIndex: selectedSongGuideIndex, sectionId: selectedSongUpcomingChord.sectionId, chordIndex: selectedSongUpcomingChord.chordIndex, notes: midiActiveNotes },
       }));
       logGuideEvent('guideEvaluation', { songId: selectedSongId, guideIndex: selectedSongGuideIndex, chord: selectedSongUpcomingChord.name, detectedNotes: midiActiveNotes, matched: true });
+       setGuidedResults((current) => [...current, {
+         id: `guide-result-${Date.now()}-${current.length}`,
+         songId: selectedSongId,
+        sectionId: selectedSongUpcomingChord.sectionId,
+        targetChord: selectedSongUpcomingChord.name,
+        playedNotes: [...midiActiveNotes],
+         matched: true,
+         timestamp: Date.now(),
+       }]);
       setSongGuideProgress((current) => {
         const currentIndex = current[selectedSongId] ?? 0;
         if (currentIndex !== selectedSongGuideIndex) return current;
@@ -1405,6 +1419,8 @@ export function ChordExplorer({
       setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
       setSongs(readStored<Song[]>(songsKey, []));
       setSongGroups(readStored<SongGroup[]>(songGroupsKey, []));
+      setGuidedResults(readStored<GuidedResult[]>(guidedResultsKey, []));
+      setOpenAiKey(readStored<Record<string, unknown>>(settingsKey, {}).openAiKey as string ?? '');
       storageHydratedRef.current = true;
     });
     return () => window.clearTimeout(timer);
@@ -1424,6 +1440,11 @@ export function ChordExplorer({
     if (!storageHydratedRef.current) return;
     try { window.localStorage.setItem(songGroupsKey, JSON.stringify(songGroups)); } catch { /* storage is optional */ }
   }, [songGroups]);
+
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    try { window.localStorage.setItem(guidedResultsKey, JSON.stringify(guidedResults)); } catch { /* storage is optional */ }
+  }, [guidedResults]);
 
   useEffect(() => {
     const storedPosition = window.sessionStorage.getItem(scrollPositionKey);
@@ -2639,6 +2660,11 @@ export function ChordExplorer({
           </Alert>
         </div>
       ) : null}
+      <AiCoach
+        apiKey={openAiKey}
+        onApiKeyChange={(value) => { setOpenAiKey(value); saveSettings({ openAiKey: value }); }}
+        context={{ activeView, selectedSongId, selectedSong, songs, guidedResults }}
+      />
       {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-20 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>
       </div>

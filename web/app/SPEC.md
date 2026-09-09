@@ -16,3 +16,34 @@
 ## Verification
 
 The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
+
+## AI coach
+
+- AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
+- AI-PROVIDER-002: AI requests cross a server-side application route.
+- AI-PROVIDER-003: Provider-specific code is isolated behind a switchable provider adapter.
+- AI-PROVIDER-004: The initial model configuration uses Luna with medium reasoning effort when supported by the configured provider.
+- AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
+- AI-CHAT-001: The right-side AI coach opens automatically on desktop and mobile.
+- AI-CHAT-002: Desktop users can expand and collapse the chat panel.
+- AI-CHAT-003: Mobile chat uses the full screen.
+- AI-CHAT-004: One conversation continues until the user starts a new chat.
+- AI-CHAT-005: Conversations persist in browser storage after reload.
+- AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
+- AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
+- AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
+- AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
+- AI-COACH-001: The AI can coach chords, song arrangement, and guided practice.
+- AI-COACH-002: The AI can perform every non-destructive action available to the user.
+- AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
+- AI-SAFETY-001: Destructive actions require explicit confirmation.
+- AI-SAFETY-002: Destructive actions include deleting songs, sections, chords, groups, and saved practice results.
+- AI-GUIDE-001: Guided practice persists session results, including target, played notes, match status, timing, and completion.
+- AI-GUIDE-002: Persisted results remain available after reload and navigation.
+- AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
+- AI-SEARCH-002: Search citations appear inside the chat.
+- AI-PERSIST-001: Chat history and guided results are browser-local during this first slice.
+- AI-PERSIST-002: Account synchronization and server-side history are deferred.
+
+The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.

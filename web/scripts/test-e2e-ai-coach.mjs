@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
+
+const harness = await startBrowser('ai-coach');
+const { browser, baseUrl, outputDir } = harness;
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.route('**/api/ai', async (route) => {
+    const request = route.request();
+    const body = JSON.parse(request.postData() ?? '{}');
+    assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-001: current view is sent');
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: 'data: {"type":"response.output_text.delta","delta":"Try a C major chord."}\n\ndata: {"type":"response.completed"}\n\n',
+    });
+  });
+  await page.goto(baseUrl);
+  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
+  await page.getByLabel('OpenAI API key').fill('test-key');
+  const composer = page.getByLabel('Message AI coach');
+  await composer.click();
+  await composer.pressSequentially('How should I practice C?');
+  assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-006: composer accepts text');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a C major chord.') === true);
+  await page.reload();
+  await page.getByText('Try a C major chord.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Collapse AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
+  await page.getByLabel('Collapse AI coach').click();
+  assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
+  await captureResponsive(page, outputDir, 'ai-coach');
+  console.log('PASS: AI-CHAT-001/002/005 and AI-CONTEXT-001');
+} finally {
+  await harness.close();
+}
