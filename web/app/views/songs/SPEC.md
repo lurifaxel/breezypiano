@@ -156,6 +156,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - SONG-KEYBOARD-002: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
+- SONG-GUIDE-001: Guided practice shows the fixed bottom keyboard without a separate heading or status header above the keyboard.
 - In the Keyboards view and guided practice, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Yellow outlines identify the current chord to play; teal outlines identify the following chord; held keys use the separate keyboard-state styling.

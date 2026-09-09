@@ -1760,8 +1760,8 @@ export function ChordExplorer({
     { id: 'songs' as const, label: 'Songs', icon: Library },
   ];
 
-  const renderSongMenuItem = (song: Song) => <div key={song.id} className="group/song flex items-center rounded hover:bg-white/5" draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
-    <button type="button" onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className="min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
+  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song flex items-center rounded ${activeView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
+    <button type="button" aria-current={activeView === 'songs' && selectedSongId === song.id ? 'page' : undefined} onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className={`min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-xs ${activeView === 'songs' && selectedSongId === song.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
     <button type="button" aria-label={`Delete ${song.title}`} onClick={() => deleteSong(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
   </div>;
 
@@ -2130,19 +2130,6 @@ export function ChordExplorer({
             const guideHintNotes = guideComplete ? [] : guideNotes;
             const guideHeldTargetNotes = notesInExpectedChord(midiHeldNotes, guideHintNotes, lenientMidiMatching);
             return <div className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-teal-300/25 bg-zinc-950/95 p-3 shadow-[0_24px_80px_rgb(0_0_0/60%)] backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-4 lg:left-5 lg:right-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="size-4 shrink-0 text-teal-300" />
-                    <p className="truncate text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Guided practice · {selectedSong.title}</p>
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <p className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{guideComplete ? 'Song complete' : guideChord?.name ?? selectedSongUpcomingChord?.name ?? 'Waiting for chord'}</p>
-                    {!guideComplete && selectedSongUpcomingChord ? <span className="text-sm text-muted-foreground">{selectedSongUpcomingChord.sectionName || 'Untitled section'}</span> : null}
-                  </div>
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{Math.min(selectedSongGuideIndex, selectedSongGuideChords.length)} / {selectedSongGuideChords.length}</span>
-              </div>
               <PianoKeyboard
                 activeNotes={guideHeldTargetNotes}
                 hintNotes={guideHintNotes}
@@ -2152,7 +2139,7 @@ export function ChordExplorer({
                 fitToWidth
                 ariaLabel="Guided song keyboard"
                 showNoteNames={showNoteNames}
-                className="mt-3 h-24 sm:h-32 lg:h-36"
+                className="h-24 sm:h-32 lg:h-36"
               />
               <p className="mt-2 text-xs text-muted-foreground">{guideComplete ? 'You reached the end of the song.' : `Play ${guideChord?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p>
             </div>;
