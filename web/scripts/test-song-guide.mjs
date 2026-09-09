@@ -37,13 +37,35 @@ try {
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Guide Test', { exact: true }).waitFor();
+
+  const activeSongButton = page.locator('[data-sidebar-expanded] button').filter({ hasText: 'Guide Test' }).first();
+  if ((await activeSongButton.getAttribute('aria-current')) !== 'page') {
+    throw new Error('NAV-6: Active song is not marked as current in the left menu');
+  }
+  if (!(await activeSongButton.getAttribute('class'))?.includes('text-foreground')) {
+    throw new Error('NAV-6: Active song is not visibly highlighted in the left menu');
+  }
+
   await page.getByLabel('Song visual mode').getByLabel('Show guided practice').click();
   const keyboard = page.getByLabel('Guided song keyboard');
   await keyboard.waitFor();
+  if (await page.getByText('Guided practice · Guide Test', { exact: true }).count()) {
+    throw new Error('SONG-GUIDE-001: Guided keyboard still renders its heading');
+  }
+  if (await page.getByText('0 / 6', { exact: true }).count()) {
+    throw new Error('SONG-GUIDE-001: Guided keyboard still renders its status header');
+  }
   const frames = [];
 
   const note = (midi) => keyboard.locator(`[data-midi="${midi}"]`);
   const className = (midi) => note(midi).getAttribute('class');
+  const waitForClass = async (midi, classFragment) => {
+    await page.waitForFunction(({ targetMidi, targetClass }) => {
+      const root = document.querySelector('[aria-label="Guided song keyboard"]');
+      const key = root?.querySelector(`[data-midi="${targetMidi}"]`);
+      return key?.getAttribute('class')?.includes(targetClass);
+    }, { targetMidi: midi, targetClass: classFragment });
+  };
   const send = async (status, midi, velocity = 100) => {
     await page.evaluate(({ status: messageStatus, midi: messageMidi, velocity: messageVelocity }) => {
       window.__pianopalGuideMidiInput.onmidimessage?.({ data: [messageStatus, messageMidi, messageVelocity] });
@@ -71,21 +93,20 @@ try {
   await release(62);
 
   await pressChord([60, 64, 67]);
-  await page.getByText('1 / 6', { exact: true }).waitFor();
+  await waitForClass(69, 'border-yellow');
   frames.push(await captureFrame(page, 'song-guide-03-first-advance', '3. Current target advances'));
   for (const midi of [60, 64, 67]) await release(midi);
   await pressChord([69, 72, 76]);
-  await page.getByText('2 / 6', { exact: true }).waitFor();
   for (const midi of [69, 72, 76]) await release(midi);
   await pressChord([69, 72, 76]);
-  await page.getByText('3 / 6', { exact: true }).waitFor();
+  await waitForClass(60, 'border-yellow');
   frames.push(await captureFrame(page, 'song-guide-04-repeat-advance', '4. Repeated target advances after release'));
 
   await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
   await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
-  console.log('PASS: guided mode targets, held-key emphasis, upcoming outline, and repeated chord advancement');
+  console.log('PASS: NAV-6 active song highlight; SONG-GUIDE-001 headerless guide; guided targets and repeated advancement');
 } finally {
   await harness.close();
 }
