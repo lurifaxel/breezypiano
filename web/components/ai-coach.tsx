@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
 
@@ -134,13 +133,13 @@ export function AiCoach({ context, apiKey, onApiKeyChange }: AiCoachProps) {
       <Button type="button" variant="ghost" size="icon-sm" onClick={newChat} aria-label="New chat" title="New chat"><Plus /></Button>
       <Button type="button" variant="ghost" size="icon-sm" className="hidden lg:inline-flex" onClick={() => setOpen(false)} aria-label="Collapse AI coach" title="Collapse AI coach"><PanelRightClose /></Button>
     </div>
-    {!apiKey ? <div className="border-b border-amber-300/20 bg-amber-300/5 p-3 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key</p><p className="mt-1 text-muted-foreground">It stays in this browser and is sent only with your requests.</p><Input ref={apiKeyInputRef} className="mt-2 h-8" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} onInput={(event) => onApiKeyChange(event.currentTarget.value)} placeholder="sk-…" aria-label="OpenAI API key" /></div> : null}
+    {!apiKey ? <div className="border-b border-amber-300/20 bg-amber-300/5 p-3 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key</p><p className="mt-1 text-muted-foreground">It stays in this browser and is sent only with your requests.</p><input ref={apiKeyInputRef} className="mt-2 h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} onInput={(event) => onApiKeyChange(event.currentTarget.value)} placeholder="sk-…" aria-label="OpenAI API key" /></div> : null}
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {messages.map((message) => <div key={message.id} className={`rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}><p className="whitespace-pre-wrap">{message.content || '…'}</p></div>)}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       <div ref={endRef} />
     </div>
-    <div className="border-t border-white/10 p-3"><div className="flex items-end gap-2"><Input ref={draftInputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title="Transcribe voice" disabled={busy}>{listening ? <Square /> : <Mic />}</Button><Button type="button" size="icon" onClick={() => void send()} aria-label="Send message" disabled={busy}>{busy ? <Square /> : <Send />}</Button></div></div>
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); void send(); }}><div className="flex items-end gap-2"><input ref={draftInputRef} className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50" value={draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title="Transcribe voice" disabled={busy}>{listening ? <Square /> : <Mic />}</Button><Button type="submit" size="icon" aria-label="Send message" disabled={busy}>{busy ? <Square /> : <Send />}</Button></div></form>
   </aside>;
 }
