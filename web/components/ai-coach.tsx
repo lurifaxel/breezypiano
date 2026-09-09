@@ -5,7 +5,8 @@ import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide
 import { Button } from '@/components/ui/button';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string };
+type Citation = { url: string; title?: string };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; citations?: Citation[] };
 
 type AiCoachProps = {
   context: unknown;
@@ -98,12 +99,21 @@ export function AiCoach({ context, apiKey, onApiKeyChange, onAction }: AiCoachPr
       let answer = '';
       let actionName = '';
       let actionArguments = '';
+      const citations: Citation[] = [];
       const assistantId = crypto.randomUUID();
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
       if (response.headers.get('content-type')?.includes('application/json')) {
-        const payload = await response.json() as { text?: string };
+        const payload = await response.json() as { text?: string; citations?: Citation[]; action?: unknown };
         answer = payload.text ?? '';
-        setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
+        setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations: payload.citations } : message));
+        const action = validateAiAction(payload.action);
+        if (action) {
+          if (isDestructiveAiAction(action)) setPendingAction(action);
+          else {
+            onAction(action);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: `Done: ${describeAiAction(action)}.` }]);
+          }
+        }
         return;
       }
       if (!response.body) throw new Error('The AI provider returned an empty stream.');
@@ -117,12 +127,13 @@ export function AiCoach({ context, apiKey, onApiKeyChange, onAction }: AiCoachPr
         for (const line of lines) {
           const data = line.trim().startsWith('data:') ? line.trim().slice(5).trim() : '';
           if (!data || data === '[DONE]') continue;
-          const event = JSON.parse(data) as { type?: string; delta?: string; item?: { type?: string; name?: string }; arguments?: string };
+          const event = JSON.parse(data) as { type?: string; delta?: string; item?: { type?: string; name?: string }; annotation?: { type?: string; url?: string; title?: string } };
           if (event.type === 'response.output_item.added' && event.item?.type === 'function_call') actionName = event.item.name ?? '';
           if (event.type === 'response.function_call_arguments.delta' && event.delta) actionArguments += event.delta;
+          if (event.type === 'response.output_text.annotation.added' && event.annotation?.type === 'url_citation' && event.annotation.url) citations.push({ url: event.annotation.url, title: event.annotation.title });
           if (event.type === 'response.output_text.delta' && event.delta) {
             answer += event.delta;
-            setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
+            setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
           }
         }
       }
@@ -141,7 +152,7 @@ export function AiCoach({ context, apiKey, onApiKeyChange, onAction }: AiCoachPr
         const event = JSON.parse(finalData) as { type?: string; delta?: string };
         if (event.type === 'response.output_text.delta' && event.delta) {
           answer += event.delta;
-          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer } : message));
+          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
         }
       }
     } catch (caught) {
@@ -171,7 +182,7 @@ export function AiCoach({ context, apiKey, onApiKeyChange, onAction }: AiCoachPr
     {!apiKey ? <div className="border-b border-amber-300/20 bg-amber-300/5 p-3 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key</p><p className="mt-1 text-muted-foreground">It stays in this browser and is sent only with your requests.</p><input ref={apiKeyInputRef} className="mt-2 h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} onInput={(event) => onApiKeyChange(event.currentTarget.value)} placeholder="sk-…" aria-label="OpenAI API key" /></div> : null}
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
-      {messages.map((message) => <div key={message.id} className={`rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}><p className="whitespace-pre-wrap">{message.content || '…'}</p></div>)}
+      {messages.map((message) => <div key={message.id} className={`rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}><p className="whitespace-pre-wrap">{message.content || '…'}</p>{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}</div>)}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {pendingAction ? <dialog open className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-xs text-foreground" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}
       <div ref={endRef} />

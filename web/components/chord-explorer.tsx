@@ -1934,6 +1934,41 @@ export function ChordExplorer({
       if (section && progression) updateSongSection(action.songId, action.sectionId, { progression });
       return;
     }
+    if (action.type === 'add_chord') {
+      addChordNameToSection(action.songId, action.sectionId, action.chord);
+      return;
+    }
+    if (action.type === 'pin_chord') {
+      const parsed = parseChord(action.chord);
+      if (parsed) togglePinnedChord(parsed.name);
+      return;
+    }
+    if (action.type === 'transpose_song') {
+      updateSong(action.songId, { transposeOffset: (songs.find((song) => song.id === action.songId)?.transposeOffset ?? 0) + action.semitones });
+      return;
+    }
+    if (action.type === 'set_section_repeats') {
+      updateSongSection(action.songId, action.sectionId, { repeats: action.repeats });
+      return;
+    }
+    if (action.type === 'set_chord_mode') {
+      const song = songs.find((item) => item.id === action.songId);
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      if (section) {
+        const chordModes = [...(section.chordModes ?? [])];
+        chordModes[action.chordIndex] = action.mode;
+        updateSongSection(action.songId, action.sectionId, { chordModes });
+      }
+      return;
+    }
+    if (action.type === 'rename_section') {
+      updateSongSection(action.songId, action.sectionId, { name: action.name });
+      return;
+    }
+    if (action.type === 'rename_song_group') {
+      setSongGroups((current) => current.map((group) => group.id === action.groupId ? { ...group, name: action.name } : group));
+      return;
+    }
     if (action.type === 'delete_song') deleteSong(action.songId);
     if (action.type === 'delete_section') removeSongSection(action.songId, action.sectionId);
     if (action.type === 'delete_chord') {

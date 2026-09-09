@@ -3,6 +3,13 @@ export type AiAction =
   | { type: 'create_song'; title: string; artist: string }
   | { type: 'add_section'; songId: string; name: string; progression?: string }
   | { type: 'edit_song_chord'; songId: string; sectionId: string; chordIndex: number; chord: string }
+  | { type: 'add_chord'; songId: string; sectionId: string; chord: string }
+  | { type: 'pin_chord'; chord: string }
+  | { type: 'transpose_song'; songId: string; semitones: number }
+  | { type: 'set_section_repeats'; songId: string; sectionId: string; repeats: number }
+  | { type: 'set_chord_mode'; songId: string; sectionId: string; chordIndex: number; mode: 'chord' | 'sequence' }
+  | { type: 'rename_section'; songId: string; sectionId: string; name: string }
+  | { type: 'rename_song_group'; groupId: string; name: string }
   | { type: 'delete_song'; songId: string }
   | { type: 'delete_section'; songId: string; sectionId: string }
   | { type: 'delete_chord'; songId: string; sectionId: string; chordIndex: number }
@@ -21,6 +28,13 @@ export const describeAiAction = (action: AiAction) => {
     case 'create_song': return `Create song “${action.title}” by ${action.artist}`;
     case 'add_section': return `Add section “${action.name}” to song ${action.songId}`;
     case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.chord}`;
+    case 'add_chord': return `Add ${action.chord} to section ${action.sectionId}`;
+    case 'pin_chord': return `Pin chord ${action.chord}`;
+    case 'transpose_song': return `Transpose song ${action.songId} by ${action.semitones} semitones`;
+    case 'set_section_repeats': return `Set section ${action.sectionId} to repeat ${action.repeats} times`;
+    case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.mode} mode`;
+    case 'rename_section': return `Rename section ${action.sectionId} to “${action.name}”`;
+    case 'rename_song_group': return `Rename song group ${action.groupId} to “${action.name}”`;
     case 'delete_song': return `Delete song ${action.songId}`;
     case 'delete_section': return `Delete section ${action.sectionId} from song ${action.songId}`;
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from section ${action.sectionId}`;
@@ -36,6 +50,13 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string') return value as AiAction;
   if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string') return value as AiAction;
   if (action.type === 'edit_song_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && typeof action.chord === 'string') return value as AiAction;
+  if (action.type === 'add_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.chord === 'string') return value as AiAction;
+  if (action.type === 'pin_chord' && typeof action.chord === 'string') return value as AiAction;
+  if (action.type === 'transpose_song' && typeof action.songId === 'string' && Number.isInteger(action.semitones)) return value as AiAction;
+  if (action.type === 'set_section_repeats' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.repeats) && (action.repeats as number) >= 1 && (action.repeats as number) <= 8) return value as AiAction;
+  if (action.type === 'set_chord_mode' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && (action.mode === 'chord' || action.mode === 'sequence')) return value as AiAction;
+  if (action.type === 'rename_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.name === 'string') return value as AiAction;
+  if (action.type === 'rename_song_group' && typeof action.groupId === 'string' && typeof action.name === 'string') return value as AiAction;
   const actionType = action.type as string;
   if (['delete_song', 'delete_song_group', 'delete_guided_result'].includes(actionType) && typeof action[`${actionType === 'delete_song' ? 'song' : actionType === 'delete_song_group' ? 'group' : 'result'}Id`] === 'string') return value as AiAction;
   if (action.type === 'delete_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
