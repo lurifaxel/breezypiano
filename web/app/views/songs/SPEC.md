@@ -171,6 +171,9 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-PLAY-014`: Reactivating `Play` restarts guided playback at the first playable chord.
 - `SONG-PLAY-015`: Guided playback uses the song's displayed transposed chords.
 - `SONG-PLAY-016`: Completing the final repeated chord shows the song as complete and does not advance further.
+- `SONG-PLAY-017`: Completing the final repeated chord automatically deactivates the Play control and stops guided playback.
+- `SONG-PLAY-018`: During guided playback, only the chord shard for the current guide position may show the active played state.
+- `SONG-PLAY-019`: During guided playback, the following chord shard shows a distinct outline state, including when another section contains the same chord name.
 
 ## Keyboard guidance
 
