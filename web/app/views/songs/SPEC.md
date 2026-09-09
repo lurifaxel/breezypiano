@@ -153,6 +153,25 @@ Song view is the editable, playable representation of a song. A section contains
 - Chords and groups do not have speaker controls.
 - Empty chord areas do not show speaker controls.
 
+## Guided song playback
+
+- `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
+- `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.
+- `SONG-PLAY-003`: Changing the BPM control updates and persists only the current song's BPM.
+- `SONG-PLAY-004`: The Songs view provides a toggleable `Play` control for guided song playback.
+- `SONG-PLAY-005`: Activating `Play` starts the metronome and guided chord tracking from the first playable chord.
+- `SONG-PLAY-006`: The metronome ticks on every beat at the configured BPM and accents beats 1 and 3 in each four-beat measure.
+- `SONG-PLAY-007`: Guided playback identifies the current chord and the following chord in song order.
+- `SONG-PLAY-008`: Guided playback uses the existing chord-matching rules to evaluate the user's played notes.
+- `SONG-PLAY-009`: An incorrect chord leaves the current chord active and allows unlimited retries.
+- `SONG-PLAY-010`: Guided playback advances only after the current chord matches successfully.
+- `SONG-PLAY-011`: Repeated chords advance once for every configured chord repeat.
+- `SONG-PLAY-012`: Repeated sections play every configured section repeat before guided playback advances onward.
+- `SONG-PLAY-013`: Deactivating `Play` stops the metronome and guided chord tracking.
+- `SONG-PLAY-014`: Reactivating `Play` restarts guided playback at the first playable chord.
+- `SONG-PLAY-015`: Guided playback uses the song's displayed transposed chords.
+- `SONG-PLAY-016`: Completing the final repeated chord shows the song as complete and does not advance further.
+
 ## Keyboard guidance
 
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.

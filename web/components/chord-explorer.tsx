@@ -73,6 +73,7 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
+import { DEFAULT_SONG_BPM, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -93,7 +94,7 @@ const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
 type SongSection = { id: string; name: string; progression: string; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] } };
-type Song = { id: string; title: string; artist: string; sections: SongSection[]; transposeOffset?: number };
+type Song = { id: string; title: string; artist: string; sections: SongSection[]; transposeOffset?: number; bpm?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type ActiveChordInput = { songId: string; sectionId: string };
 type SelectedSongChord = { songId: string; sectionId: string; chordIndex: number };
@@ -1143,6 +1144,7 @@ export function ChordExplorer({
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [songVisualModes, setSongVisualModes] = useState<Record<string, 'chords' | 'keyboards' | 'guide'>>({});
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
+  const [songGuidePlaying, setSongGuidePlaying] = useState<Record<string, boolean>>({});
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedGroupHand, setDraggedGroupHand] = useState<ChordHand | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
@@ -1154,6 +1156,8 @@ export function ChordExplorer({
   const dragImageRef = useRef<HTMLElement | null>(null);
   const groupPreviewTimerRef = useRef<{ targetKey: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const navigationRestoredRef = useRef(false);
+  const metronomeTimerRef = useRef<number | null>(null);
+  const metronomeBeatRef = useRef(0);
 
   useEffect(() => () => {
     if (groupPreviewTimerRef.current) {
@@ -1212,15 +1216,58 @@ export function ChordExplorer({
   );
   const selectedSongGuideIndex = selectedSongId ? songGuideProgress[selectedSongId] ?? 0 : 0;
   const selectedSongUpcomingChord = selectedSongGuideChords[selectedSongGuideIndex] ?? null;
+  const selectedSongGuideIsPlaying = Boolean(selectedSongId && songGuidePlaying[selectedSongId])
+    && selectedSongGuideIndex < selectedSongGuideChords.length;
   const selectedSongGuideMatched = Boolean(
     selectedSongUpcomingChord
     && matchesSongGuideChord(selectedSongUpcomingChord.name, midiActiveNotes, lenientMidiMatching, selectedSongUpcomingChord.midiNotes),
   );
 
+  const playMetronomeTick = useCallback((accented: boolean) => {
+    const AudioContextConstructor =
+      window.AudioContext ??
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    const context = audioContextRef.current ?? new AudioContextConstructor();
+    audioContextRef.current = context;
+    void context.resume?.();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.value = accented ? 1200 : 800;
+    gain.gain.setValueAtTime(accented ? 0.12 : 0.07, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.06);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.06);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedSongId || !selectedSongGuideIsPlaying) {
+      if (metronomeTimerRef.current !== null) window.clearInterval(metronomeTimerRef.current);
+      metronomeTimerRef.current = null;
+      return;
+    }
+    const song = songs.find((item) => item.id === selectedSongId);
+    const bpm = normalizeSongBpm(song?.bpm);
+    metronomeBeatRef.current = 0;
+    const tick = () => {
+      playMetronomeTick(metronomeBeat(metronomeBeatRef.current).accented);
+      metronomeBeatRef.current += 1;
+    };
+    tick();
+    metronomeTimerRef.current = window.setInterval(tick, 60000 / bpm);
+    return () => {
+      if (metronomeTimerRef.current !== null) window.clearInterval(metronomeTimerRef.current);
+      metronomeTimerRef.current = null;
+    };
+  }, [playMetronomeTick, selectedSongGuideIsPlaying, selectedSongId, songs]);
+
   useEffect(() => {
     if (
       activeView !== 'songs'
       || !selectedSongId
+      || !songGuidePlaying[selectedSongId]
       || (songVisualModes[selectedSongId] ?? 'chords') !== 'guide'
       || !selectedSongUpcomingChord
       || !selectedSongGuideMatched
@@ -1246,6 +1293,7 @@ export function ChordExplorer({
     selectedSongGuideMatched,
     selectedSongId,
     selectedSongUpcomingChord,
+    songGuidePlaying,
     songVisualModes,
   ]);
 
@@ -1332,6 +1380,18 @@ export function ChordExplorer({
 
   const updateSong = (songId: string, update: Partial<Song>) => {
     setSongs((current) => current.map((song) => song.id === songId ? { ...song, ...update } : song));
+  };
+
+  const toggleSongGuidePlayback = (song: Song) => {
+    const playing = songGuidePlaying[song.id] ?? false;
+    if (playing) {
+      setSongGuidePlaying((current) => ({ ...current, [song.id]: false }));
+      return;
+    }
+    setSongGuideProgress((current) => ({ ...current, [song.id]: 0 }));
+    setSongGuideAdvanceKey(null);
+    setSongVisualModes((current) => ({ ...current, [song.id]: 'guide' }));
+    setSongGuidePlaying((current) => ({ ...current, [song.id]: true }));
   };
 
   const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection>) => {
@@ -1691,6 +1751,7 @@ export function ChordExplorer({
       title: songTitle.trim(),
       artist: songArtist.trim(),
       sections: [],
+      bpm: DEFAULT_SONG_BPM,
     }]);
     setSongTitle('');
     setSongArtist('');
@@ -2098,6 +2159,11 @@ export function ChordExplorer({
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset - 1 })}><Minus /></Button>
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset + 1 })}><Plus /></Button>
                           <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" onClick={() => updateSong(song.id, { transposeOffset: 0 })} disabled={transposeOffset === 0}>Reset</Button>
+                        </div>
+                        <div className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
+                          <label htmlFor={`song-bpm-${song.id}`} className="whitespace-nowrap">BPM</label>
+                          <Input id={`song-bpm-${song.id}`} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={normalizeSongBpm(song.bpm)} onChange={(event) => updateSong(song.id, { bpm: normalizeSongBpm(Number(event.target.value)) })} className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
+                          <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
                         </div>
                         <ToggleGroup value={[mode]} onValueChange={(value) => { const nextMode = value[0]; if (nextMode === 'chords' || nextMode === 'keyboards' || nextMode === 'guide') { if (nextMode === 'guide' && mode !== 'guide') { setSongGuideAdvanceKey(null); const selectedLocation = selectedSongChordLocation?.songId === song.id ? selectedSongChordLocation : null; setSongGuideProgress((current) => ({ ...current, [song.id]: selectedLocation ? songGuideIndexAfterChord(song, selectedLocation) : 0 })); } setSongVisualModes((current) => ({ ...current, [song.id]: nextMode })); } }} variant="outline" size="sm" aria-label="Song visual mode" className="shrink-0">
                           <ToggleGroupItem value="chords" aria-label="Show chord chips">Chords</ToggleGroupItem>

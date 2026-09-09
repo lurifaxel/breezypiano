@@ -47,6 +47,14 @@ try {
   }
 
   await page.getByLabel('Song visual mode').getByLabel('Show guided practice').click();
+  const bpm = page.getByLabel('Song BPM');
+  if (await bpm.inputValue() !== '100') throw new Error('SONG-PLAY-001: Missing songs default to 100 BPM');
+  await bpm.fill('128');
+  await bpm.blur();
+  const storedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs'))[0]);
+  if (storedSong.bpm !== 128) throw new Error('SONG-PLAY-003: BPM did not persist on the song');
+  await page.getByLabel('Play song').click();
+  if (await page.getByLabel('Stop song').count() !== 1) throw new Error('SONG-PLAY-004: Play did not enter its active state');
   const keyboard = page.getByLabel('Guided song keyboard');
   await keyboard.waitFor();
   if (await page.getByText('Guided practice · Guide Test', { exact: true }).count()) {
@@ -94,6 +102,7 @@ try {
   if ((await className(69)).includes('ring-2 ring-inset ring-amber')) throw new Error('Upcoming outline became bright yellow from an unrelated key');
   frames.push(await captureFrame(page, 'song-guide-02-wrong-key', '2. Incorrect held key stays subtle'));
   await release(62);
+  if (!(await className(60)).includes('border-yellow')) throw new Error('SONG-PLAY-009: Incorrect chord changed the current target');
 
   await pressChord([60, 64, 67]);
   await waitForClass(69, 'border-yellow');
