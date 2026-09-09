@@ -12,6 +12,7 @@ void test('AI-CONTEXT-003: excludes unrelated songs and private settings', () =>
       { id: 'song-2', title: 'Private draft', artist: 'User', sections: [] },
     ],
     guidedResults: [{ songId: 'song-1', targetChord: 'C', matched: true }],
+    guidedPractice: { targetChord: 'C', progress: 1, total: 4 },
     privateSettings: { openAiKey: 'secret', midiDevice: 'piano' },
   };
 
@@ -20,5 +21,6 @@ void test('AI-CONTEXT-003: excludes unrelated songs and private settings', () =>
     selectedSongId: 'song-1',
     selectedSong: context.selectedSong,
     guidedResults: context.guidedResults,
+    guidedPractice: context.guidedPractice,
   });
 });

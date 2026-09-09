@@ -19,6 +19,7 @@ export type AiAppContext = {
   selectedSong: AiSong | null;
   songs: AiSong[];
   guidedResults: AiGuidedResult[];
+  guidedPractice?: { targetChord: string | null; progress: number; total: number };
   privateSettings?: Record<string, unknown>;
   [key: string]: unknown;
 };
@@ -28,6 +29,7 @@ export type PublicAiContext = {
   selectedSongId: string | null;
   selectedSong: AiSong | null;
   guidedResults: AiGuidedResult[];
+  guidedPractice?: { targetChord: string | null; progress: number; total: number };
 };
 
 export const buildAiContext = (context: AiAppContext): PublicAiContext => ({
@@ -35,4 +37,5 @@ export const buildAiContext = (context: AiAppContext): PublicAiContext => ({
   selectedSongId: context.selectedSongId,
   selectedSong: context.selectedSong,
   guidedResults: context.guidedResults.filter((result) => result.songId === context.selectedSongId),
+  guidedPractice: context.guidedPractice,
 });

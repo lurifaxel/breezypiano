@@ -8,7 +8,7 @@ type AiRequest = {
   messages?: ChatMessage[];
   context?: unknown;
 };
-import { createOpenAiStream } from '@/lib/ai-provider';
+import { createAiStream } from '@/lib/ai-provider';
 
 export async function POST(request: Request) {
   let body: AiRequest;
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'At least one chat message is required.' }, { status: 400 });
   }
 
-  const upstream = await createOpenAiStream({ apiKey, messages: body.messages, context: body.context ?? {} });
+  const upstream = await createAiStream({ apiKey, messages: body.messages, context: body.context ?? {} });
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();

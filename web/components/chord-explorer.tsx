@@ -2736,7 +2736,7 @@ export function ChordExplorer({
       <AiCoach
         apiKey={openAiKey}
         onApiKeyChange={(value) => { setOpenAiKey(value); saveSettings({ openAiKey: value }); }}
-        context={{ activeView, selectedSongId, selectedSong, songs, guidedResults }}
+        context={{ activeView, selectedSongId, selectedSong, songs, guidedResults, guidedPractice: { targetChord: selectedSongUpcomingChord?.name ?? null, progress: selectedSongGuideIndex, total: selectedSongGuideChords.length } }}
         onAction={applyAiAction}
       />
       {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-20 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}

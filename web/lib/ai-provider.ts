@@ -4,6 +4,8 @@ export type AiProviderRequest = {
   context: unknown;
 };
 
+type AiProvider = (request: AiProviderRequest) => Promise<Response>;
+
 export const aiTools = [
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'create_song', description: 'Create a song in the user library.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' } }, required: ['title', 'artist'], additionalProperties: false }, strict: true },
@@ -26,7 +28,7 @@ export const aiTools = [
 
 const prompt = `You are Pianopal's music coach. Help with chord tutoring, song arrangement, and guided practice. Be concrete and encouraging. Never claim an app change happened unless a confirmed tool result exists. When web search provides sources, cite them with the returned citations.`;
 
-export async function createOpenAiStream({ apiKey, messages, context }: AiProviderRequest) {
+const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages, context }) => {
   return fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
@@ -43,4 +45,15 @@ export async function createOpenAiStream({ apiKey, messages, context }: AiProvid
       ],
     }),
   });
+};
+
+const providers: Record<string, AiProvider> = { openai: createOpenAiStreamInternal };
+
+export async function createAiStream(request: AiProviderRequest) {
+  const providerName = process.env.AI_PROVIDER ?? 'openai';
+  const provider = providers[providerName];
+  if (!provider) throw new Error(`Unsupported AI provider: ${providerName}`);
+  return provider(request);
 }
+
+export const createOpenAiStream = createOpenAiStreamInternal;
