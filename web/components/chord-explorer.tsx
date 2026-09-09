@@ -2005,6 +2005,22 @@ export function ChordExplorer({
       if (chord) void playChord(chord.midiNotes);
       return;
     }
+    if (action.type === 'set_preference') {
+      saveSettings({ [action.name]: action.value });
+      return;
+    }
+    if (action.type === 'set_song_visual_mode') {
+      setSongVisualModes((current) => ({ ...current, [action.songId]: action.mode }));
+      return;
+    }
+    if (action.type === 'move_song_to_group') {
+      moveSongToGroup(action.songId, action.groupId);
+      return;
+    }
+    if (action.type === 'group_songs') {
+      groupSongs(action.firstSongId, action.secondSongId);
+      return;
+    }
     if (action.type === 'delete_song') deleteSong(action.songId);
     if (action.type === 'delete_section') removeSongSection(action.songId, action.sectionId);
     if (action.type === 'delete_chord') {

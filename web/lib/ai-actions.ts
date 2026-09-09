@@ -16,6 +16,10 @@ export type AiAction =
   | { type: 'group_chords'; songId: string; sectionId: string; firstIndex: number; secondIndex: number }
   | { type: 'select_chord'; chord: string }
   | { type: 'play_chord'; chord: string }
+  | { type: 'set_preference'; name: 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching'; value: boolean }
+  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'keyboards' | 'guide' }
+  | { type: 'move_song_to_group'; songId: string; groupId: string }
+  | { type: 'group_songs'; firstSongId: string; secondSongId: string }
   | { type: 'delete_song'; songId: string }
   | { type: 'delete_section'; songId: string; sectionId: string }
   | { type: 'delete_chord'; songId: string; sectionId: string; chordIndex: number }
@@ -47,6 +51,10 @@ export const describeAiAction = (action: AiAction) => {
     case 'group_chords': return `Group chords ${action.firstIndex + 1} and ${action.secondIndex + 1}`;
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
+    case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
+    case 'set_song_visual_mode': return `Show song ${action.songId} in ${action.mode} mode`;
+    case 'move_song_to_group': return `Move song ${action.songId} to group ${action.groupId}`;
+    case 'group_songs': return `Group songs ${action.firstSongId} and ${action.secondSongId}`;
     case 'delete_song': return `Delete song ${action.songId}`;
     case 'delete_section': return `Delete section ${action.sectionId} from song ${action.songId}`;
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from section ${action.sectionId}`;
@@ -74,6 +82,10 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'reorder_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.sourceIndex) && Number.isInteger(action.targetIndex) && (action.position === undefined || action.position === 'before' || action.position === 'after')) return value as AiAction;
   if (action.type === 'group_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.firstIndex) && Number.isInteger(action.secondIndex)) return value as AiAction;
   if ((action.type === 'select_chord' || action.type === 'play_chord') && typeof action.chord === 'string') return value as AiAction;
+  if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
+  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && (action.mode === 'chords' || action.mode === 'keyboards' || action.mode === 'guide')) return value as AiAction;
+  if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
+  if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
   const actionType = action.type as string;
   if (['delete_song', 'delete_song_group', 'delete_guided_result'].includes(actionType) && typeof action[`${actionType === 'delete_song' ? 'song' : actionType === 'delete_song_group' ? 'group' : 'result'}Id`] === 'string') return value as AiAction;
   if (action.type === 'delete_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
