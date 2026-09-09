@@ -76,6 +76,9 @@ try {
   const pressChord = async (notes) => {
     for (const midi of notes) await send(0x90, midi);
   };
+  const settleGuide = async () => {
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
 
   if (!(await page.getByText('C', { exact: true }).count())) throw new Error('Guide did not start at the first chord');
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord did not receive a yellow outline');
@@ -97,6 +100,7 @@ try {
   frames.push(await captureFrame(page, 'song-guide-03-first-advance', '3. Current target advances'));
   for (const midi of [60, 64, 67]) await release(midi);
   await pressChord([69, 72, 76]);
+  await settleGuide();
   for (const midi of [69, 72, 76]) await release(midi);
   await pressChord([69, 72, 76]);
   await waitForClass(60, 'border-yellow');
