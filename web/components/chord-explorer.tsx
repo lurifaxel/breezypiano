@@ -1178,6 +1178,7 @@ export function ChordExplorer({
   const [songVisualModes, setSongVisualModes] = useState<Record<string, 'chords' | 'keyboards' | 'guide'>>({});
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
   const [songGuidePlaying, setSongGuidePlaying] = useState<Record<string, boolean>>({});
+  const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { sectionId: string; chordIndex: number } | null>>({});
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedGroupHand, setDraggedGroupHand] = useState<ChordHand | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
@@ -1329,6 +1330,10 @@ export function ChordExplorer({
     if (songGuideAdvanceKey === advanceKey) return;
     const frame = window.requestAnimationFrame(() => {
       setSongGuideAdvanceKey(advanceKey);
+      setSongGuideLastMatched((current) => ({
+        ...current,
+        [selectedSongId]: { sectionId: selectedSongUpcomingChord.sectionId, chordIndex: selectedSongUpcomingChord.chordIndex },
+      }));
       logGuideEvent('guideEvaluation', { songId: selectedSongId, guideIndex: selectedSongGuideIndex, chord: selectedSongUpcomingChord.name, detectedNotes: midiActiveNotes, matched: true });
       setSongGuideProgress((current) => {
         const currentIndex = current[selectedSongId] ?? 0;
@@ -1454,6 +1459,7 @@ export function ChordExplorer({
     startGuideRun();
     logGuideEvent('guideStart', { songId: song.id, bpm: normalizeSongBpm(song.bpm), guideLength: songGuideChords(song).length });
     setSongGuideProgress((current) => ({ ...current, [song.id]: 0 }));
+    setSongGuideLastMatched((current) => ({ ...current, [song.id]: null }));
     setSongGuideAdvanceKey(null);
     setSongVisualModes((current) => ({ ...current, [song.id]: 'guide' }));
     setSongGuidePlaying((current) => ({ ...current, [song.id]: true }));
@@ -2065,6 +2071,7 @@ export function ChordExplorer({
       const isDragged = draggedChord?.songId === song.id && draggedChord.sectionId === section.id && draggedChord.index === index;
       const previewGroupHand = chordGroups.left.length === 0 ? 'left' : chordGroups.right.length === 0 ? 'right' : 'left';
       const guideState = songGuideChipState(song, section.id, index);
+      const isLastMatched = songGuideLastMatched[song.id]?.sectionId === section.id && songGuideLastMatched[song.id]?.chordIndex === index;
       const previewClass = preview === 'group' ? `rounded-xl bg-teal-300/10 shadow-[0_0_18px_rgb(45_212_191/20%)] ring-2 ring-inset ring-teal-300 ${previewGroupHand === 'left' ? 'ring-offset-1 ring-offset-sky-300/40' : ''}` : preview === 'move' ? 'rounded-xl bg-teal-300/10 ring-2 ring-inset ring-teal-300' : preview === 'ungroup' ? 'ring-2 ring-inset ring-amber-300/80' : groupHand ? '' : 'px-2 py-2 -mx-2 -my-2';
       return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDoubleClick={() => beginSongChordEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDragStart={(event) => { startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
         if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node)) return;
@@ -2106,7 +2113,7 @@ export function ChordExplorer({
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();
       }} data-drag-preview={preview ?? undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged && dragPreview?.kind === 'reorder' ? 'hidden' : ''}`}>
-      <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100 shadow-[0_0_22px_rgb(245_158_11/55%)]' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
+      <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/55%)]' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100 shadow-[0_0_22px_rgb(245_158_11/55%)]' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };

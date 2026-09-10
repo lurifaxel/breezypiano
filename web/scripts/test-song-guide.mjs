@@ -109,8 +109,10 @@ try {
   await pressChord([60, 64, 67]);
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="guide-section"] button')].some((button) => button.textContent === 'Em' && button.getAttribute('class')?.includes('border-amber-200')));
   const currentEmClass = await verse.getByRole('button', { name: 'Em', exact: true }).getAttribute('class');
-  if (!currentEmClass?.includes('border-amber-200') || currentEmClass.includes('bg-amber-300')) throw new Error('SONG-PLAY-018: Current guide shard did not use an outline-only primary state');
-  if ((await page.locator('[data-section-id] button').evaluateAll((buttons) => buttons.filter((button) => button.getAttribute('class')?.includes('bg-amber-300')).length)) !== 0) throw new Error('SONG-PLAY-020: Guided chord shards use filled active styling');
+  if (!currentEmClass?.includes('border-amber-200') || currentEmClass.includes('bg-amber-300')) throw new Error('SONG-PLAY-020: New current guide shard should remain outline-only');
+  const completedCClass = await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class');
+  if (!completedCClass?.includes('bg-amber-300')) throw new Error('SONG-PLAY-021: Successfully matched chord did not use the golden fill');
+  if ((await page.locator('[data-section-id] button').evaluateAll((buttons) => buttons.filter((button) => button.getAttribute('class')?.includes('bg-amber-300')).length)) !== 1) throw new Error('SONG-PLAY-021: Guided chord shards did not fill only the successfully matched current chord');
   frames.push(await captureFrame(page, 'song-guide-03-first-advance', '3. Current target advances'));
   for (const midi of [60, 64, 67]) await release(midi);
   await pressChord([64, 67, 71]);
