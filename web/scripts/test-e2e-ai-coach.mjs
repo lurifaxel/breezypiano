@@ -21,6 +21,10 @@ try {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"error","error":{"code":"insufficient_quota","type":"invalid_request_error"}}\n\ndata: {"type":"response.failed","response":{"status":"failed","error":{"code":"insufficient_quota","type":"invalid_request_error"}}}\n\n' });
       return;
     }
+    if (requestText.includes('Give this piano-coaching conversation a short name')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: requestText.includes('Second chat') ? 'Second chat' : 'Practice C' }) });
+      return;
+    }
     const action = requestText.includes('make a song')
       ? { type: 'create_song', title: 'AI Song', artist: 'Coach' }
       : requestText.includes('delete AI Song')
@@ -80,8 +84,45 @@ try {
   await page.getByRole('heading', { name: 'Start here', exact: true }).waitFor();
   await page.getByText('Try a C major chord.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
-  assert.equal(await page.getByLabel('Collapse AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
+  assert.equal(await page.getByLabel('Close AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
   await captureResponsive(page, outputDir, 'ai-coach-expanded');
+  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-017: edit control loads the previous message');
+  await composer.fill('Revised C practice');
+  await composer.press('Escape');
+  assert.equal(await composer.inputValue(), '', 'AI-CHAT-020: Escape cancels message editing');
+  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  await composer.fill('Revised C practice');
+  const editedRequest = page.waitForRequest('**/api/ai');
+  await composer.press('Enter');
+  await editedRequest;
+  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Revised C practice') === true);
+  await page.getByRole('button', { name: 'New chat' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Switch chat' }).getByText('New AI chat', { exact: true }).isVisible(), true, 'AI-CHAT-026: new chat is empty and selected');
+  await composer.fill('Second chat');
+  const secondRequest = page.waitForRequest('**/api/ai');
+  await composer.press('Enter');
+  await secondRequest;
+  await page.getByRole('button', { name: 'Switch chat' }).click();
+  await page.getByRole('menu', { name: 'Previous chats' }).waitFor();
+  assert.equal(await page.getByRole('menuitem').filter({ hasText: 'Practice C' }).count(), 1, 'AI-CHAT-024: previous chat appears in switcher');
+  assert.equal(await page.getByRole('menuitem').filter({ hasText: 'Second chat' }).count(), 1, 'AI-CHAT-033: AI names the new chat');
+  await page.getByRole('menuitem').filter({ hasText: 'Practice C' }).click();
+  await page.getByRole('button', { name: 'Switch chat' }).click();
+  await page.getByRole('button', { name: 'Delete chat Second chat' }).click();
+  await page.getByRole('dialog', { name: 'Confirm chat deletion' }).waitFor();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Delete chat Second chat' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByLabel('Resize AI coach').waitFor();
+  const resizeHandle = page.getByLabel('Resize AI coach');
+  const resizeBox = await resizeHandle.boundingBox();
+  if (!resizeBox) throw new Error('Resize handle was not visible.');
+  await page.mouse.move(resizeBox.x + 1, resizeBox.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(resizeBox.x - 180, resizeBox.y + 300);
+  await page.mouse.up();
+  assert.notEqual(await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width), '410px', 'AI-CHAT-038: desktop pane resizes');
   await composer.fill('Please make a song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
@@ -105,7 +146,7 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
-  await page.getByLabel('Collapse AI coach').click();
+  await page.getByLabel('Close AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel('Open AI coach').click();

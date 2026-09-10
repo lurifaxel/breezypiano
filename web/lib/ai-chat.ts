@@ -1,0 +1,34 @@
+export type ChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: Array<{ url: string; title?: string }>;
+};
+
+export type ChatConversation = {
+  id: string;
+  name: string;
+  messages: ChatMessage[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string) => {
+  const index = messages.findIndex((message) => message.id === messageId);
+  if (index < 0 || messages[index]?.role !== 'user') return messages;
+  const { citations: _citations, ...editedMessage } = messages[index];
+  return [...messages.slice(0, index), { ...editedMessage, content }];
+};
+
+export const removeChat = (chats: ChatConversation[], chatId: string) => {
+  const remaining = chats.filter((chat) => chat.id !== chatId);
+  return {
+    chats: remaining,
+    activeChatId: remaining[0]?.id ?? null,
+  };
+};
+
+export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requestedWidth: number, minimumWidth = 360) => {
+  const maximumWidth = Math.max(minimumWidth, viewportWidth - leftBoundary - 16);
+  return Math.min(Math.max(requestedWidth, minimumWidth), maximumWidth);
+};

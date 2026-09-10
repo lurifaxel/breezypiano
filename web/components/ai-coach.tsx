@@ -1,25 +1,27 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
+import { editChatFromMessage, removeChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent } from '@/lib/app-logger';
 import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
 
 type Citation = { url: string; title?: string };
-type Message = { id: string; role: 'user' | 'assistant'; content: string; citations?: Citation[] };
 
 type AiCoachProps = {
   context: unknown;
   apiKey: string;
   onAction: (action: AiAction) => void;
+  leftBoundary?: number;
 };
 
 const storageKey = 'pianopal-ai-chat';
 const settingsKey = 'pianopal-settings';
+const currentTime = () => Date.now();
 
 const readStoredApiKey = () => {
   if (typeof window === 'undefined') return '';
@@ -31,20 +33,64 @@ const readStoredApiKey = () => {
   }
 };
 
-const readMessages = (): Message[] => {
-  if (typeof window === 'undefined') return [];
+const requestChatTitle = async (apiKey: string, content: string, context: unknown) => {
+  const response = await fetch('/api/ai', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ apiKey, messages: [{ role: 'user', content: `Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. User's first question: ${content}` }], context }),
+  });
+  if (!response.ok) throw new Error('Chat naming failed.');
+  if (response.headers.get('content-type')?.includes('application/json')) {
+    const payload = await response.json() as { text?: string };
+    return payload.text?.trim().replace(/^#+\s*/, '').split('\n')[0]?.slice(0, 48) || null;
+  }
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let title = '';
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    buffer += decoder.decode(chunk.value, { stream: true });
+    const parsed = consumeSseBuffer(buffer);
+    buffer = parsed.remainder;
+    for (const event of parsed.events) {
+      if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') title += event.delta;
+      if (event.type === 'response.output_text.done' && typeof event.text === 'string' && !title) title = event.text;
+    }
+  }
+  const parsed = consumeSseBuffer(buffer + decoder.decode(), true);
+  for (const event of parsed.events) {
+    if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') title += event.delta;
+    if (event.type === 'response.output_text.done' && typeof event.text === 'string' && !title) title = event.text;
+  }
+  return title.trim().replace(/^#+\s*/, '').split('\n')[0]?.slice(0, 48) || null;
+};
+
+const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | null; paneWidth: number } => {
+  const fallback = { chats: [], activeChatId: null, paneWidth: 410 };
+  if (typeof window === 'undefined') return fallback;
   try {
     const stored = window.localStorage.getItem(storageKey);
-    const parsed = stored ? JSON.parse(stored) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = stored ? JSON.parse(stored) : null;
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.chats)) return { ...fallback, ...parsed } as typeof fallback;
+    if (Array.isArray(parsed) && parsed.length) return { ...fallback, chats: [{ id: crypto.randomUUID(), name: 'New AI chat', messages: parsed, createdAt: Date.now(), updatedAt: Date.now() }], activeChatId: null };
+    return fallback;
   } catch {
-    return [];
+    return fallback;
   }
 };
 
-export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
+export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoachProps) {
   const [open, setOpen] = useState(true);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [chats, setChats] = useState<ChatConversation[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [paneWidth, setPaneWidth] = useState(410);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [pendingChatDeleteId, setPendingChatDeleteId] = useState<string | null>(null);
+  const [resizing, setResizing] = useState(false);
   const [storageHydrated, setStorageHydrated] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,28 +98,68 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
   const [listening, setListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const draftInputRef = useRef<HTMLTextAreaElement>(null);
+  const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
+  const messages = activeChat?.messages ?? [];
+  const setMessages = (updater: ChatMessage[] | ((current: ChatMessage[]) => ChatMessage[])) => {
+    if (!activeChat?.id) return;
+    setChats((current) => current.map((chat) => chat.id === activeChat.id ? { ...chat, messages: typeof updater === 'function' ? updater(chat.messages) : updater, updatedAt: Date.now() } : chat));
+  };
 
   useEffect(() => {
     const hydrationTimer = window.setTimeout(() => {
-      setMessages(readMessages());
+      const stored = readStoredChats();
+      const hydratedChats = stored.chats.length ? stored.chats : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
+      setChats(hydratedChats);
+      setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
+      setPaneWidth(stored.paneWidth);
       setStorageHydrated(true);
-      logAppEvent('ai.chat.hydrated', { messageCount: readMessages().length });
+      logAppEvent('ai.chat.hydrated', { chatCount: stored.chats.length, messageCount: stored.chats.reduce((count, chat) => count + chat.messages.length, 0) });
     }, 0);
     return () => window.clearTimeout(hydrationTimer);
   }, []);
 
   useEffect(() => {
     if (!storageHydrated) return;
-    try { window.localStorage.setItem(storageKey, JSON.stringify(messages)); logAppEvent('ai.chat.persisted', { messageCount: messages.length }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
+    try { window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth })); logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
     endRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [messages, storageHydrated]);
+  }, [activeChat?.id, activeChatId, chats, paneWidth, storageHydrated]);
 
   const newChat = () => {
-    setMessages([]);
+    const chat = { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation;
+    setChats((current) => [...current, chat]);
+    setActiveChatId(chat.id);
+    setSwitcherOpen(false);
+    setEditingMessageId(null);
     setError(null);
     logAppEvent('ai.chat.reset');
+  };
+
+  const cancelEdit = () => {
+    setEditingMessageId(null);
+    setDraft('');
+    logAppEvent('ai.message.edit_cancelled');
+  };
+
+  useEffect(() => {
+    if (!resizing) return undefined;
+    const move = (event: PointerEvent) => {
+      const start = resizeRef.current;
+      if (!start) return;
+      setPaneWidth(resizeChatPane(window.innerWidth, leftBoundary, start.startWidth + start.startX - event.clientX));
+    };
+    const stop = () => { resizeRef.current = null; setResizing(false); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop, { once: true });
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); };
+  }, [leftBoundary, resizing]);
+
+  const startResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeRef.current = { startX: event.clientX, startWidth: paneWidth };
+    setResizing(true);
   };
 
   const transcribe = () => {
@@ -98,16 +184,18 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
     if (!content) return;
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
-    const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content };
-    const nextMessages = [...messages, userMessage];
+    const shouldNameChat = messages.length === 0 && activeChat?.name === 'New AI chat';
+    const userMessage: ChatMessage = { id: editingMessageId ?? crypto.randomUUID(), role: 'user', content };
+    const nextMessages = editingMessageId ? editChatFromMessage(messages, editingMessageId, content) : [...messages, userMessage];
     setMessages(nextMessages);
+    setEditingMessageId(null);
     setDraft('');
     setError(null);
     setBusy(true);
     abortRef.current = new AbortController();
     const currentApiKey = apiKey || readStoredApiKey();
     const requestId = crypto.randomUUID();
-    const startedAt = Date.now();
+    const startedAt = currentTime();
     let phase = 'request';
     logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
@@ -139,6 +227,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
         answer = payload.text ?? '';
         logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0 });
         setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations: payload.citations } : message));
+        if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
         const action = validateAiAction(payload.action);
         if (action) {
           if (isDestructiveAiAction(action)) setPendingAction(action);
@@ -223,6 +312,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
         }
       }
       setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations } : message));
+      if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
       logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: citations.length, action: Boolean(actionName) });
     } catch (caught) {
       const error = caught as Error;
@@ -231,7 +321,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
             logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name, detail: error.message || 'unknown error' }, 'warn');
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
-      logAppEvent('ai.request.finished', { requestId, durationMs: Date.now() - startedAt, phase }, 'debug');
+      logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
       abortRef.current = null;
       setBusy(false);
     }
@@ -244,23 +334,51 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
     setPendingAction(null);
   };
 
-  if (!open) return <Button type="button" variant="outline" size="icon" className="fixed right-5 top-5 z-40 border-teal-300/30 bg-zinc-950/90" onClick={() => setOpen(true)} aria-label="Open AI coach"><PanelRightOpen /></Button>;
+  const startEdit = (message: ChatMessage) => {
+    setEditingMessageId(message.id);
+    setDraft(message.content);
+    window.setTimeout(() => draftInputRef.current?.focus(), 0);
+  };
 
-  return <aside className="fixed inset-0 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:inset-y-4 lg:right-4 lg:left-auto lg:w-[min(410px,calc(100vw-2rem))] lg:rounded-2xl" aria-label="AI coach">
-    <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
-      <div className="min-w-0 flex-1"><p className="font-semibold">AI coach</p><p className="text-xs text-muted-foreground">Chords, songs, and practice</p></div>
+  const selectChat = (chatId: string) => {
+    setActiveChatId(chatId);
+    setSwitcherOpen(false);
+    setEditingMessageId(null);
+    setDraft('');
+    setError(null);
+  };
+
+  const confirmChatDelete = () => {
+    if (!pendingChatDeleteId) return;
+    const wasActive = pendingChatDeleteId === activeChat?.id;
+    const result = removeChat(chats, pendingChatDeleteId);
+    setChats(result.chats);
+    if (wasActive) setActiveChatId(result.activeChatId);
+    setPendingChatDeleteId(null);
+    setSwitcherOpen(false);
+  };
+
+  if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-5 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label="Open AI coach" title="Open AI coach"><MessageCircle /></Button>;
+
+  return <aside className="fixed inset-0 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:inset-y-4 lg:right-4 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach">
+    <div className="relative flex items-center gap-2 border-b border-white/10 px-3 py-3">
+      <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
+      <div className="relative min-w-0 flex-1 text-center">
+        <button type="button" className="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 font-semibold hover:bg-white/5" onClick={() => setSwitcherOpen((current) => !current)} aria-label="Switch chat" aria-expanded={switcherOpen}><span className="max-w-[min(55vw,260px)] truncate">{activeChat?.name ?? 'New AI chat'}</span><ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" /></button>
+        {switcherOpen ? <div className="absolute left-1/2 top-full z-50 mt-2 max-h-72 w-64 -translate-x-1/2 overflow-y-auto rounded-xl border border-white/10 bg-zinc-900 p-1 text-left shadow-2xl" role="menu" aria-label="Previous chats">{chats.map((chat) => <div key={chat.id} className="group flex items-center gap-1 rounded-lg hover:bg-white/10"><button type="button" role="menuitem" className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm" onClick={() => selectChat(chat.id)}><span className="mr-2">{chat.id === activeChat?.id ? '✓' : ''}</span>{chat.name}</button><button type="button" className="rounded p-2 text-muted-foreground opacity-100 hover:bg-red-300/10 hover:text-red-300 sm:opacity-0 sm:group-hover:opacity-100" onClick={() => setPendingChatDeleteId(chat.id)} aria-label={`Delete chat ${chat.name}`} title="Delete chat"><Trash2 className="size-3.5" /></button></div>)}</div> : null}
+      </div>
       <Button type="button" variant="ghost" size="icon-sm" onClick={newChat} aria-label="New chat" title="New chat"><Plus /></Button>
-      <Button type="button" variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><PanelRightClose /></Button>
-      <Button type="button" variant="ghost" size="icon-sm" className="hidden lg:inline-flex" onClick={() => setOpen(false)} aria-label="Collapse AI coach" title="Collapse AI coach"><PanelRightClose /></Button>
     </div>
+    <button type="button" aria-label="Resize AI coach" className="pointer-events-none absolute bottom-0 left-0 top-0 z-50 block w-2 cursor-col-resize border-0 bg-transparent lg:pointer-events-auto" onPointerDown={startResize} />
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} className={`rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap">{message.content}</p> : <span aria-label="AI response loading">…</span>}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}</div>)}
+      {messages.map((message) => <div key={message.id} className={`group rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap">{message.content}</p> : <span aria-label="AI response loading">…</span>}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' ? <div className="mt-1 flex justify-end"><Button type="button" variant="ghost" size="icon-sm" className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button></div> : null}</div>)}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
-      {pendingAction ? <dialog open className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-xs text-foreground" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}
+      {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}
+      {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
       <div ref={endRef} />
     </div>
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none overflow-y-auto rounded-lg px-2.5 py-2 text-sm" value={draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" aria-describedby="ai-composer-hint" disabled={busy} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title="Transcribe voice" disabled={busy}>{listening ? <Square /> : <Mic />}</Button><Button type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div><p id="ai-composer-hint" className="mt-1 px-1 text-[11px] text-muted-foreground">Enter to send · Shift+Enter for a new line</p></form>
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none overflow-y-auto rounded-lg px-2.5 py-2 text-sm" value={draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Escape' && editingMessageId) { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={editingMessageId ? 'Edit your message…' : 'Ask your coach…'} aria-label="Message AI coach" disabled={busy} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title="Transcribe voice" disabled={busy}>{listening ? <Square /> : <Mic />}</Button>{editingMessageId ? <Button type="button" variant="ghost" size="icon" onClick={cancelEdit} aria-label="Cancel message edit" title="Cancel edit"><X /></Button> : null}<Button type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : editingMessageId ? 'Send edited message' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div></form>
   </aside>;
 }

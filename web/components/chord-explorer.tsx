@@ -2797,6 +2797,7 @@ export function ChordExplorer({
       ) : null}
       <AiCoach
         apiKey={openAiKey}
+        leftBoundary={sidebarCollapsed ? 80 : 256}
         context={{ activeView, selectedSongId, selectedSong, songs, guidedResults, guidedPractice: { targetChord: selectedSongUpcomingChord?.name ?? null, progress: selectedSongGuideIndex, total: selectedSongGuideChords.length } }}
         onAction={applyAiAction}
       />
