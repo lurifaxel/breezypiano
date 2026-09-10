@@ -29,7 +29,7 @@ try {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ text: 'Try a C major chord.', citations: [{ title: 'Piano guide', url: 'https://example.com/piano-guide' }], action }),
+      body: JSON.stringify({ text: '## Start here\n\nTry a **C major chord**.', citations: [{ title: 'Piano guide', url: 'https://example.com/piano-guide' }], action }),
     });
   });
   await page.addInitScript(() => {
@@ -70,11 +70,14 @@ try {
   await composer.click();
   await composer.pressSequentially('How should I practice C?');
   assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-006: composer accepts text');
+  await composer.press('Shift+Enter');
+  assert.equal(await composer.inputValue(), 'How should I practice C?\n', 'AI-CHAT-013: Shift+Enter inserts a newline');
   const requestSeen = page.waitForRequest('**/api/ai');
-  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await composer.press('Enter');
   await requestSeen;
-  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a C major chord.') === true);
+  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a **C major chord**.') === true);
   await page.reload();
+  await page.getByRole('heading', { name: 'Start here', exact: true }).waitFor();
   await page.getByText('Try a C major chord.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
   assert.equal(await page.getByLabel('Collapse AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');

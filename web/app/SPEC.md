@@ -37,6 +37,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.
 - AI-CHAT-011: An OpenAI quota failure is shown with a friendly explanation and directs the user to replace the key or resolve billing in Settings.
+- AI-CHAT-012: Assistant responses render streaming-safe Markdown with readable headings, lists, links, and inline emphasis.
+- AI-CHAT-013: The composer is a multi-line auto-growing text area; Enter sends, while Shift+Enter inserts a newline.
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
