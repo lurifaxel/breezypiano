@@ -17,6 +17,10 @@ try {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
       return;
     }
+    if (requestText.includes('provider failure')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"error","error":{"code":"model_error","type":"server_error"}}\n\ndata: {"type":"response.failed","response":{"status":"failed","error":{"code":"model_error","type":"server_error"}}}\n\n' });
+      return;
+    }
     const action = requestText.includes('make a song')
       ? { type: 'create_song', title: 'AI Song', artist: 'Coach' }
       : requestText.includes('delete AI Song')
@@ -93,6 +97,11 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByText('The AI returned no text. Please try again.', { exact: true }).waitFor();
   assert.equal(await page.getByText('…', { exact: true }).count(), 0, 'AI-CHAT-009: empty stream does not leave a loading placeholder');
+  const emptyNoticeCount = await page.getByText('The AI returned no text. Please try again.', { exact: true }).count();
+  await composer.fill('Please test a provider failure');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('alert').filter({ hasText: 'provider failed while streaming' }).waitFor();
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
   await page.getByLabel('Collapse AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
   await page.setViewportSize({ width: 390, height: 844 });

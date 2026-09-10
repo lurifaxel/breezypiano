@@ -5,7 +5,7 @@ import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide
 import { Button } from '@/components/ui/button';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { logAppEvent } from '@/lib/app-logger';
-import { consumeSseBuffer } from '@/lib/ai-stream';
+import { consumeSseBuffer, getAiStreamFailure } from '@/lib/ai-stream';
 
 type Citation = { url: string; title?: string };
 type Message = { id: string; role: 'user' | 'assistant'; content: string; citations?: Citation[] };
@@ -164,6 +164,11 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
           streamStats.eventCount += 1;
           streamStats.eventTypes[type] = (streamStats.eventTypes[type] ?? 0) + 1;
           if (type === '__done__') { streamStats.done = true; continue; }
+          const failure = getAiStreamFailure(event);
+          if (failure) {
+            logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
+            throw new Error('The AI provider failed while streaming the response.');
+          }
           const delta = typeof event.delta === 'string' ? event.delta : '';
           const item = event.item as { type?: string; name?: string } | undefined;
           const annotation = event.annotation as { type?: string; url?: string; title?: string } | undefined;
@@ -187,6 +192,11 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
         streamStats.eventCount += 1;
         streamStats.eventTypes[type] = (streamStats.eventTypes[type] ?? 0) + 1;
         if (type === '__done__') { streamStats.done = true; continue; }
+        const failure = getAiStreamFailure(event);
+        if (failure) {
+          logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
+          throw new Error('The AI provider failed while streaming the response.');
+        }
         const response = event.response as { id?: string; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> } | undefined;
         if (response?.id) streamStats.responseId = response.id;
         if (type === 'response.output_text.done' && typeof event.text === 'string' && !answer) answer = event.text;
@@ -216,7 +226,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
       const error = caught as Error;
       if (error.name !== 'AbortError') {
         setError(error.message || 'The AI request failed.');
-        logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name, detail: error.message || 'unknown error' }, 'error');
+            logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name, detail: error.message || 'unknown error' }, 'warn');
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
       logAppEvent('ai.request.finished', { requestId, durationMs: Date.now() - startedAt, phase }, 'debug');

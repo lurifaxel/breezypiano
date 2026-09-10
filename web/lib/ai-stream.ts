@@ -1,5 +1,18 @@
 export type AiStreamEvent = Record<string, unknown>;
 
+export type AiStreamFailure = { code?: string; type?: string; status?: string };
+
+export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
+  if (event.type !== 'error' && event.type !== 'response.failed') return null;
+  const response = event.response as { status?: unknown; error?: unknown } | undefined;
+  const error = (event.error ?? response?.error) as { code?: unknown; type?: unknown } | undefined;
+  const failure: AiStreamFailure = {};
+  if (typeof error?.code === 'string') failure.code = error.code;
+  if (typeof error?.type === 'string') failure.type = error.type;
+  if (typeof response?.status === 'string') failure.status = response.status;
+  return failure;
+};
+
 export const consumeSseBuffer = (buffer: string, flush = false): { events: AiStreamEvent[]; remainder: string; parseErrors: number } => {
   const lines = buffer.split(/\r?\n/);
   const hasCompleteTrailingLine = /\r?\n$/.test(buffer);
