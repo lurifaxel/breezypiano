@@ -33,6 +33,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
+- AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
@@ -62,5 +64,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-008: Settings provides an Export diagnostics action that downloads recent structured events as JSON Lines.
 - LOG-009: Exported diagnostics contain no raw chat text or secrets.
 - LOG-010: Diagnostic export and persistence failures never block the user’s app action.
+- LOG-011: AI stream diagnostics record safe event-type counts, byte counts, text-delta counts, completion status, and response identifiers when provided.
+- LOG-012: AI stream diagnostics distinguish a provider response with no text from a transport or parsing failure.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.

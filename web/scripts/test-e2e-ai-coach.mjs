@@ -13,6 +13,10 @@ try {
     if (requestCount === 0) assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-001: current view is sent');
     requestCount += 1;
     const requestText = body.messages.at(-1)?.content ?? '';
+    if (requestText.includes('empty response')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
+      return;
+    }
     const action = requestText.includes('make a song')
       ? { type: 'create_song', title: 'AI Song', artist: 'Coach' }
       : requestText.includes('delete AI Song')
@@ -85,6 +89,10 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => !JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
+  await composer.fill('Please test an empty response');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByText('The AI returned no text. Please try again.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('…', { exact: true }).count(), 0, 'AI-CHAT-009: empty stream does not leave a loading placeholder');
   await page.getByLabel('Collapse AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
   await page.setViewportSize({ width: 390, height: 844 });

@@ -5,6 +5,7 @@ import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide
 import { Button } from '@/components/ui/button';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { logAppEvent } from '@/lib/app-logger';
+import { consumeSseBuffer } from '@/lib/ai-stream';
 
 type Citation = { url: string; title?: string };
 type Message = { id: string; role: 'user' | 'assistant'; content: string; citations?: Citation[] };
@@ -127,6 +128,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
       let actionArguments = '';
       const citations: Citation[] = [];
       const assistantId = crypto.randomUUID();
+      const streamStats = { bytes: 0, eventCount: 0, textDeltaCount: 0, done: false, eventTypes: {} as Record<string, number>, responseId: undefined as string | undefined };
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
       logAppEvent('ai.response.placeholder_created', { requestId, assistantId });
       if (response.headers.get('content-type')?.includes('application/json')) {
@@ -147,26 +149,57 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
       }
       if (!response.body) throw new Error('The AI provider returned an empty stream.');
       phase = 'stream';
+      logAppEvent('ai.stream.started', { requestId });
       const reader = response.body.getReader();
       while (true) {
         const chunk = await reader.read();
         if (chunk.done) break;
+        streamStats.bytes += chunk.value.byteLength;
         buffer += decoder.decode(chunk.value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const line of lines) {
-          const data = line.trim().startsWith('data:') ? line.trim().slice(5).trim() : '';
-          if (!data || data === '[DONE]') continue;
-          const event = JSON.parse(data) as { type?: string; delta?: string; item?: { type?: string; name?: string }; annotation?: { type?: string; url?: string; title?: string } };
-          if (event.type === 'response.output_item.added' && event.item?.type === 'function_call') actionName = event.item.name ?? '';
-          if (event.type === 'response.function_call_arguments.delta' && event.delta) actionArguments += event.delta;
-          if (event.type === 'response.output_text.annotation.added' && event.annotation?.type === 'url_citation' && event.annotation.url) citations.push({ url: event.annotation.url, title: event.annotation.title });
-          if (event.type === 'response.output_text.delta' && event.delta) {
-            answer += event.delta;
+        const parsed = consumeSseBuffer(buffer);
+        buffer = parsed.remainder;
+        if (parsed.parseErrors) logAppEvent('ai.stream.parse_failed', { requestId, parseErrors: parsed.parseErrors }, 'warn');
+        for (const event of parsed.events) {
+          const type = typeof event.type === 'string' ? event.type : 'unknown';
+          streamStats.eventCount += 1;
+          streamStats.eventTypes[type] = (streamStats.eventTypes[type] ?? 0) + 1;
+          if (type === '__done__') { streamStats.done = true; continue; }
+          const delta = typeof event.delta === 'string' ? event.delta : '';
+          const item = event.item as { type?: string; name?: string } | undefined;
+          const annotation = event.annotation as { type?: string; url?: string; title?: string } | undefined;
+          const response = event.response as { id?: string } | undefined;
+          if (response?.id) streamStats.responseId = response.id;
+          if (type === 'response.output_item.added' && item?.type === 'function_call') actionName = item.name ?? '';
+          if (type === 'response.function_call_arguments.delta' && delta) actionArguments += delta;
+          if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
+          if (type === 'response.output_text.delta' && delta) {
+            streamStats.textDeltaCount += 1;
+            answer += delta;
             setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
           }
         }
       }
+      buffer += decoder.decode();
+      const finalParsed = consumeSseBuffer(buffer, true);
+      if (finalParsed.parseErrors) logAppEvent('ai.stream.parse_failed', { requestId, parseErrors: finalParsed.parseErrors }, 'warn');
+      for (const event of finalParsed.events) {
+        const type = typeof event.type === 'string' ? event.type : 'unknown';
+        streamStats.eventCount += 1;
+        streamStats.eventTypes[type] = (streamStats.eventTypes[type] ?? 0) + 1;
+        if (type === '__done__') { streamStats.done = true; continue; }
+        const response = event.response as { id?: string; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> } | undefined;
+        if (response?.id) streamStats.responseId = response.id;
+        if (type === 'response.output_text.done' && typeof event.text === 'string' && !answer) answer = event.text;
+        if (type === 'response.completed' && !answer) {
+          const completedText = response?.output?.flatMap((item) => item.content ?? []).find((item) => item.type === 'output_text')?.text;
+          if (completedText) answer = completedText;
+        }
+        if (type === 'response.output_text.delta' && typeof event.delta === 'string') {
+          streamStats.textDeltaCount += 1;
+          answer += event.delta;
+        }
+      }
+      logAppEvent('ai.stream.completed', { requestId, ...streamStats });
       if (actionName) {
         const action = validateAiAction({ type: actionName, ...JSON.parse(actionArguments) });
         if (action) {
@@ -177,14 +210,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
           }
         }
       }
-      const finalData = buffer.trim().startsWith('data:') ? buffer.trim().slice(5).trim() : '';
-      if (finalData && finalData !== '[DONE]') {
-        const event = JSON.parse(finalData) as { type?: string; delta?: string };
-        if (event.type === 'response.output_text.delta' && event.delta) {
-          answer += event.delta;
-          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
-        }
-      }
+      setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations } : message));
       logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: citations.length, action: Boolean(actionName) });
     } catch (caught) {
       const error = caught as Error;
