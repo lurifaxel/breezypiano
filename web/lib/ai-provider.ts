@@ -43,7 +43,7 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages, contex
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? 'luna',
+      model: process.env.OPENAI_MODEL ?? 'gpt-5.6-luna',
       reasoning: { effort: 'medium' },
       stream: true,
       store: false,

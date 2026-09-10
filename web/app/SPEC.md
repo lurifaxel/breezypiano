@@ -22,7 +22,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
 - AI-PROVIDER-003: Provider-specific code is isolated behind a switchable provider adapter.
-- AI-PROVIDER-004: The initial model configuration uses Luna with medium reasoning effort when supported by the configured provider.
+- AI-PROVIDER-004: The initial model configuration uses the valid `gpt-5.6-luna` model with medium reasoning effort when supported by the configured provider.
 - AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
