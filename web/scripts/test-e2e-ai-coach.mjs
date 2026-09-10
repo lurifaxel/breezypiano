@@ -18,7 +18,7 @@ try {
       return;
     }
     if (requestText.includes('provider failure')) {
-      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"error","error":{"code":"model_error","type":"server_error"}}\n\ndata: {"type":"response.failed","response":{"status":"failed","error":{"code":"model_error","type":"server_error"}}}\n\n' });
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"error","error":{"code":"insufficient_quota","type":"invalid_request_error"}}\n\ndata: {"type":"response.failed","response":{"status":"failed","error":{"code":"insufficient_quota","type":"invalid_request_error"}}}\n\n' });
       return;
     }
     const action = requestText.includes('make a song')
@@ -100,7 +100,7 @@ try {
   const emptyNoticeCount = await page.getByText('The AI returned no text. Please try again.', { exact: true }).count();
   await composer.fill('Please test a provider failure');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.getByRole('alert').filter({ hasText: 'provider failed while streaming' }).waitFor();
+  await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
   await page.getByLabel('Collapse AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');

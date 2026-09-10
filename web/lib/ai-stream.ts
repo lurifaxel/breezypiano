@@ -2,6 +2,14 @@ export type AiStreamEvent = Record<string, unknown>;
 
 export type AiStreamFailure = { code?: string; type?: string; status?: string };
 
+export const describeAiStreamFailure = (failure: AiStreamFailure) => {
+  if (failure.code === 'insufficient_quota') return 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.';
+  if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
+  if (failure.code === 'model_not_found') return 'The configured AI model is unavailable for this key. Replace the key or contact support.';
+  if (failure.code === 'rate_limit_exceeded') return 'OpenAI is temporarily rate-limiting requests. Wait a moment, then try again.';
+  return 'OpenAI could not complete this request. Please try again.';
+};
+
 export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
   if (event.type !== 'error' && event.type !== 'response.failed') return null;
   const response = event.response as { status?: unknown; error?: unknown } | undefined;

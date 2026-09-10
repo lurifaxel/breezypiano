@@ -5,7 +5,7 @@ import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide
 import { Button } from '@/components/ui/button';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { logAppEvent } from '@/lib/app-logger';
-import { consumeSseBuffer, getAiStreamFailure } from '@/lib/ai-stream';
+import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '@/lib/ai-stream';
 
 type Citation = { url: string; title?: string };
 type Message = { id: string; role: 'user' | 'assistant'; content: string; citations?: Citation[] };
@@ -167,7 +167,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
           const failure = getAiStreamFailure(event);
           if (failure) {
             logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-            throw new Error('The AI provider failed while streaming the response.');
+            throw new Error(describeAiStreamFailure(failure));
           }
           const delta = typeof event.delta === 'string' ? event.delta : '';
           const item = event.item as { type?: string; name?: string } | undefined;
@@ -195,7 +195,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
         const failure = getAiStreamFailure(event);
         if (failure) {
           logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-          throw new Error('The AI provider failed while streaming the response.');
+          throw new Error(describeAiStreamFailure(failure));
         }
         const response = event.response as { id?: string; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> } | undefined;
         if (response?.id) streamStats.responseId = response.id;

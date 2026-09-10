@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, getAiStreamFailure } from '../lib/ai-stream.ts';
+import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '../lib/ai-stream.ts';
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);
@@ -30,4 +30,5 @@ void test('AI-CHAT-010/LOG-013: provider failure events expose safe diagnostic m
     status: 'failed',
   });
   assert.equal(getAiStreamFailure({ type: 'response.completed' }), null);
+  assert.equal(describeAiStreamFailure({ code: 'insufficient_quota' }), 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.');
 });
