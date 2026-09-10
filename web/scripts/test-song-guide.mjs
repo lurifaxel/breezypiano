@@ -28,8 +28,8 @@ try {
     localStorage.setItem('pianopal-songs', JSON.stringify([{
       id: 'guide-song', title: 'Guide Test', artist: 'PianoPal',
       sections: [{
-        id: 'guide-section', name: 'Verse', progression: 'C Am ×2', repeats: 2,
-        chordVoicings: [[64, 67, 71], [69, 72, 76]],
+        id: 'guide-section', name: 'Verse', progression: 'C Em Am ×2', repeats: 2,
+        chordVoicings: [[60, 64, 67], [64, 67, 71], [69, 72, 76]],
       }],
     }]));
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'guide-song' }));
@@ -47,6 +47,14 @@ try {
   }
 
   await page.getByLabel('Song visual mode').getByLabel('Show guided practice').click();
+  const bpm = page.getByLabel('Song BPM');
+  if (await bpm.inputValue() !== '100') throw new Error('SONG-PLAY-001: Missing songs default to 100 BPM');
+  await bpm.fill('128');
+  await bpm.blur();
+  const storedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs'))[0]);
+  if (storedSong.bpm !== 128) throw new Error('SONG-PLAY-003: BPM did not persist on the song');
+  await page.getByLabel('Play song').click();
+  if (await page.getByLabel('Stop song').count() !== 1) throw new Error('SONG-PLAY-004: Play did not enter its active state');
   const keyboard = page.getByLabel('Guided song keyboard');
   await keyboard.waitFor();
   if (await page.getByText('Guided practice · Guide Test', { exact: true }).count()) {
@@ -80,12 +88,14 @@ try {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
 
+  const verse = page.locator('[data-section-id="guide-section"]');
   if (!(await page.getByText('C', { exact: true }).count())) throw new Error('Guide did not start at the first chord');
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord did not receive a yellow outline');
   if (!(await note(64).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord third did not receive a yellow outline');
   if (!(await note(67).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord fifth did not receive a yellow outline');
   if ((await className(71)).includes('border-yellow')) throw new Error('Mismatched saved voicing leaked into the current chord');
-  if (!(await note(69).getAttribute('class')).includes('border-teal')) throw new Error('Following chord did not receive a teal outline');
+  if (!(await note(71).getAttribute('class')).includes('border-teal')) throw new Error('Following chord did not receive a teal outline');
+  if (!(await verse.getByRole('button', { name: 'Em', exact: true }).getAttribute('class'))?.includes('border-teal')) throw new Error('SONG-PLAY-019: Following chord shard did not receive a distinct outline');
   frames.push(await captureFrame(page, 'song-guide-01-initial', '1. Initial target and upcoming chord'));
 
   await send(0x90, 62);
@@ -94,17 +104,46 @@ try {
   if ((await className(69)).includes('ring-2 ring-inset ring-amber')) throw new Error('Upcoming outline became bright yellow from an unrelated key');
   frames.push(await captureFrame(page, 'song-guide-02-wrong-key', '2. Incorrect held key stays subtle'));
   await release(62);
+  if (!(await className(60)).includes('border-yellow')) throw new Error('SONG-PLAY-009: Incorrect chord changed the current target');
 
   await pressChord([60, 64, 67]);
-  await waitForClass(69, 'border-yellow');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="guide-section"] button')].some((button) => button.textContent === 'Em' && button.getAttribute('class')?.includes('border-amber-200')));
+  const currentEmClass = await verse.getByRole('button', { name: 'Em', exact: true }).getAttribute('class');
+  if (!currentEmClass?.includes('border-amber-200') || currentEmClass.includes('bg-amber-300')) throw new Error('SONG-PLAY-020: New current guide shard should remain outline-only');
+  const completedCClass = await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class');
+  if (!completedCClass?.includes('bg-amber-300')) throw new Error('SONG-PLAY-021: Successfully matched chord did not use the golden fill');
+  if ((await page.locator('[data-section-id] button').evaluateAll((buttons) => buttons.filter((button) => button.getAttribute('class')?.includes('bg-amber-300')).length)) !== 1) throw new Error('SONG-PLAY-021: Guided chord shards did not fill only the successfully matched current chord');
+  await release(60);
+  if ((await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-022: Partially released matched chord kept its golden fill');
+  for (const midi of [64, 67]) await release(midi);
+  if ((await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-022: Released matched chord kept its golden fill');
   frames.push(await captureFrame(page, 'song-guide-03-first-advance', '3. Current target advances'));
-  for (const midi of [60, 64, 67]) await release(midi);
+  await pressChord([64, 67, 71]);
+  await waitForClass(69, 'border-yellow');
+  for (const midi of [64, 67, 71]) await release(midi);
   await pressChord([69, 72, 76]);
+  await settleGuide();
+  const repeatedCurrentAmClass = await verse.getByRole('button', { name: 'Am', exact: true }).getAttribute('class');
+  if (repeatedCurrentAmClass?.includes('bg-amber-300')) throw new Error('SONG-PLAY-024: Repeated current shard was incorrectly rendered as a matched golden shard');
   await settleGuide();
   for (const midi of [69, 72, 76]) await release(midi);
   await pressChord([69, 72, 76]);
   await waitForClass(67, 'border-yellow');
   frames.push(await captureFrame(page, 'song-guide-04-repeat-advance', '4. Repeated target advances after release'));
+  for (const midi of [69, 72, 76]) await release(midi);
+  const playAndRelease = async (notes) => {
+    await pressChord(notes);
+    await settleGuide();
+    for (const midi of notes) await release(midi);
+  };
+  for (const notes of [[60, 64, 67], [64, 67, 71], [69, 72, 76], [69, 72, 76]]) await playAndRelease(notes);
+  await page.getByLabel('Play song').waitFor();
+  if (!(await page.getByText('You reached the end of the song.', { exact: true }).count())) throw new Error('SONG-PLAY-017: Completed playback did not show the finished state');
+
+  await page.getByLabel('Play song').click();
+  if (await page.getByLabel('Stop song').count() !== 1) throw new Error('SONG-PLAY-014: Playback did not restart after completion');
+  if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('SONG-PLAY-014: Restart did not reset to the first chord');
+  await page.getByLabel('Stop song').click();
 
   await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });

@@ -153,6 +153,33 @@ Song view is the editable, playable representation of a song. A section contains
 - Chords and groups do not have speaker controls.
 - Empty chord areas do not show speaker controls.
 
+## Guided song playback
+
+- `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
+- `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.
+- `SONG-PLAY-003`: Changing the BPM control updates and persists only the current song's BPM.
+- `SONG-PLAY-004`: The Songs view provides a toggleable `Play` control for guided song playback.
+- `SONG-PLAY-005`: Activating `Play` starts the metronome and guided chord tracking from the first playable chord.
+- `SONG-PLAY-006`: The metronome ticks on every beat at the configured BPM and accents beats 1 and 3 in each four-beat measure.
+- `SONG-PLAY-007`: Guided playback identifies the current chord and the following chord in song order.
+- `SONG-PLAY-008`: Guided playback uses the existing chord-matching rules to evaluate the user's played notes.
+- `SONG-PLAY-009`: An incorrect chord leaves the current chord active and allows unlimited retries.
+- `SONG-PLAY-010`: Guided playback advances only after the current chord matches successfully.
+- `SONG-PLAY-011`: Repeated chords advance once for every configured chord repeat.
+- `SONG-PLAY-012`: Repeated sections play every configured section repeat before guided playback advances onward.
+- `SONG-PLAY-013`: Deactivating `Play` stops the metronome and guided chord tracking.
+- `SONG-PLAY-014`: Reactivating `Play` restarts guided playback at the first playable chord.
+- `SONG-PLAY-015`: Guided playback uses the song's displayed transposed chords.
+- `SONG-PLAY-016`: Completing the final repeated chord shows the song as complete and does not advance further.
+- `SONG-PLAY-017`: Completing the final repeated chord automatically deactivates the Play control and stops guided playback.
+- `SONG-PLAY-018`: During guided playback, only the current chord shard has a primary-color yellow outline.
+- `SONG-PLAY-019`: During guided playback, the following chord shard has a secondary-color teal outline, including when another section contains the same chord name.
+- `SONG-PLAY-020`: Guided playback uses outline styling for the current and following chord shards before the current chord matches.
+- `SONG-PLAY-021`: After the current chord matches successfully, its shard uses the primary golden fill while the following shard keeps its teal outline.
+- `SONG-PLAY-022`: Releasing any note from the successfully matched chord removes its golden fill.
+- `SONG-PLAY-023`: Guided current and matched chord shards do not use a golden bloom or glow.
+- `SONG-PLAY-024`: When a repeated guide occurrence maps to the same physical shard as the current occurrence, current styling takes precedence over matched styling.
+
 ## Keyboard guidance
 
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
@@ -161,6 +188,27 @@ Song view is the editable, playable representation of a song. A section contains
 - In the Keyboards view and guided practice, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Yellow outlines identify the current chord to play; teal outlines identify the following chord; held keys use the separate keyboard-state styling.
+
+## Guided diagnostics logging
+
+- `SONG-LOG-060`: Each guided run receives a unique `guideRunId`.
+- `SONG-LOG-061`: Guide logs include song, section, chord, repeat, and guide indexes.
+- `SONG-LOG-062`: Play controls log clicks, disabled state, requested action, and resulting state.
+- `SONG-LOG-063`: Guided state transitions log previous and next playback, progress, target, following chord, and visual mode.
+- `SONG-LOG-064`: Guide evaluations log expected notes, actual notes, matching mode, result, and rejection reason.
+- `SONG-LOG-065`: Aggregate MIDI attempts include start, end, ordered notes, duration, detected chord, and result.
+- `SONG-LOG-066`: Verbose mode logs every raw MIDI note-on and note-off event.
+- `SONG-LOG-067`: Verbose mode logs every raw click with target role, accessible name, element ID, view, coordinates, and modifiers.
+- `SONG-LOG-068`: Verbose mode logs every raw keyboard press with key, code, repeat, modifiers, target, and editable-field status.
+- `SONG-LOG-069`: Keyboard logs record whether the application handled, ignored, or prevented each key.
+- `SONG-LOG-070`: Sensitive input values and unnecessary personal data are never logged.
+- `SONG-LOG-071`: Pointer movement and other high-frequency events are excluded.
+- `SONG-LOG-072`: Normal React renders do not create log entries.
+- `SONG-LOG-073`: Targeted React state logs identify the action causing each relevant state transition.
+- `SONG-LOG-074`: Log transport records queued, acknowledged, failed, and retried batches.
+- `SONG-LOG-075`: Aggregate diagnostics remain enabled; verbose raw input diagnostics are enabled by default and can be disabled.
+- `SONG-LOG-076`: Guided visual snapshots record the complete semantic state of every guide occurrence, keyed by section, section repeat, chord, and chord repeat indexes.
+- `SONG-LOG-077`: Guided visual snapshots are emitted after guide start, stop, advance, completion, restart, and MIDI release state changes.
 
 ## Verification contract
 
