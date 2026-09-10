@@ -176,7 +176,7 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-PLAY-019`: During guided playback, the following chord shard has a secondary-color teal outline, including when another section contains the same chord name.
 - `SONG-PLAY-020`: Guided playback uses outline styling for the current and following chord shards before the current chord matches.
 - `SONG-PLAY-021`: After the current chord matches successfully, its shard uses the primary golden fill while the following shard keeps its teal outline.
-- `SONG-PLAY-022`: Releasing all notes from the successfully matched chord removes its golden fill.
+- `SONG-PLAY-022`: Releasing any note from the successfully matched chord removes its golden fill.
 - `SONG-PLAY-023`: Guided current and matched chord shards do not use a golden bloom or glow.
 - `SONG-PLAY-024`: When a repeated guide occurrence maps to the same physical shard as the current occurrence, current styling takes precedence over matched styling.
 

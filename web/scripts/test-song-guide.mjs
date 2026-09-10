@@ -113,7 +113,9 @@ try {
   const completedCClass = await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class');
   if (!completedCClass?.includes('bg-amber-300')) throw new Error('SONG-PLAY-021: Successfully matched chord did not use the golden fill');
   if ((await page.locator('[data-section-id] button').evaluateAll((buttons) => buttons.filter((button) => button.getAttribute('class')?.includes('bg-amber-300')).length)) !== 1) throw new Error('SONG-PLAY-021: Guided chord shards did not fill only the successfully matched current chord');
-  for (const midi of [60, 64, 67]) await release(midi);
+  await release(60);
+  if ((await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-022: Partially released matched chord kept its golden fill');
+  for (const midi of [64, 67]) await release(midi);
   if ((await verse.getByRole('button', { name: 'C', exact: true }).getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-022: Released matched chord kept its golden fill');
   frames.push(await captureFrame(page, 'song-guide-03-first-advance', '3. Current target advances'));
   await pressChord([64, 67, 71]);

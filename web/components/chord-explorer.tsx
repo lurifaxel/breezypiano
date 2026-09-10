@@ -1273,7 +1273,7 @@ export function ChordExplorer({
     previousGuideStateRef.current = nextState;
     if (!selectedSongId || !selectedSong) return;
     const lastMatched = songGuideLastMatched[selectedSongId];
-    const matchedIndex = lastMatched && lastMatched.notes.some((note) => midiHeldNotes.includes(note))
+    const matchedIndex = lastMatched && lastMatched.notes.length > 0 && lastMatched.notes.every((note) => midiHeldNotes.includes(note))
       ? lastMatched.guideIndex
       : null;
     const snapshot = {
@@ -2115,7 +2115,8 @@ export function ChordExplorer({
       const isLastMatched = guideState !== 'current'
         && lastMatched?.sectionId === section.id
         && lastMatched.chordIndex === index
-        && lastMatched.notes.some((note) => midiHeldNotes.includes(note));
+        && lastMatched.notes.length > 0
+        && lastMatched.notes.every((note) => midiHeldNotes.includes(note));
       const previewClass = preview === 'group' ? `rounded-xl bg-teal-300/10 shadow-[0_0_18px_rgb(45_212_191/20%)] ring-2 ring-inset ring-teal-300 ${previewGroupHand === 'left' ? 'ring-offset-1 ring-offset-sky-300/40' : ''}` : preview === 'move' ? 'rounded-xl bg-teal-300/10 ring-2 ring-inset ring-teal-300' : preview === 'ungroup' ? 'ring-2 ring-inset ring-amber-300/80' : groupHand ? '' : 'px-2 py-2 -mx-2 -my-2';
       return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDoubleClick={() => beginSongChordEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDragStart={(event) => { startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
         if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node)) return;
