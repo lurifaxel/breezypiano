@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic, PanelRightClose, PanelRightOpen, Plus, Send, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
+import { logAppEvent } from '@/lib/app-logger';
 
 type Citation = { url: string; title?: string };
 type Message = { id: string; role: 'user' | 'assistant'; content: string; citations?: Citation[] };
@@ -55,37 +56,45 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
     const hydrationTimer = window.setTimeout(() => {
       setMessages(readMessages());
       setStorageHydrated(true);
+      logAppEvent('ai.chat.hydrated', { messageCount: readMessages().length });
     }, 0);
     return () => window.clearTimeout(hydrationTimer);
   }, []);
 
   useEffect(() => {
     if (!storageHydrated) return;
-    try { window.localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* local persistence is optional */ }
+    try { window.localStorage.setItem(storageKey, JSON.stringify(messages)); logAppEvent('ai.chat.persisted', { messageCount: messages.length }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
     endRef.current?.scrollIntoView({ block: 'nearest' });
   }, [messages, storageHydrated]);
 
   const newChat = () => {
     setMessages([]);
     setError(null);
+    logAppEvent('ai.chat.reset');
   };
 
   const transcribe = () => {
     const speechWindow = window as Window & { SpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void }; webkitSpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void } };
     const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-    if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); return; }
+    if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); logAppEvent('ai.transcription.unavailable', {}, 'warn'); return; }
     const recognition = new SpeechRecognition();
     recognition.continuous = false;
     recognition.interimResults = false;
-    recognition.onresult = (event) => setDraft((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`.trimStart());
+    recognition.onresult = (event) => {
+      const transcriptLength = event.results[0]?.[0]?.transcript?.length ?? 0;
+      logAppEvent('ai.transcription.completed', { transcriptLength });
+      setDraft((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`.trimStart());
+    };
     recognition.onend = () => setListening(false);
     setListening(true);
+    logAppEvent('ai.transcription.started');
     recognition.start();
   };
 
   const send = async (submittedContent = '') => {
     const content = (submittedContent || draftInputRef.current?.value || document.querySelector<HTMLInputElement>('input[placeholder="Ask your coach…"]')?.value || draft).trim();
-    if (!content || busy) return;
+    if (!content) return;
+    if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
     const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content };
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
@@ -94,6 +103,10 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
     setBusy(true);
     abortRef.current = new AbortController();
     const currentApiKey = apiKey || readStoredApiKey();
+    const requestId = crypto.randomUUID();
+    const startedAt = Date.now();
+    let phase = 'request';
+    logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
       const response = await fetch('/api/ai', {
         method: 'POST',
@@ -101,6 +114,8 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
         body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
         signal: abortRef.current.signal,
       });
+      phase = 'response';
+      logAppEvent('ai.response.received', { requestId, status: response.status, contentType: response.headers.get('content-type') ?? 'unknown' });
       if (!response.ok) {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(payload?.error ?? 'The AI request failed.');
@@ -113,9 +128,12 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
       const citations: Citation[] = [];
       const assistantId = crypto.randomUUID();
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
+      logAppEvent('ai.response.placeholder_created', { requestId, assistantId });
       if (response.headers.get('content-type')?.includes('application/json')) {
+        phase = 'json';
         const payload = await response.json() as { text?: string; citations?: Citation[]; action?: unknown };
         answer = payload.text ?? '';
+        logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0 });
         setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations: payload.citations } : message));
         const action = validateAiAction(payload.action);
         if (action) {
@@ -128,6 +146,7 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
         return;
       }
       if (!response.body) throw new Error('The AI provider returned an empty stream.');
+      phase = 'stream';
       const reader = response.body.getReader();
       while (true) {
         const chunk = await reader.read();
@@ -166,9 +185,15 @@ export function AiCoach({ context, apiKey, onAction }: AiCoachProps) {
           setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
         }
       }
+      logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: citations.length, action: Boolean(actionName) });
     } catch (caught) {
-      if ((caught as Error).name !== 'AbortError') setError((caught as Error).message || 'The AI request failed.');
+      const error = caught as Error;
+      if (error.name !== 'AbortError') {
+        setError(error.message || 'The AI request failed.');
+        logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name, detail: error.message || 'unknown error' }, 'error');
+      } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
+      logAppEvent('ai.request.finished', { requestId, durationMs: Date.now() - startedAt, phase }, 'debug');
       abortRef.current = null;
       setBusy(false);
     }

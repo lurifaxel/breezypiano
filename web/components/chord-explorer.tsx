@@ -75,6 +75,7 @@ import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
 import { buildGuideVisualShardStates, exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
+import { exportAppLogs, logAppEvent } from '@/lib/app-logger';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -328,6 +329,7 @@ const saveSettings = (update: Record<string, boolean | string>) => {
   try {
     const current = readStored<Record<string, unknown>>(settingsKey, {});
     window.localStorage.setItem(settingsKey, JSON.stringify({ ...current, ...update }));
+    logAppEvent('settings.updated', { changedKeys: Object.keys(update), hasOpenAiKey: 'openAiKey' in update ? Boolean(update.openAiKey) : undefined });
   } catch {
     // Keep the setting usable for this session when storage is unavailable.
   }
@@ -1424,28 +1426,29 @@ export function ChordExplorer({
       setGuidedResults(readStored<GuidedResult[]>(guidedResultsKey, []));
       setOpenAiKey(readStored<Record<string, unknown>>(settingsKey, {}).openAiKey as string ?? '');
       storageHydratedRef.current = true;
+      logAppEvent('app.storage.hydrated', { pinnedChordCount: readStored<string[]>(pinnedChordsKey, []).length, songCount: readStored<Song[]>(songsKey, []).length, guidedResultCount: readStored<GuidedResult[]>(guidedResultsKey, []).length });
     });
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
-    try { window.localStorage.setItem(pinnedChordsKey, JSON.stringify(pinnedChords)); } catch { /* storage is optional */ }
+    try { window.localStorage.setItem(pinnedChordsKey, JSON.stringify(pinnedChords)); logAppEvent('storage.updated', { key: pinnedChordsKey, itemCount: pinnedChords.length }); } catch { logAppEvent('storage.update_failed', { key: pinnedChordsKey }, 'warn'); }
   }, [pinnedChords]);
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
-    try { window.localStorage.setItem(songsKey, JSON.stringify(songs)); } catch { /* storage is optional */ }
+    try { window.localStorage.setItem(songsKey, JSON.stringify(songs)); logAppEvent('storage.updated', { key: songsKey, itemCount: songs.length }); } catch { logAppEvent('storage.update_failed', { key: songsKey }, 'warn'); }
   }, [songs]);
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
-    try { window.localStorage.setItem(songGroupsKey, JSON.stringify(songGroups)); } catch { /* storage is optional */ }
+    try { window.localStorage.setItem(songGroupsKey, JSON.stringify(songGroups)); logAppEvent('storage.updated', { key: songGroupsKey, itemCount: songGroups.length }); } catch { logAppEvent('storage.update_failed', { key: songGroupsKey }, 'warn'); }
   }, [songGroups]);
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
-    try { window.localStorage.setItem(guidedResultsKey, JSON.stringify(guidedResults)); } catch { /* storage is optional */ }
+    try { window.localStorage.setItem(guidedResultsKey, JSON.stringify(guidedResults)); logAppEvent('storage.updated', { key: guidedResultsKey, itemCount: guidedResults.length }); } catch { logAppEvent('storage.update_failed', { key: guidedResultsKey }, 'warn'); }
   }, [guidedResults]);
 
   useEffect(() => {
@@ -1487,6 +1490,10 @@ export function ChordExplorer({
   useEffect(() => {
     if (!navigationRestoredRef.current) return;
     try { window.sessionStorage.setItem(navigationKey, JSON.stringify({ activeView, selectedSongId })); } catch { /* session storage is optional */ }
+  }, [activeView, selectedSongId]);
+
+  useEffect(() => {
+    logAppEvent('navigation.view_changed', { view: activeView, hasSelectedSong: Boolean(selectedSongId) });
   }, [activeView, selectedSongId]);
 
   const selectPinnedChord = (chord: string) => {
@@ -1910,6 +1917,7 @@ export function ChordExplorer({
   };
 
   const applyAiAction = (action: AiAction) => {
+    logAppEvent('ai.action.received', { actionType: action.type, destructive: action.type.startsWith('delete_') });
     if (action.type === 'navigate') {
       if (['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'].includes(action.view)) setActiveView(action.view as typeof activeView);
       if (action.songId) setSelectedSongId(action.songId);
@@ -2776,6 +2784,7 @@ export function ChordExplorer({
       {activeView === 'settings' ? <p className="mt-6 text-center text-xs text-muted-foreground/70">
         Piano samples: <a className="underline underline-offset-2" href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a> by Alexander Holm, CC BY 3.0.
       </p> : null}
+      {activeView === 'settings' ? <div className="mt-4 flex flex-col items-center gap-2"><Button type="button" variant="outline" size="sm" onClick={() => exportAppLogs()}>Export diagnostics</Button><p className="text-xs text-muted-foreground">Downloads recent troubleshooting events. API keys and chat text are excluded.</p></div> : null}
 
       {cameraError ? (
         <div className="fixed inset-x-5 bottom-5 z-20 mx-auto max-w-xl">

@@ -39,6 +39,9 @@ try {
   await captureResponsive(page, outputDir, 'ai-coach-missing-key');
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await page.getByText('Settings', { exact: true }).last().waitFor();
+  const diagnosticsDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export diagnostics' }).click();
+  assert.match((await diagnosticsDownload).suggestedFilename(), /^pianopal-diagnostics-.*\.jsonl$/, 'SETTINGS-14/LOG-008: diagnostics export is downloadable');
   const apiKeyField = page.getByRole('textbox', { name: 'OpenAI API key' });
   assert.equal(await apiKeyField.isVisible(), true, 'SETTINGS-13: key field lives in Settings');
   await apiKeyField.fill('test-key');
