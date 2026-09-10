@@ -74,7 +74,7 @@ import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transpos
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
-import { exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose } from '@/lib/guide-logger';
+import { exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -334,6 +334,7 @@ const saveNoteNameSetting = (showNoteNames: boolean) => saveSettings({ showNoteN
 const saveMidiSoundSetting = (playMidiSounds: boolean) => saveSettings({ playMidiSounds });
 const saveMidiOutputSetting = (playSpeakerThroughMidi: boolean) => saveSettings({ playSpeakerThroughMidi });
 const saveLenientMidiMatchSetting = (lenientMidiMatching: boolean) => saveSettings({ lenientMidiMatching });
+const saveVerboseGuideLoggingSetting = (verboseGuideLogging: boolean) => saveSettings({ verboseGuideLogging });
 
 type ParsedChord = NonNullable<ReturnType<typeof parseChord>>;
 type ChordTheory = NonNullable<ReturnType<typeof chordTheory>>;
@@ -938,6 +939,20 @@ export function ChordExplorer({
   };
 
   useEffect(() => {
+    const describeTarget = (target: EventTarget | null) => {
+      const element = target instanceof HTMLElement ? target : null;
+      return {
+        target: element?.tagName.toLowerCase() ?? 'unknown',
+        role: element?.getAttribute('role') ?? null,
+        name: element?.getAttribute('aria-label') ?? element?.getAttribute('title') ?? null,
+        id: element?.id || null,
+        editable: Boolean(element?.matches('input, textarea, select, [contenteditable="true"]')),
+      };
+    };
+    const handleClick = (event: MouseEvent) => logGuideVerboseEvent('rawClick', { ...describeTarget(event.target), x: Math.round(event.clientX), y: Math.round(event.clientY), modifiers: { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey } });
+    const handleKeydown = (event: KeyboardEvent) => logGuideVerboseEvent('rawKeyboardPress', { ...describeTarget(event.target), key: event.key, code: event.code, repeat: event.repeat, modifiers: { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey } });
+    document.addEventListener('click', handleClick, true);
+    document.addEventListener('keydown', handleKeydown, true);
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const target = event.target;
@@ -959,20 +974,28 @@ export function ChordExplorer({
         return;
       if (event.key.toLowerCase() === 'i') {
         event.preventDefault();
+        logGuideEvent('keyboardAction', { key: event.key, action: 'advanceInversion', handled: true, prevented: true });
         advanceInversion();
       } else if (event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        logGuideEvent('keyboardAction', { key: event.key, action: 'toggleNoteNames', handled: true, prevented: true });
         saveNoteNameSetting(!readStoredNoteNameSetting());
       } else if (process.env.NODE_ENV !== 'production' && event.key.toLowerCase() === 'l') {
         event.preventDefault();
+        logGuideEvent('keyboardAction', { key: event.key, action: 'exportGuideLogs', handled: true, prevented: true });
         exportGuideLogs();
       } else if (event.key === ' ' && !event.repeat) {
         event.preventDefault();
+        logGuideEvent('keyboardAction', { key: event.key, action: 'playChord', handled: true, prevented: true });
         void playChord(selectedKeysRef.current);
       }
     };
     window.addEventListener('keydown', handleShortcut);
-    return () => window.removeEventListener('keydown', handleShortcut);
+    return () => {
+      document.removeEventListener('click', handleClick, true);
+      document.removeEventListener('keydown', handleKeydown, true);
+      window.removeEventListener('keydown', handleShortcut);
+    };
   }, [advanceInversion, clearChord, playChord]);
 
   useEffect(() => {
@@ -1233,6 +1256,20 @@ export function ChordExplorer({
     selectedSongUpcomingChord
     && matchesSongGuideChord(selectedSongUpcomingChord.name, midiActiveNotes, lenientMidiMatching, selectedSongUpcomingChord.midiNotes),
   );
+  const previousGuideStateRef = useRef<string | null>(null);
+  useEffect(() => {
+    const nextState = JSON.stringify({
+      playing: selectedSongGuideIsPlaying,
+      progress: selectedSongGuideIndex,
+      current: selectedSongUpcomingChord?.name ?? null,
+      following: selectedSongFollowingChord?.name ?? null,
+      mode: selectedSongId ? songVisualModes[selectedSongId] ?? 'chords' : null,
+    });
+    if (previousGuideStateRef.current !== null && previousGuideStateRef.current !== nextState) {
+      logGuideEvent('guideStateTransition', { previous: JSON.parse(previousGuideStateRef.current), next: JSON.parse(nextState) });
+    }
+    previousGuideStateRef.current = nextState;
+  }, [selectedSongFollowingChord, selectedSongGuideIndex, selectedSongGuideIsPlaying, selectedSongId, selectedSongUpcomingChord, songVisualModes]);
 
   const playMetronomeTick = useCallback((accented: boolean) => {
     const AudioContextConstructor =
@@ -1414,6 +1451,7 @@ export function ChordExplorer({
       setSongGuidePlaying((current) => ({ ...current, [song.id]: false }));
       return;
     }
+    startGuideRun();
     logGuideEvent('guideStart', { songId: song.id, bpm: normalizeSongBpm(song.bpm), guideLength: songGuideChords(song).length });
     setSongGuideProgress((current) => ({ ...current, [song.id]: 0 }));
     setSongGuideAdvanceKey(null);
@@ -2218,7 +2256,7 @@ export function ChordExplorer({
               <Card className="h-fit border-teal-300/20 bg-card/80 shadow-xl backdrop-blur lg:sticky lg:top-5"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="size-4 text-teal-300" />Chord explorer</CardTitle><CardDescription>{selectedChord?.displayName ?? 'Select a chord from the song.'}</CardDescription></CardHeader>{selectedChord ? <CardContent className="space-y-4"><PianoKeyboard activeNotes={selectedKeys} playedNotes={songSequencePlayedNotes} playedNotesStrong ariaLabel="Song chord keyboard" interactive onToggleNote={toggleSelectedKey} showNoteNames={showNoteNames} /><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} sequence={activeSongSequence} onPlaySequence={playSequenceNote} mode={activeSongMode} onToggleMode={toggleSongChordMode} compact /></CardContent> : null}</Card>
             </section>
           ) : activeView === 'settings' ? (
-            <section className={`mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your Chord Explorer.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-start justify-between gap-4"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose connected piano inputs and outputs.</p></div><Button type="button" variant="outline" size="sm" onClick={() => setMidiRefreshToken((current) => current + 1)}>Refresh</Button></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="flex flex-col gap-2"><label htmlFor="midi-piano" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected input</label><select id="midi-piano" aria-label="Selected MIDI piano input" value={selectedMidiInputId} onChange={(event) => selectMidiInput(event.target.value)} disabled={!midiInputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiInputs.map((input) => <option key={input.id} value={input.id}>{input.name}</option>)}</select></div><div className="flex flex-col gap-2"><label htmlFor="midi-piano-output" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected output</label><select id="midi-piano-output" aria-label="Selected MIDI piano output" value={selectedMidiOutputId} onChange={(event) => selectMidiOutput(event.target.value)} disabled={!midiOutputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiOutputs.map((output) => <option key={output.id} value={output.id}>{output.name}</option>)}</select></div></div><p className="mt-3 text-xs text-muted-foreground">{midiStatus === 'connected' ? `Connected: ${midiConnectedName || 'MIDI piano'}` : midiStatus === 'none' ? 'No MIDI inputs detected.' : midiStatus === 'denied' ? 'MIDI permission was denied. Allow MIDI access in your browser, then refresh.' : midiStatus === 'unsupported' ? 'This browser does not support Web MIDI. Use Chrome or Edge.' : 'Looking for connected MIDI devices…'}</p></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Prefer connected MIDI piano for playback</p><p className="text-sm text-muted-foreground">Use PianoPal&apos;s speakers automatically when no MIDI piano is connected.</p></div><Switch aria-label="Prefer connected MIDI piano for playback" checked={playSpeakerThroughMidi} onCheckedChange={saveMidiOutputSetting} disabled={!midiOutputs.length} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play PianoPal&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
+            <section className={`mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}><Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Settings</CardTitle><CardDescription>Small preferences for your Chord Explorer.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-start justify-between gap-4"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose connected piano inputs and outputs.</p></div><Button type="button" variant="outline" size="sm" onClick={() => setMidiRefreshToken((current) => current + 1)}>Refresh</Button></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="flex flex-col gap-2"><label htmlFor="midi-piano" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected input</label><select id="midi-piano" aria-label="Selected MIDI piano input" value={selectedMidiInputId} onChange={(event) => selectMidiInput(event.target.value)} disabled={!midiInputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiInputs.map((input) => <option key={input.id} value={input.id}>{input.name}</option>)}</select></div><div className="flex flex-col gap-2"><label htmlFor="midi-piano-output" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected output</label><select id="midi-piano-output" aria-label="Selected MIDI piano output" value={selectedMidiOutputId} onChange={(event) => selectMidiOutput(event.target.value)} disabled={!midiOutputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiOutputs.map((output) => <option key={output.id} value={output.id}>{output.name}</option>)}</select></div></div><p className="mt-3 text-xs text-muted-foreground">{midiStatus === 'connected' ? `Connected: ${midiConnectedName || 'MIDI piano'}` : midiStatus === 'none' ? 'No MIDI inputs detected.' : midiStatus === 'denied' ? 'MIDI permission was denied. Allow MIDI access in your browser, then refresh.' : midiStatus === 'unsupported' ? 'This browser does not support Web MIDI. Use Chrome or Edge.' : 'Looking for connected MIDI devices…'}</p></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Prefer connected MIDI piano for playback</p><p className="text-sm text-muted-foreground">Use PianoPal&apos;s speakers automatically when no MIDI piano is connected.</p></div><Switch aria-label="Prefer connected MIDI piano for playback" checked={playSpeakerThroughMidi} onCheckedChange={saveMidiOutputSetting} disabled={!midiOutputs.length} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play PianoPal&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Verbose guide logs</p><p className="text-sm text-muted-foreground">Include raw clicks, keyboard presses, and MIDI events.</p></div><Switch aria-label="Verbose guide logs" checked={verboseGuideLogging} onCheckedChange={saveVerboseGuideLoggingSetting} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ...(process.env.NODE_ENV !== 'production' ? [['L', 'Export guide logs']] : []), ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card></section>
           ) : null}
           {activeView === 'settings' ? <div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><p className="rounded-lg border border-white/8 bg-black/15 px-4 py-3 text-xs leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Browser MIDI tip:</span> Use a browser with Web MIDI support, such as current Firefox, Chrome, or Edge, and use HTTPS. In Firefox, open the padlock/site-info menu → More site information → Permissions → Accessing MIDI devices → Allow. In Chrome or Edge, open the site controls icon → Site settings → MIDI devices → Allow. Then press Refresh above. Safari does not support Web MIDI.</p></div> : null}
           {activeView === 'songs' && selectedSong && selectedSongId && (songVisualModes[selectedSongId] ?? 'chords') === 'guide' ? (() => {

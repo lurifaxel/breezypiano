@@ -16,6 +16,14 @@ const entries: GuideLogEntry[] = [];
 let pending: GuideLogEntry[] = [];
 let verbose = false;
 let flushTimer: number | null = null;
+let guideRunId: string | null = null;
+
+export const createGuideRunId = () => `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+export const sanitizeInteractionContext = (context: GuideLogContext) => {
+  const safeKeys = ['key', 'code', 'target', 'role', 'name', 'id', 'view', 'x', 'y', 'repeat', 'modifiers', 'editable', 'handled', 'prevented', 'action'];
+  return Object.fromEntries(safeKeys.filter((key) => key in context).map((key) => [key, context[key]]));
+};
 
 export const createGuideLogEntry = (
   event: string,
@@ -49,11 +57,13 @@ const queueFlush = () => {
 };
 
 export const setGuideLoggerVerbose = (enabled: boolean) => { verbose = enabled; };
+export const startGuideRun = () => { guideRunId = createGuideRunId(); return guideRunId; };
+export const getGuideRunId = () => guideRunId;
 export const isGuideLoggerVerbose = () => verbose;
 export const getGuideLogs = () => [...entries];
 
 export const logGuideEvent = (event: string, context: GuideLogContext = {}, level: GuideLogLevel = 'info') => {
-  const entry = createGuideLogEntry(event, context, { level });
+  const entry = createGuideLogEntry(event, guideRunId ? { guideRunId, ...context } : context, { level });
   entries.push(entry);
   if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
   if (level !== 'debug' || verbose) {
