@@ -1,4 +1,6 @@
 import { sites } from '@openai/sites-vite-plugin';
+import { appendFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/postcss';
 import tailwindVite from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
@@ -49,6 +51,36 @@ const harnessIdentity: Plugin = {
   },
 };
 
+const guideLogSink: Plugin = {
+  name: 'pianopal-guide-log-sink',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/api/debug-logs', async (request, response, next) => {
+      if (request.method !== 'POST') return next();
+      try {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(Buffer.from(chunk));
+        const body = JSON.parse(Buffer.concat(chunks).toString()) as { sessionId?: string; entries?: unknown[] };
+        const session = body.sessionId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+        const entries = Array.isArray(body.entries) ? body.entries : [];
+        if (!session || !entries.length) {
+          response.statusCode = 400;
+          response.end(JSON.stringify({ ok: false }));
+          return;
+        }
+        const directory = resolve(process.env.PIANOPAL_GUIDE_LOG_DIR ?? 'artifacts/guide-logs');
+        await mkdir(directory, { recursive: true });
+        await appendFile(resolve(directory, `${session}.jsonl`), `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`, 'utf8');
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ ok: true }));
+      } catch {
+        response.statusCode = 500;
+        response.end(JSON.stringify({ ok: false }));
+      }
+    });
+  },
+};
+
 export default defineConfig(async () => {
   const isVercelBuild =
     process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1';
@@ -77,6 +109,7 @@ export default defineConfig(async () => {
         : {}),
     },
     plugins: [
+      guideLogSink,
       ...(harnessId ? [harnessIdentity] : []),
       vinext(),
       sites(),
