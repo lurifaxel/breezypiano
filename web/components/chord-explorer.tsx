@@ -74,6 +74,7 @@ import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transpos
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
+import { exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose } from '@/lib/guide-logger';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -293,6 +294,8 @@ const readStoredLenientMidiMatchSetting = () => {
   const settings = readStored<Record<string, unknown>>(settingsKey, {});
   return settings?.lenientMidiMatching === true;
 };
+
+const readStoredVerboseGuideLoggingSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).verboseGuideLogging === true;
 
 const subscribeToSettings = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
@@ -549,6 +552,8 @@ export function ChordExplorer({
     readStoredLenientMidiMatchSetting,
     () => false,
   );
+  const verboseGuideLogging = useSyncExternalStore(subscribeToSettings, readStoredVerboseGuideLoggingSetting, () => false);
+  useEffect(() => { setGuideLoggerVerbose(verboseGuideLogging); }, [verboseGuideLogging]);
   const playMidiSoundsRef = useRef(playMidiSounds);
   useEffect(() => {
     playMidiSoundsRef.current = playMidiSounds;
@@ -757,6 +762,7 @@ export function ChordExplorer({
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
+    logGuideEvent('midiAttempt', { notes: nextKeys, detectedChord: detected?.name ?? null });
     setMidiMatchedChord(detected?.name ?? null);
     const focusedInput = activeChordInputRef.current;
     const editingSongChord = editingSongChordLocationRef.current;
@@ -793,6 +799,7 @@ export function ChordExplorer({
   const handleMidiMessage = (event: MIDIMessageEvent) => {
     const message = parseMidiNoteMessage(event.data ?? []);
     if (!message) return;
+    logGuideVerboseEvent('midiEvent', { type: message.type, note: message.note, velocity: message.velocity, timestamp: event.timeStamp });
     if (midiSequenceRecordingRef.current) midiSequenceEventsRef.current.push({ ...message, time: event.timeStamp });
     const nextHeldNotes = message.type === 'noteoff'
       ? midiHeldNotesRef.current.filter((note) => note !== message.note)
@@ -956,6 +963,9 @@ export function ChordExplorer({
       } else if (event.key.toLowerCase() === 'k') {
         event.preventDefault();
         saveNoteNameSetting(!readStoredNoteNameSetting());
+      } else if (process.env.NODE_ENV !== 'production' && event.key.toLowerCase() === 'l') {
+        event.preventDefault();
+        exportGuideLogs();
       } else if (event.key === ' ' && !event.repeat) {
         event.preventDefault();
         void playChord(selectedKeysRef.current);
@@ -1253,14 +1263,18 @@ export function ChordExplorer({
     const bpm = normalizeSongBpm(song?.bpm);
     metronomeBeatRef.current = 0;
     const tick = () => {
-      playMetronomeTick(metronomeBeat(metronomeBeatRef.current).accented);
+      const beat = metronomeBeat(metronomeBeatRef.current);
+      logGuideEvent('metronomeBeat', { songId: selectedSongId, beat: beat.beat, accented: beat.accented });
+      playMetronomeTick(beat.accented);
       metronomeBeatRef.current += 1;
     };
     tick();
+    logGuideEvent('metronomeStart', { songId: selectedSongId, bpm });
     metronomeTimerRef.current = window.setInterval(tick, 60000 / bpm);
     return () => {
       if (metronomeTimerRef.current !== null) window.clearInterval(metronomeTimerRef.current);
       metronomeTimerRef.current = null;
+      logGuideEvent('metronomeCleanup', { songId: selectedSongId });
     };
   }, [playMetronomeTick, selectedSongGuideIsPlaying, selectedSongId, songs]);
 
@@ -1278,12 +1292,14 @@ export function ChordExplorer({
     if (songGuideAdvanceKey === advanceKey) return;
     const frame = window.requestAnimationFrame(() => {
       setSongGuideAdvanceKey(advanceKey);
+      logGuideEvent('guideEvaluation', { songId: selectedSongId, guideIndex: selectedSongGuideIndex, chord: selectedSongUpcomingChord.name, detectedNotes: midiActiveNotes, matched: true });
       setSongGuideProgress((current) => {
         const currentIndex = current[selectedSongId] ?? 0;
         if (currentIndex !== selectedSongGuideIndex) return current;
         return { ...current, [selectedSongId]: currentIndex + 1 };
       });
       if (selectedSongGuideIndex + 1 >= selectedSongGuideChords.length) {
+        logGuideEvent('guideComplete', { songId: selectedSongId, guideLength: selectedSongGuideChords.length, automaticStop: true });
         setSongGuidePlaying((current) => ({ ...current, [selectedSongId]: false }));
       }
     });
@@ -1384,15 +1400,21 @@ export function ChordExplorer({
   };
 
   const updateSong = (songId: string, update: Partial<Song>) => {
+    if (update.bpm !== undefined) {
+      const previous = songs.find((song) => song.id === songId)?.bpm;
+      logGuideEvent('bpmChange', { songId, previousBpm: normalizeSongBpm(previous), bpm: normalizeSongBpm(update.bpm) });
+    }
     setSongs((current) => current.map((song) => song.id === songId ? { ...song, ...update } : song));
   };
 
   const toggleSongGuidePlayback = (song: Song) => {
     const playing = songGuidePlaying[song.id] ?? false;
     if (playing) {
+      logGuideEvent('guideStop', { songId: song.id, reason: 'user' });
       setSongGuidePlaying((current) => ({ ...current, [song.id]: false }));
       return;
     }
+    logGuideEvent('guideStart', { songId: song.id, bpm: normalizeSongBpm(song.bpm), guideLength: songGuideChords(song).length });
     setSongGuideProgress((current) => ({ ...current, [song.id]: 0 }));
     setSongGuideAdvanceKey(null);
     setSongVisualModes((current) => ({ ...current, [song.id]: 'guide' }));
