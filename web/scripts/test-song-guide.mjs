@@ -121,6 +121,9 @@ try {
   for (const midi of [64, 67, 71]) await release(midi);
   await pressChord([69, 72, 76]);
   await settleGuide();
+  const repeatedCurrentAmClass = await verse.getByRole('button', { name: 'Am', exact: true }).getAttribute('class');
+  if (repeatedCurrentAmClass?.includes('bg-amber-300')) throw new Error('SONG-PLAY-024: Repeated current shard was incorrectly rendered as a matched golden shard');
+  await settleGuide();
   for (const midi of [69, 72, 76]) await release(midi);
   await pressChord([69, 72, 76]);
   await waitForClass(67, 'border-yellow');

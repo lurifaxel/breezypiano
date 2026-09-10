@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createGuideLogEntry, createGuideRunId, sanitizeInteractionContext, serializeGuideLogs } from '../lib/guide-logger.ts';
+import { buildGuideVisualShardStates, createGuideLogEntry, createGuideRunId, isGuideLoggerVerbose, sanitizeInteractionContext, serializeGuideLogs } from '../lib/guide-logger.ts';
 
 void test('SONG-LOG-024: creates structured log entries', () => {
   const entry = createGuideLogEntry('guideStart', { songId: 'song-1', bpm: 100 }, {
@@ -32,4 +32,19 @@ void test('SONG-LOG-060/070: creates distinct guide runs and strips sensitive in
     key: 'a',
     target: 'input',
   });
+});
+
+void test('SONG-LOG-076: visual states distinguish repeated guide occurrences', () => {
+  const shards = buildGuideVisualShardStates([
+    { sectionId: 'verse', sectionIndex: 0, chordIndex: 0, sectionRepeat: 0, chordRepeat: 0, name: 'C' },
+    { sectionId: 'verse', sectionIndex: 0, chordIndex: 0, sectionRepeat: 1, chordRepeat: 0, name: 'C' },
+    { sectionId: 'verse', sectionIndex: 0, chordIndex: 1, sectionRepeat: 1, chordRepeat: 0, name: 'Em' },
+  ], 2, 1, true);
+  assert.deepEqual(shards.map((shard) => shard.state), ['idle', 'matched', 'current']);
+  assert.equal(shards[1]?.sectionRepeat, 1);
+  assert.equal(shards[2]?.chordIndex, 1);
+});
+
+void test('SONG-LOG-075: verbose diagnostics default to enabled', () => {
+  assert.equal(isGuideLoggerVerbose(), true);
 });

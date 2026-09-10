@@ -74,7 +74,7 @@ import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transpos
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
-import { exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
+import { buildGuideVisualShardStates, exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -295,7 +295,7 @@ const readStoredLenientMidiMatchSetting = () => {
   return settings?.lenientMidiMatching === true;
 };
 
-const readStoredVerboseGuideLoggingSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).verboseGuideLogging === true;
+const readStoredVerboseGuideLoggingSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).verboseGuideLogging !== false;
 
 const subscribeToSettings = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
@@ -553,7 +553,7 @@ export function ChordExplorer({
     readStoredLenientMidiMatchSetting,
     () => false,
   );
-  const verboseGuideLogging = useSyncExternalStore(subscribeToSettings, readStoredVerboseGuideLoggingSetting, () => false);
+  const verboseGuideLogging = useSyncExternalStore(subscribeToSettings, readStoredVerboseGuideLoggingSetting, () => true);
   useEffect(() => { setGuideLoggerVerbose(verboseGuideLogging); }, [verboseGuideLogging]);
   const playMidiSoundsRef = useRef(playMidiSounds);
   useEffect(() => {
@@ -1178,7 +1178,7 @@ export function ChordExplorer({
   const [songVisualModes, setSongVisualModes] = useState<Record<string, 'chords' | 'keyboards' | 'guide'>>({});
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
   const [songGuidePlaying, setSongGuidePlaying] = useState<Record<string, boolean>>({});
-  const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { sectionId: string; chordIndex: number; notes: number[] } | null>>({});
+  const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { guideIndex: number; sectionId: string; chordIndex: number; notes: number[] } | null>>({});
   const [draggedChord, setDraggedChord] = useState<{ songId: string; sectionId: string; index: number } | null>(null);
   const [draggedGroupHand, setDraggedGroupHand] = useState<ChordHand | null>(null);
   const [draggedSection, setDraggedSection] = useState<{ songId: string; index: number } | null>(null);
@@ -1258,6 +1258,7 @@ export function ChordExplorer({
     && matchesSongGuideChord(selectedSongUpcomingChord.name, midiActiveNotes, lenientMidiMatching, selectedSongUpcomingChord.midiNotes),
   );
   const previousGuideStateRef = useRef<string | null>(null);
+  const previousGuideVisualSnapshotRef = useRef<string | null>(null);
   useEffect(() => {
     const nextState = JSON.stringify({
       playing: selectedSongGuideIsPlaying,
@@ -1270,7 +1271,46 @@ export function ChordExplorer({
       logGuideEvent('guideStateTransition', { previous: JSON.parse(previousGuideStateRef.current), next: JSON.parse(nextState) });
     }
     previousGuideStateRef.current = nextState;
-  }, [selectedSongFollowingChord, selectedSongGuideIndex, selectedSongGuideIsPlaying, selectedSongId, selectedSongUpcomingChord, songVisualModes]);
+    if (!selectedSongId || !selectedSong) return;
+    const lastMatched = songGuideLastMatched[selectedSongId];
+    const matchedIndex = lastMatched && lastMatched.notes.some((note) => midiHeldNotes.includes(note))
+      ? lastMatched.guideIndex
+      : null;
+    const snapshot = {
+      playing: selectedSongGuideIsPlaying,
+      progress: selectedSongGuideIndex,
+      current: selectedSongUpcomingChord ? {
+        sectionId: selectedSongUpcomingChord.sectionId,
+        sectionIndex: selectedSongUpcomingChord.sectionIndex,
+        chordIndex: selectedSongUpcomingChord.chordIndex,
+        sectionRepeat: selectedSongUpcomingChord.sectionRepeat,
+        chordRepeat: selectedSongUpcomingChord.chordRepeat,
+        name: selectedSongUpcomingChord.name,
+      } : null,
+      following: selectedSongFollowingChord ? {
+        sectionId: selectedSongFollowingChord.sectionId,
+        sectionIndex: selectedSongFollowingChord.sectionIndex,
+        chordIndex: selectedSongFollowingChord.chordIndex,
+        sectionRepeat: selectedSongFollowingChord.sectionRepeat,
+        chordRepeat: selectedSongFollowingChord.chordRepeat,
+        name: selectedSongFollowingChord.name,
+      } : null,
+      heldNotes: midiHeldNotes,
+      shards: buildGuideVisualShardStates(selectedSongGuideChords.map((chord) => ({
+        sectionId: chord.sectionId,
+        sectionIndex: chord.sectionIndex,
+        chordIndex: chord.chordIndex,
+        sectionRepeat: chord.sectionRepeat,
+        chordRepeat: chord.chordRepeat,
+        name: chord.name,
+      })), selectedSongGuideIndex, matchedIndex, selectedSongGuideIsPlaying),
+    };
+    const serializedSnapshot = JSON.stringify(snapshot);
+    if (previousGuideVisualSnapshotRef.current !== serializedSnapshot) {
+      logGuideEvent('guideVisualSnapshot', { songId: selectedSongId, ...snapshot });
+      previousGuideVisualSnapshotRef.current = serializedSnapshot;
+    }
+  }, [midiHeldNotes, selectedSong, selectedSongGuideChords, selectedSongGuideIndex, selectedSongGuideIsPlaying, selectedSongId, selectedSongFollowingChord, selectedSongUpcomingChord, songGuideLastMatched, songVisualModes]);
 
   const playMetronomeTick = useCallback((accented: boolean) => {
     const AudioContextConstructor =
@@ -1332,7 +1372,7 @@ export function ChordExplorer({
       setSongGuideAdvanceKey(advanceKey);
       setSongGuideLastMatched((current) => ({
         ...current,
-        [selectedSongId]: { sectionId: selectedSongUpcomingChord.sectionId, chordIndex: selectedSongUpcomingChord.chordIndex, notes: midiActiveNotes },
+        [selectedSongId]: { guideIndex: selectedSongGuideIndex, sectionId: selectedSongUpcomingChord.sectionId, chordIndex: selectedSongUpcomingChord.chordIndex, notes: midiActiveNotes },
       }));
       logGuideEvent('guideEvaluation', { songId: selectedSongId, guideIndex: selectedSongGuideIndex, chord: selectedSongUpcomingChord.name, detectedNotes: midiActiveNotes, matched: true });
       setSongGuideProgress((current) => {
@@ -2072,7 +2112,10 @@ export function ChordExplorer({
       const previewGroupHand = chordGroups.left.length === 0 ? 'left' : chordGroups.right.length === 0 ? 'right' : 'left';
       const guideState = songGuideChipState(song, section.id, index);
       const lastMatched = songGuideLastMatched[song.id];
-      const isLastMatched = lastMatched?.sectionId === section.id && lastMatched.chordIndex === index && lastMatched.notes.some((note) => midiHeldNotes.includes(note));
+      const isLastMatched = guideState !== 'current'
+        && lastMatched?.sectionId === section.id
+        && lastMatched.chordIndex === index
+        && lastMatched.notes.some((note) => midiHeldNotes.includes(note));
       const previewClass = preview === 'group' ? `rounded-xl bg-teal-300/10 shadow-[0_0_18px_rgb(45_212_191/20%)] ring-2 ring-inset ring-teal-300 ${previewGroupHand === 'left' ? 'ring-offset-1 ring-offset-sky-300/40' : ''}` : preview === 'move' ? 'rounded-xl bg-teal-300/10 ring-2 ring-inset ring-teal-300' : preview === 'ungroup' ? 'ring-2 ring-inset ring-amber-300/80' : groupHand ? '' : 'px-2 py-2 -mx-2 -my-2';
       return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDoubleClick={() => beginSongChordEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDragStart={(event) => { startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
         if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node)) return;

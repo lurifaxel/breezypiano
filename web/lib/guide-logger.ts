@@ -11,10 +11,11 @@ export type GuideLogEntry = {
 
 const MAX_ENTRIES = 1000;
 const namespace = 'pianopal:guide' as const;
+const DEFAULT_VERBOSE = true;
 const sessionId = `guide-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const entries: GuideLogEntry[] = [];
 let pending: GuideLogEntry[] = [];
-let verbose = false;
+let verbose = DEFAULT_VERBOSE;
 let flushTimer: number | null = null;
 let guideRunId: string | null = null;
 
@@ -61,6 +62,35 @@ export const startGuideRun = () => { guideRunId = createGuideRunId(); return gui
 export const getGuideRunId = () => guideRunId;
 export const isGuideLoggerVerbose = () => verbose;
 export const getGuideLogs = () => [...entries];
+
+export type GuideVisualOccurrence = {
+  sectionId: string;
+  sectionIndex: number;
+  chordIndex: number;
+  sectionRepeat: number;
+  chordRepeat: number;
+  name: string;
+};
+
+export type GuideVisualShardState = GuideVisualOccurrence & {
+  state: 'current' | 'following' | 'matched' | 'idle';
+};
+
+export const buildGuideVisualShardStates = (
+  occurrences: GuideVisualOccurrence[],
+  currentIndex: number,
+  matchedIndex: number | null,
+  playing: boolean,
+): GuideVisualShardState[] => occurrences.map((occurrence, index) => ({
+  ...occurrence,
+  state: playing && index === currentIndex
+    ? 'current'
+    : playing && index === currentIndex + 1
+      ? 'following'
+      : matchedIndex === index
+        ? 'matched'
+        : 'idle',
+}));
 
 export const logGuideEvent = (event: string, context: GuideLogContext = {}, level: GuideLogLevel = 'info') => {
   const entry = createGuideLogEntry(event, guideRunId ? { guideRunId, ...context } : context, { level });

@@ -178,6 +178,7 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-PLAY-021`: After the current chord matches successfully, its shard uses the primary golden fill while the following shard keeps its teal outline.
 - `SONG-PLAY-022`: Releasing all notes from the successfully matched chord removes its golden fill.
 - `SONG-PLAY-023`: Guided current and matched chord shards do not use a golden bloom or glow.
+- `SONG-PLAY-024`: When a repeated guide occurrence maps to the same physical shard as the current occurrence, current styling takes precedence over matched styling.
 
 ## Keyboard guidance
 
@@ -205,7 +206,9 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-LOG-072`: Normal React renders do not create log entries.
 - `SONG-LOG-073`: Targeted React state logs identify the action causing each relevant state transition.
 - `SONG-LOG-074`: Log transport records queued, acknowledged, failed, and retried batches.
-- `SONG-LOG-075`: Aggregate diagnostics remain enabled by default; raw input diagnostics require verbose mode.
+- `SONG-LOG-075`: Aggregate diagnostics remain enabled; verbose raw input diagnostics are enabled by default and can be disabled.
+- `SONG-LOG-076`: Guided visual snapshots record the complete semantic state of every guide occurrence, keyed by section, section repeat, chord, and chord repeat indexes.
+- `SONG-LOG-077`: Guided visual snapshots are emitted after guide start, stop, advance, completion, restart, and MIDI release state changes.
 
 ## Verification contract
 
