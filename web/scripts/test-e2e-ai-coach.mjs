@@ -72,6 +72,9 @@ try {
   assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
   const composer = page.getByLabel('Message AI coach');
   await composer.click();
+  const focusedComposerClass = await composer.getAttribute('class');
+  assert.match(focusedComposerClass ?? '', /focus-visible:border-amber-300/, 'UI-INPUT-001: focused chat input uses the active shard border treatment');
+  assert.doesNotMatch(focusedComposerClass ?? '', /focus-visible:border-ring|focus-visible:ring-ring/, 'UI-INPUT-002: focused chat input removes the default focus ring');
   await composer.pressSequentially('How should I practice C?');
   assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-006: composer accepts text');
   await composer.press('Shift+Enter');

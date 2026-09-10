@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, removeChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, isChatAtBottom, removeChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -31,4 +31,10 @@ void test('AI-CHAT-031/032: removing the active chat opens a new empty chat', ()
 void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () => {
   assert.equal(resizeChatPane(1440, 256, 1200), 1168);
   assert.equal(resizeChatPane(1440, 256, 100), 360);
+});
+
+void test('AI-CHAT-051/052: detects whether the reader is still at the chat bottom', () => {
+  assert.equal(isChatAtBottom(1000, 700, 300), true);
+  assert.equal(isChatAtBottom(1000, 650, 300), false);
+  assert.equal(isChatAtBottom(1000, 675, 300, 25), true);
 });

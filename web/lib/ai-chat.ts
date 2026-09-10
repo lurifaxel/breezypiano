@@ -32,3 +32,6 @@ export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requ
   const maximumWidth = Math.max(minimumWidth, viewportWidth - leftBoundary - 16);
   return Math.min(Math.max(requestedWidth, minimumWidth), maximumWidth);
 };
+
+export const isChatAtBottom = (scrollHeight: number, scrollTop: number, clientHeight: number, threshold = 24) =>
+  scrollHeight - scrollTop - clientHeight <= threshold;

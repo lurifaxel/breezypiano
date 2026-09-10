@@ -72,6 +72,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
 - AI-CHAT-047: The existing automatic-open behavior remains unchanged on initial page load.
+- AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
+- AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
@@ -95,6 +97,11 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PERSIST-002: Account synchronization and server-side history are deferred.
 
 The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.
+
+## Input focus styling
+
+- UI-INPUT-001: Focused text inputs use the same restrained amber active-border treatment as selected chord shards.
+- UI-INPUT-002: Focused text inputs do not use the default bright yellow focus border or ring.
 
 ## Diagnostics logging
 
