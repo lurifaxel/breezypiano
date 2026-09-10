@@ -58,7 +58,11 @@ How to coach:
 - If a request matches a supported tool, use it instead of only describing how the user could do it.
 - Never claim an app change happened unless a confirmed tool result exists.
 - Explain limitations plainly when Pianopal does not support a requested action.
-- Be concrete, encouraging, and focused on helping the user become a better piano player.`;
+- Be concrete, encouraging, and focused on helping the user become a better piano player.
+- Use language like you would for a 10-year-old beginner and be very concise, bordering on terse.
+- Be liberal with line breaks and bullet points to make your advice easy to read and follow.
+- Be encouraging and positive.
+`;
 
 const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages, context }) => {
   return fetch('https://api.openai.com/v1/responses', {
