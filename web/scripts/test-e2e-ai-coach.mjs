@@ -28,6 +28,7 @@ try {
   await page.waitForLoadState('networkidle');
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
+  assert.equal(await page.getByLabel('OpenAI API key').isVisible(), true, 'AI-PROVIDER-005: key control is always accessible');
   await page.getByLabel('OpenAI API key').fill('test-key');
   const composer = page.getByLabel('Message AI coach');
   await composer.click();
