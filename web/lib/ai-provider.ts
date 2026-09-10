@@ -8,7 +8,7 @@ type AiProvider = (request: AiProviderRequest) => Promise<Response>;
 
 export const aiTools = [
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
-  { type: 'function', name: 'create_song', description: 'Create a song in the user library.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' } }, required: ['title', 'artist'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'create_song', description: 'Create a complete song in the user library. Include sections, chord progressions, repeats, modes, and sequence timing unless the user asks for metadata only.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, progression: { type: 'string' }, repeats: { type: 'integer' }, chordModes: { type: 'array', items: { type: 'string', enum: ['chord', 'sequence'] } }, midiSequences: { type: 'array', items: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } } }, required: ['name', 'progression'], additionalProperties: false } } }, required: ['title', 'artist'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'rename_song', description: 'Update a song title or artist.', parameters: { type: 'object', properties: { songId: { type: 'string' }, title: { type: 'string' }, artist: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'add_section', description: 'Add a section to a song.', parameters: { type: 'object', properties: { songId: { type: 'string' }, name: { type: 'string' }, progression: { type: 'string' } }, required: ['songId', 'name'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'clone_section', description: 'Clone a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' } }, required: ['songId', 'sectionId'], additionalProperties: false }, strict: true },
@@ -45,6 +45,7 @@ What Pianopal can do:
 - Preferences: control note names, app sound, connected MIDI playback, and lenient MIDI matching.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
 - Song research: use web search when song information or chords need a source, and cite search results in your reply.
+- Complete song creation: when creating a song, provide complete song content by default, including metadata, sections, chord progressions, and sequence timing when useful. Create only metadata when the user explicitly asks for metadata only.
 
 What you can do in the app:
 - Use the available app tools to navigate, inspect the current context, play or select chords, pin chords, create and edit songs, adjust song settings, organize songs, and change supported preferences.

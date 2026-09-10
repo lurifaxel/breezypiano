@@ -26,7 +26,7 @@ try {
       return;
     }
     const action = requestText.includes('make a song')
-      ? { type: 'create_song', title: 'AI Song', artist: 'Coach' }
+      ? { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] }
       : requestText.includes('delete AI Song')
         ? { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('pianopal-songs') ?? '[]'))[0]?.id }
         : undefined;
@@ -87,14 +87,16 @@ try {
   assert.equal(await page.getByLabel('Close AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
   await captureResponsive(page, outputDir, 'ai-coach-expanded');
   await page.getByRole('button', { name: 'Edit message' }).first().click();
-  assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-017: edit control loads the previous message');
-  await composer.fill('Revised C practice');
-  await composer.press('Escape');
-  assert.equal(await composer.inputValue(), '', 'AI-CHAT-020: Escape cancels message editing');
+  const inlineEditor = page.getByLabel('Edit message input');
+  assert.equal(await inlineEditor.inputValue(), 'How should I practice C?', 'AI-CHAT-017: edit control opens inside the previous message bubble');
+  assert.equal(await composer.inputValue(), '', 'AI-CHAT-017: bottom composer remains separate from inline editing');
+  await inlineEditor.fill('Revised C practice');
+  await inlineEditor.press('Escape');
+  assert.equal(await page.getByText('How should I practice C?', { exact: true }).count(), 1, 'AI-CHAT-049: Escape cancels inline editing');
   await page.getByRole('button', { name: 'Edit message' }).first().click();
-  await composer.fill('Revised C practice');
+  await page.getByLabel('Edit message input').fill('Revised C practice');
   const editedRequest = page.waitForRequest('**/api/ai');
-  await composer.press('Enter');
+  await page.getByLabel('Edit message input').press('Enter');
   await editedRequest;
   await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Revised C practice') === true);
   await page.getByRole('button', { name: 'New chat' }).click();
@@ -127,6 +129,20 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
   assert.equal(await page.getByText('Done: Create song “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-COACH-003: non-destructive action applies immediately');
+  const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
+  assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
+  assert.deepEqual(createdSong.sections[0].midiSequences[0][0], { pitch: 60, start: 0, duration: 400 }, 'AI-COACH-006: AI-created song includes sequence timing');
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
+  await page.getByLabel('Close AI coach').click();
+  assert.equal(await page.getByRole('button', { name: 'Show chord chips' }).count(), 0, 'SONG-VIEW-001: Songs view removes the Chords display button');
+  const keyboardsToggle = page.getByRole('button', { name: 'Show chord keyboards' });
+  const guideToggle = page.getByRole('button', { name: 'Show guided practice' });
+  assert.equal(await keyboardsToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-002: Keyboards is a toggle');
+  await keyboardsToggle.click();
+  assert.equal(await keyboardsToggle.getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Keyboards toggles on');
+  await keyboardsToggle.click();
+  assert.equal(await guideToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-003: Guide is a toggle');
+  await page.getByLabel('Open AI coach').click();
   await composer.fill('Please delete AI Song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();

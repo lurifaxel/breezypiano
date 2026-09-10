@@ -41,7 +41,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-013: The composer is a multi-line auto-growing text area; Enter sends, while Shift+Enter inserts a newline.
 - AI-CHAT-015: Each user message exposes an edit control near its lower-right edge.
 - AI-CHAT-016: The message edit control is available on desktop hover and mobile focus or tap.
-- AI-CHAT-017: Editing a user message loads its text into the composer.
+- AI-CHAT-017: Editing a user message replaces its bubble content with an inline editor; the bottom composer is not used for that edit.
 - AI-CHAT-018: Submitting an edited message removes that message and every later message in the same chat.
 - AI-CHAT-019: The edited message becomes the newest user message and continues the same chat.
 - AI-CHAT-020: Pressing Escape cancels an ongoing edit and leaves the conversation unchanged.
@@ -86,6 +86,11 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-GUIDE-002: Persisted results remain available after reload and navigation.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
+- AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.
+- AI-CHAT-049: Escape cancels an inline edit and restores the original user message bubble.
+- AI-CHAT-050: A valid AI creation action does not display the empty-response notice.
+- AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section, chord progression, and sequence.
+- AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
 - AI-PERSIST-001: Chat history and guided results are browser-local during this first slice.
 - AI-PERSIST-002: Account synchronization and server-side history are deferred.
 

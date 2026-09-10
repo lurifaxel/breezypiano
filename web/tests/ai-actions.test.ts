@@ -16,3 +16,19 @@ void test('AI-SAFETY-005: rejects incomplete or unknown actions', () => {
   assert.equal(validateAiAction({ type: 'launch_rocket' }), null);
   assert.equal(validateAiAction({ type: 'edit_song_chord', songId: 's', sectionId: 'x', chordIndex: '0', chord: 'C' }), null);
 });
+
+void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {
+  const action = {
+    type: 'create_song',
+    title: 'Practice Song',
+    artist: 'Pianopal Coach',
+    sections: [{
+      name: 'Verse',
+      progression: 'C Am F G',
+      repeats: 2,
+      chordModes: ['chord', 'sequence', 'chord', 'chord'],
+      midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]],
+    }],
+  };
+  assert.deepEqual(validateAiAction(action), action);
+});

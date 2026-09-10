@@ -155,6 +155,12 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Guided song playback
 
+## Song display controls
+
+- SONG-VIEW-001: The Songs view does not show a Chords display button.
+- SONG-VIEW-002: The Keyboards control is a toggle that shows or hides the song chord keyboard.
+- SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
+
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.
 - `SONG-PLAY-003`: Changing the BPM control updates and persists only the current song's BPM.

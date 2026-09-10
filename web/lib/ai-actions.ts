@@ -1,6 +1,6 @@
 export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
-  | { type: 'create_song'; title: string; artist: string }
+  | { type: 'create_song'; title: string; artist: string; sections?: AiCreatedSongSection[] }
   | { type: 'rename_song'; songId: string; title?: string; artist?: string }
   | { type: 'add_section'; songId: string; name: string; progression?: string }
   | { type: 'clone_section'; songId: string; sectionId: string }
@@ -25,6 +25,14 @@ export type AiAction =
   | { type: 'delete_chord'; songId: string; sectionId: string; chordIndex: number }
   | { type: 'delete_song_group'; groupId: string }
   | { type: 'delete_guided_result'; resultId: string };
+
+export type AiCreatedSongSection = {
+  name: string;
+  progression: string;
+  repeats?: number;
+  chordModes?: Array<'chord' | 'sequence'>;
+  midiSequences?: Array<Array<{ pitch: number; start: number; duration: number }>>;
+};
 
 const destructiveActions = new Set<AiAction['type']>([
   'delete_song', 'delete_section', 'delete_chord', 'delete_song_group', 'delete_guided_result',
@@ -67,7 +75,19 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return null;
   const action = value as Record<string, unknown>;
   if (action.type === 'navigate' && typeof action.view === 'string') return value as AiAction;
-  if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string') return value as AiAction;
+  if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string' && (action.sections === undefined || (Array.isArray(action.sections) && action.sections.every((section) => {
+    if (!section || typeof section !== 'object') return false;
+    const candidate = section as Record<string, unknown>;
+    const repeats = candidate.repeats;
+    return typeof candidate.name === 'string' && typeof candidate.progression === 'string'
+      && (repeats === undefined || (Number.isInteger(repeats) && (repeats as number) >= 1 && (repeats as number) <= 8))
+      && (candidate.chordModes === undefined || (Array.isArray(candidate.chordModes) && candidate.chordModes.every((mode) => mode === 'chord' || mode === 'sequence')))
+      && (candidate.midiSequences === undefined || (Array.isArray(candidate.midiSequences) && candidate.midiSequences.every((sequence) => Array.isArray(sequence) && sequence.every((note) => {
+        if (!note || typeof note !== 'object') return false;
+        const item = note as Record<string, unknown>;
+        return Number.isFinite(item.pitch) && Number.isFinite(item.start) && Number.isFinite(item.duration);
+      }))));
+  })))) return value as AiAction;
   if (action.type === 'rename_song' && typeof action.songId === 'string' && (typeof action.title === 'string' || typeof action.artist === 'string')) return value as AiAction;
   if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string') return value as AiAction;
   if (action.type === 'clone_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
