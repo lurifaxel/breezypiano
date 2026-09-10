@@ -43,6 +43,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-001: The AI can coach chords, song arrangement, and guided practice.
 - AI-COACH-002: The AI can perform every non-destructive action available to the user.
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
+- AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
+- AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.
 - AI-SAFETY-001: Destructive actions require explicit confirmation.
 - AI-SAFETY-002: Destructive actions include deleting songs, sections, chords, groups, and saved practice results.
 - AI-GUIDE-001: Guided practice persists session results, including target, played notes, match status, timing, and completion.

@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createOpenAiStream } from '../lib/ai-provider.ts';
+import { createOpenAiStream, aiCoachInstructions } from '../lib/ai-provider.ts';
+
+void test('AI-COACH-004/005: provider instructions describe app capabilities and guidance', () => {
+  assert.match(aiCoachInstructions, /Chord explorer/);
+  assert.match(aiCoachInstructions, /Songs/);
+  assert.match(aiCoachInstructions, /guided practice/i);
+  assert.match(aiCoachInstructions, /create and edit songs/);
+  assert.match(aiCoachInstructions, /explicit confirmation before deleting/i);
+  assert.match(aiCoachInstructions, /steer/i);
+});
 
 void test('AI-PROVIDER-004: uses the valid Luna model ID with medium reasoning', async () => {
   const originalFetch = globalThis.fetch;
