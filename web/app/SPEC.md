@@ -39,6 +39,39 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-011: An OpenAI quota failure is shown with a friendly explanation and directs the user to replace the key or resolve billing in Settings.
 - AI-CHAT-012: Assistant responses render streaming-safe Markdown with readable headings, lists, links, and inline emphasis.
 - AI-CHAT-013: The composer is a multi-line auto-growing text area; Enter sends, while Shift+Enter inserts a newline.
+- AI-CHAT-015: Each user message exposes an edit control near its lower-right edge.
+- AI-CHAT-016: The message edit control is available on desktop hover and mobile focus or tap.
+- AI-CHAT-017: Editing a user message loads its text into the composer.
+- AI-CHAT-018: Submitting an edited message removes that message and every later message in the same chat.
+- AI-CHAT-019: The edited message becomes the newest user message and continues the same chat.
+- AI-CHAT-020: Pressing Escape cancels an ongoing edit and leaves the conversation unchanged.
+- AI-CHAT-021: The chat header has an X control in the top-left corner that closes the chat pane.
+- AI-CHAT-022: The current chat name is visible in the middle of the header.
+- AI-CHAT-023: The chat name includes an icon that signals the header opens the chat switcher.
+- AI-CHAT-024: Opening the chat switcher displays the current chat and previous chats.
+- AI-CHAT-025: Selecting a previous chat loads its complete persisted conversation.
+- AI-CHAT-026: Starting a new chat creates an empty conversation without deleting existing chats.
+- AI-CHAT-027: The previous-chat list becomes vertically scrollable when it exceeds available space.
+- AI-CHAT-028: Each previous chat exposes a bin control on hover, focus, or tap.
+- AI-CHAT-029: Deleting a previous chat requires explicit confirmation.
+- AI-CHAT-030: Cancelling chat deletion preserves that chat and its messages.
+- AI-CHAT-031: Confirmed chat deletion removes the chat from browser storage and the switcher.
+- AI-CHAT-032: Deleting the active chat opens a new empty chat.
+- AI-CHAT-033: The first user message triggers AI-generated naming for the chat.
+- AI-CHAT-034: The generated name is short, human-readable, and summarizes the conversation.
+- AI-CHAT-035: The generated name replaces the temporary chat name and persists with the conversation.
+- AI-CHAT-036: If chat naming fails, the temporary chat name remains available.
+- AI-CHAT-037: Chat naming excludes API keys, prompts, and private settings.
+- AI-CHAT-038: Desktop users can resize the chat pane horizontally.
+- AI-CHAT-039: The chat pane can expand until its left edge reaches the left navigation boundary.
+- AI-CHAT-040: The chat pane cannot overlap or obscure the left navigation menu.
+- AI-CHAT-041: The chat pane maintains a usable minimum width and prevents content overflow.
+- AI-CHAT-042: Mobile chat remains full-screen and does not expose desktop resizing.
+- AI-CHAT-043: The selected chat pane width persists after reload.
+- AI-CHAT-044: When the chat is closed, a floating AI coach button appears above the app content.
+- AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
+- AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
+- AI-CHAT-047: The existing automatic-open behavior remains unchanged on initial page load.
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
