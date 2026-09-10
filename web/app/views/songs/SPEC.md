@@ -185,6 +185,25 @@ Song view is the editable, playable representation of a song. A section contains
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Yellow outlines identify the current chord to play; teal outlines identify the following chord; held keys use the separate keyboard-state styling.
 
+## Guided diagnostics logging
+
+- `SONG-LOG-060`: Each guided run receives a unique `guideRunId`.
+- `SONG-LOG-061`: Guide logs include song, section, chord, repeat, and guide indexes.
+- `SONG-LOG-062`: Play controls log clicks, disabled state, requested action, and resulting state.
+- `SONG-LOG-063`: Guided state transitions log previous and next playback, progress, target, following chord, and visual mode.
+- `SONG-LOG-064`: Guide evaluations log expected notes, actual notes, matching mode, result, and rejection reason.
+- `SONG-LOG-065`: Aggregate MIDI attempts include start, end, ordered notes, duration, detected chord, and result.
+- `SONG-LOG-066`: Verbose mode logs every raw MIDI note-on and note-off event.
+- `SONG-LOG-067`: Verbose mode logs every raw click with target role, accessible name, element ID, view, coordinates, and modifiers.
+- `SONG-LOG-068`: Verbose mode logs every raw keyboard press with key, code, repeat, modifiers, target, and editable-field status.
+- `SONG-LOG-069`: Keyboard logs record whether the application handled, ignored, or prevented each key.
+- `SONG-LOG-070`: Sensitive input values and unnecessary personal data are never logged.
+- `SONG-LOG-071`: Pointer movement and other high-frequency events are excluded.
+- `SONG-LOG-072`: Normal React renders do not create log entries.
+- `SONG-LOG-073`: Targeted React state logs identify the action causing each relevant state transition.
+- `SONG-LOG-074`: Log transport records queued, acknowledged, failed, and retried batches.
+- `SONG-LOG-075`: Aggregate diagnostics remain enabled by default; raw input diagnostics require verbose mode.
+
 ## Verification contract
 
 Every change to this view must preserve or update this specification, add focused assertions for changed behavior, and produce fresh visual evidence. The canonical commands are:
