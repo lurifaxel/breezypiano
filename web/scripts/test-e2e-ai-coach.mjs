@@ -24,12 +24,37 @@ try {
       body: JSON.stringify({ text: 'Try a C major chord.', citations: [{ title: 'Piano guide', url: 'https://example.com/piano-guide' }], action }),
     });
   });
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('ai-coach-test-reset')) {
+      localStorage.removeItem('pianopal-settings');
+      sessionStorage.setItem('ai-coach-test-reset', 'true');
+    }
+  });
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
-  assert.equal(await page.getByLabel('OpenAI API key').isVisible(), true, 'AI-PROVIDER-005: key control is always accessible');
-  await page.getByLabel('OpenAI API key').fill('test-key');
+  await page.getByText('Add your OpenAI API key in Settings to start coaching.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('OpenAI API key').count(), 0, 'AI-PROVIDER-007: coach hides key controls');
+  await captureResponsive(page, outputDir, 'ai-coach-missing-key');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByText('Settings', { exact: true }).last().waitFor();
+  const apiKeyField = page.getByRole('textbox', { name: 'OpenAI API key' });
+  assert.equal(await apiKeyField.isVisible(), true, 'SETTINGS-13: key field lives in Settings');
+  await apiKeyField.fill('test-key');
+  assert.equal(await page.getByRole('button', { name: 'Clear OpenAI API key' }).isVisible(), true, 'SETTINGS-13: key can be cleared');
+  await page.getByRole('button', { name: 'Clear OpenAI API key' }).click();
+  assert.equal(await apiKeyField.inputValue(), '', 'SETTINGS-13: clear control removes key');
+  await apiKeyField.fill('test-key');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').openAiKey === 'test-key');
+  await page.reload();
+  await page.getByText('Settings', { exact: true }).last().waitFor();
+  await apiKeyField.waitFor();
+  await page.waitForFunction(() => document.querySelector('#openai-api-key')?.value === 'test-key');
+  assert.equal(await apiKeyField.inputValue(), 'test-key', 'SETTINGS-13: key persists after reload');
+  await page.getByRole('button', { name: 'Chord explorer' }).click();
+  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
   const composer = page.getByLabel('Message AI coach');
   await composer.click();
   await composer.pressSequentially('How should I practice C?');
