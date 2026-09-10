@@ -132,6 +132,11 @@ try {
   await page.getByLabel('Play song').waitFor();
   if (!(await page.getByText('You reached the end of the song.', { exact: true }).count())) throw new Error('SONG-PLAY-017: Completed playback did not show the finished state');
 
+  await page.getByLabel('Play song').click();
+  if (await page.getByLabel('Stop song').count() !== 1) throw new Error('SONG-PLAY-014: Playback did not restart after completion');
+  if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('SONG-PLAY-014: Restart did not reset to the first chord');
+  await page.getByLabel('Stop song').click();
+
   await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
