@@ -36,6 +36,13 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
+- AI-VOICE-002: Clicking the microphone starts recording; clicking Stop transcribes into the editable draft without sending the message.
+- AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
+- AI-VOICE-004: Permission, recording, and transcription failures preserve the draft and show actionable errors; the microphone remains retryable.
+- AI-VOICE-005: Recording and transcription display distinct statuses; recordings stop automatically after one minute.
+- AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
+- AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.
@@ -127,3 +134,6 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
+
+Voice assertions and desktop/mobile evidence: `npm run test:e2e:ai-voice` and `tests/ai-transcription.test.ts`.
+Real microphone hardware and live provider accuracy require manual verification.
