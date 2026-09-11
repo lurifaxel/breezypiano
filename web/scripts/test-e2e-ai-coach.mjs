@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import { startBrowser, captureResponsive } from './browser-harness.mjs';
+
+const harness = await startBrowser('ai-coach');
+const { browser, baseUrl, outputDir } = harness;
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  let requestCount = 0;
+  await page.route('**/api/ai', async (route) => {
+    const request = route.request();
+    const body = JSON.parse(request.postData() ?? '{}');
+    assert.equal(body.apiKey, 'test-key', 'AI-PROVIDER-005: BYOK key reaches the server route');
+    if (requestCount === 0) assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-001: current view is sent');
+    requestCount += 1;
+    const requestText = body.messages.at(-1)?.content ?? '';
+    if (requestText.includes('empty response')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
+      return;
+    }
+    if (requestText.includes('provider failure')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"error","error":{"code":"insufficient_quota","type":"invalid_request_error"}}\n\ndata: {"type":"response.failed","response":{"status":"failed","error":{"code":"insufficient_quota","type":"invalid_request_error"}}}\n\n' });
+      return;
+    }
+    if (requestText.includes('Give this piano-coaching conversation a short name')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: requestText.includes('Second chat') ? 'Second chat' : 'Practice C' }) });
+      return;
+    }
+    const action = requestText.includes('make a song')
+      ? { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] }
+      : requestText.includes('delete AI Song')
+        ? { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('pianopal-songs') ?? '[]'))[0]?.id }
+        : undefined;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ text: '## Start here\n\nTry a **C major chord**.', citations: [{ title: 'Piano guide', url: 'https://example.com/piano-guide' }], action }),
+    });
+  });
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('ai-coach-test-reset')) {
+      localStorage.removeItem('pianopal-settings');
+      sessionStorage.setItem('ai-coach-test-reset', 'true');
+    }
+  });
+  await page.goto(baseUrl);
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
+  await page.getByText('Add your OpenAI API key in Settings to start coaching.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('OpenAI API key').count(), 0, 'AI-PROVIDER-007: coach hides key controls');
+  await captureResponsive(page, outputDir, 'ai-coach-missing-key');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByText('Settings', { exact: true }).last().waitFor();
+  const diagnosticsDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export diagnostics' }).click();
+  assert.match((await diagnosticsDownload).suggestedFilename(), /^pianopal-diagnostics-.*\.jsonl$/, 'SETTINGS-14/LOG-008: diagnostics export is downloadable');
+  const apiKeyField = page.getByRole('textbox', { name: 'OpenAI API key' });
+  assert.equal(await apiKeyField.isVisible(), true, 'SETTINGS-13: key field lives in Settings');
+  await apiKeyField.fill('test-key');
+  assert.equal(await page.getByRole('button', { name: 'Clear OpenAI API key' }).isVisible(), true, 'SETTINGS-13: key can be cleared');
+  await page.getByRole('button', { name: 'Clear OpenAI API key' }).click();
+  assert.equal(await apiKeyField.inputValue(), '', 'SETTINGS-13: clear control removes key');
+  await apiKeyField.fill('test-key');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').openAiKey === 'test-key');
+  await page.reload();
+  await page.getByText('Settings', { exact: true }).last().waitFor();
+  await apiKeyField.waitFor();
+  await page.waitForFunction(() => document.querySelector('#openai-api-key')?.value === 'test-key');
+  assert.equal(await apiKeyField.inputValue(), 'test-key', 'SETTINGS-13: key persists after reload');
+  await page.getByRole('button', { name: 'Chord explorer' }).click();
+  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
+  const composer = page.getByLabel('Message AI coach');
+  await composer.click();
+  const focusedComposerClass = await composer.getAttribute('class');
+  assert.match(focusedComposerClass ?? '', /focus-visible:border-amber-300/, 'UI-INPUT-001: focused chat input uses the active shard border treatment');
+  assert.doesNotMatch(focusedComposerClass ?? '', /focus-visible:border-ring|focus-visible:ring-ring/, 'UI-INPUT-002: focused chat input removes the default focus ring');
+  await composer.pressSequentially('How should I practice C?');
+  assert.equal(await composer.inputValue(), 'How should I practice C?', 'AI-CHAT-006: composer accepts text');
+  await composer.press('Shift+Enter');
+  assert.equal(await composer.inputValue(), 'How should I practice C?\n', 'AI-CHAT-013: Shift+Enter inserts a newline');
+  const requestSeen = page.waitForRequest('**/api/ai');
+  await composer.press('Enter');
+  await requestSeen;
+  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a **C major chord**.') === true);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Start here', exact: true }).waitFor();
+  await page.getByText('Try a C major chord.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
+  assert.equal(await page.getByLabel('Close AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
+  await captureResponsive(page, outputDir, 'ai-coach-expanded');
+  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  const inlineEditor = page.getByLabel('Edit message input');
+  assert.equal(await inlineEditor.inputValue(), 'How should I practice C?', 'AI-CHAT-017: edit control opens inside the previous message bubble');
+  assert.equal(await composer.inputValue(), '', 'AI-CHAT-017: bottom composer remains separate from inline editing');
+  await inlineEditor.fill('Revised C practice');
+  await inlineEditor.press('Escape');
+  assert.equal(await page.getByText('How should I practice C?', { exact: true }).count(), 1, 'AI-CHAT-049: Escape cancels inline editing');
+  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  await page.getByLabel('Edit message input').fill('Revised C practice');
+  const editedRequest = page.waitForRequest('**/api/ai');
+  await page.getByLabel('Edit message input').press('Enter');
+  await editedRequest;
+  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Revised C practice') === true);
+  await page.getByRole('button', { name: 'New chat' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Switch chat' }).getByText('New AI chat', { exact: true }).isVisible(), true, 'AI-CHAT-026: new chat is empty and selected');
+  await composer.fill('Second chat');
+  const secondRequest = page.waitForRequest('**/api/ai');
+  await composer.press('Enter');
+  await secondRequest;
+  await page.getByRole('button', { name: 'Switch chat' }).click();
+  await page.getByRole('menu', { name: 'Previous chats' }).waitFor();
+  assert.equal(await page.getByRole('menuitem').filter({ hasText: 'Practice C' }).count(), 1, 'AI-CHAT-024: previous chat appears in switcher');
+  assert.equal(await page.getByRole('menuitem').filter({ hasText: 'Second chat' }).count(), 1, 'AI-CHAT-033: AI names the new chat');
+  await page.getByRole('menuitem').filter({ hasText: 'Practice C' }).click();
+  await page.getByRole('button', { name: 'Switch chat' }).click();
+  await page.getByRole('button', { name: 'Delete chat Second chat' }).click();
+  await page.getByRole('dialog', { name: 'Confirm chat deletion' }).waitFor();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Delete chat Second chat' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByLabel('Resize AI coach').waitFor();
+  const resizeHandle = page.getByLabel('Resize AI coach');
+  const resizeBox = await resizeHandle.boundingBox();
+  if (!resizeBox) throw new Error('Resize handle was not visible.');
+  await page.mouse.move(resizeBox.x + 1, resizeBox.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(resizeBox.x - 180, resizeBox.y + 300);
+  await page.mouse.up();
+  assert.notEqual(await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width), '410px', 'AI-CHAT-038: desktop pane resizes');
+  await composer.fill('Please make a song');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
+  assert.equal(await page.getByText('Done: Create song “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-COACH-003: non-destructive action applies immediately');
+  const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
+  assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
+  assert.deepEqual(createdSong.sections[0].midiSequences[0][0], { pitch: 60, start: 0, duration: 400 }, 'AI-COACH-006: AI-created song includes sequence timing');
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
+  await page.getByLabel('Close AI coach').click();
+  assert.equal(await page.getByRole('button', { name: 'Show chord chips' }).count(), 0, 'SONG-VIEW-001: Songs view removes the Chords display button');
+  const keyboardsToggle = page.getByRole('button', { name: 'Show chord keyboards' });
+  const guideToggle = page.getByRole('button', { name: 'Show guided practice' });
+  assert.equal(await keyboardsToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-002: Keyboards is a toggle');
+  await keyboardsToggle.click();
+  assert.equal(await keyboardsToggle.getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Keyboards toggles on');
+  await keyboardsToggle.click();
+  assert.equal(await guideToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-003: Guide is a toggle');
+  await page.getByLabel('Open AI coach').click();
+  await composer.fill('Please delete AI Song');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
+  assert.equal(await page.getByText('Confirm deletion', { exact: true }).isVisible(), true, 'AI-SAFETY-001: destructive action requests confirmation');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song')), true, 'AI-SAFETY-001: cancellation preserves data');
+  await composer.fill('Please delete AI Song');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.waitForFunction(() => !JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
+  await composer.fill('Please test an empty response');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByText('The AI returned no text. Please try again.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('…', { exact: true }).count(), 0, 'AI-CHAT-009: empty stream does not leave a loading placeholder');
+  const emptyNoticeCount = await page.getByText('The AI returned no text. Please try again.', { exact: true }).count();
+  await composer.fill('Please test a provider failure');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
+  await page.getByLabel('Close AI coach').click();
+  assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Open AI coach').click();
+  await page.getByLabel('Close AI coach').click();
+  assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-003: mobile full-screen coach can close');
+  console.log('PASS: AI-CHAT-001/002/005 and AI-CONTEXT-001');
+} finally {
+  await harness.close();
+}

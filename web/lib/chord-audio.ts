@@ -69,9 +69,14 @@ export const loadPianoSample = async (
   const sampleMidi = nearestSampleMidi(midi);
   let pending = sampleCache.get(sampleMidi);
   if (!pending) {
+    logAppEvent('audio.sample.requested', { sampleMidi });
     pending = fetch(sampleUrl(sampleMidi))
       .then((response) => {
-        if (!response.ok) throw new Error(`Piano sample request failed: ${response.status}`);
+        if (!response.ok) {
+          logAppEvent('audio.sample.failed', { sampleMidi, status: response.status }, 'warn');
+          throw new Error(`Piano sample request failed: ${response.status}`);
+        }
+        logAppEvent('audio.sample.received', { sampleMidi, status: response.status });
         return response.arrayBuffer();
       })
       .then((data) => context.decodeAudioData(data));
@@ -200,3 +205,4 @@ export async function playFallbackChord(context: AudioContext, midiNotes: number
     sources.push(oscillator);
   });
 }
+import { logAppEvent } from './app-logger.ts';

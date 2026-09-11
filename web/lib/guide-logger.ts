@@ -1,22 +1,20 @@
-export type GuideLogLevel = 'info' | 'debug' | 'warn' | 'error';
-export type GuideLogContext = Record<string, unknown>;
-export type GuideLogEntry = {
-  timestamp: string;
-  sessionId: string;
-  namespace: 'pianopal:guide';
-  level: GuideLogLevel;
-  event: string;
-  context: GuideLogContext;
-};
+import {
+  createAppLogEntry,
+  exportAppLogs,
+  getAppLogs,
+  isAppLoggerVerbose,
+  logAppEvent,
+  setAppLoggerVerbose,
+  type AppLogContext,
+  type AppLogLevel,
+  type AppLogEntry,
+} from './app-logger.ts';
 
-const MAX_ENTRIES = 1000;
+export type GuideLogLevel = AppLogLevel;
+export type GuideLogContext = AppLogContext;
+export type GuideLogEntry = AppLogEntry & { namespace: 'pianopal:guide' };
+
 const namespace = 'pianopal:guide' as const;
-const DEFAULT_VERBOSE = true;
-const sessionId = `guide-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const entries: GuideLogEntry[] = [];
-let pending: GuideLogEntry[] = [];
-let verbose = DEFAULT_VERBOSE;
-let flushTimer: number | null = null;
 let guideRunId: string | null = null;
 
 export const createGuideRunId = () => `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -30,38 +28,42 @@ export const createGuideLogEntry = (
   event: string,
   context: GuideLogContext = {},
   overrides: Partial<Pick<GuideLogEntry, 'sessionId' | 'timestamp' | 'level'>> = {},
-): GuideLogEntry => ({
-  timestamp: overrides.timestamp ?? new Date().toISOString(),
-  sessionId: overrides.sessionId ?? sessionId,
-  namespace,
-  level: overrides.level ?? 'info',
-  event,
-  context,
-});
+): GuideLogEntry => createAppLogEntry(event, context, { ...overrides, namespace }) as GuideLogEntry;
 
 export const serializeGuideLogs = (logs: GuideLogEntry[]) => logs.map((entry) => JSON.stringify(entry)).join('\n') + (logs.length ? '\n' : '');
 
-const flush = () => {
-  flushTimer = null;
-  if (!pending.length || typeof window === 'undefined' || process.env.NODE_ENV === 'production') return;
-  const batch = pending;
-  pending = [];
-  void fetch('/api/debug-logs', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sessionId, entries: batch }),
-  }).catch(() => { pending = [...batch, ...pending].slice(-MAX_ENTRIES); });
-};
-
-const queueFlush = () => {
-  if (flushTimer === null && typeof window !== 'undefined') flushTimer = window.setTimeout(flush, 250);
-};
-
-export const setGuideLoggerVerbose = (enabled: boolean) => { verbose = enabled; };
+export const setGuideLoggerVerbose = setAppLoggerVerbose;
 export const startGuideRun = () => { guideRunId = createGuideRunId(); return guideRunId; };
 export const getGuideRunId = () => guideRunId;
-export const isGuideLoggerVerbose = () => verbose;
-export const getGuideLogs = () => [...entries];
+export const isGuideLoggerVerbose = isAppLoggerVerbose;
+export const getGuideLogs = () => getAppLogs().filter((entry): entry is GuideLogEntry => entry.namespace === namespace);
+
+type GuideRunContextInput = {
+  songId: string;
+  title: string;
+  artist: string;
+  sections: Array<{ name: string; targets: Array<{ name: string; mode: 'chord' | 'sequence' }> }>;
+};
+
+export const createGuideRunContext = ({ songId, title, artist, sections }: GuideRunContextInput) => {
+  const targets = sections.flatMap((section, sectionIndex) => section.targets.map((target, chordIndex) => ({
+    sectionIndex,
+    chordIndex,
+    name: target.name,
+    mode: target.mode,
+  })));
+  return {
+    songId,
+    songTitle: title,
+    songArtist: artist,
+    sectionNames: sections.map((section) => section.name),
+    targets,
+    targetFingerprint: sections.flatMap((section) => [
+      `${section.name}:${section.targets[0]?.name ?? ''}:${section.targets[0]?.mode ?? ''}`,
+      ...section.targets.slice(1).map((target) => `${target.name}:${target.mode}`),
+    ]).join('|'),
+  };
+};
 
 export type GuideVisualOccurrence = {
   sectionId: string;
@@ -92,32 +94,16 @@ export const buildGuideVisualShardStates = (
         : 'idle',
 }));
 
-export const logGuideEvent = (event: string, context: GuideLogContext = {}, level: GuideLogLevel = 'info') => {
-  const entry = createGuideLogEntry(event, guideRunId ? { guideRunId, ...context } : context, { level });
-  entries.push(entry);
-  if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
-  if (level !== 'debug' || verbose) {
-    console.info(`[${namespace}] ${event}`, context);
-    pending.push(entry);
-    if (pending.length > MAX_ENTRIES) pending.splice(0, pending.length - MAX_ENTRIES);
-    queueFlush();
-  }
-  return entry;
-};
+export const logGuideEvent = (event: string, context: GuideLogContext = {}, level: GuideLogLevel = 'info') => logAppEvent(
+  event,
+  guideRunId ? { guideRunId, ...context } : context,
+  level,
+  namespace,
+) as GuideLogEntry;
 
 export const logGuideVerboseEvent = (event: string, context: GuideLogContext = {}) => {
-  if (verbose) return logGuideEvent(event, context, 'debug');
+  if (isGuideLoggerVerbose()) return logGuideEvent(event, context, 'debug');
   return null;
 };
 
-export const exportGuideLogs = () => {
-  if (typeof window === 'undefined') return false;
-  const blob = new Blob([serializeGuideLogs(entries)], { type: 'application/x-ndjson' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `pianopal-guide-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`;
-  link.click();
-  URL.revokeObjectURL(url);
-  return true;
-};
+export const exportGuideLogs = () => exportAppLogs(getGuideLogs());

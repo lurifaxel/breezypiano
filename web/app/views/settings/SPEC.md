@@ -12,9 +12,11 @@
 - SETTINGS-10: When enabled but no MIDI output is available, app playback uses the laptop speakers.
 - SETTINGS-11: The preference remains saved while MIDI is disconnected and applies again when an output reconnects.
 - SETTINGS-12: A MIDI output port with a disconnected state or closed connection is treated as unavailable.
+- SETTINGS-13: Settings provides an OpenAI API key field with replace and clear controls, and persists the value in browser storage.
+- SETTINGS-14: Settings provides an Export diagnostics action that downloads recent troubleshooting events without API keys or chat text.
 
 ## Verification
 
-Run `npm run test:e2e:views` for SETTINGS-1 and SETTINGS-2, then `npm run verify`.
+Run `npm run test:e2e:views` for SETTINGS-1 and SETTINGS-2, `npm run test:e2e:ai-coach` for SETTINGS-13/14 and AI-PROVIDER-006/007, then `npm run verify`.
 The focused flow captures desktop and mobile PNGs with MIDI unavailable.
 Inspect both for accessible controls, readable text, and overflow.

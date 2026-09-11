@@ -140,6 +140,13 @@ body {
 }
 
 @layer base {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='number']):focus-visible,
+  textarea:focus-visible {
+    border-color: rgb(252 211 77 / 70%) !important;
+    background-color: rgb(252 211 77 / 5%) !important;
+    box-shadow: none !important;
+  }
+
   .group\/chord > button[aria-label^='Remove '] {
     top: -0.125rem;
     right: -0.125rem;

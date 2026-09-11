@@ -1,0 +1,52 @@
+export type AiStreamEvent = Record<string, unknown>;
+
+export type AiStreamFailure = { code?: string; type?: string; status?: string };
+
+export const describeAiStreamFailure = (failure: AiStreamFailure) => {
+  if (failure.code === 'insufficient_quota') return 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.';
+  if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
+  if (failure.code === 'model_not_found') return 'The configured AI model is unavailable for this key. Replace the key or contact support.';
+  if (failure.code === 'rate_limit_exceeded') return 'OpenAI is temporarily rate-limiting requests. Wait a moment, then try again.';
+  return 'OpenAI could not complete this request. Please try again.';
+};
+
+export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
+  if (event.type !== 'error' && event.type !== 'response.failed') return null;
+  const response = event.response as { status?: unknown; error?: unknown } | undefined;
+  const error = (event.error ?? response?.error) as { code?: unknown; type?: unknown } | undefined;
+  const failure: AiStreamFailure = {};
+  if (typeof error?.code === 'string') failure.code = error.code;
+  if (typeof error?.type === 'string') failure.type = error.type;
+  if (typeof response?.status === 'string') failure.status = response.status;
+  return failure;
+};
+
+export const consumeSseBuffer = (buffer: string, flush = false): { events: AiStreamEvent[]; remainder: string; parseErrors: number } => {
+  const lines = buffer.split(/\r?\n/);
+  const hasCompleteTrailingLine = /\r?\n$/.test(buffer);
+  const remainder = flush || hasCompleteTrailingLine ? '' : lines.pop() ?? '';
+  const events: AiStreamEvent[] = [];
+  let parseErrors = 0;
+  let dataLines: string[] = [];
+
+  const emit = () => {
+    if (!dataLines.length) return;
+    const data = dataLines.join('\n').trim();
+    dataLines = [];
+    if (!data) return;
+    if (data === '[DONE]') { events.push({ type: '__done__' }); return; }
+    try {
+      const parsed = JSON.parse(data) as AiStreamEvent;
+      if (parsed && typeof parsed === 'object') events.push(parsed);
+    } catch {
+      parseErrors += 1;
+    }
+  };
+
+  for (const line of lines) {
+    if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+    else if (!line.trim()) emit();
+  }
+  if (flush) emit();
+  return { events, remainder, parseErrors };
+};

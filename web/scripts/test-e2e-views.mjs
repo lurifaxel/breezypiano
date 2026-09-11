@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { startBrowser, captureResponsive } from './browser-harness.mjs';
+import { startBrowser, captureResponsive, closeAiCoach } from './browser-harness.mjs';
 
 const harness = await startBrowser('views');
 const { browser, baseUrl, outputDir } = harness;
@@ -11,6 +11,7 @@ try {
   await page.goto(baseUrl);
   await page.getByLabel('Chord name').waitFor();
   await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();

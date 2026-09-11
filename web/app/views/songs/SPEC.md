@@ -155,6 +155,12 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Guided song playback
 
+## Song display controls
+
+- SONG-VIEW-001: The Songs view does not show a Chords display button.
+- SONG-VIEW-002: The Keyboards control is a toggle that shows or hides the song chord keyboard.
+- SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
+
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.
 - `SONG-PLAY-003`: Changing the BPM control updates and persists only the current song's BPM.
@@ -209,6 +215,8 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-LOG-075`: Aggregate diagnostics remain enabled; verbose raw input diagnostics are enabled by default and can be disabled.
 - `SONG-LOG-076`: Guided visual snapshots record the complete semantic state of every guide occurrence, keyed by section, section repeat, chord, and chord repeat indexes.
 - `SONG-LOG-077`: Guided visual snapshots are emitted after guide start, stop, advance, completion, restart, and MIDI release state changes.
+- `SONG-LOG-078`: Guide start and state logs include the song title, artist, section names, target modes, and a safe target fingerprint.
+- `SONG-PLAY-025`: Guided playback uses each shard's persisted display mode when deriving its playable targets.
 
 ## Verification contract
 

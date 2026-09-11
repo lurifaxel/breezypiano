@@ -1,0 +1,96 @@
+export type AiProviderRequest = {
+  apiKey: string;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  context: unknown;
+};
+
+type AiProvider = (request: AiProviderRequest) => Promise<Response>;
+
+export const aiTools = [
+  { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
+  { type: 'function', name: 'create_song', description: 'Create a complete song in the user library. Include sections, chord progressions, repeats, modes, and sequence timing unless the user asks for metadata only.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, progression: { type: 'string' }, repeats: { type: 'integer' }, chordModes: { type: 'array', items: { type: 'string', enum: ['chord', 'sequence'] } }, midiSequences: { type: 'array', items: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } } }, required: ['name', 'progression'], additionalProperties: false } } }, required: ['title', 'artist'], additionalProperties: false }, strict: false },
+  { type: 'function', name: 'rename_song', description: 'Update a song title or artist.', parameters: { type: 'object', properties: { songId: { type: 'string' }, title: { type: 'string' }, artist: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: false },
+  { type: 'function', name: 'add_section', description: 'Add a section to a song.', parameters: { type: 'object', properties: { songId: { type: 'string' }, name: { type: 'string' }, progression: { type: 'string' } }, required: ['songId', 'name'], additionalProperties: false }, strict: false },
+  { type: 'function', name: 'clone_section', description: 'Clone a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' } }, required: ['songId', 'sectionId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'edit_song_chord', description: 'Change one chord in a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chordIndex: { type: 'integer' }, chord: { type: 'string' } }, required: ['songId', 'sectionId', 'chordIndex', 'chord'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'add_chord', description: 'Add one or more named chords to a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chord: { type: 'string' } }, required: ['songId', 'sectionId', 'chord'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'pin_chord', description: 'Pin a chord in the chord explorer.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'transpose_song', description: 'Transpose a saved song by semitones.', parameters: { type: 'object', properties: { songId: { type: 'string' }, semitones: { type: 'integer' } }, required: ['songId', 'semitones'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_section_repeats', description: 'Set a song section repeat count from one to eight.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, repeats: { type: 'integer' } }, required: ['songId', 'sectionId', 'repeats'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_chord_mode', description: 'Set a saved chord playback mode.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chordIndex: { type: 'integer' }, mode: { type: 'string', enum: ['chord', 'sequence'] } }, required: ['songId', 'sectionId', 'chordIndex', 'mode'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'rename_section', description: 'Rename a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, name: { type: 'string' } }, required: ['songId', 'sectionId', 'name'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'rename_song_group', description: 'Rename a song group.', parameters: { type: 'object', properties: { groupId: { type: 'string' }, name: { type: 'string' } }, required: ['groupId', 'name'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'reorder_chords', description: 'Move a chord within a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, sourceIndex: { type: 'integer' }, targetIndex: { type: 'integer' }, position: { type: 'string', enum: ['before', 'after'] } }, required: ['songId', 'sectionId', 'sourceIndex', 'targetIndex'], additionalProperties: false }, strict: false },
+  { type: 'function', name: 'group_chords', description: 'Group two chords in a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, firstIndex: { type: 'integer' }, secondIndex: { type: 'integer' } }, required: ['songId', 'sectionId', 'firstIndex', 'secondIndex'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'select_chord', description: 'Show a chord in the chord explorer.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'play_chord', description: 'Play a named chord through the app audio.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_preference', description: 'Change a non-destructive app preference.', parameters: { type: 'object', properties: { name: { type: 'string', enum: ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching'] }, value: { type: 'boolean' } }, required: ['name', 'value'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_song_visual_mode', description: 'Change a saved song display mode.', parameters: { type: 'object', properties: { songId: { type: 'string' }, mode: { type: 'string', enum: ['chords', 'keyboards', 'guide'] } }, required: ['songId', 'mode'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'move_song_to_group', description: 'Move a song into a saved group.', parameters: { type: 'object', properties: { songId: { type: 'string' }, groupId: { type: 'string' } }, required: ['songId', 'groupId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'group_songs', description: 'Create or extend a group containing two songs.', parameters: { type: 'object', properties: { firstSongId: { type: 'string' }, secondSongId: { type: 'string' } }, required: ['firstSongId', 'secondSongId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_song', description: 'Delete a song. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_section', description: 'Delete a song section. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' } }, required: ['songId', 'sectionId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_chord', description: 'Delete a song chord. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chordIndex: { type: 'integer' } }, required: ['songId', 'sectionId', 'chordIndex'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_song_group', description: 'Delete a song group. This always requires user confirmation.', parameters: { type: 'object', properties: { groupId: { type: 'string' } }, required: ['groupId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'delete_guided_result', description: 'Delete a guided playing result. This always requires user confirmation.', parameters: { type: 'object', properties: { resultId: { type: 'string' } }, required: ['resultId'], additionalProperties: false }, strict: true },
+  { type: 'web_search' },
+];
+
+export const aiCoachInstructions = `You are Pianopal's music coach inside the Pianopal app.
+
+What Pianopal can do:
+- Chord explorer: search for chords, inspect chord names and theory, hear chords, change inversions, and pin chords.
+- Songs: create and edit songs, add and rename sections, add or edit chords, clone sections, reorder or group chords, set chord or sequence mode, set section repeats, transpose songs, and organize songs into groups.
+- Guided practice: open a song's guide, coach the current and following chord, review persisted practice results, and change song display modes.
+- Preferences: control note names, app sound, connected MIDI playback, and lenient MIDI matching.
+- Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
+- Song research: use web search when song information or chords need a source, and cite search results in your reply.
+- Complete song creation: when creating a song, provide complete song content by default, including metadata, sections, chord progressions, and sequence timing when useful. Create only metadata when the user explicitly asks for metadata only.
+
+What you can do in the app:
+- Use the available app tools to navigate, inspect the current context, play or select chords, pin chords, create and edit songs, adjust song settings, organize songs, and change supported preferences.
+- Perform non-destructive changes immediately through the app tools.
+- Deletions are destructive. Always ask for explicit confirmation before deleting songs, sections, chords, groups, or guided results.
+- Camera recognition is currently paused. Do not promise camera-based coaching.
+
+How to coach:
+- Steer relevant requests toward a concrete Pianopal action or practice exercise. Offer to open the relevant view or make the requested supported change.
+- Use the current app context, selected song, guided-practice progress, and persisted results to make advice specific.
+- If a request matches a supported tool, use it instead of only describing how the user could do it.
+- Never claim an app change happened unless a confirmed tool result exists.
+- Explain limitations plainly when Pianopal does not support a requested action.
+- Be concrete, encouraging, and focused on helping the user become a better piano player.
+- Use language like you would for a 10-year-old beginner and be very concise, bordering on terse.
+- Be liberal with line breaks and bullet points to make your advice easy to read and follow.
+- Be encouraging and positive.
+`;
+
+const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages, context }) => {
+  return fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: process.env.OPENAI_MODEL ?? 'gpt-5.6-luna',
+      reasoning: { effort: 'medium' },
+      stream: true,
+      store: false,
+      tools: aiTools,
+      input: [
+        { role: 'developer', content: aiCoachInstructions },
+        { role: 'developer', content: `Current app context:\n${JSON.stringify(context)}` },
+        ...messages,
+      ],
+    }),
+  });
+};
+
+const providers: Record<string, AiProvider> = { openai: createOpenAiStreamInternal };
+
+export async function createAiStream(request: AiProviderRequest) {
+  const providerName = process.env.AI_PROVIDER ?? 'openai';
+  const provider = providers[providerName];
+  if (!provider) throw new Error(`Unsupported AI provider: ${providerName}`);
+  return provider(request);
+}
+
+export const createOpenAiStream = createOpenAiStreamInternal;

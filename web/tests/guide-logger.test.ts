@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildGuideVisualShardStates, createGuideLogEntry, createGuideRunId, isGuideLoggerVerbose, sanitizeInteractionContext, serializeGuideLogs } from '../lib/guide-logger.ts';
+import { buildGuideVisualShardStates, createGuideLogEntry, createGuideRunContext, createGuideRunId, isGuideLoggerVerbose, sanitizeInteractionContext, serializeGuideLogs } from '../lib/guide-logger.ts';
 
 void test('SONG-LOG-024: creates structured log entries', () => {
   const entry = createGuideLogEntry('guideStart', { songId: 'song-1', bpm: 100 }, {
@@ -47,4 +47,20 @@ void test('SONG-LOG-076: visual states distinguish repeated guide occurrences', 
 
 void test('SONG-LOG-075: verbose diagnostics default to enabled', () => {
   assert.equal(isGuideLoggerVerbose(), true);
+});
+
+void test('SONG-LOG-078: guide run context identifies the displayed song and targets safely', () => {
+  assert.deepEqual(createGuideRunContext({
+    songId: 'song-1',
+    title: 'Let It Be',
+    artist: 'The Beatles',
+    sections: [{ name: 'Intro', targets: [{ name: 'C', mode: 'chord' }, { name: 'G', mode: 'chord' }] }],
+  }), {
+    songId: 'song-1',
+    songTitle: 'Let It Be',
+    songArtist: 'The Beatles',
+    sectionNames: ['Intro'],
+    targets: [{ sectionIndex: 0, chordIndex: 0, name: 'C', mode: 'chord' }, { sectionIndex: 0, chordIndex: 1, name: 'G', mode: 'chord' }],
+    targetFingerprint: 'Intro:C:chord|G:chord',
+  });
 });

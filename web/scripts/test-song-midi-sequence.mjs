@@ -1,10 +1,12 @@
-import { startBrowser, captureResponsive } from './browser-harness.mjs';
+import { startBrowser, captureResponsive, closeAiCoach } from './browser-harness.mjs';
 
 const harness = await startBrowser('song-sequence');
 const { browser, baseUrl, outputDir } = harness;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   await page.addInitScript(() => {
     const input = { id: 'sequence-test-input', name: 'Sequence test piano', onmidimessage: null };
     window.__pianopalSequenceMidiInput = input;
@@ -18,6 +20,8 @@ try {
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'sequence-song' }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   const input = page.getByLabel('Add chord to Verse');
   await input.waitFor();
   const send = (status, note, time) => page.evaluate(({ status, note, time }) => window.__pianopalSequenceMidiInput.onmidimessage?.({ data: [status, note, status === 0x90 ? 100 : 0], timeStamp: time }), { status, note, time });
@@ -76,6 +80,8 @@ try {
   const storedSequenceMode = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.chordModes?.[4]);
   if (storedSequenceMode !== 'sequence') throw new Error(`CHORD-EXPLORER-SHARD-7: sequence mode was not restored (${storedSequenceMode})`);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
   await page.getByLabel('Add chord to Verse').waitFor();
   await page.locator('[data-section-id="sequence-section"] button').filter({ hasText: 'C*' }).click();
   if (await page.getByLabel('Play as sequence').getAttribute('aria-pressed') !== 'true') throw new Error('CHORD-EXPLORER-SHARD-7: sequence mode did not persist after reload');

@@ -11,6 +11,11 @@ import { chromium } from 'playwright-core';
 export const webRoot = fileURLToPath(new URL('../', import.meta.url));
 export const repoRoot = resolve(webRoot, '..');
 
+export const createHarnessDevServerEnv = (env = {}) => ({
+  ...env,
+  VINEXT_NO_DEV_LOCK: '1',
+});
+
 const activeCleanups = new Set();
 let signalHandlersInstalled = false;
 let shutdownInProgress = false;
@@ -176,7 +181,7 @@ export async function startBrowser(scenario, { camera = false } = {}) {
     }
     await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
       'dev', '--hostname', '127.0.0.1', '--port', String(port),
-    ], { env, url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
+    ], { env: createHarnessDevServerEnv(env), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
@@ -221,4 +226,11 @@ export async function captureResponsive(page, directory, name) {
     await page.screenshot({ path: resolve(directory, name + '-' + device + '.png'), fullPage: true });
   }
   if (original) await page.setViewportSize(original);
+}
+
+export async function closeAiCoach(page) {
+  const close = page.getByLabel('Collapse AI coach');
+  if (await close.isVisible().catch(() => false)) return close.click();
+  const mobileClose = page.getByLabel('Close AI coach');
+  if (await mobileClose.isVisible().catch(() => false)) await mobileClose.click();
 }
