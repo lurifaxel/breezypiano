@@ -3,7 +3,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { availablePort, managedService } from '../scripts/browser-harness.mjs';
+import { availablePort, createHarnessDevServerEnv, managedService } from '../scripts/browser-harness.mjs';
+
+test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
+  assert.deepEqual(createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: 'run-1', VINEXT_NO_DEV_LOCK: '0' }), {
+    PIANOPAL_HARNESS_ID: 'run-1',
+    VINEXT_NO_DEV_LOCK: '1',
+  });
+});
 
 test('managed service owns its listener and closes it after use', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-harness-'));
