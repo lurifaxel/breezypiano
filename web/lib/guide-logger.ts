@@ -38,6 +38,33 @@ export const getGuideRunId = () => guideRunId;
 export const isGuideLoggerVerbose = isAppLoggerVerbose;
 export const getGuideLogs = () => getAppLogs().filter((entry): entry is GuideLogEntry => entry.namespace === namespace);
 
+type GuideRunContextInput = {
+  songId: string;
+  title: string;
+  artist: string;
+  sections: Array<{ name: string; targets: Array<{ name: string; mode: 'chord' | 'sequence' }> }>;
+};
+
+export const createGuideRunContext = ({ songId, title, artist, sections }: GuideRunContextInput) => {
+  const targets = sections.flatMap((section, sectionIndex) => section.targets.map((target, chordIndex) => ({
+    sectionIndex,
+    chordIndex,
+    name: target.name,
+    mode: target.mode,
+  })));
+  return {
+    songId,
+    songTitle: title,
+    songArtist: artist,
+    sectionNames: sections.map((section) => section.name),
+    targets,
+    targetFingerprint: sections.flatMap((section) => [
+      `${section.name}:${section.targets[0]?.name ?? ''}:${section.targets[0]?.mode ?? ''}`,
+      ...section.targets.slice(1).map((target) => `${target.name}:${target.mode}`),
+    ]).join('|'),
+  };
+};
+
 export type GuideVisualOccurrence = {
   sectionId: string;
   sectionIndex: number;

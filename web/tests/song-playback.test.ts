@@ -7,6 +7,7 @@ import {
   SONG_BPM_MIN,
   metronomeBeat,
   normalizeSongBpm,
+  guideChordMode,
 } from '../lib/song-playback.ts';
 
 void test('SONG-PLAY-001: defaults and clamps each song BPM', () => {
@@ -23,4 +24,10 @@ void test('SONG-PLAY-006: accents beats one and three in a four-beat measure', (
     { beat: 3, accented: true },
     { beat: 4, accented: false },
   ]);
+});
+
+void test('SONG-PLAY-025: persisted chord mode takes precedence over captured sequence data', () => {
+  assert.equal(guideChordMode('chord', 3), 'chord');
+  assert.equal(guideChordMode('sequence', 3), 'sequence');
+  assert.equal(guideChordMode(undefined, 3), 'sequence');
 });

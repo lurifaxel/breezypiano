@@ -73,8 +73,8 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
-import { DEFAULT_SONG_BPM, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
-import { buildGuideVisualShardStates, exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
+import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
+import { buildGuideVisualShardStates, createGuideRunContext, exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { exportAppLogs, logAppEvent } from '@/lib/app-logger';
 
 import { PianoKeyboard } from './piano-keyboard';
@@ -169,7 +169,7 @@ const parseProgression = (progression: string, chordVoicings: number[][] = [], m
     }
     const chordValue = compact?.[1] ?? token;
     const sequence = midiSequences[chords.length];
-    const mode = chordModes[chords.length] ?? (sequence?.length ? 'sequence' : 'chord');
+    const mode = guideChordMode(chordModes[chords.length], sequence?.length ?? 0);
     const shiftedSequence = sequence?.length ? transposeMidiSequence(sequence, transposeOffset) : sequence;
     const displayedChordValue = transposeChordName(chordValue, transposeOffset);
     const savedVoicing = transposeMidiNotes(chordVoicings[chords.length] ?? [], transposeOffset);
@@ -193,7 +193,7 @@ const serializeProgression = (chords: ProgressionChord[]) =>
 const songGuideChords = (song: Song): SongGuideChord[] =>
   song.sections.flatMap((section, sectionIndex) =>
     Array.from({ length: Math.max(1, section.repeats ?? 1) }, (_, sectionRepeat) =>
-        parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0).flatMap((chord, chordIndex) =>
+        parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0, section.chordModes).flatMap((chord, chordIndex) =>
         Array.from({ length: Math.max(1, chord.repeats ?? 1) }, (_, chordRepeat) => ({
           ...chord,
           sectionId: section.id,
@@ -1269,6 +1269,15 @@ export function ChordExplorer({
   const previousGuideStateRef = useRef<string | null>(null);
   const previousGuideVisualSnapshotRef = useRef<string | null>(null);
   useEffect(() => {
+    const guideContext = selectedSong ? createGuideRunContext({
+      songId: selectedSong.id,
+      title: selectedSong.title,
+      artist: selectedSong.artist,
+      sections: selectedSong.sections.map((section) => ({
+        name: section.name,
+        targets: selectedSongGuideChords.filter((target) => target.sectionId === section.id).map((target) => ({ name: target.name, mode: target.mode })),
+      })),
+    }) : null;
     const nextState = JSON.stringify({
       playing: selectedSongGuideIsPlaying,
       progress: selectedSongGuideIndex,
@@ -1277,7 +1286,7 @@ export function ChordExplorer({
       mode: selectedSongId ? songVisualModes[selectedSongId] ?? 'chords' : null,
     });
     if (previousGuideStateRef.current !== null && previousGuideStateRef.current !== nextState) {
-      logGuideEvent('guideStateTransition', { previous: JSON.parse(previousGuideStateRef.current), next: JSON.parse(nextState) });
+      logGuideEvent('guideStateTransition', { ...guideContext, previous: JSON.parse(previousGuideStateRef.current), next: JSON.parse(nextState) });
     }
     previousGuideStateRef.current = nextState;
     if (!selectedSongId || !selectedSong) return;
@@ -1316,7 +1325,7 @@ export function ChordExplorer({
     };
     const serializedSnapshot = JSON.stringify(snapshot);
     if (previousGuideVisualSnapshotRef.current !== serializedSnapshot) {
-      logGuideEvent('guideVisualSnapshot', { songId: selectedSongId, ...snapshot });
+      logGuideEvent('guideVisualSnapshot', { ...guideContext, ...snapshot });
       previousGuideVisualSnapshotRef.current = serializedSnapshot;
     }
   }, [midiHeldNotes, selectedSong, selectedSongGuideChords, selectedSongGuideIndex, selectedSongGuideIsPlaying, selectedSongId, selectedSongFollowingChord, selectedSongUpcomingChord, songGuideLastMatched, songVisualModes]);
@@ -1527,7 +1536,20 @@ export function ChordExplorer({
       return;
     }
     startGuideRun();
-    logGuideEvent('guideStart', { songId: song.id, bpm: normalizeSongBpm(song.bpm), guideLength: songGuideChords(song).length });
+    const targets = songGuideChords(song);
+    logGuideEvent('guideStart', {
+      bpm: normalizeSongBpm(song.bpm),
+      guideLength: targets.length,
+      ...createGuideRunContext({
+        songId: song.id,
+        title: song.title,
+        artist: song.artist,
+        sections: song.sections.map((section) => ({
+          name: section.name,
+          targets: targets.filter((target) => target.sectionId === section.id).map((target) => ({ name: target.name, mode: target.mode })),
+        })),
+      }),
+    });
     setSongGuideProgress((current) => ({ ...current, [song.id]: 0 }));
     setSongGuideLastMatched((current) => ({ ...current, [song.id]: null }));
     setSongGuideAdvanceKey(null);

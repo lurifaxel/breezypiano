@@ -215,6 +215,8 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-LOG-075`: Aggregate diagnostics remain enabled; verbose raw input diagnostics are enabled by default and can be disabled.
 - `SONG-LOG-076`: Guided visual snapshots record the complete semantic state of every guide occurrence, keyed by section, section repeat, chord, and chord repeat indexes.
 - `SONG-LOG-077`: Guided visual snapshots are emitted after guide start, stop, advance, completion, restart, and MIDI release state changes.
+- `SONG-LOG-078`: Guide start and state logs include the song title, artist, section names, target modes, and a safe target fingerprint.
+- `SONG-PLAY-025`: Guided playback uses each shard's persisted display mode when deriving its playable targets.
 
 ## Verification contract
 
