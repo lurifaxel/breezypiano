@@ -33,6 +33,11 @@ test('harness dev servers isolate Wrangler state per verification stage', () => 
   assert.equal(env.MINIFLARE_REGISTRY_PATH, '/tmp/pianopal-stage/miniflare-registry');
 });
 
+test('routine E2E proof capture is opt-in', async () => {
+  const source = await readFile(new URL('../scripts/browser-harness.mjs', import.meta.url), 'utf8');
+  assert.match(source, /PIANOPAL_E2E_PROOF/);
+});
+
 test('harness dev servers disable Cloudflare inspector allocation', async () => {
   const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
   assert.match(config, /inspectorPort:\s*false/);
