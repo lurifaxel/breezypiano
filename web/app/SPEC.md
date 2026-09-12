@@ -11,6 +11,7 @@
 - NAV-7: On desktop, the left menu never exceeds the viewport height.
 - NAV-8: If menu content exceeds the viewport, only the menu content scrolls.
 - NAV-9: The Settings control remains reachable within the viewport.
+- NAV-10: On large views, scrolling the main content keeps the sidebar and its Settings control fixed to the viewport.
 - The desktop menu toggle uses the same muted icon color as other navigation icons.
 - The collapsed menu header leaves enough spacing for the logo and toggle icon.
 - The collapsed or expanded desktop state persists after reload.
