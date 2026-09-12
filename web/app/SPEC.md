@@ -36,6 +36,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-TRANSCRIBE-001: The microphone control uses browser speech recognition by default.
+- AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control records one utterance and inserts its transcription into the composer.
+- AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
+- AI-TRANSCRIBE-004: If OpenAI transcription is unavailable or fails, the user sees a non-blocking error and the existing browser dictation remains available.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.
@@ -93,6 +97,12 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-GUIDE-004: The AI timing evaluation reports numeric timing metrics and concise qualitative coaching when timing evidence exists.
 - AI-CHAT-053: The AI can include non-editable chord and sequence visuals in chat, with the same keyboard and playback behavior as Chord Explorer.
 - AI-CHAT-054: Chord and sequence visuals expose replay controls, preserve sequence timing, and do not expose editing controls.
+- AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
+- AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
+- AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.
+- AI-VOICE-004: When OpenAI speech is unavailable, browser speech synthesis provides the voice fallback when supported.
+- AI-VOICE-005: Disabling AI voice cancels queued or active speech without changing chat messages.
+- AI-VOICE-006: Speech failures show a non-blocking error and do not block the chat response.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.

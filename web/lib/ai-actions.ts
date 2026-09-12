@@ -17,7 +17,7 @@ export type AiAction =
   | { type: 'select_chord'; chord: string }
   | { type: 'play_chord'; chord: string }
   | { type: 'set_preference'; name: 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching'; value: boolean }
-  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'keyboards' | 'guide' }
+  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'keyboards' | 'guide' | 'notes' | 'note-guide' }
   | { type: 'move_song_to_group'; songId: string; groupId: string }
   | { type: 'group_songs'; firstSongId: string; secondSongId: string }
   | { type: 'delete_song'; songId: string }
@@ -103,7 +103,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'group_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.firstIndex) && Number.isInteger(action.secondIndex)) return value as AiAction;
   if ((action.type === 'select_chord' || action.type === 'play_chord') && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
-  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && (action.mode === 'chords' || action.mode === 'keyboards' || action.mode === 'guide')) return value as AiAction;
+  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'keyboards', 'guide', 'notes', 'note-guide'].includes(action.mode)) return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
   const actionType = action.type as string;

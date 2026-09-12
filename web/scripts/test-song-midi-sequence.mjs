@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { startBrowser, captureResponsive, closeAiCoach } from './browser-harness.mjs';
 
 const harness = await startBrowser('song-sequence');
@@ -90,6 +91,15 @@ try {
   await page.waitForTimeout(100);
   const storedSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.midiSequences?.[4]);
   if (!storedSequence?.length || storedSequence[1]?.start !== 300) throw new Error(`Sequence timing was not persisted: ${JSON.stringify(storedSequence)}`);
+  const notesToggle = page.getByRole('button', { name: 'Show note timeline' });
+  await notesToggle.click();
+  assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true', 'SONG-NOTES-001: Notes mode toggles on');
+  const noteTimeline = page.getByTestId('song-note-timeline').first();
+  await noteTimeline.waitFor();
+  if (await noteTimeline.locator('[aria-label^="Note "]').count() === 0) throw new Error('SONG-NOTES-002: Notes mode did not render arrangement notes');
+  await page.getByRole('button', { name: 'Show guided note timeline' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Show guided note timeline' }).getAttribute('aria-pressed'), 'true', 'SONG-NOTES-005: Guide notes mode toggles on');
+  if (await page.getByTestId('song-note-timeline').first().getAttribute('data-guided') !== 'true') throw new Error('SONG-NOTES-005: Guide notes mode did not mark the timeline as guided');
   await captureResponsive(page, outputDir, 'song-sequence');
   console.log('PASS: MIDI chord entry and sequence capture from the focused Add chord input');
 } finally {
