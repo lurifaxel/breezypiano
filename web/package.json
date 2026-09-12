@@ -26,6 +26,7 @@
     "test:e2e:song-midi-sequence": "node scripts/test-song-midi-sequence.mjs",
     "test:e2e:song-transpose": "node scripts/test-e2e-song-transpose.mjs",
     "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs",
+    "test:e2e:ai-voice": "node scripts/test-e2e-ai-voice.mjs",
     "test:e2e:ai-coach": "node scripts/test-e2e-ai-coach.mjs",
     "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",

@@ -8,6 +8,7 @@ import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiActio
 import { editChatFromMessage, isChatAtBottom, removeChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent } from '@/lib/app-logger';
 import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '@/lib/ai-stream';
+import { useVoiceTranscription } from '@/lib/use-voice-transcription';
 import { Streamdown } from 'streamdown';
 import { AiVisualCard } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
@@ -103,7 +104,6 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [listening, setListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -177,27 +177,13 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
     setResizing(true);
   };
 
-  const transcribe = () => {
-    const speechWindow = window as Window & { SpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void }; webkitSpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void } };
-    const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-    if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); logAppEvent('ai.transcription.unavailable', {}, 'warn'); return; }
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.onresult = (event) => {
-      const transcriptLength = event.results[0]?.[0]?.transcript?.length ?? 0;
-      logAppEvent('ai.transcription.completed', { transcriptLength });
-      setDraft((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`.trimStart());
-    };
-    recognition.onend = () => setListening(false);
-    setListening(true);
-    logAppEvent('ai.transcription.started');
-    recognition.start();
-  };
+  const { phase: voicePhase, transcribe } = useVoiceTranscription(open && !busy && !editingMessageId, activeChat?.id, setDraft, setError);
+  const listening = voicePhase === 'recording';
+  const voiceActive = voicePhase !== 'idle';
 
   const send = async (submittedContent = '') => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
-    if (!content) return;
+    if (!content || voiceActive) return;
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
     const shouldNameChat = messages.length === 0 && activeChat?.name === 'New AI chat';
     const userMessage: ChatMessage = { id: editingMessageId ?? crypto.randomUUID(), role: 'user', content };
@@ -413,6 +399,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
       {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
       <div ref={endRef} />
     </div>
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title="Transcribe voice" disabled={busy || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button><Button type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div></form>
+    {voiceActive && <output className="block px-3 py-2 text-sm text-amber-200">{listening ? 'Recording. Click Stop when finished (up to 1 minute).' : voicePhase === 'requesting' ? 'Waiting for microphone access…' : 'Transcribing…'}</output>}
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><Button type="button" variant="ghost" size="icon" onClick={() => { void transcribe(apiKey || readStoredApiKey()); }} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId) || voicePhase === 'requesting' || voicePhase === 'transcribing'}>{listening ? <Square /> : <Mic />}</Button><Button disabled={voiceActive} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div></form>
   </aside>;
 }

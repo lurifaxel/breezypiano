@@ -98,3 +98,16 @@ export async function createAiStream(request: AiProviderRequest) {
 }
 
 export const createOpenAiStream = createOpenAiStreamInternal;
+
+export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal) {
+  if ((process.env.AI_PROVIDER ?? 'openai') !== 'openai') throw new Error('Transcription provider is unavailable.');
+  const body = new FormData();
+  body.set('file', audio);
+  body.set('model', 'gpt-4o-mini-transcribe');
+  return fetch('https://api.openai.com/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}` },
+    body,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+  });
+}
