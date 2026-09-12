@@ -60,7 +60,12 @@ async function runStage(command) {
   const stateDirectory = resolve(runDir, command.replaceAll(':', '-') + '-state');
   const run = () => new Promise((accept, reject) => {
     const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', command], {
-      cwd: webRoot, env: { ...process.env, PIANOPAL_RUN_DIR: runDir, PIANOPAL_STATE_DIR: stateDirectory },
+      cwd: webRoot, env: {
+        ...process.env,
+        PIANOPAL_RUN_DIR: runDir,
+        PIANOPAL_STATE_DIR: stateDirectory,
+        ...(command === 'screenshot' ? { PIANOPAL_CAPTURE_UI: '1' } : {}),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     child.stdout.on('data', (chunk) => { process.stdout.write(chunk); log.write(chunk); });
