@@ -73,7 +73,7 @@ async function runStage(command) {
     : run();
   const result = await (cacheableStages.has(command)
     ? runCached(resolve(cacheRoot, report.source.fingerprint + '-' + command.replaceAll(':', '-') + '.json'), execute)
-    : execute()).finally(() => new Promise((accept) => log.end(accept)));
+    : Promise.resolve(execute()).then((exitCode) => ({ cached: false, exitCode }))).finally(() => new Promise((accept) => log.end(accept)));
   const { cached, exitCode } = result;
   if (cached) log.write('Cached successful stage for source fingerprint ' + report.source.fingerprint + '\n');
   stage.cached = cached;
