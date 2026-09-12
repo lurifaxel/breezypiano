@@ -33,6 +33,20 @@ try {
   if (!settingsBounds || settingsBounds.bottom > sidebarBounds.bottom)
     throw new Error('NAV-9: Settings extends below the sidebar viewport');
   const expandedContentWidth = await page.locator('[data-testid="chord-explorer-content"]').evaluate((element) => element.getBoundingClientRect().width);
+  await settingsButton.click();
+  await page.getByLabel('OpenAI API key', { exact: true }).waitFor();
+  const mainScrollRegion = page.getByTestId('main-scroll-region');
+  const scrollRegion = await mainScrollRegion.evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return { height: element.clientHeight, scrollHeight: element.scrollHeight, overflowY: styles.overflowY };
+  });
+  if (scrollRegion.overflowY !== 'auto' || scrollRegion.height >= scrollRegion.scrollHeight)
+    throw new Error('NAV-10: only the middle content region should scroll');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const scrolledSettingsBounds = await settingsButton.boundingBox();
+  if (!scrolledSettingsBounds || scrolledSettingsBounds.top < 0 || scrolledSettingsBounds.bottom > 900)
+    throw new Error('NAV-10: Settings scrolls away with the main content');
+  await sidebar.getByRole('button', { name: 'Chord explorer', exact: true }).click();
 
   await toggle.click();
   await page.waitForFunction(

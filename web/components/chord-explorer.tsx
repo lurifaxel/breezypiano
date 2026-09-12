@@ -2540,7 +2540,7 @@ export function ChordExplorer({
       <div className="relative flex min-h-screen">
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
-        <div className="min-w-0 flex-1">
+        <div data-testid="main-scroll-region" className="min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto">
           <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
