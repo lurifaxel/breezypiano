@@ -25,6 +25,10 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: requestText.includes('Second chat') ? 'Second chat' : 'Practice C' }) });
       return;
     }
+    if (requestText.includes('Show me C and a sequence')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }] }] }) });
+      return;
+    }
     const action = requestText.includes('make a song')
       ? { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] }
       : requestText.includes('delete AI Song')
@@ -88,6 +92,13 @@ try {
   await page.getByText('Try a C major chord.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
   assert.equal(await page.getByLabel('Close AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
+  await composer.fill('Show me C and a sequence');
+  await composer.press('Enter');
+  await page.getByLabel('AI playing examples').waitFor();
+  const playingExamples = page.getByLabel('AI playing examples');
+  assert.equal(await playingExamples.getByLabel('Play C').count(), 1, 'AI-CHAT-053: chat shows a reusable chord visual');
+  assert.equal(await playingExamples.getByLabel('Replay Warmup').count(), 1, 'AI-CHAT-054: sequence visual can be replayed');
+  assert.equal(await playingExamples.getByLabel('AI sequence keyboard').count(), 1, 'AI-CHAT-053: sequence visual reuses the piano keyboard');
   await captureResponsive(page, outputDir, 'ai-coach-expanded');
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   const inlineEditor = page.getByLabel('Edit message input');

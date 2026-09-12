@@ -16,7 +16,7 @@ Song view is the editable, playable representation of a song. A section contains
 - Typing shows autocomplete suggestions for known chords.
 - The user can select an autocomplete suggestion.
 - Pressing Enter creates a chord from the selected chord.
-- Pressing Command-Enter creates a sequence from the selected chord.
+- Pressing Command/Ctrl-Enter creates a sequence from the selected chord.
 - Chord and sequence creation use the same input and autocomplete behavior.
 - SONG-ADD-004: When Add chord parses a captured MIDI entry, its preview shows every recorded tone in played order.
 - SONG-ADD-005: The captured-entry preview shows simultaneous tones together and exposes each tone's relative start and duration.
@@ -57,7 +57,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Sequences
 
-- While the Add chord input is focused, Command-Enter captures the attached MIDI keyboard events since focus.
+- While the Add chord input is focused, Command/Ctrl-Enter captures the attached MIDI keyboard events since focus.
 - A sequence records each note's pitch and duration.
 - A sequence preserves the relative timing between notes.
 - A sequence preserves simultaneous notes and note order.

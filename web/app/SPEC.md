@@ -8,6 +8,9 @@
 - A collapsed desktop menu shows navigation icons without navigation labels.
 - NAV-5: The main content uses the additional horizontal space when the desktop menu is collapsed.
 - NAV-6: When a saved song is open in the Songs view, that song is visibly highlighted in the expanded left menu.
+- NAV-7: On desktop, the left menu never exceeds the viewport height.
+- NAV-8: If menu content exceeds the viewport, only the menu content scrolls.
+- NAV-9: The Settings control remains reachable within the viewport.
 - The desktop menu toggle uses the same muted icon color as other navigation icons.
 - The collapsed menu header leaves enough spacing for the logo and toggle icon.
 - The collapsed or expanded desktop state persists after reload.
@@ -86,6 +89,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-SAFETY-002: Destructive actions include deleting songs, sections, chords, groups, and saved practice results.
 - AI-GUIDE-001: Guided practice persists session results, including target, played notes, match status, timing, and completion.
 - AI-GUIDE-002: Persisted results remain available after reload and navigation.
+- AI-GUIDE-003: Guided practice records timing evidence from live MIDI or microphone input and makes it available to the AI.
+- AI-GUIDE-004: The AI timing evaluation reports numeric timing metrics and concise qualitative coaching when timing evidence exists.
+- AI-CHAT-053: The AI can include non-editable chord and sequence visuals in chat, with the same keyboard and playback behavior as Chord Explorer.
+- AI-CHAT-054: Chord and sequence visuals expose replay controls, preserve sequence timing, and do not expose editing controls.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.

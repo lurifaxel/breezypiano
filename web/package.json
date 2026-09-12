@@ -6,7 +6,7 @@
     "node": ">=22.23.2 <23"
   },
   "scripts": {
-    "dev": "vinext dev",
+    "dev": ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && vinext dev --host 127.0.0.1 --port 0",
     "build": "vinext build",
     "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "wrangler dev --config dist/server/wrangler.json",

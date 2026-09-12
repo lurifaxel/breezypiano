@@ -3,6 +3,7 @@ export type ChatMessage = {
   role: 'user' | 'assistant';
   content: string;
   citations?: Array<{ url: string; title?: string }>;
+  visuals?: import('./ai-visuals').AiVisual[];
 };
 
 export type ChatConversation = {
