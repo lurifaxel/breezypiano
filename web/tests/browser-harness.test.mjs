@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
@@ -25,6 +25,11 @@ test('harness dev servers disable Vinext dev locking without dropping caller env
     PIANOPAL_HARNESS_ID: 'run-1',
     VINEXT_NO_DEV_LOCK: '1',
   });
+});
+
+test('harness dev servers disable Cloudflare inspector allocation', async () => {
+  const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /inspectorPort:\s*false/);
 });
 
 test('managed service owns its listener and closes it after use', async () => {

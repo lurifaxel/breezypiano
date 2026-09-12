@@ -4,6 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, writeFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withDirectoryLock } from './verification-lock.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const repoRoot = resolve(webRoot, '..');
@@ -53,7 +54,7 @@ async function runStage(command) {
   const stage = { command: 'npm run ' + command, startedAt: new Date().toISOString() };
   report.stages.push(stage);
   const log = createWriteStream(resolve(runDir, command.replaceAll(':', '-') + '.log'));
-  const exitCode = await new Promise((accept, reject) => {
+  const run = () => new Promise((accept, reject) => {
     const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', command], {
       cwd: webRoot, env: { ...process.env, PIANOPAL_RUN_DIR: runDir },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -62,7 +63,10 @@ async function runStage(command) {
     child.stderr.on('data', (chunk) => { process.stderr.write(chunk); log.write(chunk); });
     child.once('error', reject);
     child.once('close', (code) => accept(code));
-  }).finally(() => new Promise((accept) => log.end(accept)));
+  });
+  const exitCode = await (command === 'build'
+    ? withDirectoryLock(resolve(artifactRoot, 'build.lock'), run)
+    : run()).finally(() => new Promise((accept) => log.end(accept)));
   stage.exitCode = exitCode;
   stage.finishedAt = new Date().toISOString();
   return stage;
@@ -73,9 +77,10 @@ try {
   const preflightStages = await Promise.all(preflight.map(runStage));
   const preflightFailures = preflightStages.filter(({ exitCode }) => exitCode !== 0);
   if (preflightFailures.length) throw new Error(preflightFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
-  const browserStages = await Promise.all(browser.map(runStage));
-  const browserFailures = browserStages.filter(({ exitCode }) => exitCode !== 0);
-  if (browserFailures.length) throw new Error(browserFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
+  for (const command of browser) {
+    const stage = await runStage(command);
+    if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
+  }
   report.source.finalFingerprint = await fingerprint();
   if (report.source.finalFingerprint !== report.source.fingerprint)
     throw new Error('Source files changed during verification. Rerun on the final changes.');
