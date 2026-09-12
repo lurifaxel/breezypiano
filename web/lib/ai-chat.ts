@@ -29,6 +29,12 @@ export const removeChat = (chats: ChatConversation[], chatId: string) => {
   };
 };
 
+export const renameChat = (chats: ChatConversation[], chatId: string, name: string) => {
+  const trimmedName = name.trim();
+  if (!trimmedName) return chats;
+  return chats.map((chat) => chat.id === chatId ? { ...chat, name: trimmedName } : chat);
+};
+
 export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requestedWidth: number, minimumWidth = 360) => {
   const maximumWidth = Math.max(minimumWidth, viewportWidth - leftBoundary - 16);
   return Math.min(Math.max(requestedWidth, minimumWidth), maximumWidth);

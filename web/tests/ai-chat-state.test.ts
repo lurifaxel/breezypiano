@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, isChatAtBottom, removeChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -26,6 +26,17 @@ void test('AI-CHAT-031/032: removing the active chat opens a new empty chat', ()
     chats: [chats[1]],
     activeChatId: 'chat-2',
   });
+});
+
+void test('AI-CHAT-056: renaming a chat updates only the selected chat', () => {
+  const chats: ChatConversation[] = [
+    { id: 'chat-1', name: 'One', messages, createdAt: 1, updatedAt: 2 },
+    { id: 'chat-2', name: 'Two', messages: [], createdAt: 3, updatedAt: 3 },
+  ];
+  assert.deepEqual(renameChat(chats, 'chat-2', 'Renamed'), [
+    chats[0],
+    { ...chats[1], name: 'Renamed' },
+  ]);
 });
 
 void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () => {
