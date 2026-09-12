@@ -7,6 +7,9 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
+  await page.addInitScript(() => {
+    localStorage.setItem('pianopal-songs', JSON.stringify(Array.from({ length: 40 }, (_, index) => ({ id: `sidebar-song-${index}`, title: `Sidebar song ${index}`, artist: 'Test', sections: [] }))));
+  });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
@@ -26,6 +29,9 @@ try {
   const settingsButton = sidebar.getByRole('button', { name: 'Settings' });
   if (!(await settingsButton.isVisible()))
     throw new Error('NAV-9: Settings is not reachable in the viewport');
+  const settingsBounds = await settingsButton.boundingBox();
+  if (!settingsBounds || settingsBounds.bottom > sidebarBounds.bottom)
+    throw new Error('NAV-9: Settings extends below the sidebar viewport');
   const expandedContentWidth = await page.locator('[data-testid="chord-explorer-content"]').evaluate((element) => element.getBoundingClientRect().width);
 
   await toggle.click();
