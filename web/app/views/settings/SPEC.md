@@ -16,6 +16,7 @@
 - SETTINGS-14: Settings provides an Export diagnostics action that downloads recent troubleshooting events without API keys or chat text.
 - SETTINGS-15: Settings provides an AI voice toggle that is off by default and persists after reload.
 - SETTINGS-16: Settings provides an OpenAI transcription toggle that is off by default and persists after reload.
+- SETTINGS-17: Settings explains the computer piano shortcuts, including the Alt/Option key requirement and the Shift semitone modifier.
 
 ## Verification
 
