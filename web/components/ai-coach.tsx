@@ -11,15 +11,20 @@ import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '@
 import { Streamdown } from 'streamdown';
 import { AiVisualCard } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
+import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 
 type Citation = { url: string; title?: string };
 
 type AiCoachProps = {
   context: unknown;
   apiKey: string;
+  aiVoiceEnabled: boolean;
+  aiTranscriptionEnabled: boolean;
   onAction: (action: AiAction) => void;
   leftBoundary?: number;
 };
+
+type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
 
 const storageKey = 'pianopal-ai-chat';
 const settingsKey = 'pianopal-settings';
@@ -90,7 +95,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
   }
 };
 
-export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, onAction, leftBoundary = 256 }: AiCoachProps) {
   const [open, setOpen] = useState(true);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -112,8 +117,81 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
   const followStreamRef = useRef(true);
   const draftInputRef = useRef<HTMLTextAreaElement>(null);
   const inlineEditInputRef = useRef<HTMLTextAreaElement>(null);
+  const speechBufferRef = useRef('');
+  const speechQueueRef = useRef<string[]>([]);
+  const speechActiveRef = useRef(false);
+  const speechGenerationRef = useRef(0);
+  const speechAudioRef = useRef<HTMLAudioElement | null>(null);
+  const recognitionRef = useRef<BrowserRecognition | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const messages = activeChat?.messages ?? [];
+
+  const stopSpeech = () => {
+    speechGenerationRef.current += 1;
+    speechBufferRef.current = '';
+    speechQueueRef.current = [];
+    window.speechSynthesis?.cancel();
+    const audio = speechAudioRef.current;
+    if (audio) { audio.pause(); audio.src = ''; speechAudioRef.current = null; }
+  };
+
+  const speakWithBrowser = (text: string, generation: number) => new Promise<void>((resolve) => {
+    if (!window.speechSynthesis || generation !== speechGenerationRef.current) return resolve();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
+
+  const speakWithOpenAi = async (text: string, generation: number) => {
+    const response = await fetch('/api/ai/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, text }) });
+    if (!response.ok) throw new Error('OpenAI speech failed.');
+    const audio = new Audio(URL.createObjectURL(await response.blob()));
+    speechAudioRef.current = audio;
+    await new Promise<void>((resolve) => {
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
+      if (generation !== speechGenerationRef.current) { audio.pause(); resolve(); return; }
+      void audio.play().catch(() => resolve());
+    });
+    URL.revokeObjectURL(audio.src);
+    if (speechAudioRef.current === audio) speechAudioRef.current = null;
+  };
+
+  const drainSpeech = async () => {
+    if (speechActiveRef.current) return;
+    speechActiveRef.current = true;
+    const generation = speechGenerationRef.current;
+    while (speechQueueRef.current.length && generation === speechGenerationRef.current) {
+      const text = speechQueueRef.current.shift();
+      if (!text) continue;
+      try {
+        if (apiKey) await speakWithOpenAi(text, generation);
+        else await speakWithBrowser(text, generation);
+      } catch {
+        logAppEvent('ai.voice.fallback', { textLength: text.length }, 'warn');
+        await speakWithBrowser(text, generation);
+      }
+    }
+    speechActiveRef.current = false;
+  };
+
+  const queueSpeech = (delta: string, flush = false) => {
+    if (!aiVoiceEnabled) return;
+    speechBufferRef.current += delta;
+    const parsed = splitSpeechSentences(speechBufferRef.current);
+    speechBufferRef.current = parsed.remainder;
+    speechQueueRef.current.push(...parsed.sentences.map(speechText).filter(Boolean));
+    if (flush && speechBufferRef.current.trim()) {
+      speechQueueRef.current.push(speechText(speechBufferRef.current));
+      speechBufferRef.current = '';
+    }
+    void drainSpeech();
+  };
+
+  useEffect(() => { if (!aiVoiceEnabled) stopSpeech(); }, [aiVoiceEnabled]);
   const setMessages = (updater: ChatMessage[] | ((current: ChatMessage[]) => ChatMessage[])) => {
     if (!activeChat?.id) return;
     setChats((current) => current.map((chat) => chat.id === activeChat.id ? { ...chat, messages: typeof updater === 'function' ? updater(chat.messages) : updater, updatedAt: Date.now() } : chat));
@@ -177,21 +255,76 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
     setResizing(true);
   };
 
+  const appendTranscript = (transcript: string) => {
+    if (!transcript) return;
+    logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
+    setDraft((current) => `${current}${transcript}`.trimStart());
+  };
+
+  const stopTranscription = () => {
+    recognitionRef.current?.stop?.();
+    recorderRef.current?.stop();
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recognitionRef.current = null;
+    recorderRef.current = null;
+    mediaStreamRef.current = null;
+  };
+
+  const transcribeWithOpenAi = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Audio recording is not supported in this browser.');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaStreamRef.current = stream;
+    const chunks: Blob[] = [];
+    const recorder = new MediaRecorder(stream);
+    recorderRef.current = recorder;
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      recorderRef.current = null;
+      setListening(false);
+      void (async () => {
+        try {
+          const audio = new File(chunks, 'dictation.webm', { type: recorder.mimeType || 'audio/webm' });
+          const form = new FormData();
+          form.set('apiKey', apiKey);
+          form.set('file', audio);
+          const response = await fetch('/api/ai/transcription', { method: 'POST', body: form });
+          const payload = await response.json() as { error?: string; text?: string };
+          if (!response.ok) throw new Error(payload.error || 'OpenAI transcription failed.');
+          appendTranscript(payload.text?.trim() ?? '');
+        } catch (error) {
+          setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
+          logAppEvent('ai.transcription.failed', { errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+        }
+      })();
+    };
+    setListening(true);
+    logAppEvent('ai.transcription.started', { provider: 'openai' });
+    recorder.start();
+  };
+
   const transcribe = () => {
-    const speechWindow = window as Window & { SpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void }; webkitSpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void } };
+    if (listening) { stopTranscription(); return; }
+    if (aiTranscriptionEnabled) {
+      void transcribeWithOpenAi().catch((error: unknown) => {
+        setListening(false);
+        setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
+        logAppEvent('ai.transcription.failed', { errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+      });
+      return;
+    }
+    const speechWindow = window as Window & { SpeechRecognition?: new () => BrowserRecognition; webkitSpeechRecognition?: new () => BrowserRecognition };
     const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); logAppEvent('ai.transcription.unavailable', {}, 'warn'); return; }
     const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
     recognition.continuous = false;
     recognition.interimResults = false;
-    recognition.onresult = (event) => {
-      const transcriptLength = event.results[0]?.[0]?.transcript?.length ?? 0;
-      logAppEvent('ai.transcription.completed', { transcriptLength });
-      setDraft((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`.trimStart());
-    };
-    recognition.onend = () => setListening(false);
+    recognition.onresult = (event) => appendTranscript(event.results[0]?.[0]?.transcript ?? '');
+    recognition.onend = () => { recognitionRef.current = null; setListening(false); };
     setListening(true);
-    logAppEvent('ai.transcription.started');
+    logAppEvent('ai.transcription.started', { provider: 'browser' });
     recognition.start();
   };
 
@@ -199,6 +332,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
     if (!content) return;
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
+    stopSpeech();
     const shouldNameChat = messages.length === 0 && activeChat?.name === 'New AI chat';
     const userMessage: ChatMessage = { id: editingMessageId ?? crypto.randomUUID(), role: 'user', content };
     const nextMessages = editingMessageId ? editChatFromMessage(messages, editingMessageId, content) : [...messages, userMessage];
@@ -241,6 +375,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
         phase = 'json';
         const payload = await response.json() as { text?: string; citations?: Citation[]; action?: unknown; visuals?: unknown[] };
         answer = payload.text ?? '';
+        queueSpeech(answer, true);
         const visuals = payload.visuals?.map(validateAiVisual).filter((visual): visual is AiVisual => Boolean(visual)) ?? [];
         logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0 });
         const action = validateAiAction(payload.action);
@@ -295,6 +430,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
           if (type === 'response.output_text.delta' && delta) {
             streamStats.textDeltaCount += 1;
             answer += delta;
+            queueSpeech(delta);
             setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
           }
         }
@@ -327,6 +463,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
       }
       const visuals = parseVisualCalls(visualCalls);
+      queueSpeech('', true);
       logAppEvent('ai.stream.completed', { requestId, ...streamStats });
       const action = actionName ? (() => {
         try { return validateAiAction({ type: actionName, ...JSON.parse(actionArguments) }); } catch { return null; }
