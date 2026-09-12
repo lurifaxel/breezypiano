@@ -4,6 +4,21 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { availablePort, createHarnessDevServerEnv, managedService } from '../scripts/browser-harness.mjs';
+import { runWithConcurrency } from '../scripts/run-e2e.mjs';
+
+test('E2E runner limits concurrent scenarios', async () => {
+  let active = 0;
+  let maximum = 0;
+  const results = await runWithConcurrency(['a', 'b', 'c', 'd'], 2, async (item) => {
+    active += 1;
+    maximum = Math.max(maximum, active);
+    await new Promise((accept) => setTimeout(accept, 5));
+    active -= 1;
+    return item;
+  });
+  assert.deepEqual(results, ['a', 'b', 'c', 'd']);
+  assert.equal(maximum, 2);
+});
 
 test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
   assert.deepEqual(createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: 'run-1', VINEXT_NO_DEV_LOCK: '0' }), {

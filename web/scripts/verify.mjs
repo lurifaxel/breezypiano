@@ -49,25 +49,33 @@ const report = {
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build', 'test:e2e', 'screenshot'];
 // Camera recognition is paused. Its independent integration command stays opt-in.
 if (process.argv.includes('--camera')) commands.push('proof');
+async function runStage(command) {
+  const stage = { command: 'npm run ' + command, startedAt: new Date().toISOString() };
+  report.stages.push(stage);
+  const log = createWriteStream(resolve(runDir, command.replaceAll(':', '-') + '.log'));
+  const exitCode = await new Promise((accept, reject) => {
+    const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', command], {
+      cwd: webRoot, env: { ...process.env, PIANOPAL_RUN_DIR: runDir },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    child.stdout.on('data', (chunk) => { process.stdout.write(chunk); log.write(chunk); });
+    child.stderr.on('data', (chunk) => { process.stderr.write(chunk); log.write(chunk); });
+    child.once('error', reject);
+    child.once('close', (code) => accept(code));
+  }).finally(() => new Promise((accept) => log.end(accept)));
+  stage.exitCode = exitCode;
+  stage.finishedAt = new Date().toISOString();
+  return stage;
+}
 try {
-  for (const command of commands) {
-    const stage = { command: 'npm run ' + command, startedAt: new Date().toISOString() };
-    report.stages.push(stage);
-    const log = createWriteStream(resolve(runDir, command.replaceAll(':', '-') + '.log'));
-    const exitCode = await new Promise((accept, reject) => {
-      const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', command], {
-        cwd: webRoot, env: { ...process.env, PIANOPAL_RUN_DIR: runDir },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      child.stdout.on('data', (chunk) => { process.stdout.write(chunk); log.write(chunk); });
-      child.stderr.on('data', (chunk) => { process.stderr.write(chunk); log.write(chunk); });
-      child.once('error', reject);
-      child.once('close', (code) => accept(code));
-    }).finally(() => new Promise((accept) => log.end(accept)));
-    stage.exitCode = exitCode;
-    stage.finishedAt = new Date().toISOString();
-    if (exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + exitCode + ')');
-  }
+  const preflight = commands.filter((command) => !['test:e2e', 'screenshot', 'proof'].includes(command));
+  const browser = commands.filter((command) => !preflight.includes(command));
+  const preflightStages = await Promise.all(preflight.map(runStage));
+  const preflightFailures = preflightStages.filter(({ exitCode }) => exitCode !== 0);
+  if (preflightFailures.length) throw new Error(preflightFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
+  const browserStages = await Promise.all(browser.map(runStage));
+  const browserFailures = browserStages.filter(({ exitCode }) => exitCode !== 0);
+  if (browserFailures.length) throw new Error(browserFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
   report.source.finalFingerprint = await fingerprint();
   if (report.source.finalFingerprint !== report.source.fingerprint)
     throw new Error('Source files changed during verification. Rerun on the final changes.');

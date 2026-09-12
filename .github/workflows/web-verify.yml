@@ -26,8 +26,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Harness regression tests
-        run: node --test tests/harness.test.mjs
       - run: npm ci
       - name: Install pinned browser
         run: npx --no-install playwright-core install --with-deps chromium
