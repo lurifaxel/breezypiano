@@ -130,12 +130,25 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
   }
 }
 
+export async function startHarnessServer(logPath) {
+  const port = await availablePort();
+  const baseUrl = 'http://127.0.0.1:' + port;
+  const runId = randomUUID();
+  const service = await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
+    'dev', '--hostname', '127.0.0.1', '--port', String(port),
+  ], {
+    env: createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: runId }),
+    url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath,
+  });
+  return { baseUrl, runId, stop: service.stop };
+}
+
 export async function startBrowser(scenario, { camera = false } = {}) {
   const root = process.env.PIANOPAL_RUN_DIR || resolve(webRoot, 'artifacts');
   await mkdir(root, { recursive: true });
   const outputDir = await mkdtemp(resolve(root, scenario + '-'));
-  const port = await availablePort();
-  const baseUrl = 'http://127.0.0.1:' + port;
+  const sharedBaseUrl = process.env.PIANOPAL_SHARED_SERVER_URL;
+  const baseUrl = sharedBaseUrl || 'http://127.0.0.1:' + await availablePort();
   const services = [];
   let browser;
   const browserErrors = [];
@@ -166,7 +179,7 @@ export async function startBrowser(scenario, { camera = false } = {}) {
   };
   registerCleanup(cleanup);
   try {
-    const runId = randomUUID();
+    const runId = process.env.PIANOPAL_HARNESS_ID || randomUUID();
     const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0', PIANOPAL_HARNESS_ID: runId };
     let visionUrl;
     if (camera) {
@@ -179,9 +192,12 @@ export async function startBrowser(scenario, { camera = false } = {}) {
         String(visionPort),
       ], { cwd: repoRoot, env: { PIANOPAL_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log'), onStart: (service) => services.push(service) });
     }
-    await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
-      'dev', '--hostname', '127.0.0.1', '--port', String(port),
-    ], { env: createHarnessDevServerEnv(env), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
+    if (!sharedBaseUrl) {
+      const port = new URL(baseUrl).port;
+      await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
+        'dev', '--hostname', '127.0.0.1', '--port', port,
+      ], { env: createHarnessDevServerEnv(env), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
+    }
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
