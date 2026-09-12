@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createOpenAiStream, aiCoachInstructions } from '../lib/ai-provider.ts';
+import { aiTools, createOpenAiStream, aiCoachInstructions } from '../lib/ai-provider.ts';
 
 void test('AI-COACH-004/005: provider instructions describe app capabilities and guidance', () => {
   assert.match(aiCoachInstructions, /Chord explorer/);
@@ -34,4 +34,10 @@ void test('AI-PROVIDER-004: uses the valid Luna model ID with medium reasoning',
   }
   assert.equal(requestBody.model, 'gpt-5.6-luna');
   assert.equal(requestBody.reasoning?.effort, 'medium');
+});
+
+void test('AI-CHAT-054: show_sequence requires every declared property', () => {
+  const tool = aiTools.find((candidate) => candidate.name === 'show_sequence');
+  const required = (tool?.parameters as { required?: string[] } | undefined)?.required;
+  assert.deepEqual(required, ['name', 'notes']);
 });

@@ -40,6 +40,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control records one utterance and inserts its transcription into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
 - AI-TRANSCRIBE-004: If OpenAI transcription is unavailable or fails, the user sees a non-blocking error and the existing browser dictation remains available.
+- AI-TRANSCRIBE-005: Recorded audio uses a browser-supported MIME type and matching filename extension before upload.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.

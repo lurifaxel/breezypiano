@@ -12,6 +12,7 @@ import { Streamdown } from 'streamdown';
 import { AiVisualCard } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
+import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 
 type Citation = { url: string; title?: string };
 
@@ -275,7 +276,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaStreamRef.current = stream;
     const chunks: Blob[] = [];
-    const recorder = new MediaRecorder(stream);
+    const recordingFormat = chooseVoiceRecordingFormat((mimeType) => MediaRecorder.isTypeSupported(mimeType));
+    const recorder = new MediaRecorder(stream, recordingFormat.mimeType ? { mimeType: recordingFormat.mimeType } : undefined);
     recorderRef.current = recorder;
     recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
     recorder.onstop = () => {
@@ -285,7 +287,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       setListening(false);
       void (async () => {
         try {
-          const audio = new File(chunks, 'dictation.webm', { type: recorder.mimeType || 'audio/webm' });
+          const audio = new File(chunks, `dictation.${recordingFormat.extension}`, { type: recorder.mimeType || recordingFormat.mimeType || 'audio/webm' });
           const form = new FormData();
           form.set('apiKey', apiKey);
           form.set('file', audio);
