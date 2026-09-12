@@ -4,6 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, writeFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runCached } from './verification-cache.mjs';
 import { withDirectoryLock } from './verification-lock.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -47,6 +48,8 @@ const report = {
   stages: [], assertionsPassed: false, artifactsCaptured: false,
   visualInspection: 'pending; open the listed PNGs/GIFs and report observations separately',
 };
+const cacheRoot = resolve(repoRoot, '.cache/pianopal-verification');
+const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build', 'test:e2e', 'screenshot'];
 // Camera recognition is paused. Its independent integration command stays opt-in.
 if (process.argv.includes('--camera')) commands.push('proof');
@@ -65,9 +68,15 @@ async function runStage(command) {
     child.once('error', reject);
     child.once('close', (code) => accept(code));
   });
-  const exitCode = await (command === 'build'
+  const execute = () => command === 'build'
     ? withDirectoryLock(resolve(artifactRoot, 'build.lock'), run)
-    : run()).finally(() => new Promise((accept) => log.end(accept)));
+    : run();
+  const result = await (cacheableStages.has(command)
+    ? runCached(resolve(cacheRoot, report.source.fingerprint + '-' + command.replaceAll(':', '-') + '.json'), execute)
+    : execute()).finally(() => new Promise((accept) => log.end(accept)));
+  const { cached, exitCode } = result;
+  if (cached) log.write('Cached successful stage for source fingerprint ' + report.source.fingerprint + '\n');
+  stage.cached = cached;
   stage.exitCode = exitCode;
   stage.finishedAt = new Date().toISOString();
   return stage;
@@ -78,9 +87,10 @@ try {
   const preflightStages = await Promise.all(preflight.map(runStage));
   const preflightFailures = preflightStages.filter(({ exitCode }) => exitCode !== 0);
   if (preflightFailures.length) throw new Error(preflightFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
-  const browserStages = await Promise.all(browser.map(runStage));
-  const browserFailures = browserStages.filter(({ exitCode }) => exitCode !== 0);
-  if (browserFailures.length) throw new Error(browserFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
+  for (const command of browser) {
+    const stage = await runStage(command);
+    if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
+  }
   report.source.finalFingerprint = await fingerprint();
   if (report.source.finalFingerprint !== report.source.fingerprint)
     throw new Error('Source files changed during verification. Rerun on the final changes.');
