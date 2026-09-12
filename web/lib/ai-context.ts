@@ -13,6 +13,15 @@ export type AiGuidedResult = {
   [key: string]: unknown;
 };
 
+export type AiTimingAnalysis = {
+  count: number;
+  averageOffsetMs: number;
+  earlyCount: number;
+  lateCount: number;
+  onTimeCount: number;
+  assessment: string;
+};
+
 export type AiAppContext = {
   activeView: string;
   selectedSongId: string | null;
@@ -20,6 +29,7 @@ export type AiAppContext = {
   songs: AiSong[];
   guidedResults: AiGuidedResult[];
   guidedPractice?: { targetChord: string | null; progress: number; total: number };
+  timingAnalysis?: AiTimingAnalysis | null;
   privateSettings?: Record<string, unknown>;
   [key: string]: unknown;
 };
@@ -30,6 +40,7 @@ export type PublicAiContext = {
   selectedSong: AiSong | null;
   guidedResults: AiGuidedResult[];
   guidedPractice?: { targetChord: string | null; progress: number; total: number };
+  timingAnalysis?: AiTimingAnalysis | null;
 };
 
 export const buildAiContext = (context: AiAppContext): PublicAiContext => ({
@@ -38,4 +49,5 @@ export const buildAiContext = (context: AiAppContext): PublicAiContext => ({
   selectedSong: context.selectedSong,
   guidedResults: context.guidedResults.filter((result) => result.songId === context.selectedSongId),
   guidedPractice: context.guidedPractice,
+  ...(context.timingAnalysis ? { timingAnalysis: context.timingAnalysis } : {}),
 });

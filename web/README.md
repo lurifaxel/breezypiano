@@ -11,8 +11,12 @@ Then in `web/`:
 ```sh
 npm ci
 npx --no-install playwright-core install chromium
+nvm use
 npm run dev
 ```
+
+The local development server chooses a free port automatically to avoid workspace collisions.
+The terminal prints the exact local URL. Override it when needed with `npm run dev -- --port 3011`.
 
 On Linux CI, use `npx --no-install playwright-core install --with-deps chromium`.
 An explicit `PIANOPAL_CHROME_PATH` can select another executable for local troubleshooting;

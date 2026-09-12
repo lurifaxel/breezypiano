@@ -10,6 +10,9 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /explicit confirmation before deleting/i);
   assert.match(aiCoachInstructions, /steer/i);
   assert.match(aiCoachInstructions, /complete song content/i);
+  assert.match(aiCoachInstructions, /timing/i);
+  assert.match(aiCoachInstructions, /show_chord/i);
+  assert.match(aiCoachInstructions, /show_sequence/i);
 });
 
 void test('AI-PROVIDER-004: uses the valid Luna model ID with medium reasoning', async () => {

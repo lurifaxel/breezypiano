@@ -20,6 +20,12 @@ try {
     throw new Error('Expanded toggle has the wrong label');
   if (!(await sidebar.getByText('Chord explorer', { exact: true }).isVisible()))
     throw new Error('Expanded menu shows its labels');
+  const sidebarBounds = await sidebar.boundingBox();
+  if (!sidebarBounds || sidebarBounds.height > 900)
+    throw new Error('NAV-7: sidebar exceeds the viewport height');
+  const settingsButton = sidebar.getByRole('button', { name: 'Settings' });
+  if (!(await settingsButton.isVisible()))
+    throw new Error('NAV-9: Settings is not reachable in the viewport');
   const expandedContentWidth = await page.locator('[data-testid="chord-explorer-content"]').evaluate((element) => element.getBoundingClientRect().width);
 
   await toggle.click();
@@ -42,6 +48,18 @@ try {
     throw new Error('Collapsed menu still shows labels');
   if ((await sidebar.getAttribute('data-collapsed')) !== 'true')
     throw new Error('Collapsed state is not exposed');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('a');
+  if ((await page.locator('[data-midi="60"][data-active="true"]').count()) > 0)
+    throw new Error('CHORD-EXPLORER-PIANO-1: unmodified A unexpectedly played a note');
+  await page.keyboard.up('a');
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', altKey: true })));
+  await page.locator('[data-midi="60"][data-active="true"]').first().waitFor();
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', code: 'KeyA', altKey: true })));
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', altKey: true, shiftKey: true })));
+  await page.locator('[data-midi="61"][data-active="true"]').first().waitFor();
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', code: 'KeyA', altKey: true, shiftKey: true })));
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await sidebar.waitFor();
