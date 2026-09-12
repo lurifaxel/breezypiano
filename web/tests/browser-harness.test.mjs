@@ -27,9 +27,16 @@ test('harness dev servers disable Vinext dev locking without dropping caller env
   });
 });
 
+test('harness dev servers isolate Wrangler state per verification stage', () => {
+  const env = createHarnessDevServerEnv({ PIANOPAL_STATE_DIR: '/tmp/pianopal-stage' });
+  assert.equal(env.WRANGLER_LOG_PATH, '/tmp/pianopal-stage/wrangler-logs');
+  assert.equal(env.MINIFLARE_REGISTRY_PATH, '/tmp/pianopal-stage/miniflare-registry');
+});
+
 test('harness dev servers disable Cloudflare inspector allocation', async () => {
   const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
   assert.match(config, /inspectorPort:\s*false/);
+  assert.match(config, /persistState:\s*\{\s*path:/);
 });
 
 test('managed service owns its listener and closes it after use', async () => {

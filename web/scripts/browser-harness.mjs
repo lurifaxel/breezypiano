@@ -11,10 +11,17 @@ import { chromium } from 'playwright-core';
 export const webRoot = fileURLToPath(new URL('../', import.meta.url));
 export const repoRoot = resolve(webRoot, '..');
 
-export const createHarnessDevServerEnv = (env = {}) => ({
-  ...env,
-  VINEXT_NO_DEV_LOCK: '1',
-});
+export const createHarnessDevServerEnv = (env = {}) => {
+  const stateDirectory = env.PIANOPAL_STATE_DIR;
+  return {
+    ...env,
+    VINEXT_NO_DEV_LOCK: '1',
+    ...(stateDirectory ? {
+      WRANGLER_LOG_PATH: env.WRANGLER_LOG_PATH ?? resolve(stateDirectory, 'wrangler-logs'),
+      MINIFLARE_REGISTRY_PATH: env.MINIFLARE_REGISTRY_PATH ?? resolve(stateDirectory, 'miniflare-registry'),
+    } : {}),
+  };
+};
 
 const activeCleanups = new Set();
 let signalHandlersInstalled = false;
@@ -137,7 +144,10 @@ export async function startHarnessServer(logPath) {
   const service = await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
     'dev', '--hostname', '127.0.0.1', '--port', String(port),
   ], {
-    env: createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: runId }),
+    env: createHarnessDevServerEnv({
+      PIANOPAL_HARNESS_ID: runId,
+      ...(process.env.PIANOPAL_STATE_DIR ? { PIANOPAL_STATE_DIR: process.env.PIANOPAL_STATE_DIR } : {}),
+    }),
     url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath,
   });
   return { baseUrl, runId, stop: service.stop };
@@ -196,7 +206,10 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       const port = new URL(baseUrl).port;
       await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
         'dev', '--hostname', '127.0.0.1', '--port', port,
-      ], { env: createHarnessDevServerEnv(env), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
+      ], { env: createHarnessDevServerEnv({
+        ...env,
+        ...(process.env.PIANOPAL_STATE_DIR ? { PIANOPAL_STATE_DIR: process.env.PIANOPAL_STATE_DIR } : {}),
+      }), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
     }
     browser = await chromium.launch({
       headless: true,
