@@ -45,6 +45,10 @@ try {
       localStorage.removeItem('pianopal-settings');
       sessionStorage.setItem('ai-coach-test-reset', 'true');
     }
+    window.SpeechRecognition = class {
+      start() {}
+      stop() { this.onend?.(); }
+    };
   });
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
@@ -91,6 +95,11 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
   const composer = page.getByLabel('Message AI coach');
+  const listeningButton = page.getByRole('button', { name: 'Start listening' });
+  await listeningButton.click();
+  await page.getByRole('button', { name: 'Stop listening' }).waitFor();
+  await page.getByRole('button', { name: 'Stop listening' }).click();
+  await listeningButton.waitFor();
   await composer.click();
   const focusedComposerClass = await composer.getAttribute('class');
   assert.match(focusedComposerClass ?? '', /focus-visible:border-amber-300/, 'UI-INPUT-001: focused chat input uses the active shard border treatment');

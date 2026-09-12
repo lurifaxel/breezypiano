@@ -2948,6 +2948,7 @@ export function ChordExplorer({
         apiKey={openAiKey}
         aiVoiceEnabled={aiVoiceEnabled}
         aiTranscriptionEnabled={aiTranscriptionEnabled}
+        midiActive={midiHeldNotes.length > 0}
         leftBoundary={sidebarCollapsed ? 80 : 256}
         context={{ activeView, selectedSongId, selectedSong, songs, guidedResults, guidedPractice: { targetChord: selectedSongUpcomingChord?.name ?? null, progress: selectedSongGuideIndex, total: selectedSongGuideChords.length }, timingAnalysis: selectedTimingAnalysis }}
         onAction={applyAiAction}

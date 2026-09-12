@@ -140,7 +140,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const messages = activeChat?.messages ?? [];
 
-  useEffect(() => { midiActiveRef.current = midiActive; }, [midiActive]);
+  useEffect(() => {
+    midiActiveRef.current = midiActive;
+    if (!listening || aiTranscriptionEnabled || !recognitionRef.current) return;
+    if (midiActive) recognitionRef.current.stop?.();
+    else window.setTimeout(() => { try { recognitionRef.current?.start(); } catch { /* browser is already listening */ } }, 100);
+  }, [aiTranscriptionEnabled, listening, midiActive]);
 
   const stopSpeech = () => {
     speechGenerationRef.current += 1;
@@ -288,14 +293,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (vadTimerRef.current !== null) window.clearTimeout(vadTimerRef.current);
     vadTimerRef.current = null;
     recognitionRef.current?.stop?.();
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    const recorderIsActive = recorderRef.current?.state === 'recording';
+    if (recorderIsActive) recorderRef.current?.stop();
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
     void audioContextRef.current?.close();
     audioContextRef.current = null;
     recognitionRef.current = null;
     recorderRef.current = null;
     mediaStreamRef.current = null;
-    recordingChunksRef.current = [];
+    if (!recorderIsActive) recordingChunksRef.current = [];
     setListening(false);
   };
 
@@ -374,11 +380,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     recognition.continuous = true;
     recognition.interimResults = false;
     recognition.onresult = (event) => { for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) appendTranscript(event.results[index]?.[0]?.transcript ?? ''); };
-    recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else { recognitionRef.current = null; setListening(false); } };
+    recognition.onend = () => { if (shouldKeepListeningRef.current && !midiActiveRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
     setListening(true);
     logAppEvent('ai.transcription.started', { provider: 'browser' });
     recognition.start();
   };
+
+  useEffect(() => () => stopTranscription(), []);
 
   const send = async (submittedContent = '') => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
