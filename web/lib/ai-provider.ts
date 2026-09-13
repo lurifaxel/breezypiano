@@ -8,7 +8,13 @@ export type AiProviderRequest = {
 
 type AiProvider = (request: AiProviderRequest) => Promise<Response>;
 
+const memoryTools = [
+  { type: 'function', name: 'remember_memory', description: 'Remember a durable user preference, piano ability, musical goal, or correction. Never store secrets or full messages.', parameters: { type: 'object', properties: { category: { type: 'string', enum: ['preference', 'ability', 'goal'] }, content: { type: 'string', maxLength: 240 } }, required: ['category', 'content'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'recall_memory', description: 'Recall relevant saved user memories when they would make the answer more helpful. Do not request all memories by default.', parameters: { type: 'object', properties: { query: { type: 'string', maxLength: 120 }, category: { type: 'string', enum: ['preference', 'ability', 'goal'] }, limit: { type: 'integer', minimum: 1, maximum: 10 } }, required: ['query'], additionalProperties: false }, strict: true },
+] as const;
+
 export const aiTools = [
+  ...memoryTools,
   { type: 'function', name: 'read_app', description: 'Read a narrowly scoped, safe piece of current Pianopal state before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing'] }, songId: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['query'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'create_song', description: 'Create a complete song in the user library. Include sections, chord progressions, repeats, modes, and sequence timing unless the user asks for metadata only.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, progression: { type: 'string' }, repeats: { type: 'integer' }, chordModes: { type: 'array', items: { type: 'string', enum: ['chord', 'sequence'] } }, midiSequences: { type: 'array', items: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } } }, required: ['name', 'progression'], additionalProperties: false } } }, required: ['title', 'artist'], additionalProperties: false }, strict: false },
@@ -55,6 +61,7 @@ What Pianopal can do:
 - Chat visuals: use show_chord and show_sequence when the user asks how to play something. These cards are non-editable, but users can replay them.
 - Preferences: control note names, app sound, connected MIDI playback, and lenient MIDI matching.
 - Safe settings: select or refresh MIDI devices and export redacted diagnostics. API keys remain unavailable.
+- Memory: automatically use remember_memory for durable preferences, abilities, goals, or corrections. Use recall_memory only when relevant memories would help. Never store secrets, transcripts, or complete messages.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
 - Song research: use web search when song information or chords need a source, and cite search results in your reply.
 - Complete song creation: when creating a song, provide complete song content by default, including metadata, sections, chord progressions, and sequence timing when useful. Create only metadata when the user explicitly asks for metadata only.

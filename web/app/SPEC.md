@@ -141,6 +141,26 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
 - AI-PERSIST-001: Chat history and guided results are browser-local during this first slice.
 - AI-PERSIST-002: Account synchronization and server-side history are deferred.
+- AI-MEMORY-001: AI memories are stored only in browser-local storage.
+- AI-MEMORY-002: Memories cover user preferences, piano abilities, and musical goals.
+- AI-MEMORY-003: Memories persist after reload and remain available across chats.
+- AI-MEMORY-004: The AI automatically identifies durable preferences, abilities, goals, and corrections worth remembering.
+- AI-MEMORY-005: The AI does not store secrets, API keys, credentials, raw transcripts, or complete chat messages.
+- AI-MEMORY-006: New memories are deduplicated against existing memories.
+- AI-MEMORY-007: Updated user information replaces outdated memories instead of creating contradictions.
+- AI-MEMORY-008: The AI can automatically request relevant memories when they would improve its response.
+- AI-MEMORY-009: Memory retrieval returns only records relevant to the current request.
+- AI-MEMORY-010: The AI does not retrieve all memories for every request by default.
+- AI-MEMORY-011: Retrieved memories are sent only to the configured OpenAI request.
+- AI-MEMORY-012: Memory writes and reads never send data to a separate application backend.
+- AI-MEMORY-013: Memory failures never block chat, voice, dictation, or app actions.
+- AI-MEMORY-014: The AI does not claim to remember information unless the memory write succeeds.
+- AI-MEMORY-015: Users can inspect stored memories in Settings.
+- AI-MEMORY-016: Users can delete individual memories.
+- AI-MEMORY-017: Users can clear all stored memories after explicit confirmation.
+- AI-MEMORY-018: Deleting memories updates future AI requests immediately.
+- AI-MEMORY-019: Memory storage remains bounded and rejects oversized records.
+- AI-MEMORY-020: Memory data remains browser-local and is excluded from diagnostics exports.
 
 The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.
 
