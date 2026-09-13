@@ -17,6 +17,13 @@
 - The collapsed or expanded desktop state persists after reload.
 - The mobile menu continues to open and close through its mobile menu controls.
 
+## Marketing landing page
+
+- LANDING-001: The `/landing` page explains Pianopal's value proposition with a clear headline and app imagery.
+- LANDING-002: The landing page presents a free browser-first plan with bring-your-own-key AI and a coming-soon paid plan with synced accounts and AI credits.
+- LANDING-003: The landing page's `Try now` action links to the current Pianopal app at `/`.
+- LANDING-004: The landing page remains usable on mobile without horizontal overflow.
+
 ## Verification
 
 The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
