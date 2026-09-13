@@ -30,6 +30,7 @@ try {
   const settingsCard = page.getByTestId('settings-card');
   await settingsCard.waitFor();
   assert.equal(await settingsCard.getByRole('switch', { name: 'AI voice', exact: true }).count(), 1, 'SETTINGS-18: AI voice is inside the settings card');
+  assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI real-time voice', exact: true }).count(), 1, 'SETTINGS-20: OpenAI real-time voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI transcription', exact: true }).count(), 1, 'SETTINGS-19: OpenAI transcription is inside the settings card');
   await captureResponsive(page, outputDir, 'settings');
 

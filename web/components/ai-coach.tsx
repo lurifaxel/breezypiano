@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Send, Square, Trash2, X } from 'lucide-react';
+import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
@@ -24,6 +24,7 @@ type AiCoachProps = {
   apiKey: string;
   aiVoiceEnabled: boolean;
   aiTranscriptionEnabled: boolean;
+  aiRealtimeEnabled: boolean;
   autoSendEnabled: boolean;
   midiActive: boolean;
   onAction: (action: AiAction) => AiActionResult;
@@ -159,7 +160,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
   }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256 }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256 }: AiCoachProps) {
   const [open, setOpen] = useState(true);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -175,6 +176,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [realtimeListening, setRealtimeListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
   const [autoSendPending, setAutoSendPending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -194,6 +196,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const recorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const realtimeConnectionRef = useRef<RTCPeerConnection | null>(null);
+  const realtimeStreamRef = useRef<MediaStream | null>(null);
+  const realtimeAudioRef = useRef<HTMLAudioElement>(null);
   const vadTimerRef = useRef<number | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
   const lastVoiceAtRef = useRef(0);
@@ -396,6 +401,54 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!recorderIsActive) recordingChunksRef.current = [];
     setListening(false);
   };
+
+  const stopRealtime = () => {
+    realtimeConnectionRef.current?.close();
+    realtimeConnectionRef.current = null;
+    realtimeStreamRef.current?.getTracks().forEach((track) => track.stop());
+    realtimeStreamRef.current = null;
+    if (realtimeAudioRef.current) realtimeAudioRef.current.srcObject = null;
+    setRealtimeListening(false);
+    logAppEvent('ai.realtime.stopped');
+  };
+
+  const startRealtime = async () => {
+    if (realtimeListening) { stopRealtime(); return; }
+    if (!apiKey) { setError('Add an OpenAI API key in Settings first.'); return; }
+    if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { setError('Real-time voice is not supported in this browser.'); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const connection = new RTCPeerConnection();
+      const remoteStream = new MediaStream();
+      connection.ontrack = (event) => {
+        event.streams[0]?.getTracks().forEach((track) => remoteStream.addTrack(track));
+        const audio = realtimeAudioRef.current ?? new Audio();
+        realtimeAudioRef.current = audio;
+        audio.srcObject = remoteStream;
+        void audio.play().catch(() => undefined);
+      };
+      stream.getTracks().forEach((track) => connection.addTrack(track, stream));
+      await connection.setLocalDescription(await connection.createOffer());
+      await new Promise<void>((resolve) => {
+        if (connection.iceGatheringState === 'complete') resolve();
+        else connection.addEventListener('icegatheringstatechange', () => { if (connection.iceGatheringState === 'complete') resolve(); }, { once: true });
+      });
+      const response = await fetch('/api/ai/realtime', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, sdp: connection.localDescription?.sdp, context }) });
+      if (!response.ok) { const payload = await response.json().catch(() => null) as { error?: string } | null; throw new Error(payload?.error || 'OpenAI real-time voice failed.'); }
+      await connection.setRemoteDescription({ type: 'answer', sdp: await response.text() });
+      realtimeStreamRef.current = stream;
+      realtimeConnectionRef.current = connection;
+      setRealtimeListening(true);
+      setError(null);
+      logAppEvent('ai.realtime.started');
+    } catch (caught) {
+      stopRealtime();
+      setError(caught instanceof Error ? caught.message : 'OpenAI real-time voice failed.');
+      logAppEvent('ai.realtime.failed', { errorName: caught instanceof Error ? caught.name : 'unknown' }, 'warn');
+    }
+  };
+
+  useEffect(() => () => stopRealtime(), []);
 
   const transcribeWithOpenAi = async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Audio recording is not supported in this browser.');
@@ -760,6 +813,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       <div ref={endRef} />
     </div>
     {listening && <output className="block px-3 py-2 text-sm text-amber-200">Listening. Speak naturally, then pause to add text.</output>}
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button><Button disabled={voiceActive} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={voiceActive} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
   </aside>;
 }

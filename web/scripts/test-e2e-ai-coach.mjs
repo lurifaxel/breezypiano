@@ -82,6 +82,10 @@ try {
   await page.getByText('Settings', { exact: true }).last().waitFor();
   assert.equal(await page.getByRole('switch', { name: 'AI voice' }).getAttribute('aria-checked'), 'true', 'AI-VOICE-001: AI voice persists after reload');
   await page.getByRole('switch', { name: 'AI voice' }).click();
+  const realtimeToggle = page.getByRole('switch', { name: 'OpenAI real-time voice' });
+  assert.equal(await realtimeToggle.getAttribute('aria-checked'), 'false', 'AI-REALTIME-001: real-time voice defaults off');
+  await realtimeToggle.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').aiRealtimeEnabled === true);
   const transcriptionToggle = page.getByRole('switch', { name: 'OpenAI transcription' });
   assert.equal(await transcriptionToggle.getAttribute('aria-checked'), 'false', 'AI-TRANSCRIBE-001: browser dictation is the default');
   await transcriptionToggle.click();
@@ -90,6 +94,8 @@ try {
   await page.getByText('Settings', { exact: true }).last().waitFor();
   assert.equal(await page.getByRole('switch', { name: 'OpenAI transcription' }).getAttribute('aria-checked'), 'true', 'SETTINGS-16: OpenAI transcription persists after reload');
   await page.getByRole('switch', { name: 'OpenAI transcription' }).click();
+  assert.equal(await page.getByRole('switch', { name: 'OpenAI real-time voice' }).getAttribute('aria-checked'), 'true', 'AI-REALTIME-001: real-time voice persists after reload');
+  await page.getByRole('switch', { name: 'OpenAI real-time voice' }).click();
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
   await apiKeyField.waitFor();
