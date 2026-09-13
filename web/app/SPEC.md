@@ -30,6 +30,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
+- AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
 - AI-CHAT-001: The right-side AI coach opens automatically on desktop and mobile.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full screen.

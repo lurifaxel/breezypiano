@@ -50,6 +50,15 @@ void test('AI-MEMORY-021: strict memory tools require every declared property', 
   }
 });
 
+void test('AI-PROVIDER-008: every strict function requires every declared property', () => {
+  for (const tool of aiTools) {
+    if (tool.strict !== true || !('properties' in tool.parameters)) continue;
+    const parameters = tool.parameters as { properties?: Record<string, unknown>; required?: string[] };
+    const properties = Object.keys(parameters.properties ?? {});
+    if (properties.length) assert.deepEqual(parameters.required, properties, `${tool.name} requires every property`);
+  }
+});
+
 void test('AI-COACH-010: provider exposes safe settings actions', () => {
   for (const name of ['set_midi_device', 'refresh_midi', 'export_diagnostics']) {
     assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
