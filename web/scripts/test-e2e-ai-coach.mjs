@@ -224,6 +224,10 @@ try {
   const thinkingIndicator = page.getByLabel('AI response loading');
   await thinkingIndicator.waitFor();
   assert.notEqual(await thinkingIndicator.evaluate((element) => getComputedStyle(element).animationName), 'none', 'AI-CHAT-058: pending responses use a shimmer animation');
+  const thinkingDots = thinkingIndicator.locator('span');
+  assert.equal(await thinkingDots.count(), 3, 'AI-CHAT-058: thinking indicator has three animated dots');
+  assert.equal(await thinkingDots.evaluateAll((elements) => elements.every((element) => getComputedStyle(element).animationName === 'ai-thinking-float')), true, 'AI-CHAT-058: each thinking dot floats');
+  assert.equal(new Set(await thinkingDots.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).animationDelay))).size, 3, 'AI-CHAT-058: thinking dots use staggered animation delays');
   await captureResponsive(page, outputDir, 'ai-coach-thinking');
   await page.getByText('Thinking test complete.', { exact: true }).waitFor();
   await listeningButton.click();
