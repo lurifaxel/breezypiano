@@ -1,0 +1,30 @@
+import type { StorybookConfig } from '@storybook/react-vite';
+import tailwindcss from '@tailwindcss/vite';
+
+const config: StorybookConfig = {
+  stories: ['../components/**/*.stories.@(ts|tsx)'],
+  addons: ['@storybook/addon-a11y', '@storybook/addon-vitest'],
+  framework: '@storybook/react-vite',
+  viteFinal: async (config) => {
+    const plugins = (config.plugins ?? []).filter((plugin) => {
+      const name =
+        plugin &&
+        typeof plugin === 'object' &&
+        !Array.isArray(plugin) &&
+        'name' in plugin
+          ? String(plugin.name ?? '')
+          : '';
+      return name.startsWith('storybook');
+    });
+    return {
+      ...config,
+      plugins: [...plugins, tailwindcss()],
+      resolve: {
+        ...config.resolve,
+        alias: { '@': new URL('..', import.meta.url).pathname },
+      },
+    };
+  },
+};
+
+export default config;

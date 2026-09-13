@@ -7,6 +7,8 @@
   },
   "scripts": {
     "dev": ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && vinext dev --host 127.0.0.1 --port 0",
+    "storybook": "storybook dev --port 6006",
+    "test:storybook": "vitest --project=storybook --run",
     "build": "vinext build",
     "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "wrangler dev --config dist/server/wrangler.json",
@@ -55,6 +57,9 @@
     "@cloudflare/vite-plugin": "1.37.1",
     "@cloudflare/workers-types": "4.20260515.1",
     "@openai/sites-vite-plugin": "0.2.0",
+    "@storybook/addon-a11y": "^10.6.0",
+    "@storybook/addon-vitest": "^10.6.0",
+    "@storybook/react-vite": "^10.6.0",
     "@tailwindcss/postcss": "4.2.1",
     "@tailwindcss/vite": "4.3.3",
     "@types/node": "22.19.19",
@@ -62,6 +67,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
     "@vitejs/plugin-rsc": "0.5.26",
+    "@vitest/browser-playwright": "^4.0.18",
     "gif-encoder-2": "1.0.5",
     "nitro": "3.0.260610-beta",
     "oxfmt": "0.61.0",
@@ -69,9 +75,11 @@
     "oxlint-tsgolint": "7.0.2001",
     "playwright-core": "1.62.1",
     "pngjs": "7.0.0",
+    "storybook": "^10.6.0",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
     "vite": "8.0.13",
+    "vitest": "^4.0.18",
     "wrangler": "4.92.0"
   },
   "type": "module"
