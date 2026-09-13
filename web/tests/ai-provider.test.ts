@@ -92,6 +92,7 @@ void test('AI-CONTEXT-008/009: local tool follow-ups retain instructions and cha
   assert.deepEqual(requestBody.input, [
     { role: 'developer', content: aiCoachInstructions },
     { role: 'developer', content: 'Current app pulse:\n{"activeView":"chord-explorer"}' },
+    { role: 'developer', content: 'The local function calls and outputs below are a completed exchange. Treat their outputs as authoritative. Do not repeat any call already shown. Reply to the user now unless genuinely new information requires a new tool call.' },
     { role: 'user', content: 'Help me practice C.' },
     { type: 'function_call', call_id: 'call-1', name: 'read_app', arguments: '{"query":"app"}' },
     { type: 'function_call_output', call_id: 'call-1', output: '{"view":"chord-explorer"}' },

@@ -102,6 +102,7 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], c
       input: toolOutputs ? [
         { role: 'developer', content: aiCoachInstructions },
         { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },
+        { role: 'developer', content: 'The local function calls and outputs below are a completed exchange. Treat their outputs as authoritative. Do not repeat any call already shown. Reply to the user now unless genuinely new information requires a new tool call.' },
         ...messages,
         ...toolOutputs,
       ] : [

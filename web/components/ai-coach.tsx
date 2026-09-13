@@ -581,6 +581,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const visualCalls = new Map<string, { name: string; arguments: string }>();
       const readCalls = new Map<string, { name: 'read_app'; arguments: string }>();
       const memoryCalls = new Map<string, { name: 'remember_memory' | 'recall_memory'; arguments: string }>();
+      const callIdAliases = new Map<string, string>();
       const assistantId = crypto.randomUUID();
       const streamStats = { bytes: 0, eventCount: 0, textDeltaCount: 0, done: false, eventTypes: {} as Record<string, number>, responseId: undefined as string | undefined };
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
@@ -635,16 +636,23 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (response?.id) streamStats.responseId = response.id;
           if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name === 'read_app') {
             const callId = item.call_id ?? item.id;
-            if (callId) readCalls.set(callId, { name: 'read_app', arguments: '' });
+            if (callId) {
+              if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+              readCalls.set(callId, { name: 'read_app', arguments: '' });
+            }
           }
           if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'remember_memory' || item.name === 'recall_memory')) {
             const callId = item.call_id ?? item.id;
-            if (callId) memoryCalls.set(callId, { name: item.name, arguments: '' });
+            if (callId) {
+              if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+              memoryCalls.set(callId, { name: item.name, arguments: '' });
+            }
           }
           if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence' && item.name !== 'read_app' && item.name !== 'remember_memory' && item.name !== 'recall_memory') actionName = item.name ?? '';
           if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'show_chord' || item.name === 'show_sequence')) visualCalls.set(item.call_id ?? item.id ?? item.name, { name: item.name, arguments: '' });
           if (type === 'response.function_call_arguments.delta' && delta) {
-            const callId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+            const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+            const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
             if (callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: readCalls.get(callId)!.arguments + delta });
             else if (callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: memoryCalls.get(callId)!.arguments + delta });
             else if (callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: visualCalls.get(callId)!.arguments + delta });
@@ -683,7 +691,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           streamStats.textDeltaCount += 1;
           answer += event.delta;
         }
-        const callId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+        const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+        const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
@@ -712,10 +721,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
               if (call.name === 'remember_memory' && request.category && request.content) {
                 const memories = addMemory(readStoredMemories(window.localStorage), { category: request.category, content: request.content });
                 writeStoredMemories(window.localStorage, memories);
+                logAppEvent('ai.memory.write', { requestId, category: request.category, contentChars: request.content.length, itemCount: memories.length });
                 return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ ok: memories.length > 0 }) };
               }
-              if (call.name === 'recall_memory' && typeof request.query === 'string') return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories: recallMemories(readStoredMemories(window.localStorage), { query: request.query, category: request.category, limit: request.limit }) }) };
+              if (call.name === 'recall_memory' && typeof request.query === 'string') {
+                const memories = recallMemories(readStoredMemories(window.localStorage), { query: request.query, category: request.category, limit: request.limit });
+                logAppEvent('ai.memory.read', { requestId, category: request.category ?? null, queryChars: request.query.length, itemCount: memories.length });
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories }) };
+              }
+              logAppEvent('ai.memory.invalid', { requestId, name: call.name, argumentChars: call.arguments.length, fields: Object.keys(request) });
             } catch { /* invalid memory calls are reported to the model */ }
+            logAppEvent('ai.memory.invalid', { requestId, name: call.name, argumentChars: call.arguments.length });
             return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ error: 'Invalid memory request.' }) };
           });
           return [...toolCalls, ...toolOutputs];
@@ -733,6 +749,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             toolCallCount: newCallCount,
             toolOutputCount: toolOutputs.filter((item) => item.type === 'function_call_output').length,
             replayedItemCount: toolOutputs.length,
+            callNames: [...new Set(toolOutputs.filter((item) => item.type === 'function_call').map((item) => item.name))],
           });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
