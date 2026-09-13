@@ -11,6 +11,7 @@
 - NAV-7: On desktop, the left menu never exceeds the viewport height.
 - NAV-8: If menu content exceeds the viewport, only the menu content scrolls.
 - NAV-9: The Settings control remains reachable within the viewport.
+- NAV-10: On large views, scrolling the main content keeps the sidebar and its Settings control fixed to the viewport.
 - The desktop menu toggle uses the same muted icon color as other navigation icons.
 - The collapsed menu header leaves enough spacing for the logo and toggle icon.
 - The collapsed or expanded desktop state persists after reload.
@@ -43,6 +44,15 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-VOICE-005: Recording and transcription display distinct statuses; recordings stop automatically after one minute.
 - AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
+- AI-TRANSCRIBE-001: The microphone control uses browser speech recognition by default.
+- AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and inserts each detected speech segment into the composer.
+- AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
+- AI-TRANSCRIBE-004: If OpenAI transcription is unavailable or fails, the user sees a non-blocking error and the existing browser dictation remains available.
+- AI-TRANSCRIBE-005: Recorded audio uses a browser-supported MIME type and matching filename extension before upload.
+- AI-TRANSCRIBE-006: OpenAI transcription uses local voice activity detection to upload speech segments while listening remains enabled.
+- AI-TRANSCRIBE-007: Local voice activity detection can capture persistent speech while MIDI notes are held, so users can talk while playing.
+- AI-TRANSCRIBE-008: The dictation control toggles continuous listening on and off.
+- AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; when enabled, a valid dictated draft sends after 1.2 seconds of speech silence and manual edits cancel the pending send.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.
@@ -100,6 +110,15 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-GUIDE-004: The AI timing evaluation reports numeric timing metrics and concise qualitative coaching when timing evidence exists.
 - AI-CHAT-053: The AI can include non-editable chord and sequence visuals in chat, with the same keyboard and playback behavior as Chord Explorer.
 - AI-CHAT-054: Chord and sequence visuals expose replay controls, preserve sequence timing, and do not expose editing controls.
+- AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
+- AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
+- AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.
+- AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
+- AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
+- AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.
+- AI-VOICE-004: When OpenAI speech is unavailable, browser speech synthesis provides the voice fallback when supported.
+- AI-VOICE-005: Disabling AI voice cancels queued or active speech without changing chat messages.
+- AI-VOICE-006: Speech failures show a non-blocking error and do not block the chat response.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.

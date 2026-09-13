@@ -5,22 +5,31 @@ import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Send, Square, Trash2,
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { editChatFromMessage, isChatAtBottom, removeChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent } from '@/lib/app-logger';
 import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '@/lib/ai-stream';
-import { useVoiceTranscription } from '@/lib/use-voice-transcription';
 import { Streamdown } from 'streamdown';
 import { AiVisualCard } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
+import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
+import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
+import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
+import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 
 type Citation = { url: string; title?: string };
 
 type AiCoachProps = {
   context: unknown;
   apiKey: string;
+  aiVoiceEnabled: boolean;
+  aiTranscriptionEnabled: boolean;
+  autoSendEnabled: boolean;
+  midiActive: boolean;
   onAction: (action: AiAction) => void;
   leftBoundary?: number;
 };
+
+type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
 
 const storageKey = 'pianopal-ai-chat';
 const settingsKey = 'pianopal-settings';
@@ -91,7 +100,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
   }
 };
 
-export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, autoSendEnabled, midiActive, onAction, leftBoundary = 256 }: AiCoachProps) {
   const [open, setOpen] = useState(true);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -99,12 +108,16 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [pendingChatDeleteId, setPendingChatDeleteId] = useState<string | null>(null);
+  const [pendingChatRenameId, setPendingChatRenameId] = useState<string | null>(null);
+  const [chatNameDraft, setChatNameDraft] = useState('');
   const [resizing, setResizing] = useState(false);
   const [storageHydrated, setStorageHydrated] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
+  const [autoSendPending, setAutoSendPending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -112,8 +125,93 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
   const followStreamRef = useRef(true);
   const draftInputRef = useRef<HTMLTextAreaElement>(null);
   const inlineEditInputRef = useRef<HTMLTextAreaElement>(null);
+  const chatNameInputRef = useRef<HTMLInputElement>(null);
+  const speechBufferRef = useRef('');
+  const speechQueueRef = useRef<string[]>([]);
+  const speechActiveRef = useRef(false);
+  const speechGenerationRef = useRef(0);
+  const speechAudioRef = useRef<HTMLAudioElement | null>(null);
+  const recognitionRef = useRef<BrowserRecognition | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const vadTimerRef = useRef<number | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const lastVoiceAtRef = useRef(0);
+  const shouldKeepListeningRef = useRef(false);
+  const midiActiveRef = useRef(midiActive);
+  const autoSendTimerRef = useRef<number | null>(null);
+  const autoSendEligibleRef = useRef(false);
+  const autoSendSubmittingRef = useRef(false);
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const messages = activeChat?.messages ?? [];
+
+  useEffect(() => { midiActiveRef.current = midiActive; }, [midiActive]);
+
+  const stopSpeech = () => {
+    speechGenerationRef.current += 1;
+    speechBufferRef.current = '';
+    speechQueueRef.current = [];
+    window.speechSynthesis?.cancel();
+    const audio = speechAudioRef.current;
+    if (audio) { audio.pause(); audio.src = ''; speechAudioRef.current = null; }
+  };
+
+  const speakWithBrowser = (text: string, generation: number) => new Promise<void>((resolve) => {
+    if (!window.speechSynthesis || generation !== speechGenerationRef.current) return resolve();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
+
+  const speakWithOpenAi = async (text: string, generation: number) => {
+    const response = await fetch('/api/ai/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, text }) });
+    if (!response.ok) throw new Error('OpenAI speech failed.');
+    const audio = new Audio(URL.createObjectURL(await response.blob()));
+    speechAudioRef.current = audio;
+    await new Promise<void>((resolve) => {
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
+      if (generation !== speechGenerationRef.current) { audio.pause(); resolve(); return; }
+      void audio.play().catch(() => resolve());
+    });
+    URL.revokeObjectURL(audio.src);
+    if (speechAudioRef.current === audio) speechAudioRef.current = null;
+  };
+
+  const drainSpeech = async () => {
+    if (speechActiveRef.current) return;
+    speechActiveRef.current = true;
+    const generation = speechGenerationRef.current;
+    while (speechQueueRef.current.length && generation === speechGenerationRef.current) {
+      const text = speechQueueRef.current.shift();
+      if (!text) continue;
+      try {
+        if (apiKey) await speakWithOpenAi(text, generation);
+        else await speakWithBrowser(text, generation);
+      } catch {
+        logAppEvent('ai.voice.fallback', { textLength: text.length }, 'warn');
+        await speakWithBrowser(text, generation);
+      }
+    }
+    speechActiveRef.current = false;
+  };
+
+  const queueSpeech = (delta: string, flush = false) => {
+    if (!aiVoiceEnabled) return;
+    speechBufferRef.current += delta;
+    const parsed = splitSpeechSentences(speechBufferRef.current);
+    speechBufferRef.current = parsed.remainder;
+    speechQueueRef.current.push(...parsed.sentences.map(speechText).filter(Boolean));
+    if (flush && speechBufferRef.current.trim()) {
+      speechQueueRef.current.push(speechText(speechBufferRef.current));
+      speechBufferRef.current = '';
+    }
+    void drainSpeech();
+  };
+
+  useEffect(() => { if (!aiVoiceEnabled) stopSpeech(); }, [aiVoiceEnabled]);
   const setMessages = (updater: ChatMessage[] | ((current: ChatMessage[]) => ChatMessage[])) => {
     if (!activeChat?.id) return;
     setChats((current) => current.map((chat) => chat.id === activeChat.id ? { ...chat, messages: typeof updater === 'function' ? updater(chat.messages) : updater, updatedAt: Date.now() } : chat));
@@ -141,6 +239,14 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
   useEffect(() => {
     followStreamRef.current = true;
   }, [activeChat?.id]);
+
+  useEffect(() => {
+    if (!pendingChatRenameId) return;
+    window.setTimeout(() => {
+      chatNameInputRef.current?.focus();
+      chatNameInputRef.current?.select();
+    }, 0);
+  }, [pendingChatRenameId]);
 
   const newChat = () => {
     const chat = { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation;
@@ -177,14 +283,153 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
     setResizing(true);
   };
 
-  const { phase: voicePhase, transcribe } = useVoiceTranscription(open && !busy && !editingMessageId, activeChat?.id, setDraft, setError);
-  const listening = voicePhase === 'recording';
-  const voiceActive = voicePhase !== 'idle';
+  const clearAutoSendTimer = () => {
+    if (autoSendTimerRef.current !== null) window.clearTimeout(autoSendTimerRef.current);
+    autoSendTimerRef.current = null;
+    setAutoSendPending(false);
+  };
+
+  const setManualDraft = (value: string) => {
+    autoSendEligibleRef.current = false;
+    clearAutoSendTimer();
+    setDraft(value);
+  };
+
+  const appendTranscript = (transcript: string) => {
+    if (!transcript) return;
+    logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
+    autoSendEligibleRef.current = true;
+    setDraft((current) => `${current}${current && !/\s$/.test(current) ? ' ' : ''}${transcript}`.trimStart());
+  };
+
+  useEffect(() => {
+    if (!autoSendEnabled || !listening || busy || editingMessageId || !autoSendEligibleRef.current || !canAutoSendDraft(draft)) {
+      clearAutoSendTimer();
+      return;
+    }
+    clearAutoSendTimer();
+    setAutoSendPending(true);
+    autoSendTimerRef.current = window.setTimeout(() => {
+      autoSendTimerRef.current = null;
+      setAutoSendPending(false);
+      autoSendEligibleRef.current = false;
+      autoSendSubmittingRef.current = true;
+      draftInputRef.current?.form?.requestSubmit();
+    }, AUTO_SEND_SILENCE_MS);
+    return clearAutoSendTimer;
+  }, [autoSendEnabled, busy, draft, editingMessageId, listening]);
+
+  const stopTranscription = () => {
+    autoSendEligibleRef.current = false;
+    clearAutoSendTimer();
+    shouldKeepListeningRef.current = false;
+    if (vadTimerRef.current !== null) window.clearTimeout(vadTimerRef.current);
+    vadTimerRef.current = null;
+    recognitionRef.current?.stop?.();
+    const recorderIsActive = recorderRef.current?.state === 'recording';
+    if (recorderIsActive) recorderRef.current?.stop();
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    void audioContextRef.current?.close();
+    audioContextRef.current = null;
+    recognitionRef.current = null;
+    recorderRef.current = null;
+    mediaStreamRef.current = null;
+    if (!recorderIsActive) recordingChunksRef.current = [];
+    setListening(false);
+  };
+
+  const transcribeWithOpenAi = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Audio recording is not supported in this browser.');
+    const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) throw new Error('Local voice activity detection is not supported in this browser.');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaStreamRef.current = stream;
+    const recordingFormat = chooseVoiceRecordingFormat((mimeType) => MediaRecorder.isTypeSupported(mimeType));
+    const recorder = new MediaRecorder(stream, recordingFormat.mimeType ? { mimeType: recordingFormat.mimeType } : undefined);
+    const audioContext = new AudioContextConstructor();
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 1024;
+    audioContext.createMediaStreamSource(stream).connect(analyser);
+    await audioContext.resume();
+    recorderRef.current = recorder;
+    audioContextRef.current = audioContext;
+    recordingChunksRef.current = [];
+    recorder.ondataavailable = (event) => { if (event.data.size) recordingChunksRef.current.push(event.data); };
+    recorder.onstop = () => {
+      const chunks = recordingChunksRef.current;
+      recordingChunksRef.current = [];
+      if (!chunks.length) return;
+      void (async () => {
+        try {
+          const audio = new File(chunks, `dictation.${recordingFormat.extension}`, { type: recorder.mimeType || recordingFormat.mimeType || 'audio/webm' });
+          const form = new FormData();
+          form.set('apiKey', apiKey);
+          form.set('file', audio);
+          const response = await fetch('/api/ai/transcribe', { method: 'POST', body: form });
+          const payload = await response.json() as { error?: string; text?: string };
+          if (!response.ok) throw new Error(payload.error || 'OpenAI transcription failed.');
+          appendTranscript(payload.text?.trim() ?? '');
+        } catch (error) {
+      setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
+          logAppEvent('ai.transcription.failed', { errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+        }
+      })();
+    };
+    shouldKeepListeningRef.current = true;
+    setListening(true);
+    logAppEvent('ai.transcription.started', { provider: 'openai' });
+    const samples = new Float32Array(analyser.fftSize);
+    const detect = () => {
+      if (!shouldKeepListeningRef.current) return;
+      analyser.getFloatTimeDomainData(samples);
+      const now = performance.now();
+      if (canCaptureVoice(midiActiveRef.current, isVoiceActive(samples))) {
+        lastVoiceAtRef.current = now;
+        if (recorder.state === 'inactive') recorder.start();
+      } else if (recorder.state === 'recording' && now - lastVoiceAtRef.current >= 700) {
+        recorder.stop();
+      }
+      vadTimerRef.current = window.setTimeout(detect, 50);
+    };
+    detect();
+  };
+
+  const transcribe = () => {
+    if (listening) { stopTranscription(); return; }
+    if (aiTranscriptionEnabled) {
+      void transcribeWithOpenAi().catch((error: unknown) => {
+        setListening(false);
+        setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
+        logAppEvent('ai.transcription.failed', { errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+      });
+      return;
+    }
+    const speechWindow = window as Window & { SpeechRecognition?: new () => BrowserRecognition; webkitSpeechRecognition?: new () => BrowserRecognition };
+    const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); logAppEvent('ai.transcription.unavailable', {}, 'warn'); return; }
+    const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
+    shouldKeepListeningRef.current = true;
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => { for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) appendTranscript(event.results[index]?.[0]?.transcript ?? ''); };
+    recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
+    setListening(true);
+    logAppEvent('ai.transcription.started', { provider: 'browser' });
+    recognition.start();
+  };
+
+  const voiceActive = listening;
+
+  useEffect(() => () => stopTranscription(), []);
 
   const send = async (submittedContent = '') => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
-    if (!content || voiceActive) return;
+    const autoSendSubmitting = autoSendSubmittingRef.current;
+    autoSendSubmittingRef.current = false;
+    if (!content || (voiceActive && !autoSendSubmitting)) return;
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
+    stopSpeech();
     const shouldNameChat = messages.length === 0 && activeChat?.name === 'New AI chat';
     const userMessage: ChatMessage = { id: editingMessageId ?? crypto.randomUUID(), role: 'user', content };
     const nextMessages = editingMessageId ? editChatFromMessage(messages, editingMessageId, content) : [...messages, userMessage];
@@ -227,6 +472,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
         phase = 'json';
         const payload = await response.json() as { text?: string; citations?: Citation[]; action?: unknown; visuals?: unknown[] };
         answer = payload.text ?? '';
+        queueSpeech(answer, true);
         const visuals = payload.visuals?.map(validateAiVisual).filter((visual): visual is AiVisual => Boolean(visual)) ?? [];
         logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0 });
         const action = validateAiAction(payload.action);
@@ -281,6 +527,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
           if (type === 'response.output_text.delta' && delta) {
             streamStats.textDeltaCount += 1;
             answer += delta;
+            queueSpeech(delta);
             setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: answer, citations } : message));
           }
         }
@@ -313,6 +560,7 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
       }
       const visuals = parseVisualCalls(visualCalls);
+      queueSpeech('', true);
       logAppEvent('ai.stream.completed', { requestId, ...streamStats });
       const action = actionName ? (() => {
         try { return validateAiAction({ type: actionName, ...JSON.parse(actionArguments) }); } catch { return null; }
@@ -368,6 +616,24 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
     setError(null);
   };
 
+  const startChatRename = (chat: ChatConversation) => {
+    setSwitcherOpen(false);
+    setPendingChatRenameId(chat.id);
+    setChatNameDraft(chat.name);
+  };
+
+  const cancelChatRename = () => {
+    setPendingChatRenameId(null);
+    setChatNameDraft('');
+  };
+
+  const saveChatRename = () => {
+    if (!pendingChatRenameId || !chatNameDraft.trim()) return;
+    setChats((current) => renameChat(current, pendingChatRenameId, chatNameDraft));
+    setPendingChatRenameId(null);
+    setChatNameDraft('');
+  };
+
   const confirmChatDelete = () => {
     if (!pendingChatDeleteId) return;
     const wasActive = pendingChatDeleteId === activeChat?.id;
@@ -383,8 +649,9 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
   return <aside className="fixed inset-0 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:inset-y-4 lg:right-4 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach">
     <div className="relative flex items-center gap-2 border-b border-white/10 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
-      <div className="relative min-w-0 flex-1 text-center">
-        <button type="button" className="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 font-semibold hover:bg-white/5" onClick={() => setSwitcherOpen((current) => !current)} aria-label="Switch chat" aria-expanded={switcherOpen}><span className="max-w-[min(55vw,260px)] truncate">{activeChat?.name ?? 'New AI chat'}</span><ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" /></button>
+      <div className="relative flex min-w-0 flex-1 items-center justify-center gap-1">
+        {pendingChatRenameId === activeChat?.id ? <input ref={chatNameInputRef} aria-label="Chat name" className="h-8 w-[min(55vw,260px)] max-w-full min-w-0 rounded-md border border-amber-300 bg-transparent px-2 py-1 text-center font-semibold outline-none" value={chatNameDraft} onChange={(event) => setChatNameDraft(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={saveChatRename} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); saveChatRename(); } if (event.key === 'Escape') { event.preventDefault(); cancelChatRename(); } }} /> : <button type="button" className="max-w-full truncate rounded-md px-2 py-1 font-semibold hover:bg-white/5" onClick={() => activeChat && startChatRename(activeChat)} aria-label={`Rename chat ${activeChat?.name ?? 'New AI chat'}`}>{activeChat?.name ?? 'New AI chat'}</button>}
+        <Button type="button" variant="ghost" size="icon-sm" onClick={() => setSwitcherOpen((current) => !current)} aria-label="Open chat list" aria-expanded={switcherOpen}><ChevronsUpDown /></Button>
         {switcherOpen ? <div className="absolute left-1/2 top-full z-50 mt-2 max-h-72 w-64 -translate-x-1/2 overflow-y-auto rounded-xl border border-white/10 bg-zinc-900 p-1 text-left shadow-2xl" role="menu" aria-label="Previous chats">{chats.map((chat) => <div key={chat.id} className="group flex items-center gap-1 rounded-lg hover:bg-white/10"><button type="button" role="menuitem" className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm" onClick={() => selectChat(chat.id)}><span className="mr-2">{chat.id === activeChat?.id ? '✓' : ''}</span>{chat.name}</button><button type="button" className="rounded p-2 text-muted-foreground opacity-100 hover:bg-red-300/10 hover:text-red-300 sm:opacity-0 sm:group-hover:opacity-100" onClick={() => setPendingChatDeleteId(chat.id)} aria-label={`Delete chat ${chat.name}`} title="Delete chat"><Trash2 className="size-3.5" /></button></div>)}</div> : null}
       </div>
       <Button type="button" variant="ghost" size="icon-sm" onClick={newChat} aria-label="New chat" title="New chat"><Plus /></Button>
@@ -393,13 +660,13 @@ export function AiCoach({ context, apiKey, onAction, leftBoundary = 256 }: AiCoa
     <div ref={messagesScrollRef} onScroll={(event) => { const element = event.currentTarget; followStreamRef.current = isChatAtBottom(element.scrollHeight, element.scrollTop, element.clientHeight); }} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : <span aria-label="AI response loading">…</span>}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
+      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : <span aria-label="AI response loading">…</span>}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}
       {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
       <div ref={endRef} />
     </div>
-    {voiceActive && <output className="block px-3 py-2 text-sm text-amber-200">{listening ? 'Recording. Click Stop when finished (up to 1 minute).' : voicePhase === 'requesting' ? 'Waiting for microphone access…' : 'Transcribing…'}</output>}
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setDraft(event.target.value)} onInput={(event) => setDraft(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><Button type="button" variant="ghost" size="icon" onClick={() => { void transcribe(apiKey || readStoredApiKey()); }} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId) || voicePhase === 'requesting' || voicePhase === 'transcribing'}>{listening ? <Square /> : <Mic />}</Button><Button disabled={voiceActive} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div></form>
+    {listening && <output className="block px-3 py-2 text-sm text-amber-200">Listening. Speak naturally, then pause to add text.</output>}
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button><Button disabled={voiceActive} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
   </aside>;
 }

@@ -6,11 +6,17 @@ import { PNG } from 'pngjs';
 
 const harness = await startBrowser('song-dnd');
 const { browser, baseUrl, outputDir } = harness;
+const shardArgument = process.argv.indexOf('--shard');
+const shard = shardArgument >= 0 ? process.argv[shardArgument + 1] : 'all';
+if (!['all', 'core', 'regressions'].includes(shard)) throw new Error('Unknown DND shard: ' + shard);
+const includeCore = shard !== 'regressions';
+const includeRegressions = shard !== 'core';
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await seedSongPage(page);
   const section = page.locator('[data-section-id="dnd-section"]');
+  if (includeCore) {
+  await seedSongPage(page);
   await verifyReverseDrag(page, section);
   await seedSongPage(page);
   const singleChords = section.locator('span[draggable="true"]');
@@ -51,7 +57,7 @@ try {
       height: Math.max(firstChordBounds.y + firstChordBounds.height, firstRemoveBounds.y + firstRemoveBounds.height) - Math.min(firstChordBounds.y, firstRemoveBounds.y) + 40,
     },
   });
-  await firstRemove.screenshot({ path: `${outputDir}/song-dnd-remove-control.png` });
+  if (process.env.PIANOPAL_E2E_PROOF === '1') await firstRemove.screenshot({ path: `${outputDir}/song-dnd-remove-control.png` });
   await page.screenshot({ path: `${outputDir}/song-dnd-01-initial.png`, fullPage: true });
   await captureGifFrame(page, outputDir, '01-initial', '1. Initial: single chords');
   await singleChords.nth(1).dragTo(singleChords.nth(0));
@@ -368,7 +374,9 @@ try {
   });
   await midpointTransfer.dispose();
   console.log('  ✓ midpoint-plus-one-pixel reorder settles chord 2');
+  }
 
+  if (includeRegressions) {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await seedSongPage(page, undefined, 'C Am F');
@@ -631,7 +639,9 @@ try {
   await firstChordSource.dispatchEvent('dragend', { dataTransfer: firstChordTransfer });
   await firstChordTransfer.dispose();
   console.log('  ✓ SONG-DND-016: first passed chord stays settled before the next crossing');
+  }
 
+  if (includeCore) {
   await seedSongPage(page, { left: [0, 1], right: [] });
   const movedF = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const movedG = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
@@ -746,6 +756,8 @@ try {
     ['Mobile', 'Create a group at 390px viewport width', 'C Am group appears'],
   ]);
   console.log('PASS: song drag/drop group creation, internal reorder, block reorder, persistence, and ungroup');
+  }
+  if (shard === 'regressions') console.log('PASS: drag/drop midpoint and animation regressions');
 } finally {
   await harness.close();
 }
@@ -773,6 +785,7 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
 }
 
 async function writeReport(directory, checks) {
+  if (shard !== 'all' || process.env.PIANOPAL_E2E_PROOF !== '1') return;
   const stages = [
     ['Left-side stability', 'song-dnd-left-stable.png'],
     ['Reverse drag desktop', 'song-dnd-reverse-1440.png'],
@@ -796,6 +809,7 @@ async function writeReport(directory, checks) {
 }
 
 async function captureGifFrame(page, directory, stage, label) {
+  if (process.env.PIANOPAL_E2E_PROOF !== '1') return;
   await page.evaluate((text) => {
     const existing = document.getElementById('proof-frame-label');
     existing?.remove();
@@ -815,6 +829,7 @@ async function captureGifFrame(page, directory, stage, label) {
 }
 
 async function makeGif(paths, gifPath) {
+  if (process.env.PIANOPAL_E2E_PROOF !== '1') return;
   const width = 1440;
   const height = 1000;
   const encoder = new GIFEncoder(width, height, 'octree', false, paths.length);

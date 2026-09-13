@@ -12,7 +12,8 @@ Install the pinned test browser with `npx --no-install playwright-core install c
 ## Work sequence
 
 1. Start from current main on a task branch. Read `web/app/SPEC.md` and the relevant
-   `web/app/views/<view>/SPEC.md` before changing behavior.
+   `web/app/views/<view>/SPEC.md` before changing behavior. If asked to use worktrees
+   instead, use a suitable name, set it up and get to work immediately.
 2. Add a focused regression and observe it fail for the intended reason before
    implementing the fix. Record the failing command/result.
 3. Implement the change and update the relevant acceptance statements and tests together.
