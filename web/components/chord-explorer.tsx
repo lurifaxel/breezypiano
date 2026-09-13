@@ -80,13 +80,14 @@ import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { exportAppLogs, logAppEvent } from '@/lib/app-logger';
 import { buildSongNoteTimeline, noteTimelineClusters } from '@/lib/song-note-timeline';
+import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@/lib/ai-capabilities';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
 import { AiCoach } from './ai-coach';
 import { SongNoteTimeline } from './song-note-timeline';
-import { type AiAction } from '@/lib/ai-actions';
+import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 
 type ChordExplorerProps = {
   initialChord?: string;
@@ -2068,11 +2069,16 @@ export function ChordExplorer({
   };
 
   const applyAiAction = (action: AiAction) => {
+    const done = () => ({ ok: true as const, summary: describeAiAction(action) });
+    const fail = (error: string) => ({ ok: false as const, error });
+    const song = 'songId' in action ? songs.find((item) => item.id === action.songId) : undefined;
     logAppEvent('ai.action.received', { actionType: action.type, destructive: action.type.startsWith('delete_') });
     if (action.type === 'navigate') {
-      if (['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'].includes(action.view)) setActiveView(action.view as typeof activeView);
+      if (!['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'].includes(action.view)) return fail(`Unknown app view ${action.view}`);
+      if (action.songId && !songs.some((item) => item.id === action.songId)) return fail(`Song ${action.songId} was not found`);
+      setActiveView(action.view as typeof activeView);
       if (action.songId) setSelectedSongId(action.songId);
-      return;
+      return done();
     }
     if (action.type === 'create_song') {
       const songId = `song-${crypto.randomUUID()}`;
@@ -2080,117 +2086,182 @@ export function ChordExplorer({
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections }]);
       setSelectedSongId(songId);
       setActiveView('songs');
-      return;
+      return done();
     }
     if (action.type === 'rename_song') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
       updateSong(action.songId, { ...(action.title === undefined ? {} : { title: action.title }), ...(action.artist === undefined ? {} : { artist: action.artist }) });
-      return;
+      return done();
     }
     if (action.type === 'add_section') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
       setSongs((current) => current.map((song) => song.id === action.songId ? { ...song, sections: [...song.sections, { id: `section-${Date.now()}`, name: action.name, progression: action.progression ?? '', repeats: 1 }] } : song));
       setSelectedSongId(action.songId);
       setActiveView('songs');
-      return;
+      return done();
     }
     if (action.type === 'clone_section') {
       const song = songs.find((item) => item.id === action.songId);
       const section = song?.sections.find((item) => item.id === action.sectionId);
-      if (section) cloneSongSection(action.songId, section);
-      return;
+      if (!section) return fail(`Section ${action.sectionId} was not found in song ${action.songId}`);
+      cloneSongSection(action.songId, section);
+      return done();
     }
     if (action.type === 'edit_song_chord') {
       const song = songs.find((item) => item.id === action.songId);
       const section = song?.sections.find((item) => item.id === action.sectionId);
       const progression = section ? replaceProgressionChord(section.progression, action.chordIndex, action.chord) : null;
-      if (section && progression) updateSongSection(action.songId, action.sectionId, { progression });
-      return;
+      if (!section || !progression) return fail(`Section ${action.sectionId} was not found or chord index was invalid`);
+      updateSongSection(action.songId, action.sectionId, { progression });
+      return done();
     }
     if (action.type === 'add_chord') {
+      if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found`);
       addChordNameToSection(action.songId, action.sectionId, action.chord);
-      return;
+      return done();
     }
     if (action.type === 'pin_chord') {
       const parsed = parseChord(action.chord);
-      if (parsed) togglePinnedChord(parsed.name);
-      return;
+      if (!parsed) return fail(`Chord ${action.chord} was not recognized`);
+      if (!pinnedChords.includes(parsed.name)) togglePinnedChord(parsed.name);
+      return done();
     }
     if (action.type === 'transpose_song') {
-      updateSong(action.songId, { transposeOffset: (songs.find((song) => song.id === action.songId)?.transposeOffset ?? 0) + action.semitones });
-      return;
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      updateSong(action.songId, { transposeOffset: (song.transposeOffset ?? 0) + action.semitones });
+      return done();
     }
     if (action.type === 'set_section_repeats') {
+      if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found`);
       updateSongSection(action.songId, action.sectionId, { repeats: action.repeats });
-      return;
+      return done();
     }
     if (action.type === 'set_chord_mode') {
       const song = songs.find((item) => item.id === action.songId);
       const section = song?.sections.find((item) => item.id === action.sectionId);
-      if (section) {
+      if (!section || action.chordIndex < 0 || action.chordIndex >= parseProgression(section.progression).length) return fail(`Chord ${action.chordIndex + 1} was not found`);
+      {
         const chordModes = [...(section.chordModes ?? [])];
         chordModes[action.chordIndex] = action.mode;
         updateSongSection(action.songId, action.sectionId, { chordModes });
       }
-      return;
+      return done();
     }
     if (action.type === 'rename_section') {
+      if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found`);
       updateSongSection(action.songId, action.sectionId, { name: action.name });
-      return;
+      return done();
     }
     if (action.type === 'rename_song_group') {
+      if (!songGroups.some((group) => group.id === action.groupId)) return fail(`Song group ${action.groupId} was not found`);
       setSongGroups((current) => current.map((group) => group.id === action.groupId ? { ...group, name: action.name } : group));
-      return;
+      return done();
     }
     if (action.type === 'reorder_chords') {
       const song = songs.find((item) => item.id === action.songId);
       const section = song?.sections.find((item) => item.id === action.sectionId);
-      if (section) {
+      if (!section || action.sourceIndex < 0 || action.targetIndex < 0 || action.sourceIndex >= parseProgression(section.progression).length || action.targetIndex >= parseProgression(section.progression).length) return fail('The requested chord positions were invalid');
+      {
         const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
         const result = reorderChordItems(section.chordGroups ?? emptyChordHandGroups(), chords.length, action.sourceIndex, action.targetIndex, action.position ?? 'before');
         const reordered = result.order.map((index) => chords[index]!);
         updateSongSection(action.songId, action.sectionId, { progression: serializeProgression(reordered), chordVoicings: reordered.map((chord) => chord.midiNotes ?? []), midiSequences: reordered.map((chord) => chord.midiSequence ?? []), chordModes: reordered.map((chord) => chord.mode), chordGroups: result.groups });
       }
-      return;
+      return done();
     }
     if (action.type === 'group_chords') {
       const song = songs.find((item) => item.id === action.songId);
       const section = song?.sections.find((item) => item.id === action.sectionId);
-      if (section && action.firstIndex !== action.secondIndex) updateSongSection(action.songId, action.sectionId, { chordGroups: groupChordPair(section.chordGroups ?? emptyChordHandGroups(), action.firstIndex, action.secondIndex) });
-      return;
+      if (!section || action.firstIndex === action.secondIndex) return fail('The requested chord group was invalid');
+      updateSongSection(action.songId, action.sectionId, { chordGroups: groupChordPair(section.chordGroups ?? emptyChordHandGroups(), action.firstIndex, action.secondIndex) });
+      return done();
     }
     if (action.type === 'select_chord') {
+      if (!parseChord(action.chord)) return fail(`Chord ${action.chord} was not recognized`);
       handleChordNameChange(action.chord);
-      return;
+      return done();
     }
     if (action.type === 'play_chord') {
       const chord = parseChord(action.chord);
-      if (chord) void playChord(chord.midiNotes);
-      return;
+      if (!chord) return fail(`Chord ${action.chord} was not recognized`);
+      void playChord(chord.midiNotes);
+      return done();
     }
     if (action.type === 'set_preference') {
-      saveSettings({ [action.name]: action.value });
-      return;
+      if (action.name === 'sidebarCollapsed') {
+        try { window.localStorage.setItem(sidebarCollapsedKey, String(action.value)); } catch { /* storage is optional */ }
+        window.dispatchEvent(new Event('pianopal-sidebar-change'));
+      } else if (action.name === 'aiVoiceEnabled') {
+        setAiVoiceEnabled(action.value);
+        saveAiVoiceSetting(action.value);
+      } else if (action.name === 'aiTranscriptionEnabled') {
+        setAiTranscriptionEnabled(action.value);
+        saveAiTranscriptionSetting(action.value);
+      } else saveSettings({ [action.name]: action.value });
+      return done();
+    }
+    if (action.type === 'set_song_bpm') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      updateSong(action.songId, { bpm: normalizeSongBpm(action.bpm) });
+      return done();
+    }
+    if (action.type === 'set_midi_device') {
+      const devices = action.kind === 'input' ? midiInputs : midiOutputs;
+      if (action.deviceId && !devices.some((device) => device.id === action.deviceId)) return fail(`MIDI ${action.kind} ${action.deviceId} was not found`);
+      if (action.kind === 'input') selectMidiInput(action.deviceId);
+      else selectMidiOutput(action.deviceId);
+      return done();
+    }
+    if (action.type === 'refresh_midi') {
+      setMidiRefreshToken((current) => current + 1);
+      return done();
+    }
+    if (action.type === 'export_diagnostics') {
+      if (!exportAppLogs()) return fail('Diagnostics export is unavailable in this browser');
+      return done();
     }
     if (action.type === 'set_song_visual_mode') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
       setSongVisualModes((current) => ({ ...current, [action.songId]: action.mode }));
-      return;
+      return done();
     }
     if (action.type === 'move_song_to_group') {
+      if (!song || !songGroups.some((group) => group.id === action.groupId)) return fail('The requested song or group was not found');
       moveSongToGroup(action.songId, action.groupId);
-      return;
+      return done();
     }
     if (action.type === 'group_songs') {
+      if (!songs.some((item) => item.id === action.firstSongId) || !songs.some((item) => item.id === action.secondSongId)) return fail('One of the requested songs was not found');
       groupSongs(action.firstSongId, action.secondSongId);
-      return;
+      return done();
     }
-    if (action.type === 'delete_song') deleteSong(action.songId);
-    if (action.type === 'delete_section') removeSongSection(action.songId, action.sectionId);
+    if (action.type === 'delete_song') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      deleteSong(action.songId);
+      return done();
+    }
+    if (action.type === 'delete_section') {
+      if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found`);
+      removeSongSection(action.songId, action.sectionId);
+      return done();
+    }
     if (action.type === 'delete_chord') {
-      const song = songs.find((item) => item.id === action.songId);
       const section = song?.sections.find((item) => item.id === action.sectionId);
-      if (section) removeChordFromSection(action.songId, section, action.chordIndex);
+      if (!section || action.chordIndex < 0 || action.chordIndex >= parseProgression(section.progression).length) return fail('The requested chord was not found');
+      removeChordFromSection(action.songId, section, action.chordIndex);
+      return done();
     }
-    if (action.type === 'delete_song_group') setSongGroups((current) => current.filter((group) => group.id !== action.groupId));
-    if (action.type === 'delete_guided_result') setGuidedResults((current) => current.filter((result) => result.id !== action.resultId));
+    if (action.type === 'delete_song_group') {
+      if (!songGroups.some((group) => group.id === action.groupId)) return fail(`Song group ${action.groupId} was not found`);
+      setSongGroups((current) => current.filter((group) => group.id !== action.groupId));
+      return done();
+    }
+    if (action.type === 'delete_guided_result') {
+      if (!guidedResults.some((result) => result.id === action.resultId)) return fail(`Practice result ${action.resultId} was not found`);
+      setGuidedResults((current) => current.filter((result) => result.id !== action.resultId));
+      return done();
+    }
+    return fail('Unsupported AI action');
   };
 
   const moveSongToGroup = (songId: string, groupId: string) => {
@@ -2240,6 +2311,35 @@ export function ChordExplorer({
     if (groupLongPressTimerRef.current !== null) window.clearTimeout(groupLongPressTimerRef.current);
     groupLongPressTimerRef.current = null;
   };
+
+  const aiCapabilityState: AiCapabilityState = {
+    activeView,
+    selectedSongId,
+    selectedChord: selectedChord?.name ?? null,
+    songs,
+    songGroups,
+    pinnedChords,
+    guidedResults,
+    guidedPractice: { targetChord: selectedSongUpcomingChord?.name ?? null, progress: selectedSongGuideIndex, total: selectedSongGuideChords.length },
+    timingAnalysis: selectedTimingAnalysis,
+      settings: {
+      showNoteNames,
+      playMidiSounds,
+      playSpeakerThroughMidi,
+      lenientMidiMatching,
+      verboseGuideLogging,
+      aiVoiceEnabled,
+      aiTranscriptionEnabled,
+      sidebarCollapsed,
+      selectedMidiInputId,
+        selectedMidiOutputId,
+      },
+      midiInputs,
+      midiOutputs,
+      midiStatus,
+      midiConnectedName,
+    };
+  const aiContextPulse = buildAiContextPulse(aiCapabilityState);
 
   const navItems = [
     { id: 'chord-explorer' as const, label: 'Chord explorer', icon: Music2 },
@@ -2955,8 +3055,9 @@ export function ChordExplorer({
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
         leftBoundary={sidebarCollapsed ? 80 : 256}
-        context={{ activeView, selectedSongId, selectedSong, songs, guidedResults, guidedPractice: { targetChord: selectedSongUpcomingChord?.name ?? null, progress: selectedSongGuideIndex, total: selectedSongGuideChords.length }, timingAnalysis: selectedTimingAnalysis }}
+        context={aiContextPulse}
         onAction={applyAiAction}
+        onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />
       {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-20 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>

@@ -97,8 +97,15 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
+- AI-CONTEXT-004: The initial AI request contains only a compact app pulse, not full songs, settings, or practice history.
+- AI-CONTEXT-005: The AI can request safe app context through read capabilities, including songs, groups, settings, practice results, and timing.
+- AI-CONTEXT-006: Read capability results include only the requested scope and never include secrets or private settings.
 - AI-COACH-001: The AI can coach chords, song arrangement, and guided practice.
 - AI-COACH-002: The AI can perform every non-destructive action available to the user.
+- AI-COACH-008: AI mutations return structured success or failure results and never report an unconfirmed mutation as complete.
+- AI-COACH-009: The AI can read and change every user-facing safe setting except secret credentials.
+- AI-COACH-010: The AI can select or refresh MIDI devices and export diagnostics without exposing secret credentials or chat text.
+- AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
 - AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
 - AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.

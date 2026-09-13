@@ -41,3 +41,10 @@ void test('AI-CHAT-054: show_sequence requires every declared property', () => {
   const required = (tool?.parameters as { required?: string[] } | undefined)?.required;
   assert.deepEqual(required, ['name', 'notes']);
 });
+
+void test('AI-COACH-010: provider exposes safe settings actions', () => {
+  for (const name of ['set_midi_device', 'refresh_midi', 'export_diagnostics']) {
+    assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
+  }
+  assert.match(aiCoachInstructions, /export redacted diagnostics/i);
+});

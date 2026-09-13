@@ -7,6 +7,8 @@ type AiRequest = {
   apiKey?: string;
   messages?: ChatMessage[];
   context?: unknown;
+  previousResponseId?: string;
+  toolOutputs?: Array<{ type: 'function_call_output'; call_id: string; output: string }>;
 };
 import { createAiStream } from '@/lib/ai-provider';
 
@@ -20,11 +22,11 @@ export async function POST(request: Request) {
 
   const apiKey = body.apiKey?.trim();
   if (!apiKey) return Response.json({ error: 'Add an OpenAI API key in Settings first.' }, { status: 401 });
-  if (!Array.isArray(body.messages) || !body.messages.length) {
+  if ((!Array.isArray(body.messages) || !body.messages.length) && !body.toolOutputs?.length) {
     return Response.json({ error: 'At least one chat message is required.' }, { status: 400 });
   }
 
-  const upstream = await createAiStream({ apiKey, messages: body.messages, context: body.context ?? {} });
+  const upstream = await createAiStream({ apiKey, messages: body.messages, context: body.context ?? {}, previousResponseId: body.previousResponseId, toolOutputs: body.toolOutputs });
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();

@@ -1,12 +1,15 @@
 export type AiProviderRequest = {
   apiKey: string;
-  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
-  context: unknown;
+  messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  context?: unknown;
+  previousResponseId?: string;
+  toolOutputs?: Array<{ type: 'function_call_output'; call_id: string; output: string }>;
 };
 
 type AiProvider = (request: AiProviderRequest) => Promise<Response>;
 
 export const aiTools = [
+  { type: 'function', name: 'read_app', description: 'Read a narrowly scoped, safe piece of current Pianopal state before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing'] }, songId: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['query'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'create_song', description: 'Create a complete song in the user library. Include sections, chord progressions, repeats, modes, and sequence timing unless the user asks for metadata only.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, progression: { type: 'string' }, repeats: { type: 'integer' }, chordModes: { type: 'array', items: { type: 'string', enum: ['chord', 'sequence'] } }, midiSequences: { type: 'array', items: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } } }, required: ['name', 'progression'], additionalProperties: false } } }, required: ['title', 'artist'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'rename_song', description: 'Update a song title or artist.', parameters: { type: 'object', properties: { songId: { type: 'string' }, title: { type: 'string' }, artist: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: false },
@@ -26,7 +29,11 @@ export const aiTools = [
   { type: 'function', name: 'play_chord', description: 'Play a named chord through the app audio.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'show_chord', description: 'Show a non-editable chord card in chat with its keyboard, theory, and replay control.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'show_sequence', description: 'Show a non-editable sequence card in chat with its keyboard, timing, and replay control.', parameters: { type: 'object', properties: { name: { type: 'string' }, notes: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } }, required: ['name', 'notes'], additionalProperties: false }, strict: true },
-  { type: 'function', name: 'set_preference', description: 'Change a non-destructive app preference.', parameters: { type: 'object', properties: { name: { type: 'string', enum: ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching'] }, value: { type: 'boolean' } }, required: ['name', 'value'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_preference', description: 'Change a non-secret app preference.', parameters: { type: 'object', properties: { name: { type: 'string', enum: ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'sidebarCollapsed'] }, value: { type: 'boolean' } }, required: ['name', 'value'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_song_bpm', description: 'Set a saved song playback tempo from 40 through 240 BPM.', parameters: { type: 'object', properties: { songId: { type: 'string' }, bpm: { type: 'integer', minimum: 40, maximum: 240 } }, required: ['songId', 'bpm'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_midi_device', description: 'Select a safe MIDI input or output by the device ID returned from app settings.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['input', 'output'] }, deviceId: { type: 'string' } }, required: ['kind', 'deviceId'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'refresh_midi', description: 'Refresh the available MIDI input and output devices.', parameters: { type: 'object', properties: {}, additionalProperties: false }, strict: true },
+  { type: 'function', name: 'export_diagnostics', description: 'Download recent redacted troubleshooting diagnostics. API keys and chat text are excluded.', parameters: { type: 'object', properties: {}, additionalProperties: false }, strict: true },
   { type: 'function', name: 'set_song_visual_mode', description: 'Change a saved song display mode.', parameters: { type: 'object', properties: { songId: { type: 'string' }, mode: { type: 'string', enum: ['chords', 'keyboards', 'guide', 'notes', 'note-guide'] } }, required: ['songId', 'mode'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'move_song_to_group', description: 'Move a song into a saved group.', parameters: { type: 'object', properties: { songId: { type: 'string' }, groupId: { type: 'string' } }, required: ['songId', 'groupId'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'group_songs', description: 'Create or extend a group containing two songs.', parameters: { type: 'object', properties: { firstSongId: { type: 'string' }, secondSongId: { type: 'string' } }, required: ['firstSongId', 'secondSongId'], additionalProperties: false }, strict: true },
@@ -47,6 +54,7 @@ What Pianopal can do:
 - Timing coaching: evaluate timing evidence from live MIDI or microphone input and persisted guided-practice results. Give numeric metrics and concise qualitative feedback.
 - Chat visuals: use show_chord and show_sequence when the user asks how to play something. These cards are non-editable, but users can replay them.
 - Preferences: control note names, app sound, connected MIDI playback, and lenient MIDI matching.
+- Safe settings: select or refresh MIDI devices and export redacted diagnostics. API keys remain unavailable.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
 - Song research: use web search when song information or chords need a source, and cite search results in your reply.
 - Complete song creation: when creating a song, provide complete song content by default, including metadata, sections, chord progressions, and sequence timing when useful. Create only metadata when the user explicitly asks for metadata only.
@@ -59,7 +67,8 @@ What you can do in the app:
 
 How to coach:
 - Steer relevant requests toward a concrete Pianopal action or practice exercise. Offer to open the relevant view or make the requested supported change.
-- Use the current app context, selected song, guided-practice progress, and persisted results to make advice specific.
+- Start with the compact app pulse. Use read_app for specific songs, groups, safe settings, guided results, or timing data.
+- Read only the smallest scope needed. Do not request secrets or private settings.
 - If a request matches a supported tool, use it instead of only describing how the user could do it.
 - Never claim an app change happened unless a confirmed tool result exists.
 - Explain limitations plainly when Pianopal does not support a requested action.
@@ -69,7 +78,7 @@ How to coach:
 - Be encouraging and positive.
 `;
 
-const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages, context }) => {
+const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], context, previousResponseId, toolOutputs }) => {
   return fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
@@ -79,9 +88,10 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages, contex
       stream: true,
       store: false,
       tools: aiTools,
-      input: [
+      ...(previousResponseId ? { previous_response_id: previousResponseId } : {}),
+      input: toolOutputs ?? [
         { role: 'developer', content: aiCoachInstructions },
-        { role: 'developer', content: `Current app context:\n${JSON.stringify(context)}` },
+        { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },
         ...messages,
       ],
     }),

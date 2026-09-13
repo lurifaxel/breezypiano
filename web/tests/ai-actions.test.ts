@@ -32,3 +32,10 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
   };
   assert.deepEqual(validateAiAction(action), action);
 });
+
+void test('AI-COACH-010: validates safe device and diagnostics actions', () => {
+  const midi = { type: 'set_midi_device', kind: 'input', deviceId: 'piano-in' } as const;
+  assert.deepEqual(validateAiAction(midi), midi);
+  assert.deepEqual(validateAiAction({ type: 'refresh_midi' }), { type: 'refresh_midi' });
+  assert.deepEqual(validateAiAction({ type: 'export_diagnostics' }), { type: 'export_diagnostics' });
+});

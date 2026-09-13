@@ -1,3 +1,5 @@
+export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
+
 export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
   | { type: 'create_song'; title: string; artist: string; sections?: AiCreatedSongSection[] }
@@ -16,7 +18,11 @@ export type AiAction =
   | { type: 'group_chords'; songId: string; sectionId: string; firstIndex: number; secondIndex: number }
   | { type: 'select_chord'; chord: string }
   | { type: 'play_chord'; chord: string }
-  | { type: 'set_preference'; name: 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching'; value: boolean }
+  | { type: 'set_preference'; name: AiPreferenceName; value: boolean }
+  | { type: 'set_song_bpm'; songId: string; bpm: number }
+  | { type: 'set_midi_device'; kind: 'input' | 'output'; deviceId: string }
+  | { type: 'refresh_midi' }
+  | { type: 'export_diagnostics' }
   | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'keyboards' | 'guide' | 'notes' | 'note-guide' }
   | { type: 'move_song_to_group'; songId: string; groupId: string }
   | { type: 'group_songs'; firstSongId: string; secondSongId: string }
@@ -60,6 +66,10 @@ export const describeAiAction = (action: AiAction) => {
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
     case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
+    case 'set_song_bpm': return `Set song ${action.songId} to ${action.bpm} BPM`;
+    case 'set_midi_device': return `Select MIDI ${action.kind} ${action.deviceId || 'automatically'}`;
+    case 'refresh_midi': return 'Refresh MIDI devices';
+    case 'export_diagnostics': return 'Export diagnostics';
     case 'set_song_visual_mode': return `Show song ${action.songId} in ${action.mode} mode`;
     case 'move_song_to_group': return `Move song ${action.songId} to group ${action.groupId}`;
     case 'group_songs': return `Group songs ${action.firstSongId} and ${action.secondSongId}`;
@@ -102,7 +112,10 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'reorder_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.sourceIndex) && Number.isInteger(action.targetIndex) && (action.position === undefined || action.position === 'before' || action.position === 'after')) return value as AiAction;
   if (action.type === 'group_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.firstIndex) && Number.isInteger(action.secondIndex)) return value as AiAction;
   if ((action.type === 'select_chord' || action.type === 'play_chord') && typeof action.chord === 'string') return value as AiAction;
-  if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
+  if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'sidebarCollapsed'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
+  if (action.type === 'set_song_bpm' && typeof action.songId === 'string' && Number.isInteger(action.bpm) && (action.bpm as number) >= 40 && (action.bpm as number) <= 240) return value as AiAction;
+  if (action.type === 'set_midi_device' && (action.kind === 'input' || action.kind === 'output') && typeof action.deviceId === 'string') return value as AiAction;
+  if (action.type === 'refresh_midi' || action.type === 'export_diagnostics') return value as AiAction;
   if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'keyboards', 'guide', 'notes', 'note-guide'].includes(action.mode)) return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;

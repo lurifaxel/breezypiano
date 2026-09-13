@@ -15,6 +15,7 @@ import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
 import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
+import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 
 type Citation = { url: string; title?: string };
 
@@ -25,7 +26,8 @@ type AiCoachProps = {
   aiTranscriptionEnabled: boolean;
   autoSendEnabled: boolean;
   midiActive: boolean;
-  onAction: (action: AiAction) => void;
+  onAction: (action: AiAction) => AiActionResult;
+  onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
   leftBoundary?: number;
 };
 
@@ -40,6 +42,63 @@ const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }
     try { return validateAiVisual({ type: call.name === 'show_chord' ? 'chord' : 'sequence', ...JSON.parse(call.arguments) }); } catch { return null; }
   })
   .filter((visual): visual is AiVisual => Boolean(visual));
+
+const describeActionResult = (action: AiAction, result: AiActionResult) => result.ok ? `Done: ${result.summary}.` : `I could not complete that: ${result.error}`;
+
+type CollectedAiResponse = {
+  answer: string;
+  citations: Citation[];
+  responseId?: string;
+  calls: Array<{ name: string; arguments: string; callId: string }>;
+};
+
+const collectAiResponse = async (response: Response): Promise<CollectedAiResponse> => {
+  if (response.headers.get('content-type')?.includes('application/json')) {
+    const payload = await response.json() as { text?: string; citations?: Citation[]; action?: { type?: string } & Record<string, unknown>; visuals?: AiVisual[] };
+    const calls = payload.action?.type ? [{ callId: crypto.randomUUID(), name: payload.action.type, arguments: JSON.stringify(payload.action) }] : [];
+    return { answer: payload.text ?? '', citations: payload.citations ?? [], calls };
+  }
+  if (!response.body) throw new Error('The AI provider returned an empty stream.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const calls = new Map<string, { name: string; arguments: string }>();
+  const citations: Citation[] = [];
+  let buffer = '';
+  let answer = '';
+  let responseId: string | undefined;
+  const consume = (events: Record<string, unknown>[]) => {
+    for (const event of events) {
+      const type = typeof event.type === 'string' ? event.type : '';
+      const responseData = event.response as { id?: string } | undefined;
+      if (responseData?.id) responseId = responseData.id;
+      const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
+      if (type === 'response.output_item.added' && item?.type === 'function_call') {
+        const callId = item.call_id ?? item.id;
+        if (callId && item.name) calls.set(callId, { name: item.name, arguments: '' });
+      }
+      const delta = typeof event.delta === 'string' ? event.delta : '';
+      const callId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+      if (type === 'response.function_call_arguments.delta' && callId && calls.has(callId)) calls.set(callId, { ...calls.get(callId)!, arguments: calls.get(callId)!.arguments + delta });
+      if (type === 'response.function_call_arguments.done' && callId && typeof event.arguments === 'string' && calls.has(callId)) calls.set(callId, { ...calls.get(callId)!, arguments: event.arguments });
+      if (type === 'response.output_text.delta') answer += delta;
+      const annotation = event.annotation as { type?: string; url?: string; title?: string } | undefined;
+      if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
+      if (type === 'response.output_text.done' && typeof event.text === 'string' && !answer) answer = event.text;
+    }
+  };
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    buffer += decoder.decode(chunk.value, { stream: true });
+    const parsed = consumeSseBuffer(buffer);
+    buffer = parsed.remainder;
+    consume(parsed.events);
+  }
+  buffer += decoder.decode();
+  const parsed = consumeSseBuffer(buffer, true);
+  consume(parsed.events);
+  return { answer, citations, responseId, calls: [...calls.entries()].map(([callId, call]) => ({ ...call, callId })) };
+};
 
 const readStoredApiKey = () => {
   if (typeof window === 'undefined') return '';
@@ -100,7 +159,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
   }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, autoSendEnabled, midiActive, onAction, leftBoundary = 256 }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256 }: AiCoachProps) {
   const [open, setOpen] = useState(true);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -464,6 +523,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       let actionArguments = '';
       const citations: Citation[] = [];
       const visualCalls = new Map<string, { name: string; arguments: string }>();
+      const readCalls = new Map<string, { name: 'read_app'; arguments: string }>();
       const assistantId = crypto.randomUUID();
       const streamStats = { bytes: 0, eventCount: 0, textDeltaCount: 0, done: false, eventTypes: {} as Record<string, number>, responseId: undefined as string | undefined };
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
@@ -483,8 +543,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (action) {
           if (isDestructiveAiAction(action)) setPendingAction(action);
           else {
-            onAction(action);
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: `Done: ${describeAiAction(action)}.` }]);
+            const result = onAction(action);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: result.ok ? `Done: ${result.summary}.` : `I could not complete that: ${result.error}` }]);
           }
         }
         return;
@@ -516,11 +576,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const annotation = event.annotation as { type?: string; url?: string; title?: string } | undefined;
           const response = event.response as { id?: string } | undefined;
           if (response?.id) streamStats.responseId = response.id;
-          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence') actionName = item.name ?? '';
+          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name === 'read_app') {
+            const callId = item.call_id ?? item.id;
+            if (callId) readCalls.set(callId, { name: 'read_app', arguments: '' });
+          }
+          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence' && item.name !== 'read_app') actionName = item.name ?? '';
           if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'show_chord' || item.name === 'show_sequence')) visualCalls.set(item.call_id ?? item.id ?? item.name, { name: item.name, arguments: '' });
           if (type === 'response.function_call_arguments.delta' && delta) {
             const callId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
-            if (callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: visualCalls.get(callId)!.arguments + delta });
+            if (callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: readCalls.get(callId)!.arguments + delta });
+            else if (callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: visualCalls.get(callId)!.arguments + delta });
             else actionArguments += delta;
           }
           if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
@@ -557,28 +622,56 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           answer += event.delta;
         }
         const callId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+        if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
       }
       const visuals = parseVisualCalls(visualCalls);
       queueSpeech('', true);
       logAppEvent('ai.stream.completed', { requestId, ...streamStats });
-      const action = actionName ? (() => {
+      let action = actionName ? (() => {
         try { return validateAiAction({ type: actionName, ...JSON.parse(actionArguments) }); } catch { return null; }
       })() : null;
+      let finalAnswer = answer;
+      let finalVisuals = visuals;
+      if (readCalls.size && streamStats.responseId) {
+        const toolOutputs = [...readCalls.entries()].map(([callId, call]) => {
+          try {
+            return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify(onReadCapability(JSON.parse(call.arguments) as never)) };
+          } catch {
+            return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify({ error: 'Invalid read request.' }) };
+          }
+        });
+        const followupResponse = await fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ apiKey: currentApiKey, previousResponseId: streamStats.responseId, toolOutputs }),
+          signal: abortRef.current.signal,
+        });
+        if (!followupResponse.ok) throw new Error('The AI context read failed.');
+        const followup = await collectAiResponse(followupResponse);
+        finalAnswer = followup.answer;
+        citations.push(...followup.citations);
+        const followupAction = followup.calls.find((call) => call.name !== 'show_chord' && call.name !== 'show_sequence' && call.name !== 'read_app');
+        if (followupAction) {
+          try { action = validateAiAction({ type: followupAction.name, ...JSON.parse(followupAction.arguments) }); } catch { action = null; }
+        }
+        const followupVisuals = new Map(followup.calls.filter((call) => call.name === 'show_chord' || call.name === 'show_sequence').map((call) => [call.callId, { name: call.name, arguments: call.arguments }]));
+        finalVisuals = parseVisualCalls(followupVisuals);
+      }
       if (action) {
         if (action) {
           if (isDestructiveAiAction(action)) setPendingAction(action);
           else {
-            onAction(action);
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: `Done: ${describeAiAction(action)}.` }]);
+            const result = onAction(action);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: result.ok ? `Done: ${result.summary}.` : `I could not complete that: ${result.error}` }]);
           }
         }
       }
-      setMessages((current) => action && !answer
+      setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
-        : current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations, visuals } : message));
+        : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || 'The AI returned no text. Please try again.', citations, visuals: finalVisuals } : message));
       if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
-      logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: citations.length, action: Boolean(actionName) });
+      logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
     } catch (caught) {
       const error = caught as Error;
       if (error.name !== 'AbortError') {
@@ -594,8 +687,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const acceptAction = () => {
     if (!pendingAction) return;
-    onAction(pendingAction);
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: `Done: ${describeAiAction(pendingAction)}.` }]);
+    const result = onAction(pendingAction);
+    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(pendingAction, result) }]);
     setPendingAction(null);
   };
 

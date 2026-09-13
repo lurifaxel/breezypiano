@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { startBrowser } from './browser-harness.mjs';
+
+const harness = await startBrowser('ai-context');
+const { browser, baseUrl } = harness;
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  let requestCount = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem('pianopal-settings', JSON.stringify({ openAiKey: 'test-key' }));
+    localStorage.setItem('pianopal-songs', JSON.stringify([
+      { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: [{ id: 'section-1', name: 'A', progression: 'Am7 D7' }] },
+      { id: 'song-2', title: 'Private song', artist: 'Someone', sections: [] },
+    ]));
+  });
+  await page.route('**/api/ai', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    assert.equal(body.apiKey, 'test-key', 'AI-PROVIDER-005: BYOK key reaches the server route');
+    const requestText = body.messages?.at(-1)?.content ?? '';
+    if (requestText.includes('Give this piano-coaching conversation a short name')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Songs' }) });
+      return;
+    }
+    if (requestCount === 0) {
+      assert.equal(body.context.songs, undefined, 'AI-CONTEXT-004: initial request excludes full songs');
+      assert.equal(body.context.settings, undefined, 'AI-CONTEXT-004: initial request excludes settings');
+      requestCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: [
+          'data: {"type":"response.created","response":{"id":"resp-read-1"}}',
+          '',
+          'data: {"type":"response.output_item.added","item":{"type":"function_call","name":"read_app","call_id":"call-read-1"}}',
+          '',
+          'data: {"type":"response.function_call_arguments.delta","call_id":"call-read-1","delta":"{\\"query\\":\\"songs\\",\\"limit\\":1}"}',
+          '',
+          'data: {"type":"response.function_call_arguments.done","call_id":"call-read-1","arguments":"{\\"query\\":\\"songs\\",\\"limit\\":1}"}',
+          '',
+          'data: {"type":"response.completed","response":{"id":"resp-read-1"}}',
+          '',
+          'data: [DONE]',
+          '',
+        ].join('\n'),
+      });
+      return;
+    }
+    assert.equal(body.previousResponseId, 'resp-read-1', 'AI-CONTEXT-005: read continues the same response');
+    assert.equal(body.messages, undefined, 'AI-CONTEXT-005: continuation sends tool output, not a context snapshot');
+    assert.equal(body.toolOutputs.length, 1, 'AI-CONTEXT-005: one requested read returns one result');
+    assert.equal(body.toolOutputs[0].output.includes('Autumn Leaves'), true, 'AI-CONTEXT-005: requested song index is returned');
+    assert.equal(body.toolOutputs[0].output.includes('Private song'), false, 'AI-CONTEXT-006: read limit is preserved');
+    assert.equal(body.toolOutputs[0].output.includes('test-key'), false, 'AI-CONTEXT-006: secrets remain excluded');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I found Autumn Leaves.' }) });
+  });
+  await page.goto(baseUrl);
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Rename chat New AI chat' }).waitFor();
+  const composer = page.getByLabel('Message AI coach');
+  await composer.fill('What songs do I have?');
+  await composer.press('Enter');
+  await page.getByText('I found Autumn Leaves.', { exact: true }).waitFor();
+  assert.equal(requestCount, 1, 'AI-CONTEXT-005: the initial request made one read continuation');
+  console.log('PASS: AI-CONTEXT-004/005/006');
+} finally {
+  await harness.close();
+}

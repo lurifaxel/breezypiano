@@ -30,6 +30,7 @@
     "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs",
     "test:e2e:ai-voice": "node scripts/test-e2e-ai-voice.mjs",
     "test:e2e:ai-coach": "node scripts/test-e2e-ai-coach.mjs",
+    "test:e2e:ai-context": "node scripts/test-e2e-ai-context.mjs",
     "test:e2e:ai-chat-actions": "node scripts/test-e2e-ai-chat-actions.mjs",
     "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",
