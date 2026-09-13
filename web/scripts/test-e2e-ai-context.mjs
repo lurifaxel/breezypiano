@@ -45,12 +45,14 @@ try {
       });
       return;
     }
-    assert.equal(body.previousResponseId, 'resp-read-1', 'AI-CONTEXT-005: read continues the same response');
+    assert.equal(body.previousResponseId, 'resp-read-1', 'AI-CONTEXT-005: prior response ID remains diagnostic only');
     assert.equal(body.messages, undefined, 'AI-CONTEXT-005: continuation sends tool output, not a context snapshot');
-    assert.equal(body.toolOutputs.length, 1, 'AI-CONTEXT-005: one requested read returns one result');
-    assert.equal(body.toolOutputs[0].output.includes('Autumn Leaves'), true, 'AI-CONTEXT-005: requested song index is returned');
-    assert.equal(body.toolOutputs[0].output.includes('Private song'), false, 'AI-CONTEXT-006: read limit is preserved');
-    assert.equal(body.toolOutputs[0].output.includes('test-key'), false, 'AI-CONTEXT-006: secrets remain excluded');
+    assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-005: one requested read includes its call and result');
+    assert.equal(body.toolOutputs[0].type, 'function_call', 'AI-CONTEXT-008: local function call is replayed');
+    assert.equal(body.toolOutputs[1].type, 'function_call_output', 'AI-CONTEXT-008: local function output is returned');
+    assert.equal(body.toolOutputs[1].output.includes('Autumn Leaves'), true, 'AI-CONTEXT-005: requested song index is returned');
+    assert.equal(body.toolOutputs[1].output.includes('Private song'), false, 'AI-CONTEXT-006: read limit is preserved');
+    assert.equal(body.toolOutputs[1].output.includes('test-key'), false, 'AI-CONTEXT-006: secrets remain excluded');
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I found Autumn Leaves.' }) });
   });
   await page.goto(baseUrl);

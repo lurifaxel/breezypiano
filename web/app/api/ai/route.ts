@@ -8,9 +8,9 @@ type AiRequest = {
   messages?: ChatMessage[];
   context?: unknown;
   previousResponseId?: string;
-  toolOutputs?: Array<{ type: 'function_call_output'; call_id: string; output: string }>;
+  toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;
 };
-import { createAiStream } from '@/lib/ai-provider';
+import { createAiStream, type AiFunctionCall, type AiFunctionCallOutput } from '@/lib/ai-provider';
 
 export async function POST(request: Request) {
   let body: AiRequest;

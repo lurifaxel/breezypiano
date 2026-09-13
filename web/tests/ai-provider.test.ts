@@ -65,3 +65,30 @@ void test('AI-COACH-010: provider exposes safe settings actions', () => {
   }
   assert.match(aiCoachInstructions, /export redacted diagnostics/i);
 });
+
+void test('AI-CONTEXT-008: local tool follow-ups do not send a stored response ID', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestBody: Record<string, unknown> = {};
+  globalThis.fetch = async (_input, init) => {
+    if (typeof init?.body !== 'string') throw new Error('Expected JSON request body.');
+    requestBody = JSON.parse(init.body) as Record<string, unknown>;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    await createOpenAiStream({
+      apiKey: 'test-key',
+      previousResponseId: 'resp_not_stored',
+      toolOutputs: [
+        { type: 'function_call', call_id: 'call-1', name: 'read_app', arguments: '{"query":"app"}' },
+        { type: 'function_call_output', call_id: 'call-1', output: '{"view":"chord-explorer"}' },
+      ],
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal('previous_response_id' in requestBody, false);
+  assert.deepEqual(requestBody.input, [
+    { type: 'function_call', call_id: 'call-1', name: 'read_app', arguments: '{"query":"app"}' },
+    { type: 'function_call_output', call_id: 'call-1', output: '{"view":"chord-explorer"}' },
+  ]);
+});

@@ -3,8 +3,11 @@ export type AiProviderRequest = {
   messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
   context?: unknown;
   previousResponseId?: string;
-  toolOutputs?: Array<{ type: 'function_call_output'; call_id: string; output: string }>;
+  toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;
 };
+
+export type AiFunctionCall = { type: 'function_call'; call_id: string; name: string; arguments: string };
+export type AiFunctionCallOutput = { type: 'function_call_output'; call_id: string; output: string };
 
 type AiProvider = (request: AiProviderRequest) => Promise<Response>;
 
@@ -95,7 +98,7 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], c
       stream: true,
       store: false,
       tools: aiTools,
-      ...(previousResponseId ? { previous_response_id: previousResponseId } : {}),
+      ...(previousResponseId && !toolOutputs ? { previous_response_id: previousResponseId } : {}),
       input: toolOutputs ?? [
         { role: 'developer', content: aiCoachInstructions },
         { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },

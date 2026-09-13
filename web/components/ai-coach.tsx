@@ -696,6 +696,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       let finalAnswer = answer;
       let finalVisuals = visuals;
       if ((readCalls.size || memoryCalls.size) && streamStats.responseId) {
+        const toolCalls = [
+          ...[...readCalls.entries()].map(([callId, call]) => ({ type: 'function_call' as const, call_id: callId, name: call.name, arguments: call.arguments })),
+          ...[...memoryCalls.entries()].map(([callId, call]) => ({ type: 'function_call' as const, call_id: callId, name: call.name, arguments: call.arguments })),
+        ];
         const toolOutputs = [...readCalls.entries()].map(([callId, call]) => {
           try {
             return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify(onReadCapability(JSON.parse(call.arguments) as never)) };
@@ -723,7 +727,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const followupResponse = await fetch('/api/ai', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ apiKey: currentApiKey, previousResponseId: streamStats.responseId, toolOutputs }),
+          body: JSON.stringify({ apiKey: currentApiKey, previousResponseId: streamStats.responseId, toolOutputs: [...toolCalls, ...toolOutputs] }),
           signal: abortRef.current.signal,
         });
         if (!followupResponse.ok) {
