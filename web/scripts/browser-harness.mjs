@@ -10,11 +10,19 @@ import { chromium } from 'playwright-core';
 
 export const webRoot = fileURLToPath(new URL('../', import.meta.url));
 export const repoRoot = resolve(webRoot, '..');
+const proofCapture = process.env.PIANOPAL_E2E_PROOF === '1' || process.env.PIANOPAL_CAPTURE_UI === '1';
 
-export const createHarnessDevServerEnv = (env = {}) => ({
-  ...env,
-  VINEXT_NO_DEV_LOCK: '1',
-});
+export const createHarnessDevServerEnv = (env = {}) => {
+  const stateDirectory = env.PIANOPAL_STATE_DIR;
+  return {
+    ...env,
+    VINEXT_NO_DEV_LOCK: '1',
+    ...(stateDirectory ? {
+      WRANGLER_LOG_PATH: env.WRANGLER_LOG_PATH ?? resolve(stateDirectory, 'wrangler-logs'),
+      MINIFLARE_REGISTRY_PATH: env.MINIFLARE_REGISTRY_PATH ?? resolve(stateDirectory, 'miniflare-registry'),
+    } : {}),
+  };
+};
 
 const activeCleanups = new Set();
 let signalHandlersInstalled = false;
@@ -137,7 +145,10 @@ export async function startHarnessServer(logPath) {
   const service = await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
     'dev', '--hostname', '127.0.0.1', '--port', String(port),
   ], {
-    env: createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: runId }),
+    env: createHarnessDevServerEnv({
+      PIANOPAL_HARNESS_ID: runId,
+      ...(process.env.PIANOPAL_STATE_DIR ? { PIANOPAL_STATE_DIR: process.env.PIANOPAL_STATE_DIR } : {}),
+    }),
     url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath,
   });
   return { baseUrl, runId, stop: service.stop };
@@ -156,11 +167,13 @@ export async function startBrowser(scenario, { camera = false } = {}) {
   const close = () => closePromise ??= (async () => {
     try {
       const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];
-      for (const [index, page] of pages.entries()) {
-        try {
-          await page.screenshot({ path: resolve(outputDir, 'last-page-' + index + '.png'), fullPage: true, timeout: 5000 });
-        } catch (error) {
-          await writeFile(resolve(outputDir, 'last-page-' + index + '.txt'), error.message);
+      if (proofCapture) {
+        for (const [index, page] of pages.entries()) {
+          try {
+            await page.screenshot({ path: resolve(outputDir, 'last-page-' + index + '.png'), fullPage: true, timeout: 5000 });
+          } catch (error) {
+            await writeFile(resolve(outputDir, 'last-page-' + index + '.txt'), error.message);
+          }
         }
       }
       await browser?.close();
@@ -196,12 +209,24 @@ export async function startBrowser(scenario, { camera = false } = {}) {
       const port = new URL(baseUrl).port;
       await managedService(resolve(webRoot, 'node_modules/.bin/vinext'), [
         'dev', '--hostname', '127.0.0.1', '--port', port,
-      ], { env: createHarnessDevServerEnv(env), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
+      ], { env: createHarnessDevServerEnv({
+        ...env,
+        ...(process.env.PIANOPAL_STATE_DIR ? { PIANOPAL_STATE_DIR: process.env.PIANOPAL_STATE_DIR } : {}),
+      }), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
     }
     browser = await chromium.launch({
       headless: true,
       ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
     });
+    const newPage = browser.newPage.bind(browser);
+    browser.newPage = async (...args) => {
+      const page = await newPage(...args);
+      if (!proofCapture) {
+        const screenshot = page.screenshot.bind(page);
+        page.screenshot = async (...screenshotArgs) => proofCapture && screenshot(...screenshotArgs);
+      }
+      return page;
+    };
     const attach = (page) => {
       page.on('pageerror', (error) => browserErrors.push(error.message));
       page.on('console', (message) => {
@@ -239,7 +264,7 @@ export async function captureResponsive(page, directory, name) {
       animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (overflow > 0) throw new Error(name + ' ' + device + ' overflows by ' + overflow + 'px');
-    await page.screenshot({ path: resolve(directory, name + '-' + device + '.png'), fullPage: true });
+    if (proofCapture) await page.screenshot({ path: resolve(directory, name + '-' + device + '.png'), fullPage: true });
   }
   if (original) await page.setViewportSize(original);
 }

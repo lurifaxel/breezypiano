@@ -145,16 +145,19 @@ try {
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('SONG-PLAY-014: Restart did not reset to the first chord');
   await page.getByLabel('Stop song').click();
 
-  await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
+  if (process.env.PIANOPAL_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
-  await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
+  if (process.env.PIANOPAL_E2E_PROOF === '1') {
+    await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
+    await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
+  }
   console.log('PASS: NAV-6 active song highlight; SONG-GUIDE-001 headerless guide; guided targets and repeated advancement');
 } finally {
   await harness.close();
 }
 
 async function captureFrame(page, name, label) {
+  if (process.env.PIANOPAL_E2E_PROOF !== '1') return;
   await page.evaluate((text) => {
     const existing = document.getElementById('guide-proof-label');
     existing?.remove();
@@ -176,6 +179,7 @@ async function captureFrame(page, name, label) {
 }
 
 async function makeGif(paths, gifPath) {
+  if (process.env.PIANOPAL_E2E_PROOF !== '1') return;
   const width = 1440;
   const height = 1000;
   const encoder = new GIFEncoder(width, height, 'octree', false, paths.length);

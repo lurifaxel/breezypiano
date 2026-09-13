@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
@@ -25,6 +25,23 @@ test('harness dev servers disable Vinext dev locking without dropping caller env
     PIANOPAL_HARNESS_ID: 'run-1',
     VINEXT_NO_DEV_LOCK: '1',
   });
+});
+
+test('harness dev servers isolate Wrangler state per verification stage', () => {
+  const env = createHarnessDevServerEnv({ PIANOPAL_STATE_DIR: '/tmp/pianopal-stage' });
+  assert.equal(env.WRANGLER_LOG_PATH, '/tmp/pianopal-stage/wrangler-logs');
+  assert.equal(env.MINIFLARE_REGISTRY_PATH, '/tmp/pianopal-stage/miniflare-registry');
+});
+
+test('routine E2E proof capture is opt-in', async () => {
+  const source = await readFile(new URL('../scripts/browser-harness.mjs', import.meta.url), 'utf8');
+  assert.match(source, /PIANOPAL_E2E_PROOF/);
+});
+
+test('harness dev servers disable Cloudflare inspector allocation', async () => {
+  const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /inspectorPort:\s*false/);
+  assert.match(config, /persistState:\s*\{\s*path:/);
 });
 
 test('managed service owns its listener and closes it after use', async () => {

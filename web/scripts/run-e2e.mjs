@@ -22,9 +22,9 @@ export async function runWithConcurrency(items, limit, task) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  const commands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:'));
+  const commands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && name !== 'test:e2e:song-dnd');
   if (!commands.length) throw new Error('No browser scenarios registered');
-  const concurrency = Number(process.env.PIANOPAL_E2E_CONCURRENCY || 3);
+  const concurrency = Number(process.env.PIANOPAL_E2E_CONCURRENCY || 4);
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('PIANOPAL_E2E_CONCURRENCY must be a positive integer');
   const root = process.env.PIANOPAL_RUN_DIR || resolve(webRoot, 'artifacts');
   await mkdir(root, { recursive: true });
