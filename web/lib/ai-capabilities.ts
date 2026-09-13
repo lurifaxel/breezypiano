@@ -13,6 +13,8 @@ export type AiCapabilityState = {
   guidedPractice?: { targetChord: string | null; progress: number; total: number };
   timingAnalysis?: AiTimingAnalysis | null;
   settings: Record<string, unknown>;
+  midiInputs?: Array<{ id: string; name: string }>;
+  midiOutputs?: Array<{ id: string; name: string }>;
 };
 
 export type AiContextPulse = {
@@ -76,7 +78,7 @@ export const readAiCapability = (state: AiCapabilityState, request: AiReadReques
     return song ? { song: { id: song.id, title: song.title, artist: song.artist, sections: song.sections, ...(typeof song.bpm === 'number' ? { bpm: song.bpm } : {}), ...(typeof song.transposeOffset === 'number' ? { transposeOffset: song.transposeOffset } : {}) } } : { error: `Song ${request.songId} was not found.` };
   }
   if (request.query === 'groups') return { groups: state.songGroups.map(({ id, name, songIds }) => ({ id, name, songIds })) };
-  if (request.query === 'settings') return { settings: safeSettings(state.settings) };
+  if (request.query === 'settings') return { settings: safeSettings(state.settings), midiInputs: state.midiInputs ?? [], midiOutputs: state.midiOutputs ?? [] };
   if (request.query === 'guided_results') return {
     guidedResults: limitResults(state.guidedResults.filter((result) => !request.songId || result.songId === request.songId), request.limit),
   };

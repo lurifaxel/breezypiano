@@ -2201,6 +2201,21 @@ export function ChordExplorer({
       updateSong(action.songId, { bpm: normalizeSongBpm(action.bpm) });
       return done();
     }
+    if (action.type === 'set_midi_device') {
+      const devices = action.kind === 'input' ? midiInputs : midiOutputs;
+      if (action.deviceId && !devices.some((device) => device.id === action.deviceId)) return fail(`MIDI ${action.kind} ${action.deviceId} was not found`);
+      if (action.kind === 'input') selectMidiInput(action.deviceId);
+      else selectMidiOutput(action.deviceId);
+      return done();
+    }
+    if (action.type === 'refresh_midi') {
+      setMidiRefreshToken((current) => current + 1);
+      return done();
+    }
+    if (action.type === 'export_diagnostics') {
+      if (!exportAppLogs()) return fail('Diagnostics export is unavailable in this browser');
+      return done();
+    }
     if (action.type === 'set_song_visual_mode') {
       if (!song) return fail(`Song ${action.songId} was not found`);
       setSongVisualModes((current) => ({ ...current, [action.songId]: action.mode }));
@@ -2303,7 +2318,7 @@ export function ChordExplorer({
     guidedResults,
     guidedPractice: { targetChord: selectedSongUpcomingChord?.name ?? null, progress: selectedSongGuideIndex, total: selectedSongGuideChords.length },
     timingAnalysis: selectedTimingAnalysis,
-    settings: {
+      settings: {
       showNoteNames,
       playMidiSounds,
       playSpeakerThroughMidi,
@@ -2313,9 +2328,11 @@ export function ChordExplorer({
       aiTranscriptionEnabled,
       sidebarCollapsed,
       selectedMidiInputId,
-      selectedMidiOutputId,
-    },
-  };
+        selectedMidiOutputId,
+      },
+      midiInputs,
+      midiOutputs,
+    };
   const aiContextPulse = buildAiContextPulse(aiCapabilityState);
 
   const navItems = [
