@@ -114,6 +114,8 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
   const composer = page.getByLabel('Message AI coach');
+  const firstUserMessage = page.locator('[aria-label="AI coach"] .ml-8').first();
+  assert.equal(await firstUserMessage.count(), 0, 'AI-CHAT-061: user messages do not use the assistant-side offset');
   const listeningButton = page.getByRole('button', { name: 'Transcribe voice' });
   await composer.click();
   const focusedComposerClass = await composer.getAttribute('class');
@@ -126,6 +128,8 @@ try {
   const requestSeen = page.waitForRequest('**/api/ai');
   await composer.press('Enter');
   await requestSeen;
+  const userLayout = await page.locator('[aria-label="AI coach"] .ml-8').first().evaluate((element) => ({ left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right, parentRight: element.parentElement?.getBoundingClientRect().right }));
+  assert.equal(userLayout.parentRight - userLayout.right <= 16.1, true, 'AI-CHAT-061: user messages align right');
   await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a **C major chord**.') === true);
   await page.reload();
   await page.getByRole('heading', { name: 'Start here', exact: true }).first().waitFor();

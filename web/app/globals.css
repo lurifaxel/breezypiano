@@ -38,6 +38,8 @@
 .ai-thinking-indicator > span:nth-child(3) { animation-delay: 0.32s; }
 
 [aria-label='AI coach'] .mr-4:empty { display: none; }
+[aria-label='AI coach'] .ml-8 { margin-left: auto !important; max-width: 85%; }
+[aria-label='AI coach'] .mr-4 { margin-right: auto !important; max-width: 90%; }
 
 @custom-variant dark (&:is(.dark *));
 

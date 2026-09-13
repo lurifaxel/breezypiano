@@ -69,6 +69,7 @@ const collectAiResponse = async (response: Response): Promise<CollectedAiRespons
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   const calls = new Map<string, { name: string; arguments: string }>();
+  const callIdAliases = new Map<string, string>();
   const citations: Citation[] = [];
   let buffer = '';
   let answer = '';
@@ -81,10 +82,14 @@ const collectAiResponse = async (response: Response): Promise<CollectedAiRespons
       const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
       if (type === 'response.output_item.added' && item?.type === 'function_call') {
         const callId = item.call_id ?? item.id;
-        if (callId && item.name) calls.set(callId, { name: item.name, arguments: '' });
+        if (callId && item.name) {
+          if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+          calls.set(callId, { name: item.name, arguments: '' });
+        }
       }
       const delta = typeof event.delta === 'string' ? event.delta : '';
-      const callId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+      const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+      const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
       if (type === 'response.function_call_arguments.delta' && callId && calls.has(callId)) calls.set(callId, { ...calls.get(callId)!, arguments: calls.get(callId)!.arguments + delta });
       if (type === 'response.function_call_arguments.done' && callId && typeof event.arguments === 'string' && calls.has(callId)) calls.set(callId, { ...calls.get(callId)!, arguments: event.arguments });
       if (type === 'response.output_text.delta') answer += delta;
