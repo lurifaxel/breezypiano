@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'tts-1', voice: 'alloy', input: text, response_format: 'mp3' }),
+    body: JSON.stringify({ model: 'tts-1', voice: 'alloy', input: text, response_format: 'mp3', speed: 2 }),
   });
 
   if (!upstream.ok || !upstream.body) {
