@@ -21,6 +21,10 @@
 
 The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
 
+## Maintenance
+
+- APP-MAINT-001: The production web app contains no unreferenced UI modules, transcription hooks, or legacy transcription routes.
+
 ## AI coach
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.

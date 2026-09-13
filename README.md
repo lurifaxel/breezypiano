@@ -51,11 +51,8 @@ Camera-recognition experiments and Python services are paused.
     ├── components/                    # React components
     │   ├── chord-explorer.tsx         # Main explorer UI (large)
     │   ├── piano-keyboard.tsx         # Interactive keyboard renderer
-    │   └── ui/                        # Shadcn primitives (~60 files)
+    │   └── ui/                        # Shadcn primitives used by the app
     │       └── button.tsx             # Example: reusable button variants
-    │
-    ├── hooks/
-    │   └── use-mobile.ts              # Responsive breakpoint hook
     │
     ├── lib/                           # Pure logic, no React
     │   ├── chords.ts                  # Chord definitions and lookups
