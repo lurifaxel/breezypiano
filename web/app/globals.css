@@ -8,6 +8,25 @@
   to { opacity: 1; transform: translateY(280px); }
 }
 
+@keyframes ai-thinking-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -150% 0; }
+}
+
+.ai-thinking-indicator {
+  display: inline-flex;
+  gap: 0.18rem;
+  background: linear-gradient(100deg, currentColor 20%, rgb(94 234 212) 45%, white 50%, rgb(94 234 212) 55%, currentColor 80%);
+  background-size: 250% 100%;
+  background-clip: text;
+  color: rgb(161 161 170);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ai-thinking-shimmer 1.8s linear infinite;
+}
+
+[aria-label='AI coach'] .mr-4:empty { display: none; }
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

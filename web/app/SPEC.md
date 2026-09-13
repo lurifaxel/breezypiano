@@ -134,6 +134,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.
 - AI-CHAT-058: While an AI response is pending, the assistant thinking indicator remains visible and uses a continuous shimmer animation.
+- AI-CHAT-059: Completed AI responses never leave an empty assistant bubble between the user message and the response.
+- AI-CHAT-060: Successful AI song creation uses a concise, natural confirmation sentence.
 - AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
 - AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
 - AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.

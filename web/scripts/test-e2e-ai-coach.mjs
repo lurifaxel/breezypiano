@@ -13,6 +13,11 @@ try {
     if (requestCount === 0) assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-001: current view is sent');
     requestCount += 1;
     const requestText = body.messages.at(-1)?.content ?? '';
+    if (requestText.includes('thinking animation')) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Thinking test complete.' }) });
+      return;
+    }
     if (requestText.includes('empty response')) {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
       return;
@@ -177,7 +182,8 @@ try {
   await composer.fill('Please make a song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
-  assert.equal(await page.getByText('Done: Create song “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-COACH-003: non-destructive action applies immediately');
+  assert.equal(await page.getByText('I created “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-CHAT-060: song creation uses a natural confirmation');
+  assert.equal(await page.locator('[aria-label="AI coach"] .mr-4:empty').evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).display !== 'none').length), 0, 'AI-CHAT-059: completed responses do not leave visible empty assistant bubbles');
   const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
   assert.deepEqual(createdSong.sections[0].midiSequences[0][0], { pitch: 60, start: 0, duration: 400 }, 'AI-COACH-006: AI-created song includes sequence timing');
@@ -211,6 +217,15 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
+  await composer.fill('Please test the thinking animation');
+  const thinkingRequest = page.waitForRequest('**/api/ai');
+  await composer.press('Enter');
+  await thinkingRequest;
+  const thinkingIndicator = page.getByLabel('AI response loading');
+  await thinkingIndicator.waitFor();
+  assert.notEqual(await thinkingIndicator.evaluate((element) => getComputedStyle(element).animationName), 'none', 'AI-CHAT-058: pending responses use a shimmer animation');
+  await captureResponsive(page, outputDir, 'ai-coach-thinking');
+  await page.getByText('Thinking test complete.', { exact: true }).waitFor();
   await listeningButton.click();
   await page.getByRole('button', { name: 'Stop transcription' }).waitFor();
   const autoSendRequest = page.waitForRequest('**/api/ai');
