@@ -49,10 +49,10 @@ try {
     assert.equal(body.previousResponseId, 'resp-read-1', 'AI-CONTEXT-005: prior response ID remains diagnostic only');
     assert.deepEqual(body.messages, [{ role: 'user', content: 'What songs do I have?' }], 'AI-CONTEXT-009: continuation retains the current chat');
     assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-009: continuation retains the current view');
-    assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-005: one requested read includes its call and result');
-    assert.equal(body.toolOutputs[0].type, 'function_call', 'AI-CONTEXT-008: local function call is replayed');
-    assert.equal(body.toolOutputs[1].type, 'function_call_output', 'AI-CONTEXT-008: local function output is returned');
     if (followupCount === 0) {
+      assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-005: one requested read includes its call and result');
+      assert.equal(body.toolOutputs[0].type, 'function_call', 'AI-CONTEXT-008: local function call is replayed');
+      assert.equal(body.toolOutputs[1].type, 'function_call_output', 'AI-CONTEXT-008: local function output is returned');
       assert.equal(body.toolOutputs[1].output.includes('Autumn Leaves'), true, 'AI-CONTEXT-005: requested song index is returned');
       assert.equal(body.toolOutputs[1].output.includes('Private song'), false, 'AI-CONTEXT-006: read limit is preserved');
       assert.equal(body.toolOutputs[1].output.includes('test-key'), false, 'AI-CONTEXT-006: secrets remain excluded');
@@ -73,8 +73,8 @@ try {
       });
       return;
     }
-    assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-010: second continuation returns its local call and result');
-    assert.equal(body.toolOutputs[0].call_id, 'call-read-2', 'AI-CONTEXT-010: second continuation replays only new calls');
+    assert.equal(body.toolOutputs.length, 4, 'AI-CONTEXT-010: second continuation replays the complete local tool chain');
+    assert.deepEqual(body.toolOutputs.map((item) => item.call_id), ['call-read-1', 'call-read-1', 'call-read-2', 'call-read-2'], 'AI-CONTEXT-010: second continuation retains prior and new calls');
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I found Autumn Leaves.' }) });
   });
   await page.goto(baseUrl);

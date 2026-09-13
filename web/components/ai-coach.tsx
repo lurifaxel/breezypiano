@@ -725,13 +725,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ...[...readCalls.entries()].map(([callId, call]) => ({ callId, name: call.name, arguments: call.arguments })),
           ...[...memoryCalls.entries()].map(([callId, call]) => ({ callId, name: call.name, arguments: call.arguments })),
         ];
-        const requestFollowup = async (toolOutputs: ReturnType<typeof buildContextToolItems>, round: number) => {
+        const requestFollowup = async (toolOutputs: ReturnType<typeof buildContextToolItems>, round: number, newCallCount: number) => {
           logAppEvent('ai.context_followup.started', {
             requestId,
             responseId: streamStats.responseId,
             round,
-            toolCallCount: toolOutputs.filter((item) => item.type === 'function_call').length,
+            toolCallCount: newCallCount,
             toolOutputCount: toolOutputs.filter((item) => item.type === 'function_call_output').length,
+            replayedItemCount: toolOutputs.length,
           });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
@@ -752,13 +753,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           logAppEvent('ai.context_followup.received', { requestId, round, status: followupResponse.status, contentType: followupResponse.headers.get('content-type') ?? 'unknown' });
           return collectAiResponse(followupResponse);
         };
-        let followup = await requestFollowup(buildContextToolItems(initialCalls), 1);
+        let toolHistory = buildContextToolItems(initialCalls);
+        let followup = await requestFollowup(toolHistory, 1, initialCalls.length);
         let followupCalls = [...followup.calls];
         let followupRoundCount = 1;
         for (let round = 2; round <= 4; round += 1) {
           const nextCalls = followup.calls.filter(isContextCall);
           if (!nextCalls.length) break;
-          followup = await requestFollowup(buildContextToolItems(nextCalls), round);
+          toolHistory = [...toolHistory, ...buildContextToolItems(nextCalls)];
+          followup = await requestFollowup(toolHistory, round, nextCalls.length);
           followupCalls = [...followupCalls, ...followup.calls];
           followupRoundCount = round;
         }
