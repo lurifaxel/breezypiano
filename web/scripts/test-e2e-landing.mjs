@@ -11,7 +11,7 @@ try {
   assert.equal(await page.getByRole('img', { name: 'Pianopal chord explorer' }).count(), 1, 'LANDING-001: app imagery is visible');
   assert.equal(await page.getByText('Free forever', { exact: true }).count(), 1, 'LANDING-002: free plan is visible');
   assert.equal(await page.getByText('Coming soon', { exact: true }).count(), 1, 'LANDING-002: paid plan is marked coming soon');
-  assert.equal(await page.getByRole('link', { name: 'Try now', exact: true }).getAttribute('href'), '/', 'LANDING-003: Try now links to the app');
+  assert.equal(await page.getByRole('link', { name: 'Try now', exact: true }).getAttribute('href'), 'https://app.breezypiano.com', 'LANDING-003: Try now links to the app');
   await page.screenshot({ path: outputDir + '/landing-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, 'LANDING-004: mobile landing page does not overflow');

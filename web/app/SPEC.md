@@ -19,10 +19,12 @@
 
 ## Marketing landing page
 
-- LANDING-001: The `/landing` page explains Pianopal's value proposition with a clear headline and app imagery.
+- LANDING-001: The public root site explains Pianopal's value proposition with a clear headline and app imagery.
 - LANDING-002: The landing page presents a free browser-first plan with bring-your-own-key AI and a coming-soon paid plan with synced accounts and AI credits.
-- LANDING-003: The landing page's `Try now` action links to the current Pianopal app at `/`.
+- LANDING-003: The landing page's `Try now` action links to `https://app.breezypiano.com`.
 - LANDING-004: The landing page remains usable on mobile without horizontal overflow.
+- LANDING-005: Requests to `app.breezypiano.com` render the Pianopal app at its root path.
+- LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
 
 ## Verification
 

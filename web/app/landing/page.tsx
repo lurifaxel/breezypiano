@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Check, Music2, Sparkles } from 'lucide-react';
 
-export const metadata: Metadata = {
+export const landingMetadata: Metadata = {
   title: 'Pianopal | Find your way around the piano',
   description: 'Build a joyful piano practice with chord discovery, songs, and an AI coach.',
   openGraph: {
@@ -12,6 +12,8 @@ export const metadata: Metadata = {
     images: ['/demo-keyboard.jpg'],
   },
 };
+
+export const metadata = landingMetadata;
 
 const freeFeatures = ['Explore every chord shape', 'Save songs in your browser', 'Bring your own AI key'];
 const comingSoonFeatures = ['Sync your library everywhere', 'Sign in with Google, Microsoft, Apple, or email', 'AI credits included'];
@@ -22,11 +24,11 @@ export default function LandingPage() {
       <section className="relative isolate border-b border-white/10">
         <div className="absolute -right-32 -top-40 -z-10 size-[34rem] rounded-full bg-amber-300/10 blur-3xl" />
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
-          <Link href="/landing" className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Pianopal home">
+          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Pianopal home">
             <span className="grid size-9 place-items-center rounded-xl bg-amber-300 text-[#241c0d]"><Music2 className="size-5" /></span>
             Pianopal
           </Link>
-          <Link href="/" className="text-sm text-amber-100/75 transition hover:text-amber-100">Open the app <ArrowRight className="ml-1 inline size-4" /></Link>
+          <a href="https://app.breezypiano.com" className="text-sm text-amber-100/75 transition hover:text-amber-100">Open the app <ArrowRight className="ml-1 inline size-4" /></a>
         </nav>
 
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:gap-20 lg:pb-28 lg:pt-20">
@@ -35,7 +37,7 @@ export default function LandingPage() {
             <h1 className="max-w-3xl text-5xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-7xl">Make music your habit.</h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-[#c8c0b2] sm:text-xl">Pianopal helps you find your way around the piano, one beautiful chord and one joyful practice at a time.</p>
             <div className="mt-9 flex flex-wrap items-center gap-4">
-              <Link href="/" className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 font-semibold text-[#241c0d] transition hover:bg-amber-200">Try now <ArrowRight className="size-4" /></Link>
+              <a href="https://app.breezypiano.com" className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 font-semibold text-[#241c0d] transition hover:bg-amber-200">Try now <ArrowRight className="size-4" /></a>
               <Link href="#plans" className="rounded-full border border-white/15 px-6 py-3 text-sm font-medium text-[#e4ddcf] transition hover:border-white/30 hover:bg-white/5">See plans</Link>
             </div>
           </div>
@@ -78,7 +80,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#918a7e] sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Pianopal</span><Link href="/" className="text-amber-100/80 hover:text-amber-100">Try Pianopal <ArrowRight className="ml-1 inline size-4" /></Link></footer>
+      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#918a7e] sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Pianopal</span><a href="https://app.breezypiano.com" className="text-amber-100/80 hover:text-amber-100">Try Pianopal <ArrowRight className="ml-1 inline size-4" /></a></footer>
     </main>
   );
 }

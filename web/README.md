@@ -18,6 +18,10 @@ npm run dev
 The local development server chooses a free port automatically to avoid workspace collisions.
 The terminal prints the exact local URL. Override it when needed with `npm run dev -- --port 3011`.
 
+Locally, the app remains available at the printed root URL. The marketing page is also
+available at `/landing`. In production, `breezypiano.com` serves marketing and
+`app.breezypiano.com` serves the app.
+
 On Linux CI, use `npx --no-install playwright-core install --with-deps chromium`.
 An explicit `PIANOPAL_CHROME_PATH` can select another executable for local troubleshooting;
 CI uses the browser revision pinned by playwright-core.
