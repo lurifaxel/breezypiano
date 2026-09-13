@@ -62,6 +62,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.
 - AI-CHAT-011: An OpenAI quota failure is shown with a friendly explanation and directs the user to replace the key or resolve billing in Settings.
+- AI-CHAT-014: Context follow-up failures record HTTP status and safe provider error metadata without recording secrets, prompts, transcripts, or raw provider messages.
 - AI-CHAT-012: Assistant responses render streaming-safe Markdown with readable headings, lists, links, and inline emphasis.
 - AI-CHAT-013: The composer is a multi-line auto-growing text area; Enter sends, while Shift+Enter inserts a newline.
 - AI-CHAT-015: Each user message exposes an edit control near its lower-right edge.
@@ -125,6 +126,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.
+- AI-CHAT-058: While an AI response is pending, the assistant thinking indicator remains visible and uses a continuous shimmer animation.
 - AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
 - AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
 - AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.

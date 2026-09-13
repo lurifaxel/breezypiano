@@ -1,6 +1,25 @@
 export type AiStreamEvent = Record<string, unknown>;
 
 export type AiStreamFailure = { code?: string; type?: string; status?: string };
+export type AiHttpFailure = { status: number; type?: string; code?: string; param?: string };
+
+const asErrorObject = (value: unknown): Record<string, unknown> | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+};
+
+export const describeAiHttpFailure = (status: number, body: string): AiHttpFailure => {
+  const failure: AiHttpFailure = { status };
+  try {
+    const outer = asErrorObject(JSON.parse(body));
+    const rawError = outer?.error;
+    const error = asErrorObject(typeof rawError === 'string' ? JSON.parse(rawError) : rawError);
+    if (typeof error?.type === 'string') failure.type = error.type;
+    if (typeof error?.code === 'string') failure.code = error.code;
+    if (typeof error?.param === 'string') failure.param = error.param;
+  } catch { /* Provider responses can be plain text. */ }
+  return failure;
+};
 
 export const describeAiStreamFailure = (failure: AiStreamFailure) => {
   if (failure.code === 'insufficient_quota') return 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.';

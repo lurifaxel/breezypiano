@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '../lib/ai-stream.ts';
+import { consumeSseBuffer, describeAiHttpFailure, describeAiStreamFailure, getAiStreamFailure } from '../lib/ai-stream.ts';
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);
@@ -31,4 +31,14 @@ void test('AI-CHAT-010/LOG-013: provider failure events expose safe diagnostic m
   });
   assert.equal(getAiStreamFailure({ type: 'response.completed' }), null);
   assert.equal(describeAiStreamFailure({ code: 'insufficient_quota' }), 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.');
+});
+
+void test('AI-CHAT-014/LOG-014: context follow-up errors expose safe HTTP/provider metadata', () => {
+  assert.deepEqual(describeAiHttpFailure(422, '{"error":"{\\"type\\":\\"invalid_request_error\\",\\"code\\":\\"invalid_function_parameters\\",\\"param\\":\\"tools[1].parameters\\",\\"message\\":\\"private detail\\"}"}'), {
+    status: 422,
+    type: 'invalid_request_error',
+    code: 'invalid_function_parameters',
+    param: 'tools[1].parameters',
+  });
+  assert.deepEqual(describeAiHttpFailure(502, 'not json'), { status: 502 });
 });
