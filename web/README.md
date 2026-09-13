@@ -52,6 +52,15 @@ interactively. Run the same checks headlessly with:
 npm --prefix web run test:storybook
 ```
 
+Capture named stories for review with desktop and mobile PNGs:
+
+```sh
+npm --prefix web run screenshot:storybook -- \
+  --stories ui-button--default,piano-pianokeyboard--active-chord
+```
+
+The command writes PNGs and `report.json` under ignored `web/artifacts/storybook-*`.
+
 Add a story when changing a reusable component. Include its important states, a `play`
 assertion for interactive behavior, and accessibility coverage. These checks supplement,
 but do not replace, the application verification suite.

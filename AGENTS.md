@@ -20,6 +20,8 @@ Install the pinned test browser with `npx --no-install playwright-core install c
 4. Iterate with `npm run verify:quick` or a focused `test:e2e:<feature>` command in `web/`.
    For reusable UI component changes, run `npm run test:storybook` in `web/` and use
    `npm run storybook` when inspecting or debugging component states.
+   Capture changed stories with `npm run screenshot:storybook -- --stories <story-id>`
+   and inspect the desktop and mobile PNGs before reporting the UI work complete.
 5. Before reporting implementation complete, run `cd web && npm run verify` on the final
    source. A nonzero exit means verification failed. After further edits, rerun.
 6. Open and inspect the fresh desktop/mobile PNGs and relevant interaction GIFs listed
@@ -51,7 +53,8 @@ Add browser flows to `web/scripts/`, expose a focused command, and name it
 
 Storybook is the component-level UI harness. When changing a reusable component, update
 its stories with important states, interaction assertions, and accessibility checks. Keep
-`npm run test:storybook` separate from `npm run verify` until the pilot proves stable.
+`npm run test:storybook` and `npm run screenshot:storybook` separate from `npm run verify`
+until the pilot proves stable.
 
 The report under `web/artifacts/verify-*/report.json` records source fingerprints,
 stage exit codes, artifact hashes, and pending visual inspection. It does not certify
