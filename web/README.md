@@ -40,15 +40,16 @@ all `test:e2e:<feature>` commands and reports every failing scenario before exit
 The pilot covers Button and PianoKeyboard states.
 
 ```sh
-npx --no-install playwright install chromium
-npm run storybook
+npm --prefix web exec -- playwright install chromium
+npm --prefix web run storybook
 ```
 
-Open `http://localhost:6006` to browse stories. Use the Storybook testing widget to run
-component and accessibility checks interactively. Run the same checks headlessly with:
+These commands run from the repository root. Open `http://localhost:6006` to browse
+stories. Use the Storybook testing widget to run component and accessibility checks
+interactively. Run the same checks headlessly with:
 
 ```sh
-npm run test:storybook
+npm --prefix web run test:storybook
 ```
 
 Add a story when changing a reusable component. Include its important states, a `play`
