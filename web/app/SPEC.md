@@ -112,6 +112,12 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-VOICE-004: When OpenAI speech is unavailable, browser speech synthesis provides the voice fallback when supported.
 - AI-VOICE-005: Disabling AI voice cancels queued or active speech without changing chat messages.
 - AI-VOICE-006: Speech failures show a non-blocking error and do not block the chat response.
+- AI-REALTIME-001: Settings provides an OpenAI real-time voice toggle that is off by default and persists after reload.
+- AI-REALTIME-002: When real-time voice is enabled, the AI coach exposes a separate control to start and stop a live voice conversation.
+- AI-REALTIME-003: Starting real-time voice requests a server-side WebRTC session using the configured OpenAI API key, and browser audio never receives the API key.
+- AI-REALTIME-004: OpenAI real-time voice uses server turn detection for interruptible speech-to-speech conversation.
+- AI-REALTIME-005: Stopping real-time voice closes the microphone, remote audio, and WebRTC session without changing text chat messages.
+- AI-REALTIME-006: Real-time voice failures show a non-blocking error and leave existing text, dictation, and speech modes available.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.
