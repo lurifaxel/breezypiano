@@ -41,16 +41,20 @@ try {
     });
   });
   await page.addInitScript(() => {
-    if (!sessionStorage.getItem('ai-coach-test-reset')) {
+    if (!sessionStorage.getItem('ai-coach-test-reset-v2')) {
       localStorage.removeItem('pianopal-settings');
-      sessionStorage.setItem('ai-coach-test-reset', 'true');
+      localStorage.removeItem('pianopal-ai-chat');
+      sessionStorage.setItem('ai-coach-test-reset-v2', 'true');
     }
     window.SpeechRecognition = class {
+      constructor() { window.__pianopalRecognition = this; }
       start() {}
       stop() { this.onend?.(); }
     };
   });
   await page.goto(baseUrl);
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.reload();
   await page.waitForLoadState('networkidle');
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
@@ -91,15 +95,15 @@ try {
   await apiKeyField.waitFor();
   await page.waitForFunction(() => document.querySelector('#openai-api-key')?.value === 'test-key');
   assert.equal(await apiKeyField.inputValue(), 'test-key', 'SETTINGS-13: key persists after reload');
+  const autoSendToggle = page.getByRole('switch', { name: 'Auto-send dictated messages' });
+  assert.equal(await autoSendToggle.getAttribute('aria-checked'), 'false', 'AI-TRANSCRIBE-009: auto-send defaults off');
+  await autoSendToggle.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').aiAutoSendEnabled === true);
   await page.getByRole('button', { name: 'Chord explorer' }).click();
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
   const composer = page.getByLabel('Message AI coach');
   const listeningButton = page.getByRole('button', { name: 'Start listening' });
-  await listeningButton.click();
-  await page.getByRole('button', { name: 'Stop listening' }).waitFor();
-  await page.getByRole('button', { name: 'Stop listening' }).click();
-  await listeningButton.waitFor();
   await composer.click();
   const focusedComposerClass = await composer.getAttribute('class');
   assert.match(focusedComposerClass ?? '', /focus-visible:border-amber-300/, 'UI-INPUT-001: focused chat input uses the active shard border treatment');
@@ -113,9 +117,9 @@ try {
   await requestSeen;
   await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a **C major chord**.') === true);
   await page.reload();
-  await page.getByRole('heading', { name: 'Start here', exact: true }).waitFor();
-  await page.getByText('Try a C major chord.', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
+  await page.getByRole('heading', { name: 'Start here', exact: true }).first().waitFor();
+  await page.getByText('Try a C major chord.', { exact: true }).first().waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).first().getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
   assert.equal(await page.getByLabel('Close AI coach').isVisible(), true, 'AI-CHAT-005: chat persists after reload');
   await composer.fill('Show me C and a sequence');
   await composer.press('Enter');
@@ -201,6 +205,14 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
+  await listeningButton.click();
+  await page.getByRole('button', { name: 'Stop listening' }).waitFor();
+  const autoSendRequest = page.waitForRequest('**/api/ai');
+  await page.evaluate(() => window.__pianopalRecognition?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'Send this dictated message' }]] }));
+  await autoSendRequest;
+  assert.equal(await composer.inputValue(), '', 'AI-TRANSCRIBE-009: dictated text auto-sends after silence');
+  await page.getByRole('button', { name: 'Stop listening' }).click();
+  await listeningButton.waitFor();
   await page.getByLabel('Close AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-002: desktop panel collapses');
   await page.setViewportSize({ width: 390, height: 844 });
