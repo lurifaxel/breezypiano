@@ -11,12 +11,16 @@ const asErrorObject = (value: unknown): Record<string, unknown> | null => {
 export const describeAiHttpFailure = (status: number, body: string): AiHttpFailure => {
   const failure: AiHttpFailure = { status };
   try {
-    const outer = asErrorObject(JSON.parse(body));
-    const rawError = outer?.error;
-    const error = asErrorObject(typeof rawError === 'string' ? JSON.parse(rawError) : rawError);
-    if (typeof error?.type === 'string') failure.type = error.type;
-    if (typeof error?.code === 'string') failure.code = error.code;
-    if (typeof error?.param === 'string') failure.param = error.param;
+    let current: unknown = JSON.parse(body);
+    for (let depth = 0; depth < 3; depth += 1) {
+      const error = asErrorObject(current);
+      if (!error) break;
+      if (typeof error.type === 'string') failure.type = error.type;
+      if (typeof error.code === 'string') failure.code = error.code;
+      if (typeof error.param === 'string') failure.param = error.param;
+      if (!('error' in error)) break;
+      current = typeof error.error === 'string' ? JSON.parse(error.error) : error.error;
+    }
   } catch { /* Provider responses can be plain text. */ }
   return failure;
 };

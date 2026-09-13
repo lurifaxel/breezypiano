@@ -34,7 +34,7 @@ void test('AI-CHAT-010/LOG-013: provider failure events expose safe diagnostic m
 });
 
 void test('AI-CHAT-014/LOG-014: context follow-up errors expose safe HTTP/provider metadata', () => {
-  assert.deepEqual(describeAiHttpFailure(422, '{"error":"{\\"type\\":\\"invalid_request_error\\",\\"code\\":\\"invalid_function_parameters\\",\\"param\\":\\"tools[1].parameters\\",\\"message\\":\\"private detail\\"}"}'), {
+  assert.deepEqual(describeAiHttpFailure(422, '{"error":"{\\"error\\":{\\"type\\":\\"invalid_request_error\\",\\"code\\":\\"invalid_function_parameters\\",\\"param\\":\\"tools[1].parameters\\",\\"message\\":\\"private detail\\"}}"}'), {
     status: 422,
     type: 'invalid_request_error',
     code: 'invalid_function_parameters',
