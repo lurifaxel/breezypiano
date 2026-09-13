@@ -1224,6 +1224,7 @@ export function ChordExplorer({
   const [songVisualModes, setSongVisualModes] = useState<Record<string, 'chords' | 'keyboards' | 'guide' | 'notes' | 'note-guide'>>({});
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
   const [songGuidePlaying, setSongGuidePlaying] = useState<Record<string, boolean>>({});
+  const [songSectionPlayback, setSongSectionPlayback] = useState<Record<string, { currentIndex: number; followingIndex: number | null } | null>>({});
   const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { guideIndex: number; sectionId: string; chordIndex: number; notes: number[] } | null>>({});
   const [songNoteGuideProgress, setSongNoteGuideProgress] = useState<Record<string, number>>({});
   const [guidedResults, setGuidedResults] = useState<GuidedResult[]>([]);
@@ -2046,13 +2047,26 @@ export function ChordExplorer({
     return null;
   };
 
+  const songSectionPlaybackChipState = (sectionId: string, chordIndex: number) => {
+    const playback = songSectionPlayback[sectionId];
+    if (!playback) return null;
+    if (playback.currentIndex === chordIndex) return 'current';
+    if (playback.followingIndex === chordIndex) return 'following';
+    return null;
+  };
+
   const sectionPlaybackRef = useRef(0);
   const playSongSection = async (section: SongSection) => {
     const playbackId = sectionPlaybackRef.current + 1;
     sectionPlaybackRef.current = playbackId;
     const song = songs.find((item) => item.sections.some((candidate) => candidate.id === section.id));
-    for (const chord of parseProgression(section.progression, section.chordVoicings, section.midiSequences, song?.transposeOffset ?? 0)) {
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, song?.transposeOffset ?? 0);
+    for (const [index, chord] of chords.entries()) {
       if (sectionPlaybackRef.current !== playbackId) return;
+      setSongSectionPlayback((current) => ({
+        ...current,
+        [section.id]: { currentIndex: index, followingIndex: index + 1 < chords.length ? index + 1 : null },
+      }));
       if (chord.midiSequence?.length) {
         await playMidiSequence(
           chord.midiSequence,
@@ -2066,6 +2080,9 @@ export function ChordExplorer({
         await playChord(parsedChord.midiNotes);
       }
       await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+    if (sectionPlaybackRef.current === playbackId) {
+      setSongSectionPlayback((current) => ({ ...current, [section.id]: null }));
     }
   };
 
@@ -2543,6 +2560,7 @@ export function ChordExplorer({
       const isDragged = draggedChord?.songId === song.id && draggedChord.sectionId === section.id && draggedChord.index === index;
       const previewGroupHand = chordGroups.left.length === 0 ? 'left' : chordGroups.right.length === 0 ? 'right' : 'left';
       const guideState = songGuideChipState(song, section.id, index);
+      const sectionPlaybackState = songSectionPlaybackChipState(section.id, index);
       const lastMatched = songGuideLastMatched[song.id];
       const isLastMatched = guideState !== 'current'
         && lastMatched?.sectionId === section.id
@@ -2590,7 +2608,7 @@ export function ChordExplorer({
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();
       }} data-drag-preview={preview ?? undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged && dragPreview?.kind === 'reorder' ? 'hidden' : ''}`}>
-      <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
+      <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };

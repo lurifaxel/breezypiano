@@ -145,6 +145,18 @@ try {
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('SONG-PLAY-014: Restart did not reset to the first chord');
   await page.getByLabel('Stop song').click();
 
+  const sectionSpeaker = verse.getByRole('button', { name: 'Play Verse chords', exact: true });
+  await sectionSpeaker.click();
+  const sectionC = verse.getByRole('button', { name: 'C', exact: true });
+  const sectionEm = verse.getByRole('button', { name: 'Em', exact: true });
+  if (!(await sectionC.getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-026: Speaker playback did not highlight the current chord');
+  if (!(await sectionEm.getAttribute('class'))?.includes('border-teal-300')) throw new Error('SONG-PLAY-026: Speaker playback did not preview the next chord');
+  frames.push(await captureFrame(page, 'song-guide-05-section-playback-current', '5. Section playback highlights current and next chords'));
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="guide-section"] button')].some((button) => button.textContent === 'Em' && button.getAttribute('class')?.includes('bg-amber-300')), null, { timeout: 5000 });
+  if (!(await sectionEm.getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-026: Speaker playback did not advance the highlighted chord');
+  if (!(await verse.getByRole('button', { name: 'Am', exact: true }).getAttribute('class'))?.includes('border-teal-300')) throw new Error('SONG-PLAY-026: Speaker playback did not preview the following chord');
+  frames.push(await captureFrame(page, 'song-guide-06-section-playback-next', '6. Section playback advances the highlight'));
+
   if (process.env.PIANOPAL_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   if (process.env.PIANOPAL_E2E_PROOF === '1') {
