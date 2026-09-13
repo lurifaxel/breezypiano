@@ -37,9 +37,23 @@ all `test:e2e:<feature>` commands and reports every failing scenario before exit
 
 ## Storybook pilot
 
-Run the component catalog with `npm run storybook`. Run its browser interaction and
-accessibility tests with `npm run test:storybook`. The pilot covers Button and PianoKeyboard
-states. These checks supplement, but do not replace, the application verification suite.
+The pilot covers Button and PianoKeyboard states.
+
+```sh
+npx --no-install playwright install chromium
+npm run storybook
+```
+
+Open `http://localhost:6006` to browse stories. Use the Storybook testing widget to run
+component and accessibility checks interactively. Run the same checks headlessly with:
+
+```sh
+npm run test:storybook
+```
+
+Add a story when changing a reusable component. Include its important states, a `play`
+assertion for interactive behavior, and accessibility coverage. These checks supplement,
+but do not replace, the application verification suite.
 
 Each browser scenario starts and cleans up its own server on an allocated port.
 Servers from other checkouts are never reused. Browser errors fail the scenario.

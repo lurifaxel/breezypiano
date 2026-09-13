@@ -18,6 +18,8 @@ Install the pinned test browser with `npx --no-install playwright-core install c
    implementing the fix. Record the failing command/result.
 3. Implement the change and update the relevant acceptance statements and tests together.
 4. Iterate with `npm run verify:quick` or a focused `test:e2e:<feature>` command in `web/`.
+   For reusable UI component changes, run `npm run test:storybook` in `web/` and use
+   `npm run storybook` when inspecting or debugging component states.
 5. Before reporting implementation complete, run `cd web && npm run verify` on the final
    source. A nonzero exit means verification failed. After further edits, rerun.
 6. Open and inspect the fresh desktop/mobile PNGs and relevant interaction GIFs listed
@@ -46,6 +48,10 @@ all registered browser tests, and explorer screenshots once. `verify:all` is an 
 Browser tests start their own local servers and never reuse an arbitrary preview.
 Add browser flows to `web/scripts/`, expose a focused command, and name it
 `test:e2e:<feature>`; the aggregate discovers these commands and the spec checker rejects omissions.
+
+Storybook is the component-level UI harness. When changing a reusable component, update
+its stories with important states, interaction assertions, and accessibility checks. Keep
+`npm run test:storybook` separate from `npm run verify` until the pilot proves stable.
 
 The report under `web/artifacts/verify-*/report.json` records source fingerprints,
 stage exit codes, artifact hashes, and pending visual inspection. It does not certify
