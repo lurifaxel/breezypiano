@@ -66,7 +66,7 @@ void test('AI-COACH-010: provider exposes safe settings actions', () => {
   assert.match(aiCoachInstructions, /export redacted diagnostics/i);
 });
 
-void test('AI-CONTEXT-008: local tool follow-ups do not send a stored response ID', async () => {
+void test('AI-CONTEXT-008/009: local tool follow-ups retain instructions and chat context', async () => {
   const originalFetch = globalThis.fetch;
   let requestBody: Record<string, unknown> = {};
   globalThis.fetch = async (_input, init) => {
@@ -77,6 +77,8 @@ void test('AI-CONTEXT-008: local tool follow-ups do not send a stored response I
   try {
     await createOpenAiStream({
       apiKey: 'test-key',
+      messages: [{ role: 'user', content: 'Help me practice C.' }],
+      context: { activeView: 'chord-explorer' },
       previousResponseId: 'resp_not_stored',
       toolOutputs: [
         { type: 'function_call', call_id: 'call-1', name: 'read_app', arguments: '{"query":"app"}' },
@@ -88,6 +90,9 @@ void test('AI-CONTEXT-008: local tool follow-ups do not send a stored response I
   }
   assert.equal('previous_response_id' in requestBody, false);
   assert.deepEqual(requestBody.input, [
+    { role: 'developer', content: aiCoachInstructions },
+    { role: 'developer', content: 'Current app pulse:\n{"activeView":"chord-explorer"}' },
+    { role: 'user', content: 'Help me practice C.' },
     { type: 'function_call', call_id: 'call-1', name: 'read_app', arguments: '{"query":"app"}' },
     { type: 'function_call_output', call_id: 'call-1', output: '{"view":"chord-explorer"}' },
   ]);

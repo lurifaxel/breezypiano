@@ -46,7 +46,8 @@ try {
       return;
     }
     assert.equal(body.previousResponseId, 'resp-read-1', 'AI-CONTEXT-005: prior response ID remains diagnostic only');
-    assert.equal(body.messages, undefined, 'AI-CONTEXT-005: continuation sends tool output, not a context snapshot');
+    assert.deepEqual(body.messages, [{ role: 'user', content: 'What songs do I have?' }], 'AI-CONTEXT-009: continuation retains the current chat');
+    assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-009: continuation retains the current view');
     assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-005: one requested read includes its call and result');
     assert.equal(body.toolOutputs[0].type, 'function_call', 'AI-CONTEXT-008: local function call is replayed');
     assert.equal(body.toolOutputs[1].type, 'function_call_output', 'AI-CONTEXT-008: local function output is returned');

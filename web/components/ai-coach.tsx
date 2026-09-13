@@ -728,7 +728,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const followupResponse = await fetch('/api/ai', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ apiKey: currentApiKey, previousResponseId: streamStats.responseId, toolOutputs: [...toolCalls, ...toolOutputs] }),
+          body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context, previousResponseId: streamStats.responseId, toolOutputs: [...toolCalls, ...toolOutputs] }),
           signal: abortRef.current.signal,
         });
         if (!followupResponse.ok) {

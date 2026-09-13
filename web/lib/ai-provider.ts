@@ -99,7 +99,12 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], c
       store: false,
       tools: aiTools,
       ...(previousResponseId && !toolOutputs ? { previous_response_id: previousResponseId } : {}),
-      input: toolOutputs ?? [
+      input: toolOutputs ? [
+        { role: 'developer', content: aiCoachInstructions },
+        { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },
+        ...messages,
+        ...toolOutputs,
+      ] : [
         { role: 'developer', content: aiCoachInstructions },
         { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },
         ...messages,
