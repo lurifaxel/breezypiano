@@ -161,6 +161,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-MEMORY-018: Deleting memories updates future AI requests immediately.
 - AI-MEMORY-019: Memory storage remains bounded and rejects oversized records.
 - AI-MEMORY-020: Memory data remains browser-local and is excluded from diagnostics exports.
+- AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
 The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.
 

@@ -42,6 +42,14 @@ void test('AI-CHAT-054: show_sequence requires every declared property', () => {
   assert.deepEqual(required, ['name', 'notes']);
 });
 
+void test('AI-MEMORY-021: strict memory tools require every declared property', () => {
+  for (const name of ['remember_memory', 'recall_memory']) {
+    const tool = aiTools.find((candidate) => candidate.name === name);
+    const parameters = tool?.parameters as { properties?: Record<string, unknown>; required?: string[] } | undefined;
+    assert.deepEqual(parameters?.required, Object.keys(parameters?.properties ?? {}), `${name} requires every property`);
+  }
+});
+
 void test('AI-COACH-010: provider exposes safe settings actions', () => {
   for (const name of ['set_midi_device', 'refresh_midi', 'export_diagnostics']) {
     assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);

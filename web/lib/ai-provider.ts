@@ -10,7 +10,7 @@ type AiProvider = (request: AiProviderRequest) => Promise<Response>;
 
 const memoryTools = [
   { type: 'function', name: 'remember_memory', description: 'Remember a durable user preference, piano ability, musical goal, or correction. Never store secrets or full messages.', parameters: { type: 'object', properties: { category: { type: 'string', enum: ['preference', 'ability', 'goal'] }, content: { type: 'string', maxLength: 240 } }, required: ['category', 'content'], additionalProperties: false }, strict: true },
-  { type: 'function', name: 'recall_memory', description: 'Recall relevant saved user memories when they would make the answer more helpful. Do not request all memories by default.', parameters: { type: 'object', properties: { query: { type: 'string', maxLength: 120 }, category: { type: 'string', enum: ['preference', 'ability', 'goal'] }, limit: { type: 'integer', minimum: 1, maximum: 10 } }, required: ['query'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'recall_memory', description: 'Recall relevant saved user memories when they would make the answer more helpful. Do not request all memories by default.', parameters: { type: 'object', properties: { query: { type: 'string', maxLength: 120 }, category: { type: ['string', 'null'], enum: ['preference', 'ability', 'goal', null] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 10 } }, required: ['query', 'category', 'limit'], additionalProperties: false }, strict: true },
 ] as const;
 
 export const aiTools = [
