@@ -97,6 +97,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-008: AI mutations return structured success or failure results and never report an unconfirmed mutation as complete.
 - AI-COACH-009: The AI can read and change every user-facing safe setting except secret credentials.
 - AI-COACH-010: The AI can select or refresh MIDI devices and export diagnostics without exposing secret credentials or chat text.
+- AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
 - AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
 - AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.

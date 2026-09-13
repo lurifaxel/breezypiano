@@ -17,6 +17,8 @@ const state: AiCapabilityState = {
   settings: { showNoteNames: true, aiVoiceEnabled: false, selectedMidiInputId: 'input-1', openAiKey: 'secret' },
   midiInputs: [{ id: 'input-1', name: 'Piano input' }],
   midiOutputs: [{ id: 'output-1', name: 'Piano output' }],
+  midiStatus: 'connected',
+  midiConnectedName: 'Piano output',
 };
 
 void test('AI-CONTEXT-004: pulse excludes full state and secrets', () => {
@@ -37,7 +39,7 @@ void test('AI-CONTEXT-005/006: reads return only requested safe scope', () => {
     ],
   });
   assert.deepEqual(readAiCapability(state, { query: 'song', songId: 'song-1' }), { song: { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: state.songs[0].sections, bpm: 90 } });
-  assert.deepEqual(readAiCapability(state, { query: 'settings' }), { settings: { showNoteNames: true, aiVoiceEnabled: false, selectedMidiInputId: 'input-1' }, midiInputs: [{ id: 'input-1', name: 'Piano input' }], midiOutputs: [{ id: 'output-1', name: 'Piano output' }] });
+  assert.deepEqual(readAiCapability(state, { query: 'settings' }), { settings: { showNoteNames: true, aiVoiceEnabled: false, selectedMidiInputId: 'input-1' }, midiInputs: [{ id: 'input-1', name: 'Piano input' }], midiOutputs: [{ id: 'output-1', name: 'Piano output' }], midiStatus: 'connected', midiConnectedName: 'Piano output' });
   assert.equal(JSON.stringify(readAiCapability(state, { query: 'settings' })).includes('secret'), false);
   assert.equal(JSON.stringify(readAiCapability(state, { query: 'song', songId: 'song-1' })).includes('secret'), false);
 });

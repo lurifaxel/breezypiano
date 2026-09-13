@@ -2332,6 +2332,8 @@ export function ChordExplorer({
       },
       midiInputs,
       midiOutputs,
+      midiStatus,
+      midiConnectedName,
     };
   const aiContextPulse = buildAiContextPulse(aiCapabilityState);
 
