@@ -60,6 +60,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; when enabled, a valid dictated draft sends after 1.2 seconds of speech silence and manual edits cancel the pending send.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
+- AI-CHAT-024: Assistant text embedded in a completed Responses API event is rendered when no text delta was streamed.
 - AI-CHAT-010: A provider failure embedded in an HTTP 200 stream is shown as a request failure, not as an empty assistant response.
 - AI-CHAT-011: An OpenAI quota failure is shown with a friendly explanation and directs the user to replace the key or resolve billing in Settings.
 - AI-CHAT-014: Context follow-up failures record HTTP status and safe provider error metadata without recording secrets, prompts, transcripts, or raw provider messages.

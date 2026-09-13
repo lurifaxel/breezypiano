@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, describeAiHttpFailure, describeAiStreamFailure, getAiStreamFailure } from '../lib/ai-stream.ts';
+import { consumeSseBuffer, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '../lib/ai-stream.ts';
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);
@@ -41,4 +41,11 @@ void test('AI-CHAT-014/LOG-014: context follow-up errors expose safe HTTP/provid
     param: 'tools[1].parameters',
   });
   assert.deepEqual(describeAiHttpFailure(502, 'not json'), { status: 502 });
+});
+
+void test('AI-CHAT-024: completed Responses API events expose assistant text', () => {
+  assert.equal(getAiResponseText({ type: 'response.completed', response: { output: [{ content: [{ type: 'output_text', text: 'Read result.' }] }] } }), 'Read result.');
+  assert.equal(getAiResponseText({ type: 'response.completed', response: { output: [{ content: [{ type: 'function_call', text: 'not assistant text' }] }] } }), '');
+  assert.equal(getAiResponseText({ type: 'response.output_text.done', text: 'Done.' }), 'Done.');
+  assert.equal(getAiResponseText({ type: 'response.completed' }, 'Already streamed.'), 'Already streamed.');
 });

@@ -8,7 +8,7 @@ import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiActio
 import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
-import { consumeSseBuffer, describeAiStreamFailure, getAiStreamFailure } from '@/lib/ai-stream';
+import { consumeSseBuffer, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
 import { AiVisualCard } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
@@ -87,6 +87,7 @@ const collectAiResponse = async (response: Response): Promise<CollectedAiRespons
       const annotation = event.annotation as { type?: string; url?: string; title?: string } | undefined;
       if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
       if (type === 'response.output_text.done' && typeof event.text === 'string' && !answer) answer = event.text;
+      if (!answer) answer = getAiResponseText(event);
     }
   };
   while (true) {

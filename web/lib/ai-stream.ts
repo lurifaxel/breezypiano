@@ -25,6 +25,14 @@ export const describeAiHttpFailure = (status: number, body: string): AiHttpFailu
   return failure;
 };
 
+export const getAiResponseText = (event: AiStreamEvent, currentAnswer = ''): string => {
+  if (currentAnswer) return currentAnswer;
+  if (event.type === 'response.output_text.done' && typeof event.text === 'string') return event.text;
+  if (event.type !== 'response.completed') return '';
+  const response = event.response as { output?: Array<{ content?: Array<{ type?: string; text?: string }> }> } | undefined;
+  return response?.output?.flatMap((item) => item.content ?? []).find((item) => item.type === 'output_text')?.text ?? '';
+};
+
 export const describeAiStreamFailure = (failure: AiStreamFailure) => {
   if (failure.code === 'insufficient_quota') return 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.';
   if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
