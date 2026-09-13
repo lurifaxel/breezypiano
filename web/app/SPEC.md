@@ -115,6 +115,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-CONTEXT-008: Tool follow-ups continue from browser-local function-call items and outputs without relying on a stored OpenAI response ID.
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.
+- AI-E2E-001: An opt-in live OpenAI browser suite uses `OPENAI_API_KEY` from `.env` to verify a real tool follow-up retains context and returns non-generic text; the default E2E suite never runs it.
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
 - AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
 - AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.
