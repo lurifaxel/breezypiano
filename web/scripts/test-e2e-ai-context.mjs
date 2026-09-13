@@ -6,6 +6,7 @@ const { browser, baseUrl } = harness;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   let requestCount = 0;
+  let followupCount = 0;
   await page.addInitScript(() => {
     localStorage.setItem('pianopal-settings', JSON.stringify({ openAiKey: 'test-key' }));
     localStorage.setItem('pianopal-songs', JSON.stringify([
@@ -51,9 +52,29 @@ try {
     assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-005: one requested read includes its call and result');
     assert.equal(body.toolOutputs[0].type, 'function_call', 'AI-CONTEXT-008: local function call is replayed');
     assert.equal(body.toolOutputs[1].type, 'function_call_output', 'AI-CONTEXT-008: local function output is returned');
-    assert.equal(body.toolOutputs[1].output.includes('Autumn Leaves'), true, 'AI-CONTEXT-005: requested song index is returned');
-    assert.equal(body.toolOutputs[1].output.includes('Private song'), false, 'AI-CONTEXT-006: read limit is preserved');
-    assert.equal(body.toolOutputs[1].output.includes('test-key'), false, 'AI-CONTEXT-006: secrets remain excluded');
+    if (followupCount === 0) {
+      assert.equal(body.toolOutputs[1].output.includes('Autumn Leaves'), true, 'AI-CONTEXT-005: requested song index is returned');
+      assert.equal(body.toolOutputs[1].output.includes('Private song'), false, 'AI-CONTEXT-006: read limit is preserved');
+      assert.equal(body.toolOutputs[1].output.includes('test-key'), false, 'AI-CONTEXT-006: secrets remain excluded');
+      followupCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: [
+          'data: {"type":"response.output_item.added","item":{"type":"function_call","name":"read_app","call_id":"call-read-2"}}',
+          '',
+          'data: {"type":"response.function_call_arguments.done","call_id":"call-read-2","arguments":"{\\"query\\":\\"app\\",\\"songId\\":null,\\"limit\\":1}"}',
+          '',
+          'data: {"type":"response.completed","response":{"id":"resp-read-2"}}',
+          '',
+          'data: [DONE]',
+          '',
+        ].join('\n'),
+      });
+      return;
+    }
+    assert.equal(body.toolOutputs.length, 2, 'AI-CONTEXT-010: second continuation returns its local call and result');
+    assert.equal(body.toolOutputs[0].call_id, 'call-read-2', 'AI-CONTEXT-010: second continuation replays only new calls');
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I found Autumn Leaves.' }) });
   });
   await page.goto(baseUrl);
@@ -64,6 +85,7 @@ try {
   await composer.press('Enter');
   await page.getByText('I found Autumn Leaves.', { exact: true }).waitFor();
   assert.equal(requestCount, 1, 'AI-CONTEXT-005: the initial request made one read continuation');
+  assert.equal(followupCount, 1, 'AI-CONTEXT-010: the provider required a second local tool continuation');
   console.log('PASS: AI-CONTEXT-004/005/006');
 } finally {
   await harness.close();

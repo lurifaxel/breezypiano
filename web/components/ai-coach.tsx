@@ -697,59 +697,85 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       let finalAnswer = answer;
       let finalVisuals = visuals;
       if ((readCalls.size || memoryCalls.size) && streamStats.responseId) {
-        const toolCalls = [
-          ...[...readCalls.entries()].map(([callId, call]) => ({ type: 'function_call' as const, call_id: callId, name: call.name, arguments: call.arguments })),
-          ...[...memoryCalls.entries()].map(([callId, call]) => ({ type: 'function_call' as const, call_id: callId, name: call.name, arguments: call.arguments })),
-        ];
-        const toolOutputs = [...readCalls.entries()].map(([callId, call]) => {
-          try {
-            return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify(onReadCapability(JSON.parse(call.arguments) as never)) };
-          } catch {
-            return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify({ error: 'Invalid read request.' }) };
-          }
-        }).concat([...memoryCalls.entries()].map(([callId, call]) => {
-          try {
-            const request = JSON.parse(call.arguments) as { category?: AiMemoryCategory; content?: string; query?: string; limit?: number };
-            if (call.name === 'remember_memory' && request.category && request.content) {
-              const memories = addMemory(readStoredMemories(window.localStorage), { category: request.category, content: request.content });
-              writeStoredMemories(window.localStorage, memories);
-              return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify({ ok: memories.length > 0 }) };
+        const buildContextToolItems = (calls: CollectedAiResponse['calls']) => {
+          const toolCalls = calls.map((call) => ({ type: 'function_call' as const, call_id: call.callId, name: call.name, arguments: call.arguments }));
+          const toolOutputs = calls.map((call) => {
+            if (call.name === 'read_app') {
+              try {
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify(onReadCapability(JSON.parse(call.arguments) as never)) };
+              } catch {
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ error: 'Invalid read request.' }) };
+              }
             }
-            if (call.name === 'recall_memory' && typeof request.query === 'string') return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify({ memories: recallMemories(readStoredMemories(window.localStorage), { query: request.query, category: request.category, limit: request.limit }) }) };
-          } catch { /* invalid memory calls are reported to the model */ }
-          return { type: 'function_call_output' as const, call_id: callId, output: JSON.stringify({ error: 'Invalid memory request.' }) };
-        }));
-        logAppEvent('ai.context_followup.started', {
-          requestId,
-          responseId: streamStats.responseId,
-          toolCallCount: readCalls.size + memoryCalls.size,
-          toolOutputCount: toolOutputs.length,
-        });
-        const followupResponse = await fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context, previousResponseId: streamStats.responseId, toolOutputs: [...toolCalls, ...toolOutputs] }),
-          signal: abortRef.current.signal,
-        });
-        if (!followupResponse.ok) {
-          const body = await followupResponse.text();
-          logAppEvent('ai.context_followup.failed', {
+            try {
+              const request = JSON.parse(call.arguments) as { category?: AiMemoryCategory; content?: string; query?: string; limit?: number };
+              if (call.name === 'remember_memory' && request.category && request.content) {
+                const memories = addMemory(readStoredMemories(window.localStorage), { category: request.category, content: request.content });
+                writeStoredMemories(window.localStorage, memories);
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ ok: memories.length > 0 }) };
+              }
+              if (call.name === 'recall_memory' && typeof request.query === 'string') return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories: recallMemories(readStoredMemories(window.localStorage), { query: request.query, category: request.category, limit: request.limit }) }) };
+            } catch { /* invalid memory calls are reported to the model */ }
+            return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ error: 'Invalid memory request.' }) };
+          });
+          return [...toolCalls, ...toolOutputs];
+        };
+        const isContextCall = (call: CollectedAiResponse['calls'][number]) => call.name === 'read_app' || call.name === 'remember_memory' || call.name === 'recall_memory';
+        const initialCalls = [
+          ...[...readCalls.entries()].map(([callId, call]) => ({ callId, name: call.name, arguments: call.arguments })),
+          ...[...memoryCalls.entries()].map(([callId, call]) => ({ callId, name: call.name, arguments: call.arguments })),
+        ];
+        const requestFollowup = async (toolOutputs: ReturnType<typeof buildContextToolItems>, round: number) => {
+          logAppEvent('ai.context_followup.started', {
             requestId,
-            ...describeAiHttpFailure(followupResponse.status, body),
-            contentType: followupResponse.headers.get('content-type') ?? 'unknown',
-            responseBodyLength: body.length,
-          }, 'warn');
-          throw new Error('The AI context read failed.');
+            responseId: streamStats.responseId,
+            round,
+            toolCallCount: toolOutputs.filter((item) => item.type === 'function_call').length,
+            toolOutputCount: toolOutputs.filter((item) => item.type === 'function_call_output').length,
+          });
+          const followupResponse = await fetch('/api/ai', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context, previousResponseId: streamStats.responseId, toolOutputs }),
+            signal: abortRef.current?.signal,
+          });
+          if (!followupResponse.ok) {
+            const body = await followupResponse.text();
+            logAppEvent('ai.context_followup.failed', {
+              requestId,
+              ...describeAiHttpFailure(followupResponse.status, body),
+              contentType: followupResponse.headers.get('content-type') ?? 'unknown',
+              responseBodyLength: body.length,
+            }, 'warn');
+            throw new Error('The AI context read failed.');
+          }
+          logAppEvent('ai.context_followup.received', { requestId, round, status: followupResponse.status, contentType: followupResponse.headers.get('content-type') ?? 'unknown' });
+          return collectAiResponse(followupResponse);
+        };
+        let followup = await requestFollowup(buildContextToolItems(initialCalls), 1);
+        let followupCalls = [...followup.calls];
+        let followupRoundCount = 1;
+        for (let round = 2; round <= 4; round += 1) {
+          const nextCalls = followup.calls.filter(isContextCall);
+          if (!nextCalls.length) break;
+          followup = await requestFollowup(buildContextToolItems(nextCalls), round);
+          followupCalls = [...followupCalls, ...followup.calls];
+          followupRoundCount = round;
         }
-        logAppEvent('ai.context_followup.received', { requestId, status: followupResponse.status, contentType: followupResponse.headers.get('content-type') ?? 'unknown' });
-        const followup = await collectAiResponse(followupResponse);
-        finalAnswer = followup.answer;
+        logAppEvent('ai.context_followup.completed', {
+          requestId,
+          roundCount: followupRoundCount,
+          returnedCallCount: followupCalls.length,
+          textChars: followup.answer.length,
+          callNames: [...new Set(followupCalls.map((call) => call.name))],
+        });
+        finalAnswer = followup.answer || finalAnswer;
         citations.push(...followup.citations);
-        const followupAction = followup.calls.find((call) => call.name !== 'show_chord' && call.name !== 'show_sequence' && call.name !== 'read_app');
+        const followupAction = followupCalls.find((call) => !isContextCall(call) && call.name !== 'show_chord' && call.name !== 'show_sequence');
         if (followupAction) {
           try { action = validateAiAction({ type: followupAction.name, ...JSON.parse(followupAction.arguments) }); } catch { action = null; }
         }
-        const followupVisuals = new Map(followup.calls.filter((call) => call.name === 'show_chord' || call.name === 'show_sequence').map((call) => [call.callId, { name: call.name, arguments: call.arguments }]));
+        const followupVisuals = new Map(followupCalls.filter((call) => call.name === 'show_chord' || call.name === 'show_sequence').map((call) => [call.callId, { name: call.name, arguments: call.arguments }]));
         finalVisuals = parseVisualCalls(followupVisuals);
       }
       if (action) {
