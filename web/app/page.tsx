@@ -12,7 +12,7 @@ function requestHost(host: string | null) {
 export async function generateMetadata(): Promise<Metadata> {
   const host = requestHost((await headers()).get('host'));
   return appHosts.has(host)
-    ? { title: 'Pianopal Chord Explorer', description: 'Recognize piano chords from a camera and learn chord shapes.' }
+    ? { title: 'Breezy Piano Chord Explorer', description: 'Recognize piano chords from a camera and learn chord shapes.' }
     : landingMetadata;
 }
 

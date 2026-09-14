@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { ArrowRight, Check, Music2, Sparkles } from 'lucide-react';
 
 export const landingMetadata: Metadata = {
-  title: 'Pianopal | Find your way around the piano',
+  title: 'Breezy Piano | Find your way around the piano',
   description: 'Build a joyful piano practice with chord discovery, songs, and an AI coach.',
   openGraph: {
-    title: 'Pianopal | Find your way around the piano',
+    title: 'Breezy Piano | Find your way around the piano',
     description: 'A joyful place to explore chords and build a piano practice.',
     images: ['/demo-keyboard.jpg'],
   },
@@ -15,8 +15,42 @@ export const landingMetadata: Metadata = {
 
 export const metadata = landingMetadata;
 
-const freeFeatures = ['Explore every chord shape', 'Save songs in your browser', 'Bring your own AI key'];
-const comingSoonFeatures = ['Sync your library everywhere', 'Sign in with Google, Microsoft, Apple, or email', 'AI credits included'];
+const plans = [
+  {
+    title: 'Anonymous',
+    description: 'Free, with no account required.',
+    features: [
+      'Browser-local persistence',
+      'Bring your own OpenAI API key',
+      'Full AI features, including voice and realtime',
+      'Your API key stays local to your browser',
+      'No managed AI credits included',
+    ],
+  },
+  {
+    title: 'Free account',
+    description: 'Free for personal use.',
+    features: [
+      'Sign in or create an account with Google, Microsoft, Apple, or email',
+      'Sync non-secret data across devices',
+      '100 managed text-AI credits every month',
+      'No browser-key usage while signed in',
+      'Managed voice and realtime AI are not included',
+    ],
+  },
+  {
+    title: 'Paid account',
+    description: 'More managed AI access, coming soon.',
+    features: [
+      'Much more managed AI usage',
+      'Managed voice and realtime AI',
+      'Higher limits for regular learners',
+      'Priority access to new AI features',
+      'Payment and checkout are not available yet',
+    ],
+    comingSoon: true,
+  },
+];
 
 export default function LandingPage() {
   return (
@@ -24,9 +58,9 @@ export default function LandingPage() {
       <section className="relative isolate border-b border-white/10">
         <div className="absolute -right-32 -top-40 -z-10 size-[34rem] rounded-full bg-amber-300/10 blur-3xl" />
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Pianopal home">
+          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Breezy Piano home">
             <span className="grid size-9 place-items-center rounded-xl bg-amber-300 text-[#241c0d]"><Music2 className="size-5" /></span>
-            Pianopal
+            Breezy Piano
           </Link>
           <a href="https://app.breezypiano.com" className="text-sm text-amber-100/75 transition hover:text-amber-100">Open the app <ArrowRight className="ml-1 inline size-4" /></a>
         </nav>
@@ -35,7 +69,7 @@ export default function LandingPage() {
           <div>
             <p className="mb-5 flex items-center gap-2 text-sm font-medium uppercase tracking-[0.2em] text-teal-200"><Sparkles className="size-4" /> Piano, made personal</p>
             <h1 className="max-w-3xl text-5xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-7xl">Make music your habit.</h1>
-            <p className="mt-7 max-w-xl text-lg leading-8 text-[#c8c0b2] sm:text-xl">Pianopal helps you find your way around the piano, one beautiful chord and one joyful practice at a time.</p>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-[#c8c0b2] sm:text-xl">Breezy Piano helps you find your way around the piano, one beautiful chord and one joyful practice at a time.</p>
             <div className="mt-9 flex flex-wrap items-center gap-4">
               <a href="https://app.breezypiano.com" className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 font-semibold text-[#241c0d] transition hover:bg-amber-200">Try now <ArrowRight className="size-4" /></a>
               <Link href="#plans" className="rounded-full border border-white/15 px-6 py-3 text-sm font-medium text-[#e4ddcf] transition hover:border-white/30 hover:bg-white/5">See plans</Link>
@@ -45,7 +79,7 @@ export default function LandingPage() {
           <div className="relative mx-auto w-full max-w-xl">
             <div className="absolute -inset-4 rounded-[2rem] bg-teal-200/10 blur-2xl" />
             <div className="relative overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#24211b] p-2 shadow-2xl shadow-black/40">
-              <Image src="/demo-keyboard.jpg" alt="Pianopal chord explorer" width={960} height={640} className="aspect-[1.4] w-full rounded-[1rem] object-cover opacity-90" priority />
+              <Image src="/demo-keyboard.jpg" alt="Breezy Piano chord explorer" width={960} height={640} className="aspect-[1.4] w-full rounded-[1rem] object-cover opacity-90" priority />
               <div className="absolute bottom-6 left-6 rounded-xl border border-white/15 bg-[#171611]/90 px-4 py-3 backdrop-blur">
                 <p className="text-xs uppercase tracking-[0.15em] text-teal-200">Listen · learn · play</p>
                 <p className="mt-1 text-lg font-medium">Your next chord is closer.</p>
@@ -73,14 +107,13 @@ export default function LandingPage() {
       <section id="plans" className="border-y border-white/10 bg-[#191813] px-5 py-20 sm:px-8 lg:py-28">
         <div className="mx-auto max-w-6xl">
           <div className="max-w-2xl"><p className="text-sm font-medium uppercase tracking-[0.2em] text-teal-200">Start simply</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-5xl">A plan for where you are today.</h2></div>
-          <div className="mt-12 grid gap-5 lg:grid-cols-2">
-            <PlanCard title="Free forever" description="Everything you need to explore and practice right now." features={freeFeatures} />
-            <PlanCard title="Pianopal Plus" description="More room to grow, coming soon." features={comingSoonFeatures} comingSoon />
+          <div className="mt-12 grid gap-5 lg:grid-cols-3">
+            {plans.map((plan) => <PlanCard key={plan.title} {...plan} />)}
           </div>
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#918a7e] sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Pianopal</span><a href="https://app.breezypiano.com" className="text-amber-100/80 hover:text-amber-100">Try Pianopal <ArrowRight className="ml-1 inline size-4" /></a></footer>
+      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#918a7e] sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Breezy Piano</span><a href="https://app.breezypiano.com" className="text-amber-100/80 hover:text-amber-100">Try Breezy Piano <ArrowRight className="ml-1 inline size-4" /></a></footer>
     </main>
   );
 }
@@ -90,6 +123,6 @@ function PlanCard({ title, description, features, comingSoon = false }: { title:
     <div className="flex items-start justify-between gap-4"><h3 className="text-2xl font-semibold">{title}</h3>{comingSoon ? <span className="rounded-full border border-teal-200/25 px-3 py-1 text-xs font-medium text-teal-100">Coming soon</span> : null}</div>
     <p className="mt-3 max-w-md leading-7 text-[#b8b0a3]">{description}</p>
     <ul className="mt-7 space-y-3">{features.map((feature) => <li key={feature} className="flex gap-3 text-sm text-[#e5ded1]"><Check className="mt-0.5 size-4 shrink-0 text-teal-200" />{feature}</li>)}</ul>
-    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Join the free app today. We’ll let you know when Plus is ready.</p> : <Link href="/" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Start exploring <ArrowRight className="size-4" /></Link>}
+    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Start with a free account today. We’ll let you know when paid access is ready.</p> : <Link href="/" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Start exploring <ArrowRight className="size-4" /></Link>}
   </article>;
 }

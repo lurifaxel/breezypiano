@@ -25,6 +25,10 @@
 - LANDING-004: The landing page remains usable on mobile without horizontal overflow.
 - LANDING-005: Requests to `app.breezypiano.com` render the Pianopal app at its root path.
 - LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
+- LANDING-007: The pricing section presents Anonymous, Free account, and Paid account tiers.
+- LANDING-008: The Anonymous tier explains browser-local persistence, local BYOK, full AI access, and no managed credits.
+- LANDING-009: The Free account tier explains supported sign-in methods, non-secret sync, 100 monthly managed text-AI credits, and excluded managed voice and realtime AI.
+- LANDING-010: The Paid account tier is marked coming soon and states that payment and checkout are unavailable.
 
 ## Verification
 

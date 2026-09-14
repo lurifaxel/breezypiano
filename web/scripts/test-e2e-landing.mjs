@@ -8,9 +8,20 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(baseUrl + '/landing', { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Make music your habit' }).waitFor();
-  assert.equal(await page.getByRole('img', { name: 'Pianopal chord explorer' }).count(), 1, 'LANDING-001: app imagery is visible');
-  assert.equal(await page.getByText('Free forever', { exact: true }).count(), 1, 'LANDING-002: free plan is visible');
+  assert.equal(await page.getByRole('img', { name: 'Breezy Piano chord explorer' }).count(), 1, 'LANDING-001: app imagery is visible');
+  assert.equal(await page.getByText('Free account', { exact: true }).count(), 1, 'LANDING-002: free account plan is visible');
   assert.equal(await page.getByText('Coming soon', { exact: true }).count(), 1, 'LANDING-002: paid plan is marked coming soon');
+  assert.equal(await page.getByRole('heading', { name: 'Anonymous' }).count(), 1, 'LANDING-007: anonymous tier is visible');
+  assert.equal(await page.getByRole('heading', { name: 'Free account' }).count(), 1, 'LANDING-007: free account tier is visible');
+  assert.equal(await page.getByRole('heading', { name: 'Paid account' }).count(), 1, 'LANDING-007: paid account tier is visible');
+  for (const copy of [
+    'Browser-local persistence',
+    'Full AI features, including voice and realtime',
+    'Your API key stays local to your browser',
+    '100 managed text-AI credits every month',
+    'Managed voice and realtime AI are not included',
+    'Payment and checkout are not available yet',
+  ]) assert.equal(await page.getByText(copy, { exact: true }).count(), 1, `LANDING-008/009/010: ${copy}`);
   assert.equal(await page.getByRole('link', { name: 'Try now', exact: true }).getAttribute('href'), 'https://app.breezypiano.com', 'LANDING-003: Try now links to the app');
   await page.screenshot({ path: outputDir + '/landing-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
