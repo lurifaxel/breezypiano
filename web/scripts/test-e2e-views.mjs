@@ -29,9 +29,29 @@ try {
   assert.equal(await page.getByText('Hold Alt/Option and press A W S E D F T G Y H U J K to play notes from C4. Add Shift to raise a note by one semitone.', { exact: true }).count(), 1, 'SETTINGS-17: computer piano shortcuts are explained');
   const settingsCard = page.getByTestId('settings-card');
   await settingsCard.waitFor();
+  assert.equal(await page.getByRole('button', { name: 'AI settings', exact: true }).count(), 1, 'PIA-10: settings exposes an AI menu');
+  await page.getByRole('button', { name: 'AI settings', exact: true }).click();
+  await page.getByTestId('settings-section-ai').waitFor();
   assert.equal(await settingsCard.getByRole('switch', { name: 'AI voice', exact: true }).count(), 1, 'SETTINGS-18: AI voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI real-time voice', exact: true }).count(), 1, 'SETTINGS-20: OpenAI real-time voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI transcription', exact: true }).count(), 1, 'SETTINGS-19: OpenAI transcription is inside the settings card');
+  await page.getByRole('button', { name: 'Back to app', exact: true }).click();
+  await page.getByLabel('Chord name', { exact: true }).waitFor();
+
+  await page.evaluate(() => {
+    localStorage.setItem('pianopal-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] }]));
+    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
+  });
+  await page.reload();
+  const lyrics = page.getByLabel('Verse lyrics', { exact: true });
+  await lyrics.waitFor();
+  assert.equal(await page.getByTestId('lyrics-preview').count(), 1, 'PIA-9: section lyrics render above chord shards');
+  await lyrics.fill('Hello world');
+  await lyrics.press('End');
+  await page.getByRole('button', { name: 'C', exact: true }).last().dragTo(lyrics);
+  assert.equal(await lyrics.inputValue(), 'Hello world', 'PIA-9: dragging a chord does not alter lyric text');
+  assert.equal(await page.locator('[data-lyric-chord="C"]').count(), 1, 'PIA-9: dragging a chord places its label above the lyrics');
+  await captureResponsive(page, outputDir, 'lyrics');
   await captureResponsive(page, outputDir, 'settings');
 
   await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();
