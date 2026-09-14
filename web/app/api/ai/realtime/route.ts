@@ -1,4 +1,5 @@
 type RealtimeRequest = { apiKey?: string; sdp?: string; context?: unknown };
+import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
 
 export async function POST(request: Request) {
   let body: RealtimeRequest;
@@ -11,13 +12,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = body.apiKey?.trim();
+  const resolved = await resolveAiAccess(request, body.apiKey);
+  if (resolved.error) return resolved.error;
+  const apiKey = resolved.access!.apiKey;
   const sdp = body.sdp?.trim();
-  if (!apiKey)
-    return Response.json(
-      { error: 'Add an OpenAI API key in Settings first.' },
-      { status: 401 },
-    );
   if (!sdp)
     return Response.json(
       { error: 'A WebRTC offer is required.' },

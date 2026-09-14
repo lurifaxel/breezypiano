@@ -22,6 +22,12 @@ On Linux CI, use `npx --no-install playwright-core install --with-deps chromium`
 An explicit `PIANOPAL_CHROME_PATH` can select another executable for local troubleshooting;
 CI uses the browser revision pinned by playwright-core.
 
+## Managed AI access
+
+Set `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIANOPAL_AI_ALLOWLIST`, and
+`PIANOPAL_AI_DAILY_LIMIT` in the server environment. The allowlist accepts user IDs
+or email addresses separated by commas. Browser-supplied OpenAI keys remain supported.
+
 ## Verification
 
 ```sh

@@ -19,6 +19,7 @@ import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
+import { getSupabase } from '@/lib/supabase';
 
 type Citation = { url: string; title?: string };
 
@@ -40,6 +41,11 @@ type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresu
 const storageKey = 'pianopal-ai-chat';
 const settingsKey = 'pianopal-settings';
 const currentTime = () => Date.now();
+const authHeaders = async (headers: Record<string, string> = {}) => {
+  const session = await getSupabase()?.auth.getSession();
+  const token = session?.data.session?.access_token;
+  return token ? { ...headers, authorization: `Bearer ${token}` } : headers;
+};
 
 const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }>) => [...calls.values()]
   .map((call) => {
@@ -127,7 +133,7 @@ const readStoredApiKey = () => {
 const requestChatTitle = async (apiKey: string, content: string, context: unknown) => {
   const response = await fetch('/api/ai', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: await authHeaders({ 'content-type': 'application/json' }),
     body: JSON.stringify({ apiKey, messages: [{ role: 'user', content: `Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. User's first question: ${content}` }], context }),
   });
   if (!response.ok) throw new Error('Chat naming failed.');
@@ -174,6 +180,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
 };
 
 export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256 }: AiCoachProps) {
+  const [managedAccess, setManagedAccess] = useState(false);
   const [open, setOpen] = useState(true);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -223,6 +230,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const messages = activeChat?.messages ?? [];
 
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setManagedAccess(Boolean(data.session)));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setManagedAccess(Boolean(session)));
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
   useEffect(() => { midiActiveRef.current = midiActive; }, [midiActive]);
 
   const stopSpeech = () => {
@@ -243,7 +258,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   });
 
   const speakWithOpenAi = async (text: string, generation: number) => {
-    const response = await fetch('/api/ai/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, text }) });
+    const response = await fetch('/api/ai/speech', { method: 'POST', headers: await authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify({ apiKey, text }) });
     if (!response.ok) throw new Error('OpenAI speech failed.');
     const audio = new Audio(URL.createObjectURL(await response.blob()));
     speechAudioRef.current = audio;
@@ -265,7 +280,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const text = speechQueueRef.current.shift();
       if (!text) continue;
       try {
-        if (apiKey) await speakWithOpenAi(text, generation);
+        if (apiKey || managedAccess) await speakWithOpenAi(text, generation);
         else await speakWithBrowser(text, generation);
       } catch {
         logAppEvent('ai.voice.fallback', { textLength: text.length }, 'warn');
@@ -441,7 +456,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const startRealtime = async () => {
     if (realtimeListening) { stopRealtime(); return; }
-    if (!apiKey) { setError('Add an OpenAI API key in Settings first.'); return; }
+    if (!apiKey && !managedAccess) { setError('Add an OpenAI API key or sign in to use Pianopal AI.'); return; }
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { setError('Real-time voice is not supported in this browser.'); return; }
     try {
       const stream = await withRealtimeSetupTimeout(navigator.mediaDevices.getUserMedia({ audio: true }));
@@ -462,7 +477,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (connection.iceGatheringState === 'complete') resolve();
         else connection.addEventListener('icegatheringstatechange', () => { if (connection.iceGatheringState === 'complete') resolve(); }, { once: true });
       });
-      const response = await withRealtimeSetupTimeout(fetch('/api/ai/realtime', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, sdp: connection.localDescription?.sdp, context }) }));
+      const response = await withRealtimeSetupTimeout(fetch('/api/ai/realtime', { method: 'POST', headers: await authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify({ apiKey, sdp: connection.localDescription?.sdp, context }) }));
       if (!response.ok) { const payload = await response.json().catch(() => null) as { error?: string } | null; throw new Error(payload?.error || 'OpenAI real-time voice failed.'); }
       await withRealtimeSetupTimeout(connection.setRemoteDescription({ type: 'answer', sdp: await response.text() }));
       setRealtimeListening(true);
@@ -504,7 +519,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const form = new FormData();
           form.set('apiKey', apiKey);
           form.set('file', audio);
-          const response = await fetch('/api/ai/transcribe', { method: 'POST', body: form });
+          const response = await fetch('/api/ai/transcribe', { method: 'POST', headers: await authHeaders(), body: form });
           const payload = await response.json() as { error?: string; text?: string };
           if (!response.ok) throw new Error(payload.error || 'OpenAI transcription failed.');
           appendTranscript(payload.text?.trim() ?? '');
@@ -586,7 +601,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     try {
       const response = await fetch('/api/ai', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: await authHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context }),
         signal: abortRef.current.signal,
       });
@@ -777,7 +792,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: await authHeaders({ 'content-type': 'application/json' }),
             body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context, previousResponseId: streamStats.responseId, toolOutputs }),
             signal: abortRef.current?.signal,
           });
