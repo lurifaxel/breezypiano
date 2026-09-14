@@ -24,9 +24,9 @@ CI uses the browser revision pinned by playwright-core.
 
 ## Managed AI access
 
-Set `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIANOPAL_AI_ALLOWLIST`, and
-`PIANOPAL_AI_DAILY_LIMIT` in the server environment. The allowlist accepts user IDs
-or email addresses separated by commas. Browser-supplied OpenAI keys remain supported.
+Set `OPENAI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in the server environment.
+Registered users receive 100 managed AI credits each month. Browser-supplied OpenAI
+keys remain supported and do not consume managed credits.
 
 ## Verification
 

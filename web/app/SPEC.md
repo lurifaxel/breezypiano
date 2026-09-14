@@ -39,9 +39,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - ACCOUNT-008: Signing out returns the app to browser-local persistence without deleting account data.
 - ACCOUNT-009: Remote sync failures preserve the latest usable local state and show a retryable status.
 - ACCOUNT-010: Account data is isolated by the authenticated Supabase user through row-level security.
-- ACCOUNT-011: Allowlisted authenticated users can use Pianopal-managed OpenAI access without entering a browser API key.
-- ACCOUNT-012: Managed OpenAI access enforces a configurable daily request limit per user.
-- ACCOUNT-013: Non-allowlisted accounts cannot use Pianopal-managed OpenAI access.
+- ACCOUNT-011: Registered authenticated users can use Pianopal-managed OpenAI access without entering a browser API key.
+- ACCOUNT-012: Each registered user receives 100 managed AI credits every month.
+- ACCOUNT-013: Managed OpenAI access rejects requests after the user spends all available credits.
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
