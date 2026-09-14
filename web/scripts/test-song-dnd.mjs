@@ -388,6 +388,7 @@ try {
     if (viewport.width === 1440) await captureGifFrame(page, outputDir, 'midpoint-initial', 'Midpoint regression: C Am F before dragging');
     const transfer = await page.evaluateHandle(() => new DataTransfer());
     await source.dispatchEvent('dragstart', { dataTransfer: transfer });
+    await page.waitForFunction(() => document.querySelector('[data-section-id="dnd-section"] [data-chord-index="0"]')?.getAttribute('data-dragging') === 'true');
     const point = { x: middleBounds.x + middleBounds.width / 2 + 1, y: middleBounds.y + middleBounds.height / 2 };
     for (let sample = 0; sample < 8; sample += 1) {
       await page.evaluate(({ x, y }) => {
