@@ -150,6 +150,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-REALTIME-004: OpenAI real-time voice uses server turn detection for interruptible speech-to-speech conversation.
 - AI-REALTIME-005: Stopping real-time voice closes the microphone, remote audio, and WebRTC session without changing text chat messages.
 - AI-REALTIME-006: Real-time voice failures show a non-blocking error and leave existing text, dictation, and speech modes available.
+- AI-REALTIME-007: If microphone setup or the real-time session handshake stalls, the coach shows a retryable error and releases pending media resources.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.

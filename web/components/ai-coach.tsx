@@ -18,6 +18,7 @@ import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
 import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, type AiMemoryCategory } from '@/lib/ai-memory';
+import { withRealtimeSetupTimeout } from '@/lib/realtime';
 
 type Citation = { url: string; title?: string };
 
@@ -429,8 +430,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!apiKey) { setError('Add an OpenAI API key in Settings first.'); return; }
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { setError('Real-time voice is not supported in this browser.'); return; }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await withRealtimeSetupTimeout(navigator.mediaDevices.getUserMedia({ audio: true }));
       const connection = new RTCPeerConnection();
+      realtimeStreamRef.current = stream;
+      realtimeConnectionRef.current = connection;
       const remoteStream = new MediaStream();
       connection.ontrack = (event) => {
         event.streams[0]?.getTracks().forEach((track) => remoteStream.addTrack(track));
@@ -445,11 +448,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (connection.iceGatheringState === 'complete') resolve();
         else connection.addEventListener('icegatheringstatechange', () => { if (connection.iceGatheringState === 'complete') resolve(); }, { once: true });
       });
-      const response = await fetch('/api/ai/realtime', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, sdp: connection.localDescription?.sdp, context }) });
+      const response = await withRealtimeSetupTimeout(fetch('/api/ai/realtime', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey, sdp: connection.localDescription?.sdp, context }) }));
       if (!response.ok) { const payload = await response.json().catch(() => null) as { error?: string } | null; throw new Error(payload?.error || 'OpenAI real-time voice failed.'); }
-      await connection.setRemoteDescription({ type: 'answer', sdp: await response.text() });
-      realtimeStreamRef.current = stream;
-      realtimeConnectionRef.current = connection;
+      await withRealtimeSetupTimeout(connection.setRemoteDescription({ type: 'answer', sdp: await response.text() }));
       setRealtimeListening(true);
       setError(null);
       logAppEvent('ai.realtime.started');

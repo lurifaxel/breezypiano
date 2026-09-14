@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { POST } from '../app/api/ai/realtime/route.ts';
+import { REALTIME_SETUP_TIMEOUT_MS, withRealtimeSetupTimeout } from '../lib/realtime.ts';
+
+void test('AI-REALTIME-007: setup timeout rejects and clears its timer', async () => {
+  await assert.rejects(
+    withRealtimeSetupTimeout(new Promise<never>(() => undefined), 0),
+    /Real-time voice setup timed out/,
+  );
+  assert.equal(REALTIME_SETUP_TIMEOUT_MS, 10_000);
+});
 
 void test('AI-REALTIME-003: forwards a WebRTC offer through the server route', async () => {
   const originalFetch = globalThis.fetch;
