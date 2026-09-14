@@ -1,4 +1,5 @@
 type SpeechRequest = { apiKey?: string; text?: string };
+import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
 
 export async function POST(request: Request) {
   let body: SpeechRequest;
@@ -8,9 +9,10 @@ export async function POST(request: Request) {
     return Response.json({ error: 'The speech request was not valid JSON.' }, { status: 400 });
   }
 
-  const apiKey = body.apiKey?.trim();
+  const resolved = await resolveAiAccess(request, body.apiKey);
+  if (resolved.error) return resolved.error;
+  const apiKey = resolved.access!.apiKey;
   const text = body.text?.trim();
-  if (!apiKey) return Response.json({ error: 'Add an OpenAI API key in Settings first.' }, { status: 401 });
   if (!text) return Response.json({ error: 'Speech text is required.' }, { status: 400 });
 
   const upstream = await fetch('https://api.openai.com/v1/audio/speech', {

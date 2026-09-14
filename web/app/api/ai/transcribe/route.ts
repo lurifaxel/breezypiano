@@ -1,4 +1,5 @@
 import { createAiTranscription } from '../../../../lib/ai-provider.ts';
+import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
 
 const json = (body: { text: string } | { error: string }, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -8,13 +9,14 @@ export async function POST(request: Request) {
   try { body = await request.formData(); }
   catch { return json({ error: 'Send a microphone recording.' }, 400); }
   const key = body.get('apiKey');
-  if (typeof key !== 'string' || !key.trim()) return json({ error: 'Add an OpenAI API key in Settings first.' }, 401);
   const audio = body.get('file');
   if (!(audio instanceof File) || !audio.size) return json({ error: 'The recording was empty. Please try again.' }, 400);
   if (audio.size > 25_000_000) return json({ error: 'The recording is too large. Please record a shorter message.' }, 413);
   if (!['audio/webm', 'audio/mp4'].includes(audio.type.split(';')[0])) return json({ error: 'This recording format is not supported.' }, 400);
+  const resolved = await resolveAiAccess(request, typeof key === 'string' ? key : undefined);
+  if (resolved.error) return resolved.error;
   try {
-    const response = await createAiTranscription(key.trim(), audio, request.signal);
+    const response = await createAiTranscription(resolved.access!.apiKey, audio, request.signal);
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) return json({ error: 'Check your OpenAI API key and access in Settings.' }, 401);
       if (response.status === 429) return json({ error: 'OpenAI transcription is unavailable. Check your quota or try again shortly.' }, 429);

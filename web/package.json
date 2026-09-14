@@ -36,7 +36,8 @@
     "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",
     "test:e2e:views": "node scripts/test-e2e-views.mjs",
-    "test:e2e:landing": "node scripts/test-e2e-landing.mjs"
+    "test:e2e:landing": "node scripts/test-e2e-landing.mjs",
+    "test:e2e:account": "node scripts/test-e2e-account.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
