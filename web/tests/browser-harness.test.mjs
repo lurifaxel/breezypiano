@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { availablePort, createHarnessDevServerEnv, managedService } from '../scripts/browser-harness.mjs';
 import { runWithConcurrency } from '../scripts/run-e2e.mjs';
 
-test('E2E runner limits concurrent scenarios', async () => {
+void test('E2E runner limits concurrent scenarios', async () => {
   let active = 0;
   let maximum = 0;
   const results = await runWithConcurrency(['a', 'b', 'c', 'd'], 2, async (item) => {
@@ -20,31 +20,31 @@ test('E2E runner limits concurrent scenarios', async () => {
   assert.equal(maximum, 2);
 });
 
-test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
+void test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
   assert.deepEqual(createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: 'run-1', VINEXT_NO_DEV_LOCK: '0' }), {
     PIANOPAL_HARNESS_ID: 'run-1',
     VINEXT_NO_DEV_LOCK: '1',
   });
 });
 
-test('harness dev servers isolate Wrangler state per verification stage', () => {
+void test('harness dev servers isolate Wrangler state per verification stage', () => {
   const env = createHarnessDevServerEnv({ PIANOPAL_STATE_DIR: '/tmp/pianopal-stage' });
   assert.equal(env.WRANGLER_LOG_PATH, '/tmp/pianopal-stage/wrangler-logs');
   assert.equal(env.MINIFLARE_REGISTRY_PATH, '/tmp/pianopal-stage/miniflare-registry');
 });
 
-test('routine E2E proof capture is opt-in', async () => {
+void test('routine E2E proof capture is opt-in', async () => {
   const source = await readFile(new URL('../scripts/browser-harness.mjs', import.meta.url), 'utf8');
   assert.match(source, /PIANOPAL_E2E_PROOF/);
 });
 
-test('harness dev servers disable Cloudflare inspector allocation', async () => {
+void test('harness dev servers disable Cloudflare inspector allocation', async () => {
   const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
   assert.match(config, /inspectorPort:\s*false/);
   assert.match(config, /persistState:\s*\{\s*path:/);
 });
 
-test('managed service owns its listener and closes it after use', async () => {
+void test('managed service owns its listener and closes it after use', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-harness-'));
   const port = await availablePort();
   const url = 'http://127.0.0.1:' + port;
@@ -63,7 +63,7 @@ test('managed service owns its listener and closes it after use', async () => {
   }
 });
 
-test('an existing server cannot satisfy readiness for a failed child', async () => {
+void test('an existing server cannot satisfy readiness for a failed child', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-collision-'));
   const port = await availablePort();
   const url = 'http://127.0.0.1:' + port;

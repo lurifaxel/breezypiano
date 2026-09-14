@@ -86,10 +86,11 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
   const exited = new Promise((accept) => child.once('close', accept));
   const stop = async () => {
     if (child.exitCode === null && child.signalCode === null && child.pid) {
+      const processGroupId = child.pid;
       const kill = (signal) => {
         try {
           if (process.platform === 'win32') child.kill(signal);
-          else process.kill(-child.pid, signal);
+          else process.kill(-processGroupId, signal);
         } catch (error) {
           if (error.code !== 'ESRCH') throw error;
         }
