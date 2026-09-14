@@ -34,6 +34,14 @@
 
 The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
 
+## Storybook pilot
+
+- STORYBOOK-001: The web project provides a Storybook pilot for reusable UI components.
+- STORYBOOK-002: The pilot documents default, disabled, and destructive Button states.
+- STORYBOOK-003: The pilot documents inactive, active, hinted, and interactive PianoKeyboard states.
+- STORYBOOK-004: Interactive pilot stories run browser interaction assertions and accessibility checks.
+- STORYBOOK-005: Agents can capture named Storybook stories at desktop and mobile sizes as ignored artifacts.
+
 ## Maintenance
 
 - APP-MAINT-001: The production web app contains no unreferenced UI modules, transcription hooks, or legacy transcription routes.
