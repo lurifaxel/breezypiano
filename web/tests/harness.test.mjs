@@ -18,6 +18,7 @@ test('completion runs browser scenarios once and exposes the documented proof co
   assert.ok(scripts.proof, 'npm run proof must exist');
   assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
   assert.match(scripts.verify, /verify\.mjs/);
+  assert.match(scripts['test:e2e:ai-live'], /^unset npm_config_prefix;/, 'live OpenAI test clears npm prefix before nvm');
 });
 
 test('registered product specs contain acceptance statements and verification guidance', async () => {
