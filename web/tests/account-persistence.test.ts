@@ -7,6 +7,7 @@ import {
   sanitizeSettings,
 } from '../lib/account-persistence.ts';
 import { matchesAiAllowlist } from '../lib/server-ai-access.ts';
+import { emailAuthDescription, emailAuthLabel } from '../lib/account-auth-copy.ts';
 
 void test('ACCOUNT-004: sync snapshots exclude the browser-local OpenAI API key', () => {
   const snapshot = buildSyncSnapshot({
@@ -52,4 +53,10 @@ void test('ACCOUNT-015: allowlisted users match by email or Supabase user ID', (
   assert.equal(matchesAiAllowlist(user, 'other@example.com, friend@example.com'), true);
   assert.equal(matchesAiAllowlist(user, 'user-123'), true);
   assert.equal(matchesAiAllowlist(user, 'someone@example.com'), false);
+});
+
+void test('SETTINGS-26: email access uses registration-aware wording', () => {
+  assert.equal(emailAuthLabel, 'Continue with email');
+  assert.match(emailAuthDescription, /create your free account/);
+  assert.match(emailAuthDescription, /sign you in/);
 });

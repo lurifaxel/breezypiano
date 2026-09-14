@@ -25,6 +25,7 @@
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
 - SETTINGS-24: Settings asks whether to import browser data after a successful sign-in when importable data exists.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.
+- SETTINGS-26: Email account access is labelled Continue with email and explains that first use creates an account.
 
 ## Verification
 
