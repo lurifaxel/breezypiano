@@ -20,6 +20,11 @@
 - SETTINGS-18: Settings places the AI voice toggle inside the main settings card.
 - SETTINGS-19: Settings places the OpenAI transcription toggle inside the main settings card.
 - SETTINGS-20: Settings places the OpenAI real-time voice toggle inside the main settings card.
+- SETTINGS-21: Settings shows the current account state and sign-in controls.
+- SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
+- SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
+- SETTINGS-24: Settings asks whether to import browser data after a successful sign-in when importable data exists.
+- SETTINGS-25: Settings reports account sync failures without blocking local app use.
 
 ## Verification
 

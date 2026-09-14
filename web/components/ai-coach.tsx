@@ -308,8 +308,22 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }, []);
 
   useEffect(() => {
+    const reloadAccountChats = () => {
+      const stored = readStoredChats();
+      if (!stored.chats.length) return;
+      setChats(stored.chats);
+      setActiveChatId(stored.activeChatId ?? stored.chats[0]?.id ?? null);
+      setPaneWidth(stored.paneWidth);
+      setStorageHydrated(true);
+    };
+    window.addEventListener('pianopal-account-chat-change', reloadAccountChats);
+    return () => window.removeEventListener('pianopal-account-chat-change', reloadAccountChats);
+  }, []);
+
+  useEffect(() => {
     if (!storageHydrated) return;
     try { window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth })); logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
+    window.dispatchEvent(new Event('pianopal-account-chat-updated'));
     if (followStreamRef.current) endRef.current?.scrollIntoView({ block: 'nearest' });
   }, [activeChat?.id, activeChatId, chats, paneWidth, storageHydrated]);
 

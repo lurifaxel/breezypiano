@@ -27,6 +27,19 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 
 ## AI coach
 
+## Accounts and persistence
+
+- ACCOUNT-001: Anonymous users can use the app with browser-local persistence.
+- ACCOUNT-002: Users can sign in with Google, Microsoft, Apple, or an email magic link.
+- ACCOUNT-003: Authenticated users persist non-secret app data in Supabase and recover it after reload.
+- ACCOUNT-004: OpenAI API keys remain browser-local and are never included in Supabase data.
+- ACCOUNT-005: Signing in detects browser-local app data and asks whether to import it.
+- ACCOUNT-006: Confirmed import uploads browser-local app data without its OpenAI API key.
+- ACCOUNT-007: Declined import preserves the account data and leaves browser data unchanged.
+- ACCOUNT-008: Signing out returns the app to browser-local persistence without deleting account data.
+- ACCOUNT-009: Remote sync failures preserve the latest usable local state and show a retryable status.
+- ACCOUNT-010: Account data is isolated by the authenticated Supabase user through row-level security.
+
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
 - AI-PROVIDER-003: Provider-specific code is isolated behind a switchable provider adapter.

@@ -36,9 +36,11 @@
     "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",
     "test:e2e:views": "node scripts/test-e2e-views.mjs"
+    ,"test:e2e:account": "node scripts/test-e2e-account.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
+    "@supabase/supabase-js": "^2.116.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.31.0",
