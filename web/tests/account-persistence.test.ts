@@ -6,6 +6,7 @@ import {
   mergeImportedData,
   sanitizeSettings,
 } from '../lib/account-persistence.ts';
+import { matchesAiAllowlist } from '../lib/server-ai-access.ts';
 
 void test('ACCOUNT-004: sync snapshots exclude the browser-local OpenAI API key', () => {
   const snapshot = buildSyncSnapshot({
@@ -43,4 +44,12 @@ void test('ACCOUNT-004: settings sanitization removes only the secret key', () =
     sanitizeSettings({ openAiKey: 'sk-secret', selectedMidiInputId: 'piano', showNoteNames: true }),
     { selectedMidiInputId: 'piano', showNoteNames: true },
   );
+});
+
+void test('ACCOUNT-015: allowlisted users match by email or Supabase user ID', () => {
+  const user = { id: 'USER-123', email: 'friend@example.com' };
+
+  assert.equal(matchesAiAllowlist(user, 'other@example.com, friend@example.com'), true);
+  assert.equal(matchesAiAllowlist(user, 'user-123'), true);
+  assert.equal(matchesAiAllowlist(user, 'someone@example.com'), false);
 });

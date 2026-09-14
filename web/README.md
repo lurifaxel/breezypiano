@@ -26,7 +26,8 @@ CI uses the browser revision pinned by playwright-core.
 
 Set `OPENAI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in the server environment.
 Registered users receive 100 managed AI credits each month. Browser-supplied OpenAI
-keys remain supported and do not consume managed credits.
+keys remain supported and do not consume managed credits. Add registered user IDs or
+email addresses to `PIANOPAL_AI_ALLOWLIST` for unlimited managed access.
 
 ## Verification
 

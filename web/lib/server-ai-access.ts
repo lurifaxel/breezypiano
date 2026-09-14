@@ -7,9 +7,17 @@ const configured = () => {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const openAiKey = process.env.OPENAI_API_KEY;
-  if (!url || !anonKey || !serviceKey || !openAiKey) return null;
+  if (!url || !anonKey || !openAiKey) return null;
   return { url, anonKey, serviceKey, openAiKey };
 };
+
+export const matchesAiAllowlist = (user: { id: string; email?: string | null }, allowlist: string) => {
+  const entries = allowlist.split(',').map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  return entries.includes(user.id.toLowerCase()) || (user.email ? entries.includes(user.email.toLowerCase()) : false);
+};
+
+const unlimitedAllowlisted = (user: { id: string; email?: string | null }) =>
+  matchesAiAllowlist(user, process.env.PIANOPAL_AI_ALLOWLIST ?? '');
 
 export const resolveAiAccess = async (request: Request, browserKey?: string): Promise<{ access?: Access; error?: Response }> => {
   if (browserKey?.trim()) return { access: { apiKey: browserKey.trim(), managed: false } };
@@ -20,6 +28,8 @@ export const resolveAiAccess = async (request: Request, browserKey?: string): Pr
   const authClient = createClient(values.url, values.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: result, error } = await authClient.auth.getUser(token);
   if (error || !result.user) return { error: Response.json({ error: 'Sign in to use Pianopal AI access.' }, { status: 401 }) };
+  if (unlimitedAllowlisted(result.user)) return { access: { apiKey: values.openAiKey, managed: true, userId: result.user.id } };
+  if (!values.serviceKey) return { error: Response.json({ error: 'Managed AI access is temporarily unavailable.' }, { status: 503 }) };
   const monthlyCredits = Math.max(1, Number(process.env.PIANOPAL_AI_MONTHLY_CREDITS ?? 100));
   const adminClient = createClient(values.url, values.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: allowed, error: usageError } = await adminClient.rpc('consume_ai_credits', { p_user_id: result.user.id, p_monthly_credits: monthlyCredits, p_cost: 1 });

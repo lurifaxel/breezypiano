@@ -43,6 +43,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - ACCOUNT-012: Each registered user receives 100 managed AI credits every month.
 - ACCOUNT-013: Managed OpenAI access rejects requests after the user spends all available credits.
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
+- ACCOUNT-015: Registered users on the managed allowlist receive unlimited free-tier AI access.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
