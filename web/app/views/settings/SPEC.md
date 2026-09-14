@@ -20,9 +20,12 @@
 - SETTINGS-18: Settings places the AI voice toggle inside the main settings card.
 - SETTINGS-19: Settings places the OpenAI transcription toggle inside the main settings card.
 - SETTINGS-20: Settings places the OpenAI real-time voice toggle inside the main settings card.
+- PIA-10-SETTINGS-001: Settings is organized into General, MIDI, AI, and Keyboard menus.
+- PIA-10-SETTINGS-002: Selecting a settings menu shows its named settings section.
+- PIA-10-SETTINGS-003: Settings provides a Back to app control that returns to the Chord explorer.
 
 ## Verification
 
-Run `npm run test:e2e:views` for SETTINGS-1 and SETTINGS-2, `npm run test:e2e:ai-coach` for SETTINGS-13/14/16/20 and AI-PROVIDER-006/007, then `npm run verify`.
+Run `npm run test:e2e:views` for SETTINGS-1 and SETTINGS-2, PIA-10-SETTINGS-001/002/003, `npm run test:e2e:ai-coach` for SETTINGS-13/14/16/20 and AI-PROVIDER-006/007, then `npm run verify`.
 The focused flow captures desktop and mobile PNGs with MIDI unavailable.
 Inspect both for accessible controls, readable text, and overflow.

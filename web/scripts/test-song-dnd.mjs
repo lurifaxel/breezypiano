@@ -133,7 +133,7 @@ try {
   if (laneWidthBeforePreview === undefined || laneWidthAfterPreview === undefined || Math.abs(laneWidthAfterPreview - laneWidthBeforePreview) > 0.5) {
     throw new Error('The chord lane changed width during reorder preview');
   }
-  const livePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const livePreviewOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (livePreviewOrder !== 'C Am|F') {
     throw new Error(`Reorder preview did not collapse the source slot: ${livePreviewOrder}`);
   }
@@ -153,7 +153,7 @@ try {
       }));
     }, reorderTargetBounds);
   }
-  const stablePreviewOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const stablePreviewOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (stablePreviewOrder !== 'C Am|F') {
     throw new Error(`Reorder preview oscillated while the pointer stayed on one side: ${stablePreviewOrder}`);
   }
@@ -193,7 +193,7 @@ try {
   if (!leftToRightPlaceholder || !shiftedG || shiftedG.x >= leftToRightPlaceholder.x) {
     throw new Error('Left-to-right reorder did not move the passed chord into the dragged chord slot');
   }
-  const leftToRightOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const leftToRightOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (leftToRightOrder !== 'C|Am|G') {
     throw new Error(`Left-to-right reorder preview produced the wrong order: ${leftToRightOrder}`);
   }
@@ -649,7 +649,7 @@ try {
   const movedGBounds = await movedG.boundingBox();
   if (!movedGBounds) throw new Error('Left-to-right drop target has no layout bounds');
   await movedF.dragTo(movedG, { targetPosition: { x: movedGBounds.width - 2, y: movedGBounds.height / 2 } });
-  const leftToRightDropOrder = await section.locator(':scope > div').nth(1).locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const leftToRightDropOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (leftToRightDropOrder !== 'C Am|G|F') {
     throw new Error(`Left-to-right drop produced the wrong order: ${leftToRightDropOrder}`);
   }
