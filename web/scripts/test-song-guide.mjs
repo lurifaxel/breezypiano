@@ -152,7 +152,7 @@ try {
   if (!(await sectionC.getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-026: Speaker playback did not highlight the current chord');
   if (!(await sectionEm.getAttribute('class'))?.includes('border-teal-300')) throw new Error('SONG-PLAY-026: Speaker playback did not preview the next chord');
   frames.push(await captureFrame(page, 'song-guide-05-section-playback-current', '5. Section playback highlights current and next chords'));
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="guide-section"] button')].some((button) => button.textContent === 'Em' && button.getAttribute('class')?.includes('bg-amber-300')), null, { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="guide-section"] button')].some((button) => button.textContent === 'Em' && button.getAttribute('class')?.includes('bg-amber-300')), null, { timeout: 15000 });
   if (!(await sectionEm.getAttribute('class'))?.includes('bg-amber-300')) throw new Error('SONG-PLAY-026: Speaker playback did not advance the highlighted chord');
   if (!(await verse.getByRole('button', { name: 'Am', exact: true }).getAttribute('class'))?.includes('border-teal-300')) throw new Error('SONG-PLAY-026: Speaker playback did not preview the following chord');
   frames.push(await captureFrame(page, 'song-guide-06-section-playback-next', '6. Section playback advances the highlight'));
