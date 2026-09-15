@@ -17,10 +17,11 @@ export const metadata = landingMetadata;
 
 const plans = [
   {
-    title: 'Anonymous',
-    description: 'Free, with no account required.',
+    title: 'Gratis',
+    description: 'Free forever. No account required.',
     features: [
-      'Browser-local persistence',
+      'Practice in your browser',
+      'Your progress stays locally on your device',
       'Bring your own OpenAI API key',
       'Full AI features, including voice and realtime',
       'Your API key stays local to your browser',
@@ -28,22 +29,24 @@ const plans = [
     ],
   },
   {
-    title: 'Free account',
-    description: 'Free for personal use.',
+    title: 'Pianista',
+    description: 'For building a practice that follows you.',
     features: [
-      'Sign in or create an account with Google, Microsoft, Apple, or email',
+      'Account-backed progress and backup',
       'Sync non-secret data across devices',
-      '100 managed text-AI credits every month',
-      'No browser-key usage while signed in',
+      '100 managed text-AI sessions each month',
+      'No API key required',
+      'Unused sessions expire monthly',
       'Managed voice and realtime AI are not included',
     ],
   },
   {
-    title: 'Paid account',
-    description: 'More managed AI access, coming soon.',
+    title: 'Virtuoso',
+    description: 'For deeper coaching and more ambitious practice.',
     features: [
       'Much more managed AI usage',
       'Managed voice and realtime AI',
+      'Advanced practice insights',
       'Higher limits for regular learners',
       'Priority access to new AI features',
       'Payment and checkout are not available yet',
@@ -106,7 +109,7 @@ export default function LandingPage() {
 
       <section id="plans" className="border-y border-white/10 bg-[#191813] px-5 py-20 sm:px-8 lg:py-28">
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl"><p className="text-sm font-medium uppercase tracking-[0.2em] text-teal-200">Start simply</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-5xl">A plan for where you are today.</h2></div>
+          <div className="max-w-2xl"><p className="text-sm font-medium uppercase tracking-[0.2em] text-teal-200">Find your next level</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-5xl">Start anywhere. Keep getting better.</h2><p className="mt-5 text-lg leading-8 text-[#c8c0b2]">Start free, bring your own AI, or let Breezy Piano keep your progress moving across devices.</p></div>
           <div className="mt-12 grid gap-5 lg:grid-cols-3">
             {plans.map((plan) => <PlanCard key={plan.title} {...plan} />)}
           </div>
@@ -123,6 +126,6 @@ function PlanCard({ title, description, features, comingSoon = false }: { title:
     <div className="flex items-start justify-between gap-4"><h3 className="text-2xl font-semibold">{title}</h3>{comingSoon ? <span className="rounded-full border border-teal-200/25 px-3 py-1 text-xs font-medium text-teal-100">Coming soon</span> : null}</div>
     <p className="mt-3 max-w-md leading-7 text-[#b8b0a3]">{description}</p>
     <ul className="mt-7 space-y-3">{features.map((feature) => <li key={feature} className="flex gap-3 text-sm text-[#e5ded1]"><Check className="mt-0.5 size-4 shrink-0 text-teal-200" />{feature}</li>)}</ul>
-    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Start with a free account today. We’ll let you know when paid access is ready.</p> : <a href="https://app.breezypiano.com" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Start exploring <ArrowRight className="size-4" /></a>}
+    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Virtuoso is coming soon. Payment and checkout are not available yet.</p> : <a href="https://app.breezypiano.com" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">{title === 'Gratis' ? 'Start playing' : 'Become a Pianista'} <ArrowRight className="size-4" /></a>}
   </article>;
 }
