@@ -67,7 +67,7 @@ import {
   parseToneAsChord,
   projectChordNotesToVoicing,
 } from '@/lib/chords';
-import { replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '@/lib/song-edit';
+import { adjustLyricChordPlacements, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick, type LyricChordPlacement } from '@/lib/song-edit';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
@@ -109,7 +109,7 @@ const guidedResultsKey = 'pianopal-guided-results';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
-type LyricChord = { index: number; chord: string };
+type LyricChord = LyricChordPlacement;
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricChords?: LyricChord[]; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] } };
 type Song = { id: string; title: string; artist: string; sections: SongSection[]; transposeOffset?: number; bpm?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
@@ -124,6 +124,25 @@ type SongGuideChord = ProgressionChord & {
   sectionName: string;
   sectionRepeat: number;
   chordRepeat: number;
+};
+
+const lyricEditorText = (root: HTMLElement) => {
+  const clone = root.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('[data-lyric-chord]').forEach((node) => node.remove());
+  return clone.textContent ?? '';
+};
+
+const lyricCursorIndex = (root: HTMLElement) => {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return lyricEditorText(root).length;
+  const range = selection.getRangeAt(0);
+  if (!root.contains(range.startContainer)) return lyricEditorText(root).length;
+  const before = range.cloneRange();
+  before.selectNodeContents(root);
+  before.setEnd(range.startContainer, range.startOffset);
+  const clone = before.cloneContents() as DocumentFragment;
+  clone.querySelectorAll('[data-lyric-chord]').forEach((node) => node.remove());
+  return clone.textContent?.length ?? 0;
 };
 
 type SongSectionNameInputProps = {
@@ -1260,6 +1279,7 @@ export function ChordExplorer({
   const microphoneTimerRef = useRef<number | null>(null);
   const microphoneAboveThresholdRef = useRef(false);
   const computerHeldNotesRef = useRef(new Map<string, number>());
+  const lyricSelectionRef = useRef<{ songId: string; sectionId: string; index: number } | null>(null);
 
   useEffect(() => () => {
     if (groupPreviewTimerRef.current) {
@@ -1642,12 +1662,12 @@ export function ChordExplorer({
     setSongs((current) => current.map((song) => song.id === songId ? { ...song, ...update } : song));
   };
 
-  const placeLyricsChord = (song: Song, section: SongSection, event: React.DragEvent<HTMLTextAreaElement>) => {
+  const placeLyricsChord = (song: Song, section: SongSection, event: React.DragEvent<HTMLElement>) => {
     event.preventDefault();
     const chord = event.dataTransfer.getData('text/plain').trim();
     if (!chord) return;
     const target = event.currentTarget;
-    const position = target.selectionStart ?? target.value.length;
+    const position = lyricCursorIndex(target);
     setSongs((current) => current.map((candidate) => candidate.id !== song.id ? candidate : {
       ...candidate,
       sections: candidate.sections.map((candidateSection) => candidateSection.id !== section.id ? candidateSection : {
@@ -1655,6 +1675,23 @@ export function ChordExplorer({
         lyricChords: [...(candidateSection.lyricChords ?? []).filter((placement) => placement.index !== position), { index: position, chord }].sort((a, b) => a.index - b.index),
       }),
     }));
+  };
+
+  const insertLyricsChord = (song: Song, section: SongSection, chord: string) => {
+    const selection = lyricSelectionRef.current;
+    const index = selection?.songId === song.id && selection.sectionId === section.id
+      ? selection.index
+      : (section.lyrics ?? '').length;
+    updateSongSection(song.id, section.id, {
+      lyricChords: [...(section.lyricChords ?? []).filter((placement) => placement.index !== index), { index, chord }].sort((a, b) => a.index - b.index),
+    });
+    lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index };
+  };
+
+  const removeLyricsChord = (song: Song, section: SongSection, placement: LyricChord) => {
+    updateSongSection(song.id, section.id, {
+      lyricChords: (section.lyricChords ?? []).filter((candidate) => candidate.index !== placement.index),
+    });
   };
 
   const toggleMicrophoneTiming = async (songId: string) => {
@@ -2144,7 +2181,7 @@ export function ChordExplorer({
     }
     if (action.type === 'create_song') {
       const songId = `song-${crypto.randomUUID()}`;
-      const sections = action.sections?.length ? action.sections.map((section, index) => ({ id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: section.progression.trim(), repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences })) : [];
+      const sections = action.sections?.length ? action.sections.map((section, index) => ({ id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: section.progression.trim(), lyrics: section.lyrics, repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences })) : [];
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections }]);
       setSelectedSongId(songId);
       setActiveView('songs');
@@ -2157,7 +2194,14 @@ export function ChordExplorer({
     }
     if (action.type === 'add_section') {
       if (!song) return fail(`Song ${action.songId} was not found`);
-      setSongs((current) => current.map((song) => song.id === action.songId ? { ...song, sections: [...song.sections, { id: `section-${Date.now()}`, name: action.name, progression: action.progression ?? '', repeats: 1 }] } : song));
+      setSongs((current) => current.map((song) => song.id === action.songId ? { ...song, sections: [...song.sections, { id: `section-${Date.now()}`, name: action.name, progression: action.progression ?? '', lyrics: action.lyrics, repeats: 1 }] } : song));
+      setSelectedSongId(action.songId);
+      setActiveView('songs');
+      return done();
+    }
+    if (action.type === 'set_section_lyrics') {
+      if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found in song ${action.songId}`);
+      updateSongSection(action.songId, action.sectionId, { lyrics: action.lyrics, lyricChords: [] });
       setSelectedSongId(action.songId);
       setActiveView('songs');
       return done();
@@ -2471,11 +2515,6 @@ export function ChordExplorer({
     const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, transposeOffset, section.chordModes);
     const lyricText = section.lyrics ?? '';
     const lyricPlacements = (section.lyricChords ?? []).filter((placement) => placement.index >= 0 && placement.index <= lyricText.length).sort((a, b) => a.index - b.index);
-    const currentLyricChord = chords.find((_, index) => songSectionPlaybackChipState(section.id, index) === 'current')?.name;
-    const lyricPreview = lyricPlacements.length ? lyricPlacements.map((placement, index) => {
-      const previousIndex = index ? lyricPlacements[index - 1]!.index : 0;
-      return <span key={`${placement.chord}-${placement.index}`} className="inline-flex min-w-12 flex-col align-bottom"><span data-lyric-chord={placement.chord} className={`font-mono text-xs ${currentLyricChord === placement.chord ? 'rounded bg-amber-300 px-1.5 py-0.5 text-zinc-950' : 'text-teal-100'}`}>{placement.chord}</span><span className="whitespace-pre-wrap">{lyricText.slice(previousIndex, placement.index)}</span></span>;
-    }).concat(<span key="lyrics-tail" className="whitespace-pre-wrap">{lyricText.slice(lyricPlacements.at(-1)!.index)}</span>) : [<span key="lyrics-text" className="whitespace-pre-wrap">{lyricText || 'Add lyrics for this section.'}</span>];
     const chordGroups = section.chordGroups ?? emptyChordHandGroups();
     const newChord = newChordBySection[section.id] ?? '';
     const newChordCompletion = getChordCompletion(newChord);
@@ -2635,7 +2674,7 @@ export function ChordExplorer({
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();
       }} data-drag-preview={preview ?? undefined} data-dragging={isDragged ? 'true' : undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged && dragPreview?.kind === 'reorder' ? 'hidden' : ''}`}>
-      <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
+      <button type="button" onMouseDown={(event) => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) event.preventDefault(); }} onClick={() => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) insertLyricsChord(song, section, chord.name); else selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };
@@ -2680,10 +2719,41 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/5 p-4">
-        <p className="font-medium text-amber-100">Lyrics</p><p className="mt-1 text-xs text-muted-foreground">Write lyrics, then drag chord shards into the text where they should play.</p>
-        <div data-testid="lyrics-preview" className="mt-3 flex flex-wrap items-end rounded-lg border border-white/10 bg-black/20 p-3 text-sm leading-7">{lyricPreview}</div>
-        <textarea aria-label={`${section.name || 'Section'} lyrics`} value={section.lyrics ?? ''} onChange={(event) => updateSongSection(song.id, section.id, { lyrics: event.target.value })} onDragOver={(event) => event.preventDefault()} onDrop={(event) => placeLyricsChord(song, section, event)} placeholder="Write lyrics here" className="mt-3 min-h-28 w-full resize-y rounded-lg border border-white/10 bg-black/20 p-3 text-sm leading-6 outline-none focus-visible:border-amber-300 focus-visible:ring-2 focus-visible:ring-amber-300/20" />
+      <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Lyrics</p>
+          <p className="text-xs text-muted-foreground">Click or drag a chord into the text</p>
+        </div>
+        <div
+          data-testid="lyrics-editor"
+          aria-label={`${section.name || 'Section'} lyrics`}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+          role="textbox"
+          aria-multiline="true"
+          tabIndex={0}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={(event) => {
+            const editor = event.currentTarget;
+            const nextLyrics = lyricEditorText(editor);
+            updateSongSection(song.id, section.id, {
+              lyrics: nextLyrics,
+              lyricChords: adjustLyricChordPlacements(section.lyrics ?? '', nextLyrics, section.lyricChords ?? []),
+            });
+            lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(editor) };
+          }}
+          onSelect={(event) => { lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(event.currentTarget) }; }}
+          onKeyUp={(event) => { lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(event.currentTarget) }; }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => placeLyricsChord(song, section, event)}
+          className="min-h-28 whitespace-pre-wrap rounded-lg border border-white/10 bg-black/10 p-3 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:border-amber-300 focus-visible:ring-2 focus-visible:ring-amber-300/20"
+          data-placeholder="Write lyrics here"
+        >
+          {lyricPlacements.length ? [<span key="lyrics-before-first">{lyricText.slice(0, lyricPlacements[0]!.index)}</span>, ...lyricPlacements.map((placement, index) => {
+            const nextIndex = lyricPlacements[index + 1]?.index ?? lyricText.length;
+            return <span key={`${placement.chord}-${placement.index}`} className="inline-flex min-w-12 flex-col align-bottom"><span data-lyric-chord contentEditable={false} className="mx-0.5 inline-flex items-center self-start rounded bg-white/10 px-1.5 py-0.5 text-sm font-semibold leading-5 text-foreground"><span>{placement.chord}</span><button type="button" aria-label={`Remove lyric chord ${placement.chord}`} onMouseDown={(event) => event.preventDefault()} onClick={() => removeLyricsChord(song, section, placement)} className="ml-1 text-muted-foreground hover:text-red-300"><X className="size-3" /></button></span><span>{lyricText.slice(placement.index, nextIndex)}</span></span>;
+          })] : lyricText}
+        </div>
       </div>
       {mode === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {

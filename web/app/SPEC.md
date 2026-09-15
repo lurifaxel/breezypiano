@@ -151,6 +151,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-008: AI mutations return structured success or failure results and never report an unconfirmed mutation as complete.
 - AI-COACH-009: The AI can read and change every user-facing safe setting except secret credentials.
 - AI-COACH-010: The AI can select or refresh MIDI devices and export diagnostics without exposing secret credentials or chat text.
+- AI-COACH-011: The AI can add or replace the full lyrics text for an existing song section.
+- AI-COACH-012: AI-created and AI-added sections preserve supplied lyrics text.
+- AI-COACH-013: Replacing section lyrics through AI clears chord placements that may no longer match the new text.
 - AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-CONTEXT-008: Tool follow-ups continue from browser-local function-call items and outputs without relying on a stored OpenAI response ID.
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.

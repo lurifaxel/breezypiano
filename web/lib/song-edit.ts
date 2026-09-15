@@ -2,6 +2,27 @@ import { parseChord } from './chords.ts';
 
 type ProgressionChord = { name: string; repeats?: number };
 export type SongChordLocation = { songId: string; sectionId: string; chordIndex: number };
+export type LyricChordPlacement = { index: number; chord: string };
+
+export const adjustLyricChordPlacements = (
+  previousText: string,
+  nextText: string,
+  placements: readonly LyricChordPlacement[],
+) => {
+  let prefix = 0;
+  while (prefix < previousText.length && prefix < nextText.length && previousText[prefix] === nextText[prefix]) prefix += 1;
+  let previousSuffix = previousText.length;
+  let nextSuffix = nextText.length;
+  while (previousSuffix > prefix && nextSuffix > prefix && previousText[previousSuffix - 1] === nextText[nextSuffix - 1]) {
+    previousSuffix -= 1;
+    nextSuffix -= 1;
+  }
+  const delta = (nextSuffix - prefix) - (previousSuffix - prefix);
+  return placements.map((placement) => ({
+    ...placement,
+    index: placement.index < prefix ? placement.index : placement.index >= previousSuffix ? placement.index + delta : prefix,
+  })).filter((placement) => placement.index >= 0 && placement.index <= nextText.length);
+};
 
 export const songChordSelectionAfterClick = (
   _current: SongChordLocation | null,

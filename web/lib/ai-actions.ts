@@ -4,7 +4,8 @@ export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
   | { type: 'create_song'; title: string; artist: string; sections?: AiCreatedSongSection[] }
   | { type: 'rename_song'; songId: string; title?: string; artist?: string }
-  | { type: 'add_section'; songId: string; name: string; progression?: string }
+  | { type: 'add_section'; songId: string; name: string; progression?: string; lyrics?: string }
+  | { type: 'set_section_lyrics'; songId: string; sectionId: string; lyrics: string }
   | { type: 'clone_section'; songId: string; sectionId: string }
   | { type: 'edit_song_chord'; songId: string; sectionId: string; chordIndex: number; chord: string }
   | { type: 'add_chord'; songId: string; sectionId: string; chord: string }
@@ -38,6 +39,7 @@ export type AiCreatedSongSection = {
   repeats?: number;
   chordModes?: Array<'chord' | 'sequence'>;
   midiSequences?: Array<Array<{ pitch: number; start: number; duration: number }>>;
+  lyrics?: string;
 };
 
 const destructiveActions = new Set<AiAction['type']>([
@@ -52,6 +54,7 @@ export const describeAiAction = (action: AiAction) => {
     case 'create_song': return `Create song “${action.title}” by ${action.artist}`;
     case 'rename_song': return `Update song ${action.songId}`;
     case 'add_section': return `Add section “${action.name}” to song ${action.songId}`;
+    case 'set_section_lyrics': return `Set lyrics for section ${action.sectionId}`;
     case 'clone_section': return `Clone section ${action.sectionId}`;
     case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.chord}`;
     case 'add_chord': return `Add ${action.chord} to section ${action.sectionId}`;
@@ -96,10 +99,12 @@ export const validateAiAction = (value: unknown): AiAction | null => {
         if (!note || typeof note !== 'object') return false;
         const item = note as Record<string, unknown>;
         return Number.isFinite(item.pitch) && Number.isFinite(item.start) && Number.isFinite(item.duration);
-      }))));
+      }))))
+      && (candidate.lyrics === undefined || typeof candidate.lyrics === 'string');
   })))) return value as AiAction;
   if (action.type === 'rename_song' && typeof action.songId === 'string' && (typeof action.title === 'string' || typeof action.artist === 'string')) return value as AiAction;
-  if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string') return value as AiAction;
+  if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string' && (action.progression === undefined || typeof action.progression === 'string') && (action.lyrics === undefined || typeof action.lyrics === 'string')) return value as AiAction;
+  if (action.type === 'set_section_lyrics' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.lyrics === 'string') return value as AiAction;
   if (action.type === 'clone_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
   if (action.type === 'edit_song_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'add_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.chord === 'string') return value as AiAction;

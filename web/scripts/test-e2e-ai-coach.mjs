@@ -34,11 +34,15 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }] }] }) });
       return;
     }
-    const action = requestText.includes('make a song')
-      ? { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] }
-      : requestText.includes('delete AI Song')
-        ? { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('pianopal-songs') ?? '[]'))[0]?.id }
-        : undefined;
+    let action;
+    if (requestText.includes('make a song')) {
+      action = { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', lyrics: 'Created by the coach', repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] };
+    } else if (requestText.includes('add lyrics')) {
+      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
+      action = { type: 'set_section_lyrics', songId: song.id, sectionId: song.sections[0].id, lyrics: 'Edited by the coach' };
+    } else if (requestText.includes('delete AI Song')) {
+      action = { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('pianopal-songs') ?? '[]'))[0]?.id };
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -190,8 +194,14 @@ try {
   assert.equal(await page.locator('[aria-label="AI coach"] .mr-4:empty').evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).display !== 'none').length), 0, 'AI-CHAT-059: completed responses do not leave visible empty assistant bubbles');
   const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
+  assert.equal(createdSong.sections[0].lyrics, 'Created by the coach', 'AI-COACH-012: AI-created song preserves section lyrics');
   assert.deepEqual(createdSong.sections[0].midiSequences[0][0], { pitch: 60, start: 0, duration: 400 }, 'AI-COACH-006: AI-created song includes sequence timing');
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
+  await composer.fill('Please add lyrics to this section');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.lyrics === 'Edited by the coach');
+  const editedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
+  assert.deepEqual(editedSong.sections[0].lyricChords, [], 'AI-COACH-013: replacing lyrics clears incompatible chord placements');
   await page.getByLabel('Close AI coach').click();
   assert.equal(await page.getByRole('button', { name: 'Show chord chips' }).count(), 0, 'SONG-VIEW-001: Songs view removes the Chords display button');
   const keyboardsToggle = page.getByRole('button', { name: 'Show chord keyboards' });
