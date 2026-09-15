@@ -2171,6 +2171,15 @@ export function ChordExplorer({
     const done = () => ({ ok: true as const, summary: describeAiAction(action) });
     const fail = (error: string) => ({ ok: false as const, error });
     const song = 'songId' in action ? songs.find((item) => item.id === action.songId) : undefined;
+    const validChordGroups = (groups: { left: number[]; right: number[] }, chordCount: number) => {
+      const indexes = [...groups.left, ...groups.right];
+      return indexes.every((index) => Number.isInteger(index) && index >= 0 && index < chordCount)
+        && new Set(indexes).size === indexes.length
+        && (groups.left.length === 0 || groups.left.length >= 2)
+        && (groups.right.length === 0 || groups.right.length >= 2)
+        ? groups
+        : null;
+    };
     logAppEvent('ai.action.received', { actionType: action.type, destructive: action.type.startsWith('delete_') });
     if (action.type === 'navigate') {
       if (!['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings'].includes(action.view)) return fail(`Unknown app view ${action.view}`);
@@ -2181,7 +2190,13 @@ export function ChordExplorer({
     }
     if (action.type === 'create_song') {
       const songId = `song-${crypto.randomUUID()}`;
-      const sections = action.sections?.length ? action.sections.map((section, index) => ({ id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: section.progression.trim(), lyrics: section.lyrics, repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences })) : [];
+      const sections: SongSection[] = action.sections?.length ? action.sections.map((section, index) => {
+        const chordCount = parseProgression(section.progression).length;
+        const chordGroups = section.chordGroups ? validChordGroups(section.chordGroups, chordCount) : undefined;
+        if (section.chordGroups && !chordGroups) return null;
+        return { id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: section.progression.trim(), lyrics: section.lyrics, repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences, ...(chordGroups ? { chordGroups } : {}) };
+      }).filter((section): section is NonNullable<typeof section> => section !== null) : [];
+      if (action.sections?.some((section) => section.chordGroups && !validChordGroups(section.chordGroups, parseProgression(section.progression).length))) return fail('The requested chord groups were invalid');
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections }]);
       setSelectedSongId(songId);
       setActiveView('songs');
@@ -2202,6 +2217,15 @@ export function ChordExplorer({
     if (action.type === 'set_section_lyrics') {
       if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found in song ${action.songId}`);
       updateSongSection(action.songId, action.sectionId, { lyrics: action.lyrics, lyricChords: [] });
+      setSelectedSongId(action.songId);
+      setActiveView('songs');
+      return done();
+    }
+    if (action.type === 'set_chord_groups') {
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      const chordGroups = section ? validChordGroups({ left: action.left, right: action.right }, parseProgression(section.progression).length) : null;
+      if (!section || !chordGroups) return fail(`The requested chord groups were invalid for section ${action.sectionId}`);
+      updateSongSection(action.songId, action.sectionId, { chordGroups });
       setSelectedSongId(action.songId);
       setActiveView('songs');
       return done();

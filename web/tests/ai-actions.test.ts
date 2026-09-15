@@ -29,6 +29,7 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
       chordModes: ['chord', 'sequence', 'chord', 'chord'],
       midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]],
       lyrics: 'Hello from the verse',
+      chordGroups: { left: [0, 1], right: [2, 3] },
     }],
   };
   assert.deepEqual(validateAiAction(action), action);
@@ -38,6 +39,12 @@ void test('AI-COACH-011/012: validates lyric actions and lyrics on created secti
   const lyrics = { type: 'set_section_lyrics', songId: 'song-1', sectionId: 'verse', lyrics: 'New words' } as const;
   assert.deepEqual(validateAiAction(lyrics), lyrics);
   assert.equal(validateAiAction({ ...lyrics, lyrics: 42 }), null);
+});
+
+void test('AI-COACH-014/015: validates explicit left and right chord groups', () => {
+  const groups = { type: 'set_chord_groups', songId: 'song-1', sectionId: 'verse', left: [0, 2], right: [1, 3] } as const;
+  assert.deepEqual(validateAiAction(groups), groups);
+  assert.equal(validateAiAction({ ...groups, left: ['0'] }), null);
 });
 
 void test('AI-COACH-010: validates safe device and diagnostics actions', () => {
