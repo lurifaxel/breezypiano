@@ -31,6 +31,10 @@ Install the pinned test browser with `npx --no-install playwright-core install c
    and any remaining gaps. Inline relevant visual proof when the interface supports it.
 8. Commit small coherent changes and open a PR. Do not push directly to main or merge
    unless explicitly requested. Keep generated evidence and large assets out of Git.
+9. After any merge to `main`, check the resulting Vercel deployment until it is ready.
+   Inspect deployment logs and run a production smoke check for the changed behavior.
+   If anything breaks, fix it on a task branch, rerun verification, merge the fix, and
+   push `main` again. Do not report the merge complete until the Vercel check passes.
 
 ## Specifications
 
