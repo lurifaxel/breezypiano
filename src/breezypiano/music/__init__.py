@@ -1,4 +1,4 @@
-"""Music-domain functionality for Pianopal."""
+"""Music-domain functionality for BreezyPiano."""
 
 from .chords import (
     ChordCandidate,

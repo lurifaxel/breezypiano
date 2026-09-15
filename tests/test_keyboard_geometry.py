@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pianopal.vision.keyboard import KeyAnchor, detect_keyboard_geometry
+from breezypiano.vision.keyboard import KeyAnchor, detect_keyboard_geometry
 
 from fixtures.synthetic_keyboard import (
     make_keyboard_crop,

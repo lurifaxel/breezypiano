@@ -10,10 +10,10 @@ import { chromium } from 'playwright-core';
 
 export const webRoot = fileURLToPath(new URL('../', import.meta.url));
 export const repoRoot = resolve(webRoot, '..');
-const proofCapture = process.env.PIANOPAL_E2E_PROOF === '1' || process.env.PIANOPAL_CAPTURE_UI === '1';
+const proofCapture = process.env.BREEZYPIANO_E2E_PROOF === '1' || process.env.BREEZYPIANO_CAPTURE_UI === '1';
 
 export const createHarnessDevServerEnv = (env = {}) => {
-  const stateDirectory = env.PIANOPAL_STATE_DIR;
+  const stateDirectory = env.BREEZYPIANO_STATE_DIR;
   return {
     ...env,
     VINEXT_NO_DEV_LOCK: '1',
@@ -117,8 +117,8 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
         throw new Error('Service exited before readiness; see ' + logPath);
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
-        observation = 'HTTP ' + response.status + ', identity=' + response.headers.get('x-pianopal-run');
-        if (response.ok && (!expectedHeader || response.headers.get('x-pianopal-run') === expectedHeader)) {
+        observation = 'HTTP ' + response.status + ', identity=' + response.headers.get('x-breezypiano-run');
+        if (response.ok && (!expectedHeader || response.headers.get('x-breezypiano-run') === expectedHeader)) {
           // The owned process must still be alive; a port collision must not
           // silently select another checkout's server.
           await delay(100);
@@ -147,19 +147,19 @@ export async function startHarnessServer(logPath) {
     'dev', '--hostname', '127.0.0.1', '--port', String(port),
   ], {
     env: createHarnessDevServerEnv({
-      PIANOPAL_HARNESS_ID: runId,
-      ...(process.env.PIANOPAL_STATE_DIR ? { PIANOPAL_STATE_DIR: process.env.PIANOPAL_STATE_DIR } : {}),
+      BREEZYPIANO_HARNESS_ID: runId,
+      ...(process.env.BREEZYPIANO_STATE_DIR ? { BREEZYPIANO_STATE_DIR: process.env.BREEZYPIANO_STATE_DIR } : {}),
     }),
-    url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath,
+    url: baseUrl + '/__breezypiano_harness', expectedHeader: runId, logPath,
   });
   return { baseUrl, runId, stop: service.stop };
 }
 
 export async function startBrowser(scenario, { camera = false } = {}) {
-  const root = process.env.PIANOPAL_RUN_DIR || resolve(webRoot, 'artifacts');
+  const root = process.env.BREEZYPIANO_RUN_DIR || resolve(webRoot, 'artifacts');
   await mkdir(root, { recursive: true });
   const outputDir = await mkdtemp(resolve(root, scenario + '-'));
-  const sharedBaseUrl = process.env.PIANOPAL_SHARED_SERVER_URL;
+  const sharedBaseUrl = process.env.BREEZYPIANO_SHARED_SERVER_URL;
   const baseUrl = sharedBaseUrl || 'http://127.0.0.1:' + await availablePort();
   const services = [];
   let browser;
@@ -193,18 +193,18 @@ export async function startBrowser(scenario, { camera = false } = {}) {
   };
   registerCleanup(cleanup);
   try {
-    const runId = process.env.PIANOPAL_HARNESS_ID || randomUUID();
-    const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0', PIANOPAL_HARNESS_ID: runId };
+    const runId = process.env.BREEZYPIANO_HARNESS_ID || randomUUID();
+    const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0', BREEZYPIANO_HARNESS_ID: runId };
     let visionUrl;
     if (camera) {
       const visionPort = await availablePort();
       visionUrl = 'http://127.0.0.1:' + visionPort;
       env.NEXT_PUBLIC_VISION_API_URL = visionUrl;
-      await managedService(process.env.PIANOPAL_PYTHON || 'python3', [
+      await managedService(process.env.BREEZYPIANO_PYTHON || 'python3', [
         '-c',
         'import sys; from services.vision_api.predictors import build_predictor; from services.vision_api.server import serve; serve(build_predictor(), port=int(sys.argv[1]))',
         String(visionPort),
-      ], { cwd: repoRoot, env: { PIANOPAL_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log'), onStart: (service) => services.push(service) });
+      ], { cwd: repoRoot, env: { BREEZYPIANO_FAKE_NOTES: '60,64,67' }, url: visionUrl + '/health', logPath: resolve(outputDir, 'vision.log'), onStart: (service) => services.push(service) });
     }
     if (!sharedBaseUrl) {
       const port = new URL(baseUrl).port;
@@ -212,12 +212,12 @@ export async function startBrowser(scenario, { camera = false } = {}) {
         'dev', '--hostname', '127.0.0.1', '--port', port,
       ], { env: createHarnessDevServerEnv({
         ...env,
-        ...(process.env.PIANOPAL_STATE_DIR ? { PIANOPAL_STATE_DIR: process.env.PIANOPAL_STATE_DIR } : {}),
-      }), url: baseUrl + '/__pianopal_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
+        ...(process.env.BREEZYPIANO_STATE_DIR ? { BREEZYPIANO_STATE_DIR: process.env.BREEZYPIANO_STATE_DIR } : {}),
+      }), url: baseUrl + '/__breezypiano_harness', expectedHeader: runId, logPath: resolve(outputDir, 'server.log'), onStart: (service) => services.push(service) });
     }
     browser = await chromium.launch({
       headless: true,
-      ...(process.env.PIANOPAL_CHROME_PATH ? { executablePath: process.env.PIANOPAL_CHROME_PATH } : {}),
+      ...(process.env.BREEZYPIANO_CHROME_PATH ? { executablePath: process.env.BREEZYPIANO_CHROME_PATH } : {}),
     });
     const newPage = browser.newPage.bind(browser);
     browser.newPage = async (...args) => {

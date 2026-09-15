@@ -7,7 +7,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.addInitScript(() => {
     const messages = [];
-    localStorage.setItem('pianopal-ai-chat', JSON.stringify({
+    localStorage.setItem('breezypiano-ai-chat', JSON.stringify({
       chats: [
         { id: 'chat-1', name: 'Practice C', messages, createdAt: 1, updatedAt: 1 },
         { id: 'chat-2', name: 'Warmup ideas', messages, createdAt: 2, updatedAt: 2 },

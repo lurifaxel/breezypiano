@@ -21,7 +21,7 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
   const action = {
     type: 'create_song',
     title: 'Practice Song',
-    artist: 'Pianopal Coach',
+    artist: 'BreezyPiano Coach',
     sections: [{
       name: 'Verse',
       progression: 'C Am F G',

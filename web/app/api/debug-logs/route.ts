@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     const session = body.sessionId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     const entries = Array.isArray(body.entries) ? body.entries : [];
     if (!session || !entries.length) return Response.json({ ok: false }, { status: 400 });
-    const directory = resolve(process.env.PIANOPAL_GUIDE_LOG_DIR ?? 'artifacts/guide-logs');
+    const directory = resolve(process.env.BREEZYPIANO_GUIDE_LOG_DIR ?? 'artifacts/guide-logs');
     await mkdir(directory, { recursive: true });
     await appendFile(resolve(directory, `${session}.jsonl`), entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n', 'utf8');
     return Response.json({ ok: true });

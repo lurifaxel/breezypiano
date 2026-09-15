@@ -8,7 +8,7 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   await page.addInitScript(() => {
-    localStorage.setItem('pianopal-songs', JSON.stringify(Array.from({ length: 40 }, (_, index) => ({ id: `sidebar-song-${index}`, title: `Sidebar song ${index}`, artist: 'Test', sections: [] }))));
+    localStorage.setItem('breezypiano-songs', JSON.stringify(Array.from({ length: 40 }, (_, index) => ({ id: `sidebar-song-${index}`, title: `Sidebar song ${index}`, artist: 'Test', sections: [] }))));
   });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');

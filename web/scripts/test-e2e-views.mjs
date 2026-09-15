@@ -39,8 +39,8 @@ try {
   await page.getByLabel('Chord name', { exact: true }).waitFor();
 
   await page.evaluate(() => {
-    localStorage.setItem('pianopal-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] }]));
-    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
   });
   await page.reload();
   const lyrics = page.getByTestId('lyrics-editor');
@@ -61,20 +61,20 @@ try {
   assert.equal(await save.isDisabled(), true, 'CREATE-1: empty form cannot save');
   await page.getByLabel('Song title', { exact: true }).fill('Harness song');
   assert.equal(await save.isDisabled(), true, 'CREATE-1: artist is required');
-  await page.getByLabel('Artist', { exact: true }).fill('PianoPal');
+  await page.getByLabel('Artist', { exact: true }).fill('BreezyPiano');
   assert.equal(await save.isEnabled(), true, 'CREATE-1: complete form can save');
   await captureResponsive(page, outputDir, 'songs-create');
   await save.click();
   await page.getByLabel('Harness song song name', { exact: true }).waitFor();
   await page.reload();
   await page.getByLabel('Harness song song name', { exact: true }).waitFor();
-  assert.equal(await page.getByLabel('Harness song artist name').inputValue(), 'PianoPal', 'CREATE-2: song persists');
+  assert.equal(await page.getByLabel('Harness song artist name').inputValue(), 'BreezyPiano', 'CREATE-2: song persists');
 
   // Seed known pinned content independently of explorer pinning so this test
   // isolates the Pinned view's recall contract.
   await page.evaluate(() => {
-    localStorage.setItem('pianopal-pinned-chords', JSON.stringify(['C']));
-    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'pinned' }));
+    localStorage.setItem('breezypiano-pinned-chords', JSON.stringify(['C']));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'pinned' }));
   });
   await page.reload();
   await page.getByRole('button', { name: 'C', exact: true }).click();
@@ -82,7 +82,7 @@ try {
   await keyboard.waitFor();
   assert.ok(await keyboard.locator('[data-active="true"]').count() >= 3, 'PINNED-1: selecting saved chord renders keys');
   await captureResponsive(page, outputDir, 'pinned');
-  await page.evaluate(() => localStorage.setItem('pianopal-pinned-chords', '[]'));
+  await page.evaluate(() => localStorage.setItem('breezypiano-pinned-chords', '[]'));
   await page.reload();
   try {
     await page.getByText('Pin a chord from the Chord explorer to see it here.', { exact: true }).waitFor();

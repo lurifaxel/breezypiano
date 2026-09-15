@@ -24,13 +24,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   const commands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:song-dnd', 'test:e2e:ai-live'].includes(name));
   if (!commands.length) throw new Error('No browser scenarios registered');
-  const concurrency = Number(process.env.PIANOPAL_E2E_CONCURRENCY || 4);
-  if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('PIANOPAL_E2E_CONCURRENCY must be a positive integer');
-  const root = process.env.PIANOPAL_RUN_DIR || resolve(webRoot, 'artifacts');
+  const concurrency = Number(process.env.BREEZYPIANO_E2E_CONCURRENCY || 4);
+  if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('BREEZYPIANO_E2E_CONCURRENCY must be a positive integer');
+  const root = process.env.BREEZYPIANO_RUN_DIR || resolve(webRoot, 'artifacts');
   await mkdir(root, { recursive: true });
   const server = await startHarnessServer(resolve(await mkdtemp(resolve(root, 'e2e-server-')), 'server.log'));
   try {
-    const childEnv = { ...process.env, PIANOPAL_SHARED_SERVER_URL: server.baseUrl, PIANOPAL_HARNESS_ID: server.runId };
+    const childEnv = { ...process.env, BREEZYPIANO_SHARED_SERVER_URL: server.baseUrl, BREEZYPIANO_HARNESS_ID: server.runId };
     const outcomes = await runWithConcurrency(commands, concurrency, (command) => new Promise((accept, reject) => {
       const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', command], {
         cwd: webRoot, env: childEnv, stdio: 'inherit',

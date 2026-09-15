@@ -38,16 +38,16 @@ try {
     if (requestText.includes('make a song')) {
       action = { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', lyrics: 'Created by the coach', chordGroups: { left: [0, 1], right: [2, 3] }, repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] };
     } else if (requestText.includes('edit chord groups')) {
-      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
+      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
       action = { type: 'set_chord_groups', songId: song.id, sectionId: song.sections[0].id, left: [1, 2], right: [0, 3] };
     } else if (requestText.includes('add a tone and power chord')) {
-      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
+      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
       action = { type: 'add_chord', songId: song.id, sectionId: song.sections[0].id, chord: 'C4 C5' };
     } else if (requestText.includes('add lyrics')) {
-      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
+      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
       action = { type: 'set_section_lyrics', songId: song.id, sectionId: song.sections[0].id, lyrics: 'Edited by the coach' };
     } else if (requestText.includes('delete AI Song')) {
-      action = { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('pianopal-songs') ?? '[]'))[0]?.id };
+      action = { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('breezypiano-songs') ?? '[]'))[0]?.id };
     }
     await route.fulfill({
       status: 200,
@@ -57,12 +57,12 @@ try {
   });
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('ai-coach-test-reset-v2')) {
-      localStorage.removeItem('pianopal-settings');
-      localStorage.removeItem('pianopal-ai-chat');
+      localStorage.removeItem('breezypiano-settings');
+      localStorage.removeItem('breezypiano-ai-chat');
       sessionStorage.setItem('ai-coach-test-reset-v2', 'true');
     }
     window.SpeechRecognition = class {
-      constructor() { window.__pianopalRecognition = this; }
+      constructor() { window.__breezypianoRecognition = this; }
       start() {}
       stop() { this.onend?.(); }
     };
@@ -80,7 +80,7 @@ try {
   await page.getByText('Settings', { exact: true }).last().waitFor();
   const diagnosticsDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export diagnostics' }).click();
-  assert.match((await diagnosticsDownload).suggestedFilename(), /^pianopal-diagnostics-.*\.jsonl$/, 'SETTINGS-14/LOG-008: diagnostics export is downloadable');
+  assert.match((await diagnosticsDownload).suggestedFilename(), /^breezypiano-diagnostics-.*\.jsonl$/, 'SETTINGS-14/LOG-008: diagnostics export is downloadable');
   const apiKeyField = page.getByRole('textbox', { name: 'OpenAI API key' });
   assert.equal(await apiKeyField.isVisible(), true, 'SETTINGS-13: key field lives in Settings');
   await apiKeyField.fill('test-key');
@@ -88,11 +88,11 @@ try {
   await page.getByRole('button', { name: 'Clear OpenAI API key' }).click();
   assert.equal(await apiKeyField.inputValue(), '', 'SETTINGS-13: clear control removes key');
   await apiKeyField.fill('test-key');
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').openAiKey === 'test-key');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').openAiKey === 'test-key');
   const aiVoiceToggle = page.getByRole('switch', { name: 'AI voice' });
   assert.equal(await aiVoiceToggle.getAttribute('aria-checked'), 'false', 'AI-VOICE-001: AI voice defaults off');
   await aiVoiceToggle.click();
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').aiVoiceEnabled === true);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiVoiceEnabled === true);
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
   assert.equal(await page.getByRole('switch', { name: 'AI voice' }).getAttribute('aria-checked'), 'true', 'AI-VOICE-001: AI voice persists after reload');
@@ -100,11 +100,11 @@ try {
   const realtimeToggle = page.getByRole('switch', { name: 'OpenAI real-time voice' });
   assert.equal(await realtimeToggle.getAttribute('aria-checked'), 'false', 'AI-REALTIME-001: real-time voice defaults off');
   await realtimeToggle.click();
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').aiRealtimeEnabled === true);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiRealtimeEnabled === true);
   const transcriptionToggle = page.getByRole('switch', { name: 'OpenAI transcription' });
   assert.equal(await transcriptionToggle.getAttribute('aria-checked'), 'false', 'AI-TRANSCRIBE-001: browser dictation is the default');
   await transcriptionToggle.click();
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').aiTranscriptionEnabled === true);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiTranscriptionEnabled === true);
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
   assert.equal(await page.getByRole('switch', { name: 'OpenAI transcription' }).getAttribute('aria-checked'), 'true', 'SETTINGS-16: OpenAI transcription persists after reload');
@@ -119,7 +119,7 @@ try {
   const autoSendToggle = page.getByRole('switch', { name: 'Auto-send dictated messages' });
   assert.equal(await autoSendToggle.getAttribute('aria-checked'), 'false', 'AI-TRANSCRIBE-009: auto-send defaults off');
   await autoSendToggle.click();
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-settings') ?? '{}').aiAutoSendEnabled === true);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiAutoSendEnabled === true);
   await page.getByRole('button', { name: 'Chord explorer' }).click();
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
@@ -140,7 +140,7 @@ try {
   await requestSeen;
   const userLayout = await page.locator('[aria-label="AI coach"] .ml-8').first().evaluate((element) => ({ left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right, parentRight: element.parentElement?.getBoundingClientRect().right }));
   assert.equal(userLayout.parentRight - userLayout.right <= 16.1, true, 'AI-CHAT-061: user messages align right');
-  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Try a **C major chord**.') === true);
+  await page.waitForFunction(() => window.localStorage.getItem('breezypiano-ai-chat')?.includes('Try a **C major chord**.') === true);
   await page.reload();
   await page.getByRole('heading', { name: 'Start here', exact: true }).first().waitFor();
   await page.getByText('Try a C major chord.', { exact: true }).first().waitFor();
@@ -166,7 +166,7 @@ try {
   const editedRequest = page.waitForRequest('**/api/ai');
   await page.getByLabel('Edit message input').press('Enter');
   await editedRequest;
-  await page.waitForFunction(() => window.localStorage.getItem('pianopal-ai-chat')?.includes('Revised C practice') === true);
+  await page.waitForFunction(() => window.localStorage.getItem('breezypiano-ai-chat')?.includes('Revised C practice') === true);
   await page.getByRole('button', { name: 'New chat' }).click();
   assert.equal(await page.getByRole('button', { name: 'Rename chat New AI chat' }).isVisible(), true, 'AI-CHAT-026: new chat is empty and selected');
   await composer.fill('Second chat');
@@ -195,10 +195,10 @@ try {
   assert.notEqual(await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width), '410px', 'AI-CHAT-038: desktop pane resizes');
   await composer.fill('Please make a song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'AI Song'));
   assert.equal(await page.getByText('I created “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-CHAT-060: song creation uses a natural confirmation');
   assert.equal(await page.locator('[aria-label="AI coach"] .mr-4:empty').evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).display !== 'none').length), 0, 'AI-CHAT-059: completed responses do not leave visible empty assistant bubbles');
-  const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
+  const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
   assert.equal(createdSong.sections[0].lyrics, 'Created by the coach', 'AI-COACH-012: AI-created song preserves section lyrics');
   assert.deepEqual(createdSong.sections[0].chordGroups, { left: [0, 1], right: [2, 3] }, 'AI-COACH-015: AI-created song preserves hand chord groups');
@@ -206,20 +206,20 @@ try {
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
   await composer.fill('Please edit chord groups');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.chordGroups?.left?.join(',') === '1,2');
-  const groupedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.chordGroups?.left?.join(',') === '1,2');
+  const groupedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.deepEqual(groupedSong.sections[0].chordGroups, { left: [1, 2], right: [0, 3] }, 'AI-COACH-014: AI edits both hand chord groups');
   await composer.fill('Please add a tone and power chord');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.progression?.includes('c4 C5') === true);
-  const addedExpressions = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]);
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.progression?.includes('c4 C5') === true);
+  const addedExpressions = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]);
   assert.equal(addedExpressions.progression, 'C Am F G c4 C5', 'AI-COACH-016/SONG-ADD-011: AI adds a scientific tone and power chord');
   await page.getByText('c4', { exact: true }).waitFor();
   await page.locator('[data-chord-lane]').getByRole('button', { name: 'C5', exact: true }).waitFor();
   await composer.fill('Please add lyrics to this section');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.lyrics === 'Edited by the coach');
-  const editedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.lyrics === 'Edited by the coach');
+  const editedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.deepEqual(editedSong.sections[0].lyricChords, [], 'AI-COACH-013: replacing lyrics clears incompatible chord placements');
   await page.getByLabel('Close AI coach').click();
   await page.getByTestId('left-hand-group').waitFor();
@@ -239,11 +239,11 @@ try {
   await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
   assert.equal(await page.getByText('Confirm deletion', { exact: true }).isVisible(), true, 'AI-SAFETY-001: destructive action requests confirmation');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song')), true, 'AI-SAFETY-001: cancellation preserves data');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'AI Song')), true, 'AI-SAFETY-001: cancellation preserves data');
   await composer.fill('Please delete AI Song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await page.waitForFunction(() => !JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').some((song) => song.title === 'AI Song'));
+  await page.waitForFunction(() => !JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'AI Song'));
   await composer.fill('Please test an empty response');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByText('The AI returned no text. Please try again.', { exact: true }).waitFor();
@@ -269,7 +269,7 @@ try {
   await listeningButton.click();
   await page.getByRole('button', { name: 'Stop transcription' }).waitFor();
   const autoSendRequest = page.waitForRequest('**/api/ai');
-  await page.evaluate(() => window.__pianopalRecognition?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'Send this dictated message' }]] }));
+  await page.evaluate(() => window.__breezypianoRecognition?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'Send this dictated message' }]] }));
   await autoSendRequest;
   assert.equal(await composer.inputValue(), '', 'AI-TRANSCRIBE-009: dictated text auto-sends after silence');
   await page.getByRole('button', { name: 'Stop transcription' }).click();

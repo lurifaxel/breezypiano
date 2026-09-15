@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from pianopal.vision.adapters.opencv_rectify import rectify_bgr_frame
-from pianopal.vision.keyboard import detect_keyboard_geometry
+from breezypiano.vision.adapters.opencv_rectify import rectify_bgr_frame
+from breezypiano.vision.keyboard import detect_keyboard_geometry
 
 from fixtures.synthetic_keyboard import make_keyboard_crop
 

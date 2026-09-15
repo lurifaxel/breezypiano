@@ -13,7 +13,7 @@ type Props = {
 
 const readBrowserChats = () => {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem('pianopal-ai-chat') ?? '{}') as { chats?: unknown[] };
+    const parsed = JSON.parse(window.localStorage.getItem('breezypiano-ai-chat') ?? '{}') as { chats?: unknown[] };
     return Array.isArray(parsed.chats) ? parsed.chats : [];
   } catch { return []; }
 };
@@ -44,8 +44,8 @@ export function AccountSettings({ data, onLoad }: Props) {
     if (row?.data) {
       const remote = row.data as Partial<AccountData>;
       if (Array.isArray(remote.chats)) {
-        window.localStorage.setItem('pianopal-ai-chat', JSON.stringify({ chats: remote.chats, activeChatId: null, paneWidth: 410 }));
-        window.dispatchEvent(new Event('pianopal-account-chat-change'));
+        window.localStorage.setItem('breezypiano-ai-chat', JSON.stringify({ chats: remote.chats, activeChatId: null, paneWidth: 410 }));
+        window.dispatchEvent(new Event('breezypiano-account-chat-change'));
       }
       onLoad(remote);
     }
@@ -60,8 +60,8 @@ export function AccountSettings({ data, onLoad }: Props) {
 
   useEffect(() => {
     const refreshChats = () => setChatVersion((version) => version + 1);
-    window.addEventListener('pianopal-account-chat-updated', refreshChats);
-    return () => window.removeEventListener('pianopal-account-chat-updated', refreshChats);
+    window.addEventListener('breezypiano-account-chat-updated', refreshChats);
+    return () => window.removeEventListener('breezypiano-account-chat-updated', refreshChats);
   }, []);
 
   useEffect(() => {

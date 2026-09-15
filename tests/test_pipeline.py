@@ -5,12 +5,12 @@ from __future__ import annotations
 import numpy
 import pytest
 
-from pianopal.pipeline import KeyboardCrop, run_offline_pipeline
-from pianopal.vision.contact import ContactInferenceConfig
-from pianopal.vision.fakes import FakeHandLandmarker
-from pianopal.vision.hands import HandDetection, HandLandmark
-from pianopal.vision.keyboard import KeyAnchor
-from pianopal.vision.video import VideoFrame
+from breezypiano.pipeline import KeyboardCrop, run_offline_pipeline
+from breezypiano.vision.contact import ContactInferenceConfig
+from breezypiano.vision.fakes import FakeHandLandmarker
+from breezypiano.vision.hands import HandDetection, HandLandmark
+from breezypiano.vision.keyboard import KeyAnchor
+from breezypiano.vision.video import VideoFrame
 
 from fixtures.synthetic_keyboard import make_keyboard_crop
 

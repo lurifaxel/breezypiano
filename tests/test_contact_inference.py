@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pianopal.vision.contact import (
+from breezypiano.vision.contact import (
     ContactInferenceConfig,
     FingertipLandmark,
     FrameObservation,
@@ -10,7 +10,7 @@ from pianopal.vision.contact import (
     infer_held_chord,
     map_frame_contacts,
 )
-from pianopal.vision.keyboard import KeyAnchor, detect_keyboard_geometry
+from breezypiano.vision.keyboard import KeyAnchor, detect_keyboard_geometry
 
 from fixtures.synthetic_keyboard import make_keyboard_crop
 

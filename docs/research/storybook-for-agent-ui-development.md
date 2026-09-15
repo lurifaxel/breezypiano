@@ -52,9 +52,9 @@ Source: [Best practices for using Storybook with AI](https://storybook.js.org/do
 
 Poor stories would therefore create misleading agent context. A small, intentional story set is more valuable than a generated catalog of incidental states.
 
-## Fit for Pianopal
+## Fit for BreezyPiano
 
-Pianopal already has a strong route-level verification system. It runs unit tests, lint, builds, registered Playwright browser flows, desktop/mobile screenshots, and required visual inspection. The repository currently has no Storybook setup or stories.
+BreezyPiano already has a strong route-level verification system. It runs unit tests, lint, builds, registered Playwright browser flows, desktop/mobile screenshots, and required visual inspection. The repository currently has no Storybook setup or stories.
 
 Storybook would add the most value for:
 

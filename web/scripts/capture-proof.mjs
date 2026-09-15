@@ -355,7 +355,7 @@ function reportHtml(manifest) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pianopal visual proof</title>
+  <title>BreezyPiano visual proof</title>
   <style>
     :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
     body { margin: 0; background: #090805; color: #f4efe4; }
@@ -374,7 +374,7 @@ function reportHtml(manifest) {
 </head>
 <body>
 <main>
-  <p class="metric">Pianopal evidence harness</p>
+  <p class="metric">BreezyPiano evidence harness</p>
   <h1>Camera chord studio visual proof</h1>
   <div class="notice">
     <strong>Deterministic integration replay</strong>
@@ -391,12 +391,12 @@ function reportHtml(manifest) {
     <dt>Frame batch</dt><dd>25 JPEG frames</dd>
   </dl>
   <h2>Replay</h2>
-  <img src="detection-demo.gif" alt="Pianopal replay moving from waiting to a detected C major chord">
+  <img src="detection-demo.gif" alt="BreezyPiano replay moving from waiting to a detected C major chord">
   <h2>Responsive evidence</h2>
   <div class="grid">
     <div class="card"><h3>Reverse lookup</h3><img src="reverse-chord-lookup.png" alt="Interactive piano identifying C major"></div>
-    <div class="card"><h3>Desktop</h3><img src="typed-and-detected-chords.png" alt="Desktop Pianopal result"></div>
-    <div class="card"><h3>Mobile</h3><img src="mobile-camera-view.png" alt="Mobile Pianopal result"></div>
+    <div class="card"><h3>Desktop</h3><img src="typed-and-detected-chords.png" alt="Desktop BreezyPiano result"></div>
+    <div class="card"><h3>Mobile</h3><img src="mobile-camera-view.png" alt="Mobile BreezyPiano result"></div>
   </div>
   <h2>Traceability</h2>
   <p>Commit <code>${manifest.source.commit}</code></p>

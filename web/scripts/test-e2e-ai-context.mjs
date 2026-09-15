@@ -8,8 +8,8 @@ try {
   let requestCount = 0;
   let followupCount = 0;
   await page.addInitScript(() => {
-    localStorage.setItem('pianopal-settings', JSON.stringify({ openAiKey: 'test-key' }));
-    localStorage.setItem('pianopal-songs', JSON.stringify([
+    localStorage.setItem('breezypiano-settings', JSON.stringify({ openAiKey: 'test-key' }));
+    localStorage.setItem('breezypiano-songs', JSON.stringify([
       { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: [{ id: 'section-1', name: 'A', progression: 'Am7 D7' }] },
       { id: 'song-2', title: 'Private song', artist: 'Someone', sections: [] },
     ]));

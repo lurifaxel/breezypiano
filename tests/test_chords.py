@@ -4,7 +4,7 @@ from itertools import permutations
 
 import pytest
 
-from pianopal.music.chords import (
+from breezypiano.music.chords import (
     ChordQuality,
     infer_chord,
     infer_chords,

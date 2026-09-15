@@ -8,13 +8,13 @@ import json
 import sys
 from pathlib import Path
 
-from pianopal.vision.adapters.mediapipe import (
+from breezypiano.vision.adapters.mediapipe import (
     MediaPipeDependencyError,
     MediaPipeHandLandmarker,
     MediaPipeModelError,
 )
-from pianopal.vision.adapters.opencv import OpenCVVideoReader
-from pianopal.vision.video import VideoReadError
+from breezypiano.vision.adapters.opencv import OpenCVVideoReader
+from breezypiano.vision.video import VideoReadError
 
 
 def _parser() -> argparse.ArgumentParser:

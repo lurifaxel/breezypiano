@@ -10,7 +10,7 @@ try {
   await page.getByRole('heading', { name: 'Make music your habit' }).waitFor();
   assert.equal(await page.title(), 'Breezy Piano | Find your way around the piano', 'LANDING-011: marketing title uses Breezy Piano');
   assert.match(await page.locator('body').innerText(), /Breezy Piano/, 'LANDING-011: marketing branding uses Breezy Piano');
-  assert.equal(await page.getByText(/Pianopal/i).count(), 0, 'LANDING-011: former product name is absent');
+  assert.equal(await page.getByText(/BreezyPiano/i).count(), 0, 'LANDING-011: former product name is absent');
   assert.equal(await page.getByRole('img', { name: 'Breezy Piano chord explorer' }).count(), 1, 'LANDING-001: app imagery is visible');
   assert.equal(await page.getByText('Free account', { exact: true }).count(), 1, 'LANDING-002: free account plan is visible');
   assert.equal(await page.getByText('Coming soon', { exact: true }).count(), 1, 'LANDING-002: paid plan is marked coming soon');

@@ -6,13 +6,13 @@ import math
 
 import pytest
 
-from pianopal.vision import (
+from breezypiano.vision import (
     HandDetection,
     HandLandmark,
     frame_observation_from_detections,
 )
-from pianopal.vision.contact import ContactInferenceConfig, infer_held_chord
-from pianopal.vision.keyboard import KeyAnchor, detect_keyboard_geometry
+from breezypiano.vision.contact import ContactInferenceConfig, infer_held_chord
+from breezypiano.vision.keyboard import KeyAnchor, detect_keyboard_geometry
 
 from fixtures.synthetic_keyboard import make_keyboard_crop
 

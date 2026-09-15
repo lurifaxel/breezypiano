@@ -10,22 +10,22 @@ try {
   await closeAiCoach(page);
   await page.addInitScript(() => {
     const input = { id: 'sequence-test-input', name: 'Sequence test piano', onmidimessage: null };
-    window.__pianopalSequenceMidiInput = input;
+    window.__breezypianoSequenceMidiInput = input;
     Object.defineProperty(navigator, 'requestMIDIAccess', {
       configurable: true,
       value: async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null }),
     });
   });
   await page.evaluate(() => {
-    localStorage.setItem('pianopal-songs', JSON.stringify([{ id: 'sequence-song', title: 'Sequence Test', artist: 'PianoPal', sections: [{ id: 'sequence-section', name: 'Verse', progression: '', repeats: 1 }] }]));
-    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'sequence-song' }));
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'sequence-song', title: 'Sequence Test', artist: 'BreezyPiano', sections: [{ id: 'sequence-section', name: 'Verse', progression: '', repeats: 1 }] }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'sequence-song' }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
   const input = page.getByLabel('Add chord to Verse');
   await input.waitFor();
-  const send = (status, note, time) => page.evaluate(({ status, note, time }) => window.__pianopalSequenceMidiInput.onmidimessage?.({ data: [status, note, status === 0x90 ? 100 : 0], timeStamp: time }), { status, note, time });
+  const send = (status, note, time) => page.evaluate(({ status, note, time }) => window.__breezypianoSequenceMidiInput.onmidimessage?.({ data: [status, note, status === 0x90 ? 100 : 0], timeStamp: time }), { status, note, time });
 
   await input.focus();
   await send(0x90, 72, 100);
@@ -34,9 +34,9 @@ try {
   await send(0x80, 72, 1000);
   await send(0x80, 79, 1100);
   await page.waitForTimeout(1000);
-  const powerChordCount = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'C5').length ?? 0);
-  const singleToneCount = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'c5').length ?? 0);
-  if (powerChordCount !== 1 || singleToneCount !== 0) throw new Error(`SONG-ADD-009/010: delayed two-note capture parsed incorrectly (power=${powerChordCount}, tone=${singleToneCount}); state=${await page.evaluate(() => localStorage.getItem('pianopal-songs'))}`);
+  const powerChordCount = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'C5').length ?? 0);
+  const singleToneCount = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'c5').length ?? 0);
+  if (powerChordCount !== 1 || singleToneCount !== 0) throw new Error(`SONG-ADD-009/010: delayed two-note capture parsed incorrectly (power=${powerChordCount}, tone=${singleToneCount}); state=${await page.evaluate(() => localStorage.getItem('breezypiano-songs'))}`);
   await send(0x90, 60, 100);
   await send(0x90, 64, 180);
   await send(0x90, 67, 260);
@@ -44,9 +44,9 @@ try {
   await send(0x80, 64, 460);
   await send(0x80, 67, 520);
   await page.waitForTimeout(1000);
-  const midiChordCount = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'C').length ?? 0);
-  if (midiChordCount !== 1) throw new Error(`MIDI chord entry did not add C while the input was focused (count=${midiChordCount}); state=${await page.evaluate(() => localStorage.getItem('pianopal-songs'))}`);
-  const capturedChordSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.midiSequences?.[1]);
+  const midiChordCount = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'C').length ?? 0);
+  if (midiChordCount !== 1) throw new Error(`MIDI chord entry did not add C while the input was focused (count=${midiChordCount}); state=${await page.evaluate(() => localStorage.getItem('breezypiano-songs'))}`);
+  const capturedChordSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.midiSequences?.[1]);
   if (!capturedChordSequence?.length || capturedChordSequence[1]?.start !== 80) throw new Error(`SONG-ADD-007: captured chord timing was not retained: ${JSON.stringify(capturedChordSequence)}`);
   await send(0x90, 48, 700);
   await send(0x80, 48, 820);
@@ -54,7 +54,7 @@ try {
   await page.getByText('c3', { exact: true }).waitFor();
   await input.fill('c2');
   await input.press('Enter');
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').includes('c2'));
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').includes('c2'));
   await input.blur();
   await input.focus();
   await send(0x90, 72, 1000);
@@ -74,11 +74,11 @@ try {
   const sequenceMode = page.getByLabel('Play as sequence');
   await chordMode.click();
   await page.waitForTimeout(100);
-  const storedChordMode = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.chordModes?.[4]);
-  if (storedChordMode !== 'chord') throw new Error(`CHORD-EXPLORER-SHARD-7: chord mode was not persisted (${storedChordMode}); pressed=${await chordMode.getAttribute('aria-pressed')}; state=${await page.evaluate(() => localStorage.getItem('pianopal-songs'))}`);
+  const storedChordMode = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.chordModes?.[4]);
+  if (storedChordMode !== 'chord') throw new Error(`CHORD-EXPLORER-SHARD-7: chord mode was not persisted (${storedChordMode}); pressed=${await chordMode.getAttribute('aria-pressed')}; state=${await page.evaluate(() => localStorage.getItem('breezypiano-songs'))}`);
   await sequenceMode.click();
   await page.waitForTimeout(100);
-  const storedSequenceMode = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.chordModes?.[4]);
+  const storedSequenceMode = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.chordModes?.[4]);
   if (storedSequenceMode !== 'sequence') throw new Error(`CHORD-EXPLORER-SHARD-7: sequence mode was not restored (${storedSequenceMode})`);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
@@ -89,7 +89,7 @@ try {
   await page.getByRole('button', { name: 'Play C*', exact: true }).click();
   await page.getByLabel('Song chord keyboard').locator('[data-played="true"]').first().waitFor({ state: 'attached', timeout: 1000 }).catch(() => { throw new Error('CHORD-EXPLORER-SHARD-10: sequence playback did not highlight a played key'); });
   await page.waitForTimeout(100);
-  const storedSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') || '[]')[0]?.sections[0]?.midiSequences?.[4]);
+  const storedSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.midiSequences?.[4]);
   if (!storedSequence?.length || storedSequence[1]?.start !== 300) throw new Error(`Sequence timing was not persisted: ${JSON.stringify(storedSequence)}`);
   const notesToggle = page.getByRole('button', { name: 'Show note timeline' });
   await notesToggle.click();

@@ -21,21 +21,21 @@ void test('E2E runner limits concurrent scenarios', async () => {
 });
 
 void test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
-  assert.deepEqual(createHarnessDevServerEnv({ PIANOPAL_HARNESS_ID: 'run-1', VINEXT_NO_DEV_LOCK: '0' }), {
-    PIANOPAL_HARNESS_ID: 'run-1',
+  assert.deepEqual(createHarnessDevServerEnv({ BREEZYPIANO_HARNESS_ID: 'run-1', VINEXT_NO_DEV_LOCK: '0' }), {
+    BREEZYPIANO_HARNESS_ID: 'run-1',
     VINEXT_NO_DEV_LOCK: '1',
   });
 });
 
 void test('harness dev servers isolate Wrangler state per verification stage', () => {
-  const env = createHarnessDevServerEnv({ PIANOPAL_STATE_DIR: '/tmp/pianopal-stage' });
-  assert.equal(env.WRANGLER_LOG_PATH, '/tmp/pianopal-stage/wrangler-logs');
-  assert.equal(env.MINIFLARE_REGISTRY_PATH, '/tmp/pianopal-stage/miniflare-registry');
+  const env = createHarnessDevServerEnv({ BREEZYPIANO_STATE_DIR: '/tmp/breezypiano-stage' });
+  assert.equal(env.WRANGLER_LOG_PATH, '/tmp/breezypiano-stage/wrangler-logs');
+  assert.equal(env.MINIFLARE_REGISTRY_PATH, '/tmp/breezypiano-stage/miniflare-registry');
 });
 
 void test('routine E2E proof capture is opt-in', async () => {
   const source = await readFile(new URL('../scripts/browser-harness.mjs', import.meta.url), 'utf8');
-  assert.match(source, /PIANOPAL_E2E_PROOF/);
+  assert.match(source, /BREEZYPIANO_E2E_PROOF/);
 });
 
 void test('harness dev servers disable Cloudflare inspector allocation', async () => {
@@ -45,13 +45,13 @@ void test('harness dev servers disable Cloudflare inspector allocation', async (
 });
 
 void test('managed service owns its listener and closes it after use', async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-harness-'));
+  const directory = await mkdtemp(resolve(tmpdir(), 'breezypiano-harness-'));
   const port = await availablePort();
   const url = 'http://127.0.0.1:' + port;
   let service;
   try {
     service = await managedService(process.execPath, ['--input-type=module', '-e',
-      'import { createServer } from "node:http"; createServer((q,s) => { s.setHeader("X-Pianopal-Run","owned"); s.end("ok"); }).listen(' + port + ', "127.0.0.1");',
+      'import { createServer } from "node:http"; createServer((q,s) => { s.setHeader("X-BreezyPiano-Run","owned"); s.end("ok"); }).listen(' + port + ', "127.0.0.1");',
     ], { url, expectedHeader: 'owned', logPath: resolve(directory, 'server.log') });
     assert.equal(await (await fetch(url)).text(), 'ok');
     await service.stop();
@@ -64,7 +64,7 @@ void test('managed service owns its listener and closes it after use', async () 
 });
 
 void test('an existing server cannot satisfy readiness for a failed child', async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), 'pianopal-collision-'));
+  const directory = await mkdtemp(resolve(tmpdir(), 'breezypiano-collision-'));
   const port = await availablePort();
   const url = 'http://127.0.0.1:' + port;
   let existing;

@@ -6,7 +6,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-from pianopal.vision.adapters.opencv import OpenCVVideoReader
+from breezypiano.vision.adapters.opencv import OpenCVVideoReader
 
 
 def test_native_vision_apis_are_available():

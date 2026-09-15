@@ -60,12 +60,12 @@ def test_http_health_and_infer_return_notes() -> None:
 
 def test_default_backend_is_deterministic_fake(monkeypatch) -> None:
     # The parser contract covers body validation; this checks backend selection.
-    monkeypatch.delenv("PIANOPAL_FAKE_NOTES", raising=False)
+    monkeypatch.delenv("BREEZYPIANO_FAKE_NOTES", raising=False)
     assert build_predictor().name == "fake"
 
 
 def test_fake_backend_reads_development_notes(monkeypatch) -> None:
-    monkeypatch.setenv("PIANOPAL_FAKE_NOTES", "60,64,67")
+    monkeypatch.setenv("BREEZYPIANO_FAKE_NOTES", "60,64,67")
 
     result = build_predictor().predict([JPEG] * 25)
 

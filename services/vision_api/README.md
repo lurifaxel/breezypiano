@@ -1,4 +1,4 @@
-# Pianopal vision API
+# BreezyPiano vision API
 
 This local service accepts one second of keyboard footage and returns held
 MIDI notes. Each request contains exactly 25 base64-encoded JPEG frames.
@@ -18,7 +18,7 @@ through `FakePredictor`. It makes browser integration deterministic.
 Return a test C major chord during browser development:
 
 ```text
-PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
+BREEZYPIANO_FAKE_NOTES=60,64,67 python -m services.vision_api
 ```
 
 ## Optional V2N backend
@@ -26,8 +26,8 @@ PIANOPAL_FAKE_NOTES=60,64,67 python -m services.vision_api
 Set both environment variables to existing local paths:
 
 ```text
-PIANOPAL_V2N_CHECKOUT=/tmp/pianopal-v2n-code \
-PIANOPAL_V2N_CHECKPOINT=/path/to/v2n_pianovam.safetensors \
+BREEZYPIANO_V2N_CHECKOUT=/tmp/breezypiano-v2n-code \
+BREEZYPIANO_V2N_CHECKPOINT=/path/to/v2n_pianovam.safetensors \
 python -m services.vision_api
 ```
 

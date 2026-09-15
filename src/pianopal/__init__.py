@@ -1,1 +1,0 @@
-"""Pianopal prototype package."""

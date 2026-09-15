@@ -31,13 +31,13 @@ export const recallMemories = (memories: AiMemory[], request: { query: string; c
 
 export const readStoredMemories = (storage: Storage | undefined) => {
   try {
-    const parsed = JSON.parse(storage?.getItem('pianopal-ai-memory') ?? '[]') as unknown;
+    const parsed = JSON.parse(storage?.getItem('breezypiano-ai-memory') ?? '[]') as unknown;
     return Array.isArray(parsed) ? parsed.filter((memory): memory is AiMemory => Boolean(memory && typeof memory === 'object' && typeof (memory as AiMemory).id === 'string' && typeof (memory as AiMemory).content === 'string')) : [];
   } catch { return []; }
 };
 
 export const writeStoredMemories = (storage: Storage | undefined, memories: AiMemory[]) => {
-  try { storage?.setItem('pianopal-ai-memory', JSON.stringify(memories.slice(-maxMemories))); window.dispatchEvent(new Event('pianopal-memory-change')); } catch { /* local storage is optional */ }
+  try { storage?.setItem('breezypiano-ai-memory', JSON.stringify(memories.slice(-maxMemories))); window.dispatchEvent(new Event('breezypiano-memory-change')); } catch { /* local storage is optional */ }
 };
 
 export const deleteMemory = (memories: AiMemory[], id: string) => memories.filter((memory) => memory.id !== id);

@@ -12,9 +12,9 @@ import {
 
 export type GuideLogLevel = AppLogLevel;
 export type GuideLogContext = AppLogContext;
-export type GuideLogEntry = AppLogEntry & { namespace: 'pianopal:guide' };
+export type GuideLogEntry = AppLogEntry & { namespace: 'breezypiano:guide' };
 
-const namespace = 'pianopal:guide' as const;
+const namespace = 'breezypiano:guide' as const;
 let guideRunId: string | null = null;
 
 export const createGuideRunId = () => `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

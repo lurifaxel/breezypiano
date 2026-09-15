@@ -1,5 +1,5 @@
 {
-  "name": "pianopal-web",
+  "name": "breezypiano-web",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -20,7 +20,7 @@
     "test:e2e": "node scripts/run-e2e.mjs",
     "screenshot": "node scripts/capture-ui.mjs",
     "screenshot:storybook": "node scripts/capture-storybook.mjs",
-    "proof:e2e": "PIANOPAL_E2E_PROOF=1 npm run test:e2e",
+    "proof:e2e": "BREEZYPIANO_E2E_PROOF=1 npm run test:e2e",
     "verify:quick": "npm run test:unit && npm run lint",
     "verify": "node scripts/verify.mjs",
     "verify:all": "npm run verify",

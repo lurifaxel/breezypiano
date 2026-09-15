@@ -11,7 +11,7 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(10_000);
   await page.addInitScript(() => {
-    localStorage.setItem('pianopal-settings', JSON.stringify({ openAiKey: 'test-key', aiTranscriptionEnabled: true }));
+    localStorage.setItem('breezypiano-settings', JSON.stringify({ openAiKey: 'test-key', aiTranscriptionEnabled: true }));
     window.SpeechRecognition = undefined;
     window.webkitSpeechRecognition = undefined;
     navigator.mediaDevices.getUserMedia = async () => {

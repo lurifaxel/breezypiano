@@ -1,4 +1,4 @@
-# Pianopal Web
+# BreezyPiano Web
 
 The active app provides chord exploration, saved songs, MIDI sequences, guided practice,
 pinned chords, and preferences. Camera recognition is paused.
@@ -23,7 +23,7 @@ available at `/landing`. In production, `breezypiano.com` serves marketing and
 `app.breezypiano.com` serves the app.
 
 On Linux CI, use `npx --no-install playwright-core install --with-deps chromium`.
-An explicit `PIANOPAL_CHROME_PATH` can select another executable for local troubleshooting;
+An explicit `BREEZYPIANO_CHROME_PATH` can select another executable for local troubleshooting;
 CI uses the browser revision pinned by playwright-core.
 
 ## Managed AI access
@@ -31,7 +31,7 @@ CI uses the browser revision pinned by playwright-core.
 Set `OPENAI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in the server environment.
 Registered users receive 100 managed AI credits each month. Browser-supplied OpenAI
 keys remain supported and do not consume managed credits. Add registered user IDs or
-email addresses to `PIANOPAL_AI_ALLOWLIST` for unlimited managed access.
+email addresses to `BREEZYPIANO_AI_ALLOWLIST` for unlimited managed access.
 
 ## Verification
 

@@ -98,14 +98,14 @@ type ChordExplorerProps = {
   initialDemoMode?: boolean;
 };
 
-const settingsKey = 'pianopal-settings';
-const pinnedChordsKey = 'pianopal-pinned-chords';
-const songsKey = 'pianopal-songs';
-const songGroupsKey = 'pianopal-song-groups';
-const scrollPositionKey = 'pianopal-scroll-position';
-const navigationKey = 'pianopal-navigation';
-const sidebarCollapsedKey = 'pianopal-sidebar-collapsed';
-const guidedResultsKey = 'pianopal-guided-results';
+const settingsKey = 'breezypiano-settings';
+const pinnedChordsKey = 'breezypiano-pinned-chords';
+const songsKey = 'breezypiano-songs';
+const songGroupsKey = 'breezypiano-song-groups';
+const scrollPositionKey = 'breezypiano-scroll-position';
+const navigationKey = 'breezypiano-navigation';
+const sidebarCollapsedKey = 'breezypiano-sidebar-collapsed';
+const guidedResultsKey = 'breezypiano-guided-results';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
@@ -343,10 +343,10 @@ const readStoredAiAutoSendSetting = () => readStored<Record<string, unknown>>(se
 
 const subscribeToSettings = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
-  window.addEventListener('pianopal-settings-change', onChange);
+  window.addEventListener('breezypiano-settings-change', onChange);
   return () => {
     window.removeEventListener('storage', onChange);
-    window.removeEventListener('pianopal-settings-change', onChange);
+    window.removeEventListener('breezypiano-settings-change', onChange);
   };
 };
 
@@ -357,10 +357,10 @@ const readSidebarCollapsedSetting = () => {
 
 const subscribeToSidebarCollapsed = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
-  window.addEventListener('pianopal-sidebar-change', onChange);
+  window.addEventListener('breezypiano-sidebar-change', onChange);
   return () => {
     window.removeEventListener('storage', onChange);
-    window.removeEventListener('pianopal-sidebar-change', onChange);
+    window.removeEventListener('breezypiano-sidebar-change', onChange);
   };
 };
 
@@ -372,7 +372,7 @@ const saveSettings = (update: Record<string, boolean | string>) => {
   } catch {
     // Keep the setting usable for this session when storage is unavailable.
   }
-  window.dispatchEvent(new Event('pianopal-settings-change'));
+  window.dispatchEvent(new Event('breezypiano-settings-change'));
 };
 
 const saveNoteNameSetting = (showNoteNames: boolean) => saveSettings({ showNoteNames });
@@ -1562,8 +1562,8 @@ export function ChordExplorer({
 
   useEffect(() => {
     const refreshMemories = () => setAiMemories(readStoredMemories(window.localStorage));
-    window.addEventListener('pianopal-memory-change', refreshMemories);
-    return () => window.removeEventListener('pianopal-memory-change', refreshMemories);
+    window.addEventListener('breezypiano-memory-change', refreshMemories);
+    return () => window.removeEventListener('breezypiano-memory-change', refreshMemories);
   }, []);
 
   const removeAiMemory = (id: string) => {
@@ -1609,9 +1609,9 @@ export function ChordExplorer({
   const toggleSidebarCollapsed = () => {
     const next = !sidebarCollapsed;
     try { window.localStorage.setItem(sidebarCollapsedKey, String(next)); } catch { /* storage is optional */ }
-    if (next) document.documentElement.dataset.pianopalSidebar = 'collapsed';
-    else delete document.documentElement.dataset.pianopalSidebar;
-    window.dispatchEvent(new Event('pianopal-sidebar-change'));
+    if (next) document.documentElement.dataset.breezypianoSidebar = 'collapsed';
+    else delete document.documentElement.dataset.breezypianoSidebar;
+    window.dispatchEvent(new Event('breezypiano-sidebar-change'));
   };
 
   useEffect(() => {
@@ -2324,7 +2324,7 @@ export function ChordExplorer({
     if (action.type === 'set_preference') {
       if (action.name === 'sidebarCollapsed') {
         try { window.localStorage.setItem(sidebarCollapsedKey, String(action.value)); } catch { /* storage is optional */ }
-        window.dispatchEvent(new Event('pianopal-sidebar-change'));
+        window.dispatchEvent(new Event('breezypiano-sidebar-change'));
       } else if (action.name === 'aiVoiceEnabled') {
         setAiVoiceEnabled(action.value);
         saveAiVoiceSetting(action.value);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record bounded MIDI ground-truth takes for Pianopal."""
+"""Record bounded MIDI ground-truth takes for BreezyPiano."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from pianopal.capture import FakeMidiInput, MidiEvent, expected_midi_notes, record_take, write_session
+from breezypiano.capture import FakeMidiInput, MidiEvent, expected_midi_notes, record_take, write_session
 
 
 class _MidoInput:

@@ -18,8 +18,8 @@ PINNED_NODE_VERSION = (ROOT / ".nvmrc").read_text(encoding="utf-8").strip()
 MAX_FILE_BYTES = 10 * 1024 * 1024
 REQUIRED_FILES = ("AGENTS.md", "README.md", "lessons.md", "pyproject.toml")
 REQUIRED_HEADINGS = {
-    "AGENTS.md": ("# Pianopal Working Agreement", "## Verification"),
-    "README.md": ("# Pianopal", "## Goal", "## Verification approach"),
+    "AGENTS.md": ("# BreezyPiano Working Agreement", "## Verification"),
+    "README.md": ("# BreezyPiano", "## Goal", "## Verification approach"),
     "lessons.md": ("# Lessons", "## Entry format"),
 }
 
@@ -47,8 +47,8 @@ def check_project_metadata() -> None:
     with (ROOT / "pyproject.toml").open("rb") as project_file:
         project = tomllib.load(project_file)
     metadata = project.get("project", {})
-    if metadata.get("name") != "pianopal":
-        fail("project name must be pianopal")
+    if metadata.get("name") != "breezypiano":
+        fail("project name must be breezypiano")
     if metadata.get("requires-python") != ">=3.11":
         fail("project must require Python 3.11 or later")
 
@@ -78,7 +78,7 @@ def check_python_compilation() -> None:
 def resolve_web_runtime() -> tuple[Path, Path, dict[str, str]]:
     expected = f"v{PINNED_NODE_VERSION}"
     candidates: list[Path] = []
-    configured = os.environ.get("PIANOPAL_NODE_BIN")
+    configured = os.environ.get("BREEZYPIANO_NODE_BIN")
     if configured:
         candidates.append(Path(configured).expanduser())
     nvm_bin = os.environ.get("NVM_BIN")
@@ -111,7 +111,7 @@ def resolve_web_runtime() -> tuple[Path, Path, dict[str, str]]:
     fail(
         f"web verification requires Node {PINNED_NODE_VERSION}. "
         f"Run `nvm install {PINNED_NODE_VERSION} && nvm use {PINNED_NODE_VERSION}`, "
-        "or set PIANOPAL_NODE_BIN to its node executable."
+        "or set BREEZYPIANO_NODE_BIN to its node executable."
     )
 
 
@@ -151,7 +151,7 @@ def check_web_application() -> tuple[Path, dict[str, str]]:
 
 def check_visual_proof(npm_path: Path, environment: dict[str, str]) -> None:
     output = ROOT / "artifacts" / "visual-proof"
-    environment["PIANOPAL_PYTHON"] = sys.executable
+    environment["BREEZYPIANO_PYTHON"] = sys.executable
     result = subprocess.run(
         [str(npm_path), "run", "proof", "--", "--output", str(output)],
         cwd=ROOT / "web",

@@ -11,7 +11,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from math import isfinite
 
-from pianopal.music.chords import ChordCandidate, infer_chords
+from breezypiano.music.chords import ChordCandidate, infer_chords
 
 from .keyboard import KeyAnchor, KeyMapping, KeyboardGeometry
 

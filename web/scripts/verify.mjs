@@ -48,7 +48,7 @@ const report = {
   stages: [], assertionsPassed: false, artifactsCaptured: false,
   visualInspection: 'pending; open the listed PNGs/GIFs and report observations separately',
 };
-const cacheRoot = resolve(repoRoot, '.cache/pianopal-verification');
+const cacheRoot = resolve(repoRoot, '.cache/breezypiano-verification');
 const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build', 'test:e2e', 'screenshot'];
 // Camera recognition is paused. Its independent integration command stays opt-in.
@@ -62,9 +62,9 @@ async function runStage(command) {
     const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', command], {
       cwd: webRoot, env: {
         ...process.env,
-        PIANOPAL_RUN_DIR: runDir,
-        PIANOPAL_STATE_DIR: stateDirectory,
-        ...(command === 'screenshot' ? { PIANOPAL_CAPTURE_UI: '1' } : {}),
+        BREEZYPIANO_RUN_DIR: runDir,
+        BREEZYPIANO_STATE_DIR: stateDirectory,
+        ...(command === 'screenshot' ? { BREEZYPIANO_CAPTURE_UI: '1' } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

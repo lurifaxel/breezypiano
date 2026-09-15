@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pianopal.vision.adapters.opencv_writer import (
+from breezypiano.vision.adapters.opencv_writer import (
     OpenCVAnnotatedVideoWriter,
     VideoWriteError,
 )

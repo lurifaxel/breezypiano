@@ -10,7 +10,7 @@ export type AppLogEntry = {
 };
 
 const MAX_ENTRIES = 1000;
-const storageKey = 'pianopal-diagnostics';
+const storageKey = 'breezypiano-diagnostics';
 const sessionId = `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const sensitiveKey = /^(api.?key|authorization|cookie|credential|password|prompt|secret|token|transcript|content|message|value)$/i;
 const noisyKey = /^(key|code|x|y|repeat|modifiers)$/i;
@@ -50,7 +50,7 @@ export const createAppLogEntry = (
 ): AppLogEntry => ({
   timestamp: overrides.timestamp ?? new Date().toISOString(),
   sessionId: overrides.sessionId ?? sessionId,
-  namespace: overrides.namespace ?? 'pianopal:app',
+  namespace: overrides.namespace ?? 'breezypiano:app',
   level: overrides.level ?? 'info',
   event,
   context: sanitizeAppLogContext(context),
@@ -83,7 +83,7 @@ export const setAppLoggerVerbose = (enabled: boolean) => { verbose = enabled; };
 export const isAppLoggerVerbose = () => verbose;
 export const getAppLogs = () => [...entries];
 
-export const logAppEvent = (event: string, context: AppLogContext = {}, level: AppLogLevel = 'info', namespace = 'pianopal:app') => {
+export const logAppEvent = (event: string, context: AppLogContext = {}, level: AppLogLevel = 'info', namespace = 'breezypiano:app') => {
   const entry = createAppLogEntry(event, context, { level, namespace });
   entries.push(entry);
   if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
@@ -104,7 +104,7 @@ export const exportAppLogs = (logs = getAppLogs()) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `pianopal-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`;
+  link.download = `breezypiano-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`;
   link.click();
   URL.revokeObjectURL(url);
   return true;

@@ -38,8 +38,8 @@ type AiCoachProps = {
 
 type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
 
-const storageKey = 'pianopal-ai-chat';
-const settingsKey = 'pianopal-settings';
+const storageKey = 'breezypiano-ai-chat';
+const settingsKey = 'breezypiano-settings';
 const currentTime = () => Date.now();
 const authHeaders = async (headers: Record<string, string> = {}) => {
   const session = await getSupabase()?.auth.getSession();
@@ -331,14 +331,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       setPaneWidth(stored.paneWidth);
       setStorageHydrated(true);
     };
-    window.addEventListener('pianopal-account-chat-change', reloadAccountChats);
-    return () => window.removeEventListener('pianopal-account-chat-change', reloadAccountChats);
+    window.addEventListener('breezypiano-account-chat-change', reloadAccountChats);
+    return () => window.removeEventListener('breezypiano-account-chat-change', reloadAccountChats);
   }, []);
 
   useEffect(() => {
     if (!storageHydrated) return;
     try { window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth })); logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
-    window.dispatchEvent(new Event('pianopal-account-chat-updated'));
+    window.dispatchEvent(new Event('breezypiano-account-chat-updated'));
     if (followStreamRef.current) endRef.current?.scrollIntoView({ block: 'nearest' });
   }, [activeChat?.id, activeChatId, chats, paneWidth, storageHydrated]);
 

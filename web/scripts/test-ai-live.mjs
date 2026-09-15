@@ -10,9 +10,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.setDefaultTimeout(120_000);
   await page.addInitScript((key) => {
-    localStorage.setItem('pianopal-settings', JSON.stringify({ openAiKey: key }));
-    localStorage.setItem('pianopal-ai-memory', '[]');
-    localStorage.setItem('pianopal-ai-chat', JSON.stringify({
+    localStorage.setItem('breezypiano-settings', JSON.stringify({ openAiKey: key }));
+    localStorage.setItem('breezypiano-ai-memory', '[]');
+    localStorage.setItem('breezypiano-ai-chat', JSON.stringify({
       chats: [{ id: 'live-ai-test', name: 'Live AI test', messages: [], createdAt: Date.now(), updatedAt: Date.now() }],
       activeChatId: 'live-ai-test',
       paneWidth: 410,
@@ -50,7 +50,7 @@ try {
   assert.ok(toolCalls.some((call) => call.name === 'remember_memory'), 'AI-E2E-002: live conversation wrote a memory');
   const readToolCalls = readRequests.flatMap((request) => request.toolOutputs ?? []).filter((item) => item.type === 'function_call');
   assert.ok(readToolCalls.some((call) => call.name === 'recall_memory'), 'AI-E2E-002: live conversation recalled a memory');
-  const memories = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-ai-memory') ?? '[]'));
+  const memories = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-ai-memory') ?? '[]'));
   assert.ok(memories.some((memory) => memory.content.includes('Axel')), 'AI-E2E-002: memory write reached browser storage');
   const assistantText = await assistantMessages.last().textContent();
   assert.ok((assistantText ?? '').trim().length > 20, 'AI-E2E-001: live follow-up returned text');

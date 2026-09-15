@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { withDirectoryLock } from '../scripts/verification-lock.mjs';
 
 void test('directory lock serializes concurrent verification work', async () => {
-  const root = await mkdtemp(resolve(tmpdir(), 'pianopal-lock-'));
+  const root = await mkdtemp(resolve(tmpdir(), 'breezypiano-lock-'));
   const lockPath = resolve(root, 'build.lock');
   let active = 0;
   let maximum = 0;

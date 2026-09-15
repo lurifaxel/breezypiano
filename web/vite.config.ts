@@ -38,22 +38,22 @@ const localBindingConfig = {
     : [],
 };
 
-const harnessId = process.env.PIANOPAL_HARNESS_ID;
-const stateDirectory = process.env.PIANOPAL_STATE_DIR;
+const harnessId = process.env.BREEZYPIANO_HARNESS_ID;
+const stateDirectory = process.env.BREEZYPIANO_STATE_DIR;
 const harnessIdentity: Plugin = {
-  name: 'pianopal-harness-identity',
+  name: 'breezypiano-harness-identity',
   apply: 'serve',
   enforce: 'pre',
   configureServer(server) {
-    server.middlewares.use('/__pianopal_harness', (_request, response) => {
-      response.setHeader('X-Pianopal-Run', harnessId!);
-      response.end('PianoPal verification server');
+    server.middlewares.use('/__breezypiano_harness', (_request, response) => {
+      response.setHeader('X-BreezyPiano-Run', harnessId!);
+      response.end('BreezyPiano verification server');
     });
   },
 };
 
 const guideLogSink: Plugin = {
-  name: 'pianopal-guide-log-sink',
+  name: 'breezypiano-guide-log-sink',
   apply: 'serve',
   configureServer(server) {
     server.middlewares.use('/api/debug-logs', async (request, response, next) => {
@@ -69,7 +69,7 @@ const guideLogSink: Plugin = {
           response.end(JSON.stringify({ ok: false }));
           return;
         }
-        const directory = resolve(process.env.PIANOPAL_GUIDE_LOG_DIR ?? 'artifacts/guide-logs');
+        const directory = resolve(process.env.BREEZYPIANO_GUIDE_LOG_DIR ?? 'artifacts/guide-logs');
         await mkdir(directory, { recursive: true });
         await appendFile(resolve(directory, `${session}.jsonl`), `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`, 'utf8');
         response.setHeader('content-type', 'application/json');
@@ -101,11 +101,11 @@ export default defineConfig(async () => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= 'false';
-  process.env.WRANGLER_LOG_PATH ??= process.env.PIANOPAL_STATE_DIR
-    ? resolve(process.env.PIANOPAL_STATE_DIR, 'wrangler-logs')
+  process.env.WRANGLER_LOG_PATH ??= process.env.BREEZYPIANO_STATE_DIR
+    ? resolve(process.env.BREEZYPIANO_STATE_DIR, 'wrangler-logs')
     : '.wrangler/logs';
-  process.env.MINIFLARE_REGISTRY_PATH ??= process.env.PIANOPAL_STATE_DIR
-    ? resolve(process.env.PIANOPAL_STATE_DIR, 'miniflare-registry')
+  process.env.MINIFLARE_REGISTRY_PATH ??= process.env.BREEZYPIANO_STATE_DIR
+    ? resolve(process.env.BREEZYPIANO_STATE_DIR, 'miniflare-registry')
     : '.wrangler/registry';
 
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
@@ -115,8 +115,8 @@ export default defineConfig(async () => {
     css: { postcss: { plugins: [tailwindcss()] } },
     server: {
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
-      ...(process.env.PIANOPAL_HARNESS_ID
-        ? { strictPort: true, headers: { 'X-Pianopal-Run': process.env.PIANOPAL_HARNESS_ID } }
+      ...(process.env.BREEZYPIANO_HARNESS_ID
+        ? { strictPort: true, headers: { 'X-BreezyPiano-Run': process.env.BREEZYPIANO_HARNESS_ID } }
         : {}),
     },
     plugins: [

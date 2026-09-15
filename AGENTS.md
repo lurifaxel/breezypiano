@@ -1,4 +1,4 @@
-# Pianopal
+# BreezyPiano
 
 Help people become proficient at piano through joyful practice and a short time to fun.
 Active work is the web app. Camera recognition and its Python implementation are paused.

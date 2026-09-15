@@ -70,7 +70,7 @@ def _looks_like_jpeg(frame: bytes) -> bool:
 
 def make_handler(predictor: Predictor) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
-        server_version = "PianopalVision/1"
+        server_version = "BreezyPianoVision/1"
 
         def _origin(self) -> str | None:
             origin = self.headers.get("Origin")

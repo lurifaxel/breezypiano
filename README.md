@@ -1,6 +1,6 @@
-# Pianopal
+# BreezyPiano
 
-Pianopal helps people learn piano through chord exploration and joyful practice.
+BreezyPiano helps people learn piano through chord exploration and joyful practice.
 
 The active application is in `web/`: chord lookup, interactive keyboards, MIDI input,
 saved songs and sequences, guided practice, pinned chords, and preferences.
@@ -116,7 +116,7 @@ See [web/README.md](web/README.md) for focused commands and verification limitat
 ## Historical camera work
 
 The paused prototype explored held-chord recognition from prerecorded keyboard video.
-Its code remains in `src/pianopal/`, `services/vision_api/`, and `experiments/`.
+Its code remains in `src/breezypiano/`, `services/vision_api/`, and `experiments/`.
 The [vision service notes](services/vision_api/README.md) and [lessons](lessons.md)
 retain historical context; they do not override the active verification contract.
 

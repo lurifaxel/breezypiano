@@ -1,1 +1,1 @@
-"""Local services used by the Pianopal prototype."""
+"""Local services used by the BreezyPiano prototype."""

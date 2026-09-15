@@ -1,7 +1,7 @@
 """MediaPipe Tasks hand-landmarker adapter.
 
 This module is intentionally isolated from the dependency-free hand contracts.
-Importing :mod:`pianopal.vision.hands` never imports MediaPipe or NumPy.
+Importing :mod:`breezypiano.vision.hands` never imports MediaPipe or NumPy.
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@ void test('SONG-LOG-024: creates structured log entries', () => {
   assert.deepEqual(entry, {
     timestamp: '2026-09-10T10:00:00.000Z',
     sessionId: 'session-1',
-    namespace: 'pianopal:guide',
+    namespace: 'breezypiano:guide',
     level: 'info',
     event: 'guideStart',
     context: { songId: 'song-1', bpm: 100 },

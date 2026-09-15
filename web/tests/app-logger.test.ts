@@ -12,7 +12,7 @@ void test('LOG-002/004/005: app log entries preserve safe metadata and redact se
     prompt: 'raw prompt',
   }, { timestamp: '2026-09-10T12:00:00.000Z', sessionId: 'session-1' });
 
-  assert.equal(entry.namespace, 'pianopal:app');
+  assert.equal(entry.namespace, 'breezypiano:app');
   assert.equal(entry.context.provider, 'openai');
   assert.equal(entry.context.messageLength, 12);
   assert.equal('apiKey' in entry.context, false);

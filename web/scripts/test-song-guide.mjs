@@ -10,14 +10,14 @@ const { PNG } = await import(`${dependencyRoot}/pngjs/lib/png.js`);
 
 const harness = await startBrowser('song-guide');
 const { browser, baseUrl } = harness;
-const outputDir = process.env.PIANOPAL_GUIDE_OUTPUT || harness.outputDir;
+const outputDir = process.env.BREEZYPIANO_GUIDE_OUTPUT || harness.outputDir;
 await mkdir(outputDir, { recursive: true });
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.addInitScript(() => {
     const input = { id: 'guide-test-input', name: 'Guide test piano', onmidimessage: null };
-    window.__pianopalGuideMidiInput = input;
+    window.__breezypianoGuideMidiInput = input;
     Object.defineProperty(navigator, 'requestMIDIAccess', {
       configurable: true,
       value: async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null }),
@@ -25,15 +25,15 @@ try {
   });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
-    localStorage.setItem('pianopal-songs', JSON.stringify([{
-      id: 'guide-song', title: 'Guide Test', artist: 'PianoPal',
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{
+      id: 'guide-song', title: 'Guide Test', artist: 'BreezyPiano',
       sections: [{
         id: 'guide-section', name: 'Verse', progression: 'C Em Am ×2', repeats: 2,
         chordVoicings: [[60, 64, 67], [64, 67, 71], [69, 72, 76]],
       }],
     }]));
-    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'guide-song' }));
-    sessionStorage.removeItem('pianopal-scroll-position');
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'guide-song' }));
+    sessionStorage.removeItem('breezypiano-scroll-position');
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Guide Test', { exact: true }).waitFor();
@@ -51,7 +51,7 @@ try {
   if (await bpm.inputValue() !== '100') throw new Error('SONG-PLAY-001: Missing songs default to 100 BPM');
   await bpm.fill('128');
   await bpm.blur();
-  const storedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs'))[0]);
+  const storedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs'))[0]);
   if (storedSong.bpm !== 128) throw new Error('SONG-PLAY-003: BPM did not persist on the song');
   await page.getByLabel('Play song').click();
   if (await page.getByLabel('Stop song').count() !== 1) throw new Error('SONG-PLAY-004: Play did not enter its active state');
@@ -76,7 +76,7 @@ try {
   };
   const send = async (status, midi, velocity = 100) => {
     await page.evaluate(({ status: messageStatus, midi: messageMidi, velocity: messageVelocity }) => {
-      window.__pianopalGuideMidiInput.onmidimessage?.({ data: [messageStatus, messageMidi, messageVelocity] });
+      window.__breezypianoGuideMidiInput.onmidimessage?.({ data: [messageStatus, messageMidi, messageVelocity] });
     }, { status, midi, velocity });
     await page.waitForTimeout(80);
   };
@@ -157,9 +157,9 @@ try {
   if (!(await verse.getByRole('button', { name: 'Am', exact: true }).getAttribute('class'))?.includes('border-teal-300')) throw new Error('SONG-PLAY-026: Speaker playback did not preview the following chord');
   frames.push(await captureFrame(page, 'song-guide-06-section-playback-next', '6. Section playback advances the highlight'));
 
-  if (process.env.PIANOPAL_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-guide-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  if (process.env.PIANOPAL_E2E_PROOF === '1') {
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') {
     await page.screenshot({ path: `${outputDir}/song-guide-mobile.png`, fullPage: true });
     await makeGif(frames, `${outputDir}/song-guide-proof.gif`);
   }
@@ -169,7 +169,7 @@ try {
 }
 
 async function captureFrame(page, name, label) {
-  if (process.env.PIANOPAL_E2E_PROOF !== '1') return;
+  if (process.env.BREEZYPIANO_E2E_PROOF !== '1') return;
   await page.evaluate((text) => {
     const existing = document.getElementById('guide-proof-label');
     existing?.remove();
@@ -191,7 +191,7 @@ async function captureFrame(page, name, label) {
 }
 
 async function makeGif(paths, gifPath) {
-  if (process.env.PIANOPAL_E2E_PROOF !== '1') return;
+  if (process.env.BREEZYPIANO_E2E_PROOF !== '1') return;
   const width = 1440;
   const height = 1000;
   const encoder = new GIFEncoder(width, height, 'octree', false, paths.length);

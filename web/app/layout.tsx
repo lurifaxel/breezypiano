@@ -47,7 +47,7 @@ export default function RootLayout({
       >
         <script
           dangerouslySetInnerHTML={{
-            __html: `try { if (localStorage.getItem('pianopal-sidebar-collapsed') === 'true') document.documentElement.dataset.pianopalSidebar = 'collapsed'; } catch {}`,
+            __html: `try { for (const storage of [localStorage, sessionStorage]) { for (let index = storage.length - 1; index >= 0; index -= 1) { const key = storage.key(index); if (!key?.startsWith('pianopal-')) continue; const nextKey = 'breezypiano-' + key.slice('pianopal-'.length); if (storage.getItem(nextKey) === null) storage.setItem(nextKey, storage.getItem(key) ?? ''); } } if (localStorage.getItem('breezypiano-sidebar-collapsed') === 'true') document.documentElement.dataset.breezypianoSidebar = 'collapsed'; } catch {}`,
           }}
         />
         {children}

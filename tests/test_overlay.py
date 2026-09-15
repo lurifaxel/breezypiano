@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from pianopal.vision.contact import (
+from breezypiano.vision.contact import (
     FingertipLandmark,
     FrameObservation,
     HandLandmarks,
     VisualKeyEvidence,
 )
-from pianopal.vision.keyboard import BlackKeyRectangle, KeyboardGeometry, KeyMapping
-from pianopal.vision.overlay import render_diagnostic_overlay
+from breezypiano.vision.keyboard import BlackKeyRectangle, KeyboardGeometry, KeyMapping
+from breezypiano.vision.overlay import render_diagnostic_overlay
 
 
 def _geometry() -> KeyboardGeometry:

@@ -1,1 +1,1 @@
-"""Small reproducible fixtures for Pianopal tests."""
+"""Small reproducible fixtures for BreezyPiano tests."""

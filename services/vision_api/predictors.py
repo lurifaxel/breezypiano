@@ -137,19 +137,19 @@ class V2NPredictor:
 
 def build_predictor() -> FakePredictor | V2NPredictor:
     """Build the configured backend without fetching external assets."""
-    checkout = os.environ.get("PIANOPAL_V2N_CHECKOUT")
-    checkpoint = os.environ.get("PIANOPAL_V2N_CHECKPOINT")
+    checkout = os.environ.get("BREEZYPIANO_V2N_CHECKOUT")
+    checkpoint = os.environ.get("BREEZYPIANO_V2N_CHECKPOINT")
     if checkout or checkpoint:
         if not checkout or not checkpoint:
-            raise PredictorError("PIANOPAL_V2N_CHECKOUT and PIANOPAL_V2N_CHECKPOINT must be set together")
+            raise PredictorError("BREEZYPIANO_V2N_CHECKOUT and BREEZYPIANO_V2N_CHECKPOINT must be set together")
         return V2NPredictor(checkout, checkpoint)
-    fake_notes = os.environ.get("PIANOPAL_FAKE_NOTES", "")
+    fake_notes = os.environ.get("BREEZYPIANO_FAKE_NOTES", "")
     if not fake_notes.strip():
         return FakePredictor()
     try:
         notes = [int(value.strip()) for value in fake_notes.split(",")]
     except ValueError as exc:
-        raise PredictorError("PIANOPAL_FAKE_NOTES must contain comma-separated MIDI notes") from exc
+        raise PredictorError("BREEZYPIANO_FAKE_NOTES must contain comma-separated MIDI notes") from exc
     return FakePredictor(notes)
 
 

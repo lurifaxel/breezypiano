@@ -7,21 +7,21 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from pianopal.music.chords import ChordCandidate
-from pianopal.pipeline import KeyboardCrop, OfflinePipelineResult, run_offline_pipeline
-from pianopal.vision.adapters.mediapipe import (
+from breezypiano.music.chords import ChordCandidate
+from breezypiano.pipeline import KeyboardCrop, OfflinePipelineResult, run_offline_pipeline
+from breezypiano.vision.adapters.mediapipe import (
     MediaPipeDependencyError,
     MediaPipeHandLandmarker,
     MediaPipeModelError,
 )
-from pianopal.vision.adapters.opencv import OpenCVVideoReader
-from pianopal.vision.adapters.opencv_writer import (
+from breezypiano.vision.adapters.opencv import OpenCVVideoReader
+from breezypiano.vision.adapters.opencv_writer import (
     OpenCVAnnotatedVideoWriter,
     VideoWriteError,
 )
-from pianopal.vision.keyboard import KeyAnchor
-from pianopal.vision.overlay import render_diagnostic_overlay
-from pianopal.vision.video import VideoDependencyError, VideoReadError
+from breezypiano.vision.keyboard import KeyAnchor
+from breezypiano.vision.overlay import render_diagnostic_overlay
+from breezypiano.vision.video import VideoDependencyError, VideoReadError
 
 
 VISUAL_ONLY_LIMITATION = (

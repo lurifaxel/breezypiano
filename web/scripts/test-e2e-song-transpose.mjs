@@ -7,11 +7,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
-    localStorage.setItem('pianopal-songs', JSON.stringify([{
-      id: 'transpose-song', title: 'Transpose Test', artist: 'PianoPal',
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{
+      id: 'transpose-song', title: 'Transpose Test', artist: 'BreezyPiano',
       sections: [{ id: 'transpose-section', name: 'Verse', progression: 'C C/E', repeats: 1 }],
     }]));
-    sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'transpose-song' }));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'transpose-song' }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Transpose Test', { exact: true }).waitFor();
@@ -22,7 +22,7 @@ try {
   await page.getByRole('button', { name: 'Transpose song up' }).click();
   await section.getByRole('button', { name: 'C#', exact: true }).waitFor();
   if (await section.getByRole('button', { name: 'C#/F', exact: true }).count() !== 1) throw new Error('Slash chord did not transpose its bass note');
-  const storedAfterTranspose = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs')).find((song) => song.id === 'transpose-song'));
+  const storedAfterTranspose = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs')).find((song) => song.id === 'transpose-song'));
   if (storedAfterTranspose.transposeOffset !== 1 || storedAfterTranspose.sections[0].progression !== 'C C/E') throw new Error('Transpose rewrote source song data');
 
   for (let step = 0; step < 11; step += 1) await page.getByRole('button', { name: 'Transpose song up' }).click();

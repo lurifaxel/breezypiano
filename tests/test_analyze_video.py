@@ -13,10 +13,10 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 import analyze_video  # noqa: E402
 
 from fixtures.synthetic_keyboard import make_keyboard_crop  # noqa: E402
-from pianopal.vision.adapters.mediapipe import MediaPipeModelError  # noqa: E402
-from pianopal.vision.fakes import FakeHandLandmarker  # noqa: E402
-from pianopal.vision.hands import HandDetection, HandLandmark  # noqa: E402
-from pianopal.vision.video import VideoFrame, VideoReadError  # noqa: E402
+from breezypiano.vision.adapters.mediapipe import MediaPipeModelError  # noqa: E402
+from breezypiano.vision.fakes import FakeHandLandmarker  # noqa: E402
+from breezypiano.vision.hands import HandDetection, HandLandmark  # noqa: E402
+from breezypiano.vision.video import VideoFrame, VideoReadError  # noqa: E402
 
 
 class StubReader:

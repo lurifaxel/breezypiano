@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from pianopal.capture import FakeMidiInput, MidiEvent, expected_midi_notes, record_take, write_session
+from breezypiano.capture import FakeMidiInput, MidiEvent, expected_midi_notes, record_take, write_session
 
 
 def test_expected_chords_include_flats_add9_and_slash_bass() -> None:

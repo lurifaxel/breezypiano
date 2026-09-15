@@ -1,4 +1,4 @@
-"""Deterministic visual primitives for Pianopal."""
+"""Deterministic visual primitives for BreezyPiano."""
 
 from .contact import (
     ContactInferenceConfig,

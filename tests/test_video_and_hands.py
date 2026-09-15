@@ -6,14 +6,14 @@ from dataclasses import dataclass
 
 import pytest
 
-from pianopal.vision.adapters.mediapipe import (
+from breezypiano.vision.adapters.mediapipe import (
     MediaPipeHandLandmarker,
     MediaPipeModelError,
 )
-from pianopal.vision.fakes import FakeHandLandmarker, fake_hand
-from pianopal.vision.hands import HandDetection, HandLandmark, validate_detections
-from pianopal.vision.adapters.mediapipe import MediaPipeHandLandmarker, MediaPipeModelError
-from pianopal.vision.video import VideoFrame, VideoMetadata, bounded_frames
+from breezypiano.vision.fakes import FakeHandLandmarker, fake_hand
+from breezypiano.vision.hands import HandDetection, HandLandmark, validate_detections
+from breezypiano.vision.adapters.mediapipe import MediaPipeHandLandmarker, MediaPipeModelError
+from breezypiano.vision.video import VideoFrame, VideoMetadata, bounded_frames
 
 
 @dataclass
@@ -70,4 +70,4 @@ def test_mediapipe_adapter_rejects_a_missing_model(tmp_path):
 
 def test_mediapipe_adapter_reports_missing_model_before_optional_import():
     with pytest.raises(MediaPipeModelError, match="model not found"):
-        MediaPipeHandLandmarker("/tmp/pianopal-no-such-model.task")
+        MediaPipeHandLandmarker("/tmp/breezypiano-no-such-model.task")

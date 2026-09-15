@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { runCached } from '../scripts/verification-cache.mjs';
 
 void test('cached verification stages reuse only successful results', async () => {
-  const root = await mkdtemp(resolve(tmpdir(), 'pianopal-cache-'));
+  const root = await mkdtemp(resolve(tmpdir(), 'breezypiano-cache-'));
   const cachePath = resolve(root, 'stage.json');
   let runs = 0;
   try {

@@ -92,18 +92,18 @@ body {
 }
 
 @media (min-width: 1024px) {
-  html[data-pianopal-sidebar='collapsed'] [data-testid='sidebar'] {
+  html[data-breezypiano-sidebar='collapsed'] [data-testid='sidebar'] {
     width: 5rem !important;
     padding-left: 0.5rem !important;
     padding-right: 0.5rem !important;
   }
 
-  html[data-pianopal-sidebar='collapsed'] [data-sidebar-label],
-  html[data-pianopal-sidebar='collapsed'] [data-sidebar-expanded] {
+  html[data-breezypiano-sidebar='collapsed'] [data-sidebar-label],
+  html[data-breezypiano-sidebar='collapsed'] [data-sidebar-expanded] {
     display: none !important;
   }
 
-  html[data-pianopal-sidebar='collapsed'] [data-testid='chord-explorer-content'] {
+  html[data-breezypiano-sidebar='collapsed'] [data-testid='chord-explorer-content'] {
     max-width: none !important;
   }
 }
