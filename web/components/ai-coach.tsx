@@ -34,6 +34,9 @@ type AiCoachProps = {
   onAction: (action: AiAction) => AiActionResult;
   onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
   leftBoundary?: number;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onPaneWidthChange?: (width: number) => void;
 };
 
 type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
@@ -179,12 +182,17 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
   }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256 }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
-  const [open, setOpen] = useState(true);
+  const [internalOpen, setInternalOpen] = useState(true);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [paneWidth, setPaneWidth] = useState(410);
+  const open = openProp ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [pendingChatDeleteId, setPendingChatDeleteId] = useState<string | null>(null);
@@ -375,13 +383,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const move = (event: PointerEvent) => {
       const start = resizeRef.current;
       if (!start) return;
-      setPaneWidth(resizeChatPane(window.innerWidth, leftBoundary, start.startWidth + start.startX - event.clientX));
+      const nextWidth = resizeChatPane(window.innerWidth, leftBoundary, start.startWidth + start.startX - event.clientX);
+      setPaneWidth(nextWidth);
+      onPaneWidthChange?.(nextWidth);
     };
     const stop = () => { resizeRef.current = null; setResizing(false); };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop, { once: true });
     return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); };
-  }, [leftBoundary, resizing]);
+  }, [leftBoundary, onPaneWidthChange, resizing]);
 
   const startResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -916,9 +926,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setSwitcherOpen(false);
   };
 
-  if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-40 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label="Open AI coach" title="Open AI coach"><MessageCircle /></Button>;
+  if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label="Open AI coach" title="Open AI coach"><MessageCircle /></Button>;
 
-  return <aside className="fixed inset-x-0 top-0 bottom-40 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-40 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach">
+  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach">
     <div className="relative flex items-center gap-2 border-b border-white/10 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
       <div className="relative flex min-w-0 flex-1 items-center justify-center gap-1">

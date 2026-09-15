@@ -2,6 +2,7 @@
 
 import {
   Fragment,
+  type CSSProperties,
   type FocusEvent as ReactFocusEvent,
   useCallback,
   useEffect,
@@ -1209,6 +1210,8 @@ export function ChordExplorer({
   };
 
   const [activeView, setActiveView] = useState<'chord-explorer' | 'pinned' | 'songs' | 'songs-create' | 'settings'>('chord-explorer');
+  const [aiCoachOpen, setAiCoachOpen] = useState(true);
+  const [aiPaneWidth, setAiPaneWidth] = useState(410);
   const [settingsSection, setSettingsSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts'>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
@@ -2467,7 +2470,7 @@ export function ChordExplorer({
   const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
-    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-40 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-48 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
+    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
       <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
           <span className={`grid shrink-0 place-items-center rounded-xl bg-amber-400 text-zinc-950 ${sidebarCollapsed ? 'size-9 lg:size-8' : 'size-9'}`}><Music2 className={sidebarCollapsed ? 'size-5 lg:size-4' : 'size-5'} /></span>
@@ -2808,6 +2811,9 @@ export function ChordExplorer({
       ? midiHeldNotes.filter((note) => noteGuideNotes.includes(note))
       : selectedKeys;
   const globalKeyboardPlayedNotes = isGuideMode ? midiHeldNotes : activeView === 'songs' ? songSequencePlayedNotes : midiHeldNotes;
+  const keyboardPlayingNotes = midiHeldNotes.length ? midiHeldNotes : selectedKeys;
+  const parsedKeyboardChord = identifyChord(keyboardPlayingNotes);
+  const keyboardPlayingLabel = parsedKeyboardChord?.name ?? (keyboardPlayingNotes.length === 1 ? noteNames(keyboardPlayingNotes)[0] ?? '--' : keyboardPlayingNotes.length ? '?' : '--');
 
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -2815,7 +2821,7 @@ export function ChordExplorer({
       <div className="relative flex min-h-screen">
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
-        <div data-testid="main-scroll-region" className="min-w-0 flex-1 pb-40 sm:pb-48 lg:h-screen lg:min-h-0 lg:overflow-y-auto">
+        <div data-testid="main-scroll-region" className="min-w-0 flex-1 pb-52 sm:pb-60 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:pr-[var(--ai-pane-space)]" style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px' } as CSSProperties}>
           <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               {activeView === 'settings' ? <Button variant="ghost" size="icon-sm" onClick={() => setActiveView('chord-explorer')} aria-label="Back to app" title="Back to app"><ArrowLeft /></Button> : null}
@@ -3183,7 +3189,7 @@ export function ChordExplorer({
       {activeView === 'settings' ? <div className="mt-4 flex flex-col items-center gap-2"><Button type="button" variant="outline" size="sm" onClick={() => exportAppLogs()}>Export diagnostics</Button><p className="text-xs text-muted-foreground">Downloads recent troubleshooting events. API keys and chat text are excluded.</p></div> : null}
 
       {cameraError ? (
-        <div className="fixed inset-x-5 bottom-40 z-20 mx-auto max-w-xl">
+        <div className="fixed inset-x-5 bottom-52 z-20 mx-auto max-w-xl">
           <Alert variant="destructive" className="bg-zinc-950 shadow-2xl">
             <CircleAlert />
             <AlertTitle>Camera unavailable</AlertTitle>
@@ -3199,11 +3205,15 @@ export function ChordExplorer({
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
         leftBoundary={sidebarCollapsed ? 80 : 256}
+        open={aiCoachOpen}
+        onOpenChange={setAiCoachOpen}
+        onPaneWidthChange={setAiPaneWidth}
         context={aiContextPulse}
         onAction={applyAiAction}
         onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
+        <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
           playedNotes={globalKeyboardPlayedNotes}
@@ -3219,7 +3229,7 @@ export function ChordExplorer({
         />
         {isGuideMode ? <div className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">{selectedSongGuideIndex >= selectedSongGuideChords.length ? 'You reached the end of the song.' : `Play ${parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p><Button type="button" variant="outline" size="sm" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
       </div>
-      {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-40 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
+      {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>
       </div>
     </main>

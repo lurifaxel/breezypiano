@@ -18,9 +18,21 @@ try {
   assert.equal(await globalKeyboard.evaluate((element) => getComputedStyle(element.parentElement).position), 'fixed', 'GLOBAL-KEYBOARD-001: keyboard dock is fixed to the viewport');
   const keyboardBounds = await globalKeyboard.locator('..').boundingBox();
   assert.ok(keyboardBounds && keyboardBounds.x <= 0 && keyboardBounds.width >= 1440 && keyboardBounds.y + keyboardBounds.height >= 1000, 'GLOBAL-KEYBOARD-002: keyboard spans the viewport bottom');
+  assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), 'C', 'GLOBAL-KEYBOARD-012: keyboard shows the initial parsed chord');
   const middleC = globalKeyboard.locator('[data-midi="60"]');
   await middleC.click();
   assert.equal(await middleC.getAttribute('aria-pressed'), 'false', 'GLOBAL-KEYBOARD-006: clicking a global key toggles its note');
+  assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), '?', 'GLOBAL-KEYBOARD-012: keyboard marks an incomplete chord as unrecognized');
+  const mainRegion = page.getByTestId('main-scroll-region');
+  await page.waitForTimeout(250);
+  const closedPadding = await mainRegion.evaluate((element) => getComputedStyle(element).paddingRight);
+  await page.getByLabel('Open AI coach').click();
+  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  await page.waitForTimeout(250);
+  const openPadding = await mainRegion.evaluate((element) => getComputedStyle(element).paddingRight);
+  assert.notEqual(openPadding, closedPadding, 'LAYOUT-001/002: middle pane gives space to the open AI coach');
+  assert.ok(Number.parseFloat(openPadding) > Number.parseFloat(closedPadding), `LAYOUT-002: middle pane shrinks when AI coach opens (${closedPadding} -> ${openPadding})`);
+  await page.getByLabel('Close AI coach').click();
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();

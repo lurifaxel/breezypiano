@@ -30,6 +30,13 @@
 - GLOBAL-KEYBOARD-009: The visible keyboard range can be both horizontally scrolled and recentered around selected notes.
 - GLOBAL-KEYBOARD-010: The keyboard shows approximately five octaves on desktop and two to three octaves on mobile when space permits.
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
+- GLOBAL-KEYBOARD-012: The keyboard dock shows the currently played parsed chord at its top-left, or `--` when no notes are active.
+
+## Three-pane layout
+
+- LAYOUT-001: On desktop, the middle pane occupies the space between the left navigation and AI coach.
+- LAYOUT-002: The middle pane shrinks when the AI coach opens or widens and expands when the coach closes or narrows.
+- LAYOUT-003: The middle pane content remains horizontally centered within its available space as either neighboring pane changes.
 
 ## Marketing landing page
 
