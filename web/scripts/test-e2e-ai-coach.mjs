@@ -40,6 +40,9 @@ try {
     } else if (requestText.includes('edit chord groups')) {
       const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
       action = { type: 'set_chord_groups', songId: song.id, sectionId: song.sections[0].id, left: [1, 2], right: [0, 3] };
+    } else if (requestText.includes('add a tone and power chord')) {
+      const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
+      action = { type: 'add_chord', songId: song.id, sectionId: song.sections[0].id, chord: 'C4 C5' };
     } else if (requestText.includes('add lyrics')) {
       const song = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((item) => item.title === 'AI Song'));
       action = { type: 'set_section_lyrics', songId: song.id, sectionId: song.sections[0].id, lyrics: 'Edited by the coach' };
@@ -206,6 +209,13 @@ try {
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.chordGroups?.left?.join(',') === '1,2');
   const groupedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.deepEqual(groupedSong.sections[0].chordGroups, { left: [1, 2], right: [0, 3] }, 'AI-COACH-014: AI edits both hand chord groups');
+  await composer.fill('Please add a tone and power chord');
+  await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.progression?.includes('c4 C5') === true);
+  const addedExpressions = await page.evaluate(() => JSON.parse(localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]);
+  assert.equal(addedExpressions.progression, 'C Am F G c4 C5', 'AI-COACH-016/SONG-ADD-011: AI adds a scientific tone and power chord');
+  await page.getByText('c4', { exact: true }).waitFor();
+  await page.locator('[data-chord-lane]').getByRole('button', { name: 'C5', exact: true }).waitFor();
   await composer.fill('Please add lyrics to this section');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('pianopal-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.lyrics === 'Edited by the coach');

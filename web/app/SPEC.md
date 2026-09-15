@@ -159,6 +159,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-013: Replacing section lyrics through AI clears chord placements that may no longer match the new text.
 - AI-COACH-014: The AI can create and replace a section's left-hand and right-hand chord groups using chord indexes.
 - AI-COACH-015: AI-created sections preserve valid left-hand and right-hand chord groups.
+- AI-COACH-016: The AI can add every chord expression supported by Add chord, including scientific single tones and power chords.
 - AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-CONTEXT-008: Tool follow-ups continue from browser-local function-call items and outputs without relying on a stored OpenAI response ID.
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.

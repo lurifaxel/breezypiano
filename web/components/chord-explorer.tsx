@@ -204,10 +204,14 @@ const parseProgression = (progression: string, chordVoicings: number[][] = [], m
     const shiftedSequence = sequence?.length ? transposeMidiSequence(sequence, transposeOffset) : sequence;
     const displayedChordValue = transposeChordName(chordValue, transposeOffset);
     const savedVoicing = transposeMidiNotes(chordVoicings[chords.length] ?? [], transposeOffset);
-    const tone = chordValue[0] === chordValue[0]?.toLowerCase() || savedVoicing.length === 1
+    const parsedCandidate = parseChord(displayedChordValue.replace(/\*$/, ''));
+    const isPowerChord = chordValue[0] === chordValue[0]?.toUpperCase()
+      && /^[A-G][#b]?5(?:\/[A-G][#b]?)?$/.test(chordValue.replace(/\*$/, ''));
+    const tone = parseTone(displayedChordValue)
+      && (savedVoicing.length === 1 || !isPowerChord)
       ? parseTone(displayedChordValue)
       : null;
-    const parsed = tone ? null : parseChord(displayedChordValue.replace(/\*$/, ''));
+    const parsed = tone ? null : parsedCandidate;
     const midiNotes = parsed && savedVoicing?.length && chordVoicingMatches(parsed, savedVoicing)
       ? savedVoicing
       : undefined;
