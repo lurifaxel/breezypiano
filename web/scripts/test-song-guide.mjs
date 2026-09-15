@@ -55,7 +55,7 @@ try {
   if (storedSong.bpm !== 128) throw new Error('SONG-PLAY-003: BPM did not persist on the song');
   await page.getByLabel('Play song').click();
   if (await page.getByLabel('Stop song').count() !== 1) throw new Error('SONG-PLAY-004: Play did not enter its active state');
-  const keyboard = page.getByLabel('Guided song keyboard');
+  const keyboard = page.getByLabel('Global piano keyboard');
   await keyboard.waitFor();
   if (await page.getByText('Guided practice · Guide Test', { exact: true }).count()) {
     throw new Error('SONG-GUIDE-001: Guided keyboard still renders its heading');
@@ -69,7 +69,7 @@ try {
   const className = (midi) => note(midi).getAttribute('class');
   const waitForClass = async (midi, classFragment) => {
     await page.waitForFunction(({ targetMidi, targetClass }) => {
-      const root = document.querySelector('[aria-label="Guided song keyboard"]');
+      const root = document.querySelector('[aria-label="Global piano keyboard"]');
       const key = root?.querySelector(`[data-midi="${targetMidi}"]`);
       return key?.getAttribute('class')?.includes(targetClass);
     }, { targetMidi: midi, targetClass: classFragment });

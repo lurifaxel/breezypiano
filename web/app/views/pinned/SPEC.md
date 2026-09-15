@@ -1,7 +1,8 @@
 # Pinned chords specification
 
-- PINNED-1: Saved pinned chords can be selected to show their chord details and keyboard notes.
+- PINNED-1: Saved pinned chords can be selected to show their chord details and update the global bottom keyboard.
 - PINNED-2: When no chords are pinned, explain how to pin a chord from the Chord explorer.
+- PINNED-3: The Pinned chords view does not render a second keyboard inside its content area.
 
 ## Verification
 

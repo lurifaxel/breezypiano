@@ -9,6 +9,8 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - The navigation item is labelled `Chord explorer`.
 - The page heading is `Chord explorer` with the subheading `Your personal chord explorer`.
 - The view has a chord-exploration panel and, when enabled, a camera/detection panel.
+- CHORD-EXPLORER-LAYOUT-1: The view does not render a separate inline piano keyboard above its chord details.
+- CHORD-EXPLORER-LAYOUT-2: Chord selection and chord construction update the global bottom keyboard.
 - The layout must remain usable on desktop and mobile without horizontal overflow.
 
 ## Chord lookup
@@ -21,7 +23,7 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 
 ## Keyboard and MIDI interaction
 
-- The piano keyboard is interactive: clicking a key toggles that MIDI note in the selected voicing.
+- The global piano keyboard is interactive: clicking a key toggles that MIDI note in the selected voicing.
 - CHORD-EXPLORER-KEYBOARD-1: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - CHORD-EXPLORER-KEYBOARD-2: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - The selected notes are highlighted and can be converted into a detected chord.
@@ -58,13 +60,13 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-SHARD-7: The selected mode persists when the song is saved and reopened.
 - CHORD-EXPLORER-SHARD-8: An active sequence shard does not autoplay or repeat.
 - CHORD-EXPLORER-SHARD-9: The Chord Explorer speaker action is the sole trigger for active sequence playback.
-- CHORD-EXPLORER-SHARD-10: During speaker playback, the keyboard shows each sequence key as it sounds.
+- CHORD-EXPLORER-SHARD-10: During speaker playback, the global keyboard shows each sequence key as it sounds.
 - CHORD-EXPLORER-SHARD-11: During speaker playback, simultaneous sequence keys appear together.
 - CHORD-EXPLORER-SHARD-12: The speaker action defaults to chord playback for chord-parsed shards and sequence playback for sequence-parsed shards, including legacy shards without explicit mode metadata.
 
 ## Camera detection
 
-- Before camera/replay starts, explain that the keyboard should be aligned inside the visible frame.
+- Before camera/replay starts, explain that the physical keyboard should be aligned inside the visible camera frame.
 - Provide a `Start camera` action when inactive and `Stop camera`/`Stop replay` when active.
 - Show detection status, detected chord, detected notes, and model confidence when available.
 - Keep camera processing local-first; do not imply that video is uploaded unless the implementation explicitly changes.

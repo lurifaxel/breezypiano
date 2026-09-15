@@ -169,8 +169,14 @@ Song view is the editable, playable representation of a song. A section contains
 ## Song display controls
 
 - SONG-VIEW-001: The Songs view does not show a Chords display button.
-- SONG-VIEW-002: The Keyboards control is a toggle that shows or hides the song chord keyboard.
+- SONG-VIEW-002: The Songs view does not show a Keyboards control or a separate song chord keyboard.
 - SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
+- SONG-VIEW-004: The Songs view does not render a separate Chord Explorer panel.
+- SONG-VIEW-005: Selecting a song chord updates the global bottom keyboard.
+- SONG-VIEW-006: Song chord playback and sequence playback highlight notes on the global bottom keyboard.
+- SONG-VIEW-007: Notes mode directs falling notes toward the global bottom keyboard.
+- SONG-VIEW-008: The global bottom keyboard remains visible in chord, guide, notes, and guide-notes modes.
+- SONG-VIEW-009: The Songs view remains usable when no chord is selected.
 - SONG-NOTES-001: The Songs view provides a Notes mode without changing chord, keyboard, or chord-guide visuals.
 - SONG-NOTES-002: Notes mode shows every current arrangement note as a timed vertical note falling toward a piano keyboard.
 - SONG-NOTES-003: Notes mode derives notes from the current chord arrangement, stored sequences, repeats, and transpose offset.
@@ -208,8 +214,8 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - SONG-KEYBOARD-002: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
-- SONG-GUIDE-001: Guided practice shows the fixed bottom keyboard without a separate heading or status header above the keyboard.
-- In the Keyboards view and guided practice, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
+- SONG-GUIDE-001: Guided practice uses the global bottom keyboard without a separate heading or status header above the keyboard.
+- During guided practice and song playback, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Yellow outlines identify the current chord to play; teal outlines identify the following chord; held keys use the separate keyboard-state styling.
 

@@ -12,6 +12,15 @@ try {
   await page.getByLabel('Chord name').waitFor();
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
+  const globalKeyboard = page.getByLabel('Global piano keyboard', { exact: true });
+  await globalKeyboard.waitFor();
+  assert.equal(await globalKeyboard.count(), 1, 'GLOBAL-KEYBOARD-001: one global keyboard is rendered');
+  assert.equal(await globalKeyboard.evaluate((element) => getComputedStyle(element.parentElement).position), 'fixed', 'GLOBAL-KEYBOARD-001: keyboard dock is fixed to the viewport');
+  const keyboardBounds = await globalKeyboard.locator('..').boundingBox();
+  assert.ok(keyboardBounds && keyboardBounds.x <= 0 && keyboardBounds.width >= 1440 && keyboardBounds.y + keyboardBounds.height >= 1000, 'GLOBAL-KEYBOARD-002: keyboard spans the viewport bottom');
+  const middleC = globalKeyboard.locator('[data-midi="60"]');
+  await middleC.click();
+  assert.equal(await middleC.getAttribute('aria-pressed'), 'false', 'GLOBAL-KEYBOARD-006: clicking a global key toggles its note');
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -37,12 +46,14 @@ try {
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI transcription', exact: true }).count(), 1, 'SETTINGS-19: OpenAI transcription is inside the settings card');
   await page.getByRole('button', { name: 'Back to app', exact: true }).click();
   await page.getByLabel('Chord name', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard remains visible after leaving Settings');
 
   await page.evaluate(() => {
     localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] }]));
     sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
   });
   await page.reload();
+  assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
@@ -78,7 +89,7 @@ try {
   });
   await page.reload();
   await page.getByRole('button', { name: 'C', exact: true }).click();
-  const keyboard = page.getByLabel('Pinned chord keyboard');
+  const keyboard = page.getByLabel('Global piano keyboard', { exact: true });
   await keyboard.waitFor();
   assert.ok(await keyboard.locator('[data-active="true"]').count() >= 3, 'PINNED-1: selecting saved chord renders keys');
   await captureResponsive(page, outputDir, 'pinned');

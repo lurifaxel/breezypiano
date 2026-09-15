@@ -17,6 +17,20 @@
 - The collapsed or expanded desktop state persists after reload.
 - The mobile menu continues to open and close through its mobile menu controls.
 
+## Global piano keyboard
+
+- GLOBAL-KEYBOARD-001: Every authenticated app view, including Settings and Create Song, displays one interactive piano keyboard fixed to the bottom of the viewport.
+- GLOBAL-KEYBOARD-002: The left navigation, main content, and AI coach stop above the keyboard and never render behind it.
+- GLOBAL-KEYBOARD-003: The global keyboard uses the Chord Explorer keyboard's design, proportions, colors, active states, and interaction behavior.
+- GLOBAL-KEYBOARD-004: The global keyboard provides the complete standard piano range from A0 through C8 through horizontal scrolling.
+- GLOBAL-KEYBOARD-005: The keyboard shows as many complete keys as fit in the available viewport width.
+- GLOBAL-KEYBOARD-006: The keyboard remains interactive through mouse, touch, computer-keyboard, and MIDI input.
+- GLOBAL-KEYBOARD-007: Selected, held, hinted, upcoming, and playback notes use consistent visual states across all app views.
+- GLOBAL-KEYBOARD-008: Main content, the sidebar, and the AI coach have enough bottom space to remain usable above the fixed keyboard.
+- GLOBAL-KEYBOARD-009: The visible keyboard range can be both horizontally scrolled and recentered around selected notes.
+- GLOBAL-KEYBOARD-010: The keyboard shows approximately five octaves on desktop and two to three octaves on mobile when space permits.
+- GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
+
 ## Marketing landing page
 
 - LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
@@ -80,7 +94,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
 - AI-CHAT-001: The right-side AI coach opens automatically on desktop and mobile.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
-- AI-CHAT-003: Mobile chat uses the full screen.
+- AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
 - AI-CHAT-004: One conversation continues until the user starts a new chat.
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.

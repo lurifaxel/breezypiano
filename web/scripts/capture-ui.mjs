@@ -94,7 +94,7 @@ async function prepareInversionScenario(page) {
 
 async function waitForActiveKeyboard(page) {
   await page.waitForFunction(() => {
-    const keyboard = document.querySelector('[aria-label="Piano keyboard"]');
+    const keyboard = document.querySelector('[aria-label="Global piano keyboard"]');
     const viewport = keyboard?.firstElementChild;
     const active = [...(keyboard?.querySelectorAll('[data-active="true"]') ?? [])];
     if (!(viewport instanceof HTMLElement) || active.length === 0)
