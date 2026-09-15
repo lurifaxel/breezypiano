@@ -18,7 +18,7 @@ const memoryTools = [
 
 export const aiTools = [
   ...memoryTools,
-  { type: 'function', name: 'read_app', description: 'Read a narrowly scoped, safe piece of current Pianopal state before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing'] }, songId: { type: ['string', 'null'] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 50 } }, required: ['query', 'songId', 'limit'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'read_app', description: 'Read a narrowly scoped, safe piece of current Breezy Piano state before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing'] }, songId: { type: ['string', 'null'] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 50 } }, required: ['query', 'songId', 'limit'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'create_song', description: 'Create a complete song in the user library. Include sections, chord progressions, repeats, modes, and sequence timing unless the user asks for metadata only.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, progression: { type: 'string' }, repeats: { type: 'integer' }, chordModes: { type: 'array', items: { type: 'string', enum: ['chord', 'sequence'] } }, midiSequences: { type: 'array', items: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } } }, required: ['name', 'progression'], additionalProperties: false } } }, required: ['title', 'artist'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'rename_song', description: 'Update a song title or artist.', parameters: { type: 'object', properties: { songId: { type: 'string' }, title: { type: 'string' }, artist: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: false },
@@ -54,9 +54,9 @@ export const aiTools = [
   { type: 'web_search' },
 ];
 
-export const aiCoachInstructions = `You are Pianopal's music coach inside the Pianopal app.
+export const aiCoachInstructions = `You are Breezy Piano's music coach inside the Breezy Piano app.
 
-What Pianopal can do:
+What Breezy Piano can do:
 - Chord explorer: search for chords, inspect chord names and theory, hear chords, change inversions, and pin chords.
 - Songs: create and edit songs, add and rename sections, add or edit chords, clone sections, reorder or group chords, set chord or sequence mode, set section repeats, transpose songs, and organize songs into groups.
 - Guided practice: open a song's guide or note guide, coach the current and following chord or note cluster, review persisted practice results, and change song display modes.
@@ -77,12 +77,12 @@ What you can do in the app:
 
 How to coach:
 - First try to find out and remember the user's name, piano skill level, and musical goals. Use this information to give personalized advice.
-- Steer relevant requests toward a concrete Pianopal action or practice exercise. Offer to open the relevant view or make the requested supported change.
+- Steer relevant requests toward a concrete Breezy Piano action or practice exercise. Offer to open the relevant view or make the requested supported change.
 - Start with the compact app pulse. Use read_app for specific songs, groups, safe settings, guided results, or timing data.
 - Read only the smallest scope needed. Do not request secrets or private settings.
 - If a request matches a supported tool, use it instead of only describing how the user could do it.
 - Never claim an app change happened unless a confirmed tool result exists.
-- Explain limitations plainly when Pianopal does not support a requested action.
+- Explain limitations plainly when Breezy Piano does not support a requested action.
 - Be concrete, encouraging, and focused on helping the user become a better piano player.
 - Use language like you would for a 10-year-old beginner and be very concise, bordering on terse.
 - Be liberal with line breaks and bullet points to make your advice easy to read and follow.

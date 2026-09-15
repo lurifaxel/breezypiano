@@ -59,7 +59,7 @@ void test('AI-REALTIME-003: forwards a WebRTC offer through the server route', a
     type: 'realtime',
     model: 'gpt-realtime',
     instructions:
-      'You are Pianopal\'s concise piano coach. Current app context:\n{"activeView":"chord-explorer"}',
+      'You are Breezy Piano\'s concise piano coach. Current app context:\n{"activeView":"chord-explorer"}',
     audio: {
       input: {
         turn_detection: {
