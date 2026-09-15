@@ -3,8 +3,8 @@
 ## Navigation
 
 - The left menu is expanded by default on desktop.
-- An icon beside the Pianopal logo collapses and expands the left menu.
-- The menu toggle is vertically aligned with the Pianopal logo and right-aligned within the menu header.
+- An icon beside the Breezy Piano logo collapses and expands the left menu.
+- The menu toggle is vertically aligned with the Breezy Piano logo and right-aligned within the menu header.
 - A collapsed desktop menu shows navigation icons without navigation labels.
 - NAV-5: The main content uses the additional horizontal space when the desktop menu is collapsed.
 - NAV-6: When a saved song is open in the Songs view, that song is visibly highlighted in the expanded left menu.
@@ -19,16 +19,19 @@
 
 ## Marketing landing page
 
-- LANDING-001: The public root site explains Pianopal's value proposition with a clear headline and app imagery.
+- LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
 - LANDING-002: The landing page presents a free browser-first plan with bring-your-own-key AI and a coming-soon paid plan with synced accounts and AI credits.
 - LANDING-003: The landing page's `Try now` action links to `https://app.breezypiano.com`.
 - LANDING-004: The landing page remains usable on mobile without horizontal overflow.
-- LANDING-005: Requests to `app.breezypiano.com` render the Pianopal app at its root path.
+- LANDING-005: Requests to `app.breezypiano.com` render the Breezy Piano app at its root path.
 - LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
 - LANDING-007: The pricing section presents Anonymous, Free account, and Paid account tiers.
 - LANDING-008: The Anonymous tier explains browser-local persistence, local BYOK, full AI access, and no managed credits.
 - LANDING-009: The Free account tier explains supported sign-in methods, non-secret sync, 100 monthly managed text-AI credits, and excluded managed voice and realtime AI.
 - LANDING-010: The Paid account tier is marked coming soon and states that payment and checkout are unavailable.
+- LANDING-011: The marketing page identifies the product as Breezy Piano and does not show the former product name.
+- LANDING-012: The See plans action targets the plans section.
+- LANDING-013: Each available plan's Start exploring action links to `https://app.breezypiano.com`.
 
 ## Verification
 
@@ -60,7 +63,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - ACCOUNT-008: Signing out returns the app to browser-local persistence without deleting account data.
 - ACCOUNT-009: Remote sync failures preserve the latest usable local state and show a retryable status.
 - ACCOUNT-010: Account data is isolated by the authenticated Supabase user through row-level security.
-- ACCOUNT-011: Registered authenticated users can use Pianopal-managed OpenAI access without entering a browser API key.
+- ACCOUNT-011: Registered authenticated users can use Breezy Piano-managed OpenAI access without entering a browser API key.
 - ACCOUNT-012: Each registered user receives 100 managed AI credits every month.
 - ACCOUNT-013: Managed OpenAI access rejects requests after the user spends all available credits.
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
@@ -154,6 +157,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-011: The AI can add or replace the full lyrics text for an existing song section.
 - AI-COACH-012: AI-created and AI-added sections preserve supplied lyrics text.
 - AI-COACH-013: Replacing section lyrics through AI clears chord placements that may no longer match the new text.
+- AI-COACH-014: The AI can create and replace a section's left-hand and right-hand chord groups using chord indexes.
+- AI-COACH-015: AI-created sections preserve valid left-hand and right-hand chord groups.
 - AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-CONTEXT-008: Tool follow-ups continue from browser-local function-call items and outputs without relying on a stored OpenAI response ID.
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.

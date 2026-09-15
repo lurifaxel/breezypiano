@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const session = {
     type: 'realtime',
     model: 'gpt-realtime',
-    instructions: `You are Pianopal's concise piano coach. Current app context:\n${JSON.stringify(body.context ?? {})}`,
+    instructions: `You are Breezy Piano's concise piano coach. Current app context:\n${JSON.stringify(body.context ?? {})}`,
     audio: {
       input: {
         turn_detection: {

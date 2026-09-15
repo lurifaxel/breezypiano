@@ -456,7 +456,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const startRealtime = async () => {
     if (realtimeListening) { stopRealtime(); return; }
-    if (!apiKey && !managedAccess) { setError('Add an OpenAI API key or sign in to use Pianopal AI.'); return; }
+    if (!apiKey && !managedAccess) { setError('Add an OpenAI API key or sign in to use Breezy Piano AI.'); return; }
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { setError('Real-time voice is not supported in this browser.'); return; }
     try {
       const stream = await withRealtimeSetupTimeout(navigator.mediaDevices.getUserMedia({ audio: true }));

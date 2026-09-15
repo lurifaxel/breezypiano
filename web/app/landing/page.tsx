@@ -123,6 +123,6 @@ function PlanCard({ title, description, features, comingSoon = false }: { title:
     <div className="flex items-start justify-between gap-4"><h3 className="text-2xl font-semibold">{title}</h3>{comingSoon ? <span className="rounded-full border border-teal-200/25 px-3 py-1 text-xs font-medium text-teal-100">Coming soon</span> : null}</div>
     <p className="mt-3 max-w-md leading-7 text-[#b8b0a3]">{description}</p>
     <ul className="mt-7 space-y-3">{features.map((feature) => <li key={feature} className="flex gap-3 text-sm text-[#e5ded1]"><Check className="mt-0.5 size-4 shrink-0 text-teal-200" />{feature}</li>)}</ul>
-    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Start with a free account today. We’ll let you know when paid access is ready.</p> : <Link href="/" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Start exploring <ArrowRight className="size-4" /></Link>}
+    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Start with a free account today. We’ll let you know when paid access is ready.</p> : <a href="https://app.breezypiano.com" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Start exploring <ArrowRight className="size-4" /></a>}
   </article>;
 }

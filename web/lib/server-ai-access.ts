@@ -24,10 +24,10 @@ export const resolveAiAccess = async (request: Request, browserKey?: string): Pr
   const values = configured();
   if (!values) return { error: Response.json({ error: 'Add an OpenAI API key in Settings or sign in for managed access.' }, { status: 401 }) };
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
-  if (!token) return { error: Response.json({ error: 'Sign in to use Pianopal AI access.' }, { status: 401 }) };
+  if (!token) return { error: Response.json({ error: 'Sign in to use Breezy Piano AI access.' }, { status: 401 }) };
   const authClient = createClient(values.url, values.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: result, error } = await authClient.auth.getUser(token);
-  if (error || !result.user) return { error: Response.json({ error: 'Sign in to use Pianopal AI access.' }, { status: 401 }) };
+  if (error || !result.user) return { error: Response.json({ error: 'Sign in to use Breezy Piano AI access.' }, { status: 401 }) };
   if (unlimitedAllowlisted(result.user)) return { access: { apiKey: values.openAiKey, managed: true, userId: result.user.id } };
   if (!values.serviceKey) return { error: Response.json({ error: 'Managed AI access is temporarily unavailable.' }, { status: 503 }) };
   const monthlyCredits = Math.max(1, Number(process.env.PIANOPAL_AI_MONTHLY_CREDITS ?? 100));
