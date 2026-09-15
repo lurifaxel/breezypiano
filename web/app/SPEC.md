@@ -274,6 +274,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-011: AI stream diagnostics record safe event-type counts, byte counts, text-delta counts, completion status, and response identifiers when provided.
 - LOG-012: AI stream diagnostics distinguish a provider response with no text from a transport or parsing failure.
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
+- LOG-014: AI action rejection diagnostics record safe request correlation, action type, validation rule, expected result, and violation details without raw content or tool arguments.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
 

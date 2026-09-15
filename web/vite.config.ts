@@ -4,8 +4,9 @@ import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/postcss';
 import tailwindVite from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import vinext from 'vinext';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type PluginOption, type UserConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json';
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -82,18 +83,33 @@ const guideLogSink: Plugin = {
   },
 };
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+  const fileEnv = loadEnv(mode, process.cwd(), '');
+  const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN ?? fileEnv.SENTRY_AUTH_TOKEN;
   const isVercelBuild =
-    process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1';
+    process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1' || fileEnv.NITRO_PRESET === 'vercel';
+  const sentryPlugins: PluginOption[] =
+    isVercelBuild && sentryAuthToken
+      ? (sentryVitePlugin({
+          org: process.env.SENTRY_ORG ?? fileEnv.SENTRY_ORG ?? 'axel-norell',
+          project: process.env.SENTRY_PROJECT ?? fileEnv.SENTRY_PROJECT ?? 'breezypiano',
+          authToken: sentryAuthToken,
+          sourcemaps: {
+            filesToDeleteAfterUpload: ['./dist/**/*.map'],
+          },
+        }) as unknown as PluginOption[])
+      : [];
 
   if (isVercelBuild) {
     return {
+      build: { sourcemap: 'hidden' },
       plugins: [
         vinext(),
         tailwindVite(),
         nitro({
           vercel: { functions: { runtime: 'nodejs22.x' } },
         }),
+        ...sentryPlugins,
       ],
     };
   }

@@ -1,5 +1,6 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import {
   Fragment,
   type CSSProperties,
@@ -82,6 +83,7 @@ import { buildGuideVisualShardStates, createGuideRunContext, exportGuideLogs, lo
 import { exportAppLogs, logAppEvent } from '@/lib/app-logger';
 import { buildSongNoteTimeline, noteTimelineClusters } from '@/lib/song-note-timeline';
 import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@/lib/ai-capabilities';
+import { createAiActionRejection } from '@/lib/ai-diagnostics';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 
 import { PianoKeyboard } from './piano-keyboard';
@@ -2135,9 +2137,40 @@ export function ChordExplorer({
     setSongMenuOpen(false);
   };
 
-  const applyAiAction = (action: AiAction) => {
+  const applyAiAction = (action: AiAction, diagnosticContext: { requestId?: string; responseId?: string } = {}) => {
     const done = () => ({ ok: true as const, summary: describeAiAction(action) });
-    const fail = (error: string) => ({ ok: false as const, error });
+    const fail = (error: string, details: Record<string, string | number | boolean | null> = {}) => {
+      const violation = error.includes('chord groups') ? 'invalid_chord_groups' : error.includes('was not found') ? 'referenced_resource_not_found' : 'action_rejected';
+      const diagnostic = createAiActionRejection({
+        ...diagnosticContext,
+        actionType: action.type,
+        validator: 'ai-action-domain-v1',
+        violation,
+        expectedResult: action.type === 'create_song' ? 'create a song with valid sections and chord groups' : 'apply a valid supported action',
+        details,
+      });
+      Sentry.withScope((scope) => {
+        scope.setTag('feature', 'ai-coach');
+        scope.setTag('validation_stage', 'domain');
+        scope.setTag('action_type', diagnostic.actionType);
+        scope.setTag('validator', diagnostic.validator);
+        scope.setTag('violation', diagnostic.violation);
+        scope.setContext('ai_action', {
+          purpose: 'apply_ai_action',
+          result: 'rejected',
+          tool_name: diagnostic.actionType,
+          expected_result: diagnostic.expectedResult,
+          request_id: diagnostic.requestId ?? 'unknown',
+          response_id: diagnostic.responseId ?? 'unknown',
+          route: window.location.pathname,
+          details: diagnostic.details,
+        });
+      const diagnosticError = new Error('AI action rejected');
+      diagnosticError.name = diagnostic.violation;
+      Sentry.captureException(diagnosticError);
+      });
+      return { ok: false as const, error };
+    };
     const song = 'songId' in action ? songs.find((item) => item.id === action.songId) : undefined;
     const validChordGroups = (groups: { left: number[]; right: number[] }, chordCount: number) => {
       const indexes = [...groups.left, ...groups.right];
@@ -2164,7 +2197,14 @@ export function ChordExplorer({
         if (section.chordGroups && !chordGroups) return null;
         return { id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: section.progression.trim(), lyrics: section.lyrics, repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences, ...(chordGroups ? { chordGroups } : {}) };
       }).filter((section): section is NonNullable<typeof section> => section !== null) : [];
-      if (action.sections?.some((section) => section.chordGroups && !validChordGroups(section.chordGroups, parseProgression(section.progression).length))) return fail('The requested chord groups were invalid');
+      const invalidChordGroupSection = action.sections?.find((section) => section.chordGroups && !validChordGroups(section.chordGroups, parseProgression(section.progression).length));
+      if (invalidChordGroupSection?.chordGroups) {
+        return fail('The requested chord groups were invalid', {
+          chordCount: parseProgression(invalidChordGroupSection.progression).length,
+          leftGroupCount: invalidChordGroupSection.chordGroups.left.length,
+          rightGroupCount: invalidChordGroupSection.chordGroups.right.length,
+        });
+      }
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections }]);
       setSelectedSongId(songId);
       setActiveView('songs');
@@ -2192,7 +2232,11 @@ export function ChordExplorer({
     if (action.type === 'set_chord_groups') {
       const section = song?.sections.find((item) => item.id === action.sectionId);
       const chordGroups = section ? validChordGroups({ left: action.left, right: action.right }, parseProgression(section.progression).length) : null;
-      if (!section || !chordGroups) return fail(`The requested chord groups were invalid for section ${action.sectionId}`);
+      if (!section || !chordGroups) return fail(`The requested chord groups were invalid for section ${action.sectionId}`, section ? {
+        chordCount: parseProgression(section.progression).length,
+        leftGroupCount: action.left.length,
+        rightGroupCount: action.right.length,
+      } : {});
       updateSongSection(action.songId, action.sectionId, { chordGroups });
       setSelectedSongId(action.songId);
       setActiveView('songs');

@@ -1,5 +1,6 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ type AiCoachProps = {
   aiRealtimeEnabled: boolean;
   autoSendEnabled: boolean;
   midiActive: boolean;
-  onAction: (action: AiAction) => AiActionResult;
+  onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string }) => AiActionResult;
   onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
   leftBoundary?: number;
   open?: boolean;
@@ -206,6 +207,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [listening, setListening] = useState(false);
   const [realtimeListening, setRealtimeListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
+  const [pendingActionContext, setPendingActionContext] = useState<{ requestId?: string; responseId?: string }>({});
   const [autoSendPending, setAutoSendPending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -648,9 +650,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations: payload.citations, visuals } : message));
         if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
         if (action) {
-          if (isDestructiveAiAction(action)) setPendingAction(action);
+          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
           else {
-            const result = onAction(action);
+            const result = onAction(action, { requestId });
             setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
           }
         }
@@ -849,9 +851,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       if (action) {
         if (action) {
-          if (isDestructiveAiAction(action)) setPendingAction(action);
+          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId }); }
           else {
-            const result = onAction(action);
+            const result = onAction(action, { requestId, responseId: streamStats.responseId });
             setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
           }
         }
@@ -865,7 +867,19 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const error = caught as Error;
       if (error.name !== 'AbortError') {
         setError(error.message || 'The AI request failed.');
-            logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name, detail: error.message || 'unknown error' }, 'warn');
+        const errorName = error.name || 'Error';
+        const errorStack = error.stack;
+        Sentry.withScope((scope) => {
+          scope.setTag('feature', 'ai-coach');
+          scope.setTag('phase', phase);
+          scope.setContext('ai_request', {
+            request_id: requestId,
+          });
+          const safeError = new Error(errorName);
+          safeError.stack = errorStack;
+          Sentry.captureException(safeError);
+        });
+            logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
       logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
@@ -876,9 +890,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const acceptAction = () => {
     if (!pendingAction) return;
-    const result = onAction(pendingAction);
+    const result = onAction(pendingAction, pendingActionContext);
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(pendingAction, result) }]);
     setPendingAction(null);
+    setPendingActionContext({});
   };
 
   const startEdit = (message: ChatMessage) => {
