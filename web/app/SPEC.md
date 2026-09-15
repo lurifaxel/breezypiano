@@ -3,8 +3,8 @@
 ## Navigation
 
 - The left menu is expanded by default on desktop.
-- An icon beside the Pianopal logo collapses and expands the left menu.
-- The menu toggle is vertically aligned with the Pianopal logo and right-aligned within the menu header.
+- An icon beside the Breezy Piano logo collapses and expands the left menu.
+- The menu toggle is vertically aligned with the Breezy Piano logo and right-aligned within the menu header.
 - A collapsed desktop menu shows navigation icons without navigation labels.
 - NAV-5: The main content uses the additional horizontal space when the desktop menu is collapsed.
 - NAV-6: When a saved song is open in the Songs view, that song is visibly highlighted in the expanded left menu.
@@ -63,7 +63,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - ACCOUNT-008: Signing out returns the app to browser-local persistence without deleting account data.
 - ACCOUNT-009: Remote sync failures preserve the latest usable local state and show a retryable status.
 - ACCOUNT-010: Account data is isolated by the authenticated Supabase user through row-level security.
-- ACCOUNT-011: Registered authenticated users can use Pianopal-managed OpenAI access without entering a browser API key.
+- ACCOUNT-011: Registered authenticated users can use Breezy Piano-managed OpenAI access without entering a browser API key.
 - ACCOUNT-012: Each registered user receives 100 managed AI credits every month.
 - ACCOUNT-013: Managed OpenAI access rejects requests after the user spends all available credits.
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
@@ -154,6 +154,11 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-008: AI mutations return structured success or failure results and never report an unconfirmed mutation as complete.
 - AI-COACH-009: The AI can read and change every user-facing safe setting except secret credentials.
 - AI-COACH-010: The AI can select or refresh MIDI devices and export diagnostics without exposing secret credentials or chat text.
+- AI-COACH-011: The AI can add or replace the full lyrics text for an existing song section.
+- AI-COACH-012: AI-created and AI-added sections preserve supplied lyrics text.
+- AI-COACH-013: Replacing section lyrics through AI clears chord placements that may no longer match the new text.
+- AI-COACH-014: The AI can create and replace a section's left-hand and right-hand chord groups using chord indexes.
+- AI-COACH-015: AI-created sections preserve valid left-hand and right-hand chord groups.
 - AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-CONTEXT-008: Tool follow-ups continue from browser-local function-call items and outputs without relying on a stored OpenAI response ID.
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.

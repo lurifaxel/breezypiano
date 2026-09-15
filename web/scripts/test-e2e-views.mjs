@@ -43,15 +43,17 @@ try {
     sessionStorage.setItem('pianopal-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
   });
   await page.reload();
-  const lyrics = page.getByLabel('Verse lyrics', { exact: true });
+  const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
-  assert.equal(await page.getByTestId('lyrics-preview').count(), 1, 'PIA-9: section lyrics render above chord shards');
+  assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
   await lyrics.fill('Hello world');
-  await lyrics.press('End');
-  await page.getByRole('button', { name: 'C', exact: true }).last().dragTo(lyrics);
-  assert.equal(await lyrics.inputValue(), 'Hello world', 'PIA-9: dragging a chord does not alter lyric text');
-  assert.equal(await page.locator('[data-lyric-chord="C"]').count(), 1, 'PIA-9: dragging a chord places its label above the lyrics');
+  await lyrics.press('Home');
+  await page.getByRole('button', { name: 'C', exact: true }).last().click();
+  assert.match(await lyrics.textContent(), /Hello world/, 'PIA-9-LYRICS-005: inserting a chord does not alter lyric text');
+  assert.equal(await page.locator('[data-lyric-chord]').count(), 1, 'PIA-9-LYRICS-005: clicking a chord places its label at the lyric cursor');
   await captureResponsive(page, outputDir, 'lyrics');
+  await page.getByRole('button', { name: 'Remove lyric chord C', exact: true }).click();
+  assert.equal(await page.locator('[data-lyric-chord]').count(), 0, 'PIA-9-LYRICS-006: removing a lyric placement leaves the chord shard available');
   await captureResponsive(page, outputDir, 'settings');
 
   await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();

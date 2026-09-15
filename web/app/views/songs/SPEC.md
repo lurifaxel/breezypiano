@@ -11,6 +11,10 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-001: Every song section provides its own editable lyrics field above its chord shards.
 - PIA-9-LYRICS-002: Chord shards can be dragged into a section's lyrics field, placing a chord label above the text at the text cursor.
 - PIA-9-LYRICS-003: Placed chord labels persist with their section and highlight with the primary color during section playback.
+- PIA-9-LYRICS-004: Editing lyric text keeps placed chord labels anchored to the surrounding text.
+- PIA-9-LYRICS-005: A chord can be inserted at the last lyric cursor position by clicking its chord shard.
+- PIA-9-LYRICS-006: Removing a placed lyric chord removes only its lyric placement, not its chord shard.
+- PIA-9-LYRICS-007: The lyric editor presents chord labels above their associated lyric text in one editable surface.
 
 ## Creation
 
