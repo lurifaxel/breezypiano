@@ -88,7 +88,13 @@ export default defineConfig(async () => {
 
   if (isVercelBuild) {
     return {
-      plugins: [vinext(), tailwindVite(), nitro()],
+      plugins: [
+        vinext(),
+        tailwindVite(),
+        nitro({
+          vercel: { functions: { runtime: 'nodejs22.x' } },
+        }),
+      ],
     };
   }
 
