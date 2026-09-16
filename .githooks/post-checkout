@@ -1,0 +1,23 @@
+#!/bin/sh
+
+set -eu
+
+target_root=$(git rev-parse --show-toplevel)
+common_dir=$(git rev-parse --git-common-dir)
+case "$common_dir" in
+  /*) ;;
+  *) common_dir="$target_root/$common_dir" ;;
+esac
+source_root=$(dirname "$common_dir")
+
+[ "$source_root" = "$target_root" ] && exit 0
+
+find "$source_root" -maxdepth 2 -type f -name '.env*' ! -name '.env.example' -print | while IFS= read -r source_file; do
+  relative_file=${source_file#"$source_root/"}
+  target_file="$target_root/$relative_file"
+  if [ ! -e "$target_file" ]; then
+    mkdir -p "$(dirname "$target_file")"
+    cp "$source_file" "$target_file"
+    printf 'Copied %s\n' "$relative_file"
+  fi
+done

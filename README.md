@@ -96,6 +96,13 @@ Camera-recognition experiments and Python services are paused.
 ## Development
 
 Read [AGENTS.md](AGENTS.md), then [web/README.md](web/README.md) for setup.
+
+Git worktrees copy ignored local environment files through the repository's
+`post-checkout` hook. Enable it once after cloning:
+
+```sh
+git config core.hooksPath .githooks
+```
 Use the Node version in the root `.nvmrc` and `npm ci` in `web/`.
 
 The completion command is:
