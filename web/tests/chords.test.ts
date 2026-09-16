@@ -5,6 +5,7 @@ import {
   analyzeChord,
   chordInversions,
   chordTheory,
+  chordTheoryEntries,
   identifyChord,
   identifyChordCandidates,
   inversionName,
@@ -16,6 +17,7 @@ import {
   projectChordNotesToVoicing,
   notesInExpectedChord,
 } from '../lib/chords.ts';
+import { getAppLogs, resetAppLogsForTests } from '../lib/app-logger.ts';
 import {
   demoFrameCount,
   demoOptions,
@@ -161,6 +163,31 @@ void test('explains chord structure and updates inversion guidance', () => {
   assert.match(chordTheory(rootPosition).voicing, /root position/);
   assert.match(chordTheory(firstInversion).voicing, /E is in the bass/);
   assert.match(chordTheory(firstInversion).voicing, /1st inversion/);
+});
+
+void test('CHORD-EXPLORER-THEORY-1: exposes every theory explanation in chord details', () => {
+  assert.deepEqual(
+    chordTheoryEntries(chordTheory(parseChord('C')!)),
+    [
+      ['Structure', '1–3–5'],
+      ['Character', 'Bright and stable. Major chords often feel resolved or at rest.'],
+      ['Voicing', 'C is in the bass, so this is root position.'],
+      ['History', 'Major triads are foundational in Western tonal music, from classical harmony to modern songwriting.'],
+      ['Common use', 'Often serves as a tonic or other stable point, and commonly moves to a related minor or dominant chord.'],
+    ],
+  );
+});
+
+void test('CHORD-EXPLORER-THEORY-2: covers extended qualities and logs missing theory coverage', () => {
+  resetAppLogsForTests();
+  assert.equal(chordTheory(parseChord('Caug7')!).formula, '1–3–♯5–♭7');
+  assert.match(chordTheory(parseChord('Caug7')!).character, /augmented fifth/);
+
+  assert.equal(chordTheory(chordInversions(parseChord('C7b9')!)[0]!).formula, '1–3–5–♭7–♭9');
+  chordTheory(parseChord('C7b9')!);
+  assert.equal(chordTheory(parseChord('C7b9')!).formula, '1–3–5–♭7–♭9');
+  assert.equal(getAppLogs().at(-1)?.event, 'chord.theory.missing');
+  assert.equal(getAppLogs().at(-1)?.context.quality, '7b9');
 });
 
 void test('explains alternate bass slash chords accurately', () => {

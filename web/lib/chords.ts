@@ -1,5 +1,7 @@
 import { Chord, ChordType, Interval } from 'tonal';
 
+import { logAppEvent } from './app-logger.ts';
+
 export type ParsedChord = {
   name: string;
   displayName?: string;
@@ -106,6 +108,8 @@ const flatNames = [
 ];
 
 const normalizeMidiPitch = (midi: number) => ((midi % 12) + 12) % 12;
+const loggedMissingTheoryQualities = new Set<string>();
+const intervalLabels = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♯5', '6', '♭7', '7', '8', '♭9', '9', '♯9', '10', '11', '♯11', '12', '♭13', '13'];
 
 export function parseTone(value: string): ParsedTone | null {
   const compact = value
@@ -253,6 +257,7 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     dim7: '1–♭3–♭5–♭♭7',
     m7b5: '1–♭3–♭5–♭7',
     aug: '1–3–♯5',
+    aug7: '1–3–♯5–♭7',
     7: '1–3–5–♭7',
     maj7: '1–3–5–7',
     m7: '1–♭3–5–♭7',
@@ -269,6 +274,7 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     m11: '1–♭3–5–♭7–9–11',
     13: '1–3–5–♭7–9–13',
     m13: '1–♭3–5–♭7–9–13',
+    '7#9': '1–3–5–♭7–♯9',
   };
   const characters: Record<string, string> = {
     '': 'Bright and stable. Major chords often feel resolved or at rest.',
@@ -278,11 +284,13 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     dim7: 'Highly tense and symmetrical, with several possible resolutions.',
     m7b5: 'Tense but softer than a fully diminished chord, common in minor keys.',
     aug: 'Bright but unsettled, with an upward pull in the fifth.',
+    aug7: 'Bright and tense, combining the augmented fifth with dominant pull.',
     7: 'Strong dominant pull. It often resolves down a fifth to a new tonic.',
     maj7: 'Open and colorful, with a gentle pull from the major seventh.',
     m7: 'Relaxed and soulful, common in modal, jazz, and pop progressions.',
     sus2: 'Open and ambiguous because the third is replaced by the second.',
     sus4: 'Suspended and expectant because the third is replaced by the fourth.',
+    '7#9': 'Raw and tense, with dominant pull sharpened by the altered ninth.',
   };
   const histories: Record<string, string> = {
     '': 'Major triads are foundational in Western tonal music, from classical harmony to modern songwriting.',
@@ -292,11 +300,13 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     dim7: 'Fully diminished sevenths became especially useful in classical and Romantic harmony because their symmetry allows flexible resolution.',
     m7b5: 'Half-diminished sevenths became a familiar color in late Romantic harmony, jazz, and minor-key progressions.',
     aug: 'Augmented harmony became a distinctive color in Romantic, impressionist, and twentieth-century music.',
+    aug7: 'Augmented sevenths became a vivid dominant color in jazz, blues, and modern popular harmony.',
     7: 'The dominant seventh became central to tonal harmony because of its strong pull toward the tonic.',
     maj7: 'Major sevenths became especially prominent in late Romantic harmony, jazz, and twentieth-century popular music.',
     m7: 'Minor sevenths became a defining sound in jazz, blues, funk, soul, and modal music.',
     sus2: 'Suspended sonorities appear across folk, pop, rock, and twentieth-century harmony as open alternatives to triads.',
     sus4: 'Suspended fourths have long supported melodic motion between the fourth and third in many musical styles.',
+    '7#9': 'Altered dominant colors became especially prominent in jazz and later blues, funk, and rock harmony.',
   };
   const commonUses: Record<string, string> = {
     '': 'Often serves as a tonic or other stable point, and commonly moves to a related minor or dominant chord.',
@@ -306,20 +316,30 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     dim7: 'Often acts as a passing chord or dominant substitute, resolving to several possible destinations.',
     m7b5: 'Often appears on the second scale degree of a minor key and moves toward a dominant seventh.',
     aug: 'Often prolongs a dominant or tonic area, creating a sense of lift before the harmony changes.',
+    aug7: 'Often intensifies a dominant passage or leads chromatically into a new chord.',
     7: 'Usually functions as a dominant and resolves down a fifth, or up a fourth, to a tonic.',
     maj7: 'Often functions as a tonic, adding color without losing the feeling of stability.',
     m7: 'Often supports the tonic or subdominant in jazz, pop, soul, and modal progressions.',
     sus2: 'Often replaces a major or minor triad when an open, unresolved texture is wanted.',
     sus4: 'Often delays the third, then resolves downward into a major or minor triad.',
+    '7#9': 'Often heightens a dominant chord before a strong resolution or blues-colored cadence.',
   };
   const bass = chord.notes[0] ?? chord.root ?? 'the lowest note';
   const root = chord.root ?? 'the root';
   const inversion = chord.inversion ?? 0;
+  const theoryIntervals = chord.intervals ?? (chord.root && chord.quality !== undefined
+    ? parseChord(`${chord.root}${chord.quality}`)?.intervals
+    : undefined);
   const hasAlternateBass =
     chord.name.includes('/') && chord.inversion === undefined;
+  const hasKnownTheory = quality in formulas && quality in characters && quality in histories && quality in commonUses;
+  if (!hasAlternateBass && !hasKnownTheory && !loggedMissingTheoryQualities.has(quality)) {
+    loggedMissingTheoryQualities.add(quality);
+    logAppEvent('chord.theory.missing', { chordName: chord.name, quality }, 'warn', 'breezypiano:chords');
+  }
   const formula = hasAlternateBass
     ? `${chord.notes.slice(1).join('–')} over ${bass}`
-    : formulas[quality] ?? 'Chord tones built from the root and its extensions.';
+    : formulas[quality] ?? theoryIntervals?.map((interval) => intervalLabels[interval] ?? `+${interval}`).join('–') ?? 'Chord tones built from the root and its extensions.';
   const character = hasAlternateBass
     ? `The ${root} chord stays recognizable, while the alternate ${bass} bass adds openness and harmonic tension.`
     : characters[quality] ?? 'Its character comes from the intervals above the root.';
@@ -341,6 +361,16 @@ export function chordTheory(chord: ParsedChord): ChordTheory {
     history,
     commonUse,
   };
+}
+
+export function chordTheoryEntries(theory: ChordTheory): [string, string][] {
+  return [
+    ['Structure', theory.formula],
+    ['Character', theory.character],
+    ['Voicing', theory.voicing],
+    ['History', theory.history],
+    ['Common use', theory.commonUse],
+  ];
 }
 
 export function identifyChord(midiNotes: number[]): ParsedChord | null {
