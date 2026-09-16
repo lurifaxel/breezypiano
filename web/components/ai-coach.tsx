@@ -326,11 +326,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       setChats(hydratedChats);
       setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
       setPaneWidth(stored.paneWidth);
+      onPaneWidthChange?.(stored.paneWidth);
       setStorageHydrated(true);
       logAppEvent('ai.chat.hydrated', { chatCount: stored.chats.length, messageCount: stored.chats.reduce((count, chat) => count + chat.messages.length, 0) });
     }, 0);
     return () => window.clearTimeout(hydrationTimer);
-  }, []);
+  }, [onPaneWidthChange]);
 
   useEffect(() => {
     const reloadAccountChats = () => {
@@ -339,11 +340,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       setChats(stored.chats);
       setActiveChatId(stored.activeChatId ?? stored.chats[0]?.id ?? null);
       setPaneWidth(stored.paneWidth);
+      onPaneWidthChange?.(stored.paneWidth);
       setStorageHydrated(true);
     };
     window.addEventListener('breezypiano-account-chat-change', reloadAccountChats);
     return () => window.removeEventListener('breezypiano-account-chat-change', reloadAccountChats);
-  }, []);
+  }, [onPaneWidthChange]);
 
   useEffect(() => {
     if (!storageHydrated) return;

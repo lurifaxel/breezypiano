@@ -7,6 +7,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: undefined });
+    localStorage.setItem('breezypiano-ai-chat', JSON.stringify({
+      chats: [{ id: 'layout-chat', name: 'Layout chat', messages: [], createdAt: 1, updatedAt: 1 }],
+      activeChatId: 'layout-chat',
+      paneWidth: 760,
+    }));
   });
   await page.goto(baseUrl);
   await page.getByLabel('Chord name').waitFor();
