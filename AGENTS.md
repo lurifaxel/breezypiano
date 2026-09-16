@@ -80,7 +80,14 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-004: Configured account tests use a deterministic local Auth fixture and never use production credentials.
 - HARNESS-SUPABASE-005: Browser tests receive only publishable Supabase values; service-role credentials remain server-side.
 - HARNESS-SUPABASE-006: Verification reports the Supabase project identity, migration reset result, and configured test mode.
+- HARNESS-SUPABASE-007: Production migrations deploy only after verification succeeds on a push to `main`.
+- HARNESS-SUPABASE-008: Production deployment uses the protected `production` environment and its Supabase secrets.
+- HARNESS-SUPABASE-009: Production deployment previews migrations and never resets the database or includes seed data.
 
 Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from
 `supabase status -o env`. Do not stop or reset another worktree's Supabase project.
+
+Production migrations deploy through GitHub Actions after `verify` succeeds on `main`.
+The protected `production` environment requires `SUPABASE_ACCESS_TOKEN`,
+`SUPABASE_PROJECT_REF`, and `SUPABASE_DB_PASSWORD` secrets.

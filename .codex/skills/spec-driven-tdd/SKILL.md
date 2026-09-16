@@ -25,3 +25,7 @@ description: Implement coding tasks with specification review, test-driven devel
 - Treat unavailable Docker, Supabase, or required local environment variables as a failing prerequisite.
 - Record the Supabase project identity, migration revision, fixture identity, and configured test mode in the verification report.
 - Never expose service-role credentials to browser contexts or committed files.
+- Deploy production migrations through the protected GitHub Actions `production` environment.
+- Gate deployment on successful verification, preview with `supabase db push --linked --dry-run`,
+  then apply with `supabase db push --linked --yes`.
+- Never use `supabase db reset --linked` or `--include-seed` in production deployment.

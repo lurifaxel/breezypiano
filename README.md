@@ -139,6 +139,20 @@ Create schema changes with `supabase migration new <name>`, then run
 `npm run supabase:reset` before committing the migration.
 Do not run `supabase db reset --linked` against production.
 
+## Production Supabase deployment
+
+GitHub Actions deploys committed migrations after `verify` succeeds on a push to `main`.
+The job links the production project, previews pending migrations, then runs `supabase db push`.
+It never resets the production database or includes seed data.
+
+Create a protected GitHub environment named `production` and add these secrets:
+
+- `SUPABASE_ACCESS_TOKEN`
+- `SUPABASE_PROJECT_REF`
+- `SUPABASE_DB_PASSWORD`
+
+Require approval for the environment before enabling automatic production releases.
+
 ## Historical camera work
 
 The paused prototype explored held-chord recognition from prerecorded keyboard video.

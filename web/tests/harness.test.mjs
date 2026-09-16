@@ -81,6 +81,19 @@ void test('HARNESS-SUPABASE-002/006: GitHub Actions provisions Supabase before v
   assert.match(workflow, /npm run verify/);
   assert.ok(workflow.indexOf('Install Supabase CLI') < workflow.indexOf('name: Verify'));
 });
+void test('HARNESS-SUPABASE-007/008/009: main deploys reviewed production migrations', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const deployment = workflow.slice(workflow.indexOf('deploy-production:'));
+  assert.match(deployment, /needs:\s*verify/);
+  assert.match(deployment, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(deployment, /environment:\s*\n\s+name:\s*production/);
+  assert.match(deployment, /SUPABASE_ACCESS_TOKEN:\s*\$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/);
+  assert.match(deployment, /SUPABASE_PROJECT_REF:\s*\$\{\{ secrets\.SUPABASE_PROJECT_REF \}\}/);
+  assert.match(deployment, /SUPABASE_DB_PASSWORD:\s*\$\{\{ secrets\.SUPABASE_DB_PASSWORD \}\}/);
+  assert.match(deployment, /supabase db push --linked --dry-run/);
+  assert.match(deployment, /supabase db push --linked --yes/);
+  assert.doesNotMatch(deployment, /db reset --linked|--include-seed/);
+});
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
   for (const view of [
     'chord-explorer',
