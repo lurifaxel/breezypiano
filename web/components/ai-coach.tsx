@@ -185,7 +185,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
 
 export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
-  const [internalOpen, setInternalOpen] = useState(true);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [paneWidth, setPaneWidth] = useState(410);

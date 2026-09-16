@@ -71,13 +71,15 @@ try {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.reload();
   await page.waitForLoadState('networkidle');
-  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
-  assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-001: coach opens automatically');
+  await page.getByLabel('Open AI coach').waitFor();
+  assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-001: coach is closed by default');
+  await page.getByLabel('Open AI coach').click();
+  assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-047: floating coach button opens the coach');
   await page.getByText('Add your OpenAI API key in Settings to start coaching.', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('OpenAI API key').count(), 0, 'AI-PROVIDER-007: coach hides key controls');
   await captureResponsive(page, outputDir, 'ai-coach-missing-key');
   await page.getByRole('button', { name: 'Open Settings' }).click();
-  await page.getByLabel('Close AI coach').click();
+  await page.getByLabel('Close AI coach').click().catch(() => {});
   await page.getByText('Settings', { exact: true }).last().waitFor();
   const diagnosticsDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export diagnostics' }).click();
@@ -96,7 +98,7 @@ try {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiVoiceEnabled === true);
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
-  await page.getByLabel('Close AI coach').click();
+  await page.getByLabel('Close AI coach').click().catch(() => {});
   assert.equal(await page.getByRole('switch', { name: 'AI voice' }).getAttribute('aria-checked'), 'true', 'AI-VOICE-001: AI voice persists after reload');
   await page.getByRole('switch', { name: 'AI voice' }).click();
   const realtimeToggle = page.getByRole('switch', { name: 'OpenAI real-time voice' });
@@ -110,7 +112,7 @@ try {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiTranscriptionEnabled === true);
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
-  await page.getByLabel('Close AI coach').click();
+  await page.getByLabel('Close AI coach').click().catch(() => {});
   assert.equal(await page.getByRole('switch', { name: 'OpenAI transcription' }).getAttribute('aria-checked'), 'true', 'SETTINGS-16: OpenAI transcription persists after reload');
   const persistedTranscriptionToggle = page.getByRole('switch', { name: 'OpenAI transcription' });
   await persistedTranscriptionToggle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
@@ -119,7 +121,7 @@ try {
   await page.getByRole('switch', { name: 'OpenAI real-time voice' }).click();
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
-  await page.getByLabel('Close AI coach').click();
+  await page.getByLabel('Close AI coach').click().catch(() => {});
   await apiKeyField.waitFor();
   await page.waitForFunction(() => document.querySelector('#openai-api-key')?.value === 'test-key');
   assert.equal(await apiKeyField.inputValue(), 'test-key', 'SETTINGS-13: key persists after reload');
@@ -130,6 +132,7 @@ try {
   await autoSendToggle.press('Space');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').aiAutoSendEnabled === true);
   await page.getByRole('button', { name: 'Chord explorer' }).click();
+  await page.getByLabel('Open AI coach').click();
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   assert.equal(await page.getByText('OpenAI API key', { exact: true }).count(), 0, 'AI-PROVIDER-007: coach hides key content when configured');
   const composer = page.getByLabel('Message AI coach');
@@ -151,6 +154,9 @@ try {
   assert.equal(userLayout.parentRight - userLayout.right <= 16.1, true, 'AI-CHAT-061: user messages align right');
   await page.waitForFunction(() => window.localStorage.getItem('breezypiano-ai-chat')?.includes('Try a **C major chord**.') === true);
   await page.reload();
+  await page.waitForFunction(() => window.localStorage.getItem('breezypiano-ai-chat')?.includes('Try a **C major chord**.') === true);
+  await page.waitForTimeout(500);
+  await page.getByLabel('Open AI coach').click();
   await page.getByRole('heading', { name: 'Start here', exact: true }).first().waitFor();
   await page.getByText('Try a C major chord.', { exact: true }).first().waitFor();
   assert.equal(await page.getByRole('link', { name: 'Piano guide', exact: true }).first().getAttribute('href'), 'https://example.com/piano-guide', 'AI-SEARCH-002: citations appear in chat');
@@ -184,6 +190,8 @@ try {
   await secondRequest;
   await page.getByRole('button', { name: 'Open chat list' }).click();
   await page.getByRole('menu', { name: 'Previous chats' }).waitFor();
+  await page.getByRole('menuitem').filter({ hasText: 'Practice C' }).waitFor();
+  await page.getByRole('menuitem').filter({ hasText: 'Second chat' }).waitFor();
   assert.equal(await page.getByRole('menuitem').filter({ hasText: 'Practice C' }).count(), 1, 'AI-CHAT-024: previous chat appears in switcher');
   assert.equal(await page.getByRole('menuitem').filter({ hasText: 'Second chat' }).count(), 1, 'AI-CHAT-033: AI names the new chat');
   await page.getByRole('menu', { name: 'Previous chats' }).locator('button').filter({ hasText: 'Practice C' }).first().click();
@@ -286,7 +294,7 @@ try {
   await page.getByLabel('Open AI coach').click();
   await page.getByLabel('Close AI coach').click();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-003: mobile full-screen coach can close');
-  console.log('PASS: AI-CHAT-001/002/005 and AI-CONTEXT-001');
+  console.log('PASS: AI-CHAT-001/002/005/047 and AI-CONTEXT-001');
 } finally {
   await harness.close();
 }

@@ -101,7 +101,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
-- AI-CHAT-001: The right-side AI coach opens automatically on desktop and mobile.
+- AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
 - AI-CHAT-004: One conversation continues until the user starts a new chat.
@@ -164,7 +164,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-044: When the chat is closed, a floating AI coach button appears above the app content.
 - AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
-- AI-CHAT-047: The existing automatic-open behavior remains unchanged on initial page load.
+- AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
 - AI-CHAT-067: An edited user message can be submitted empty.

@@ -37,6 +37,7 @@ try {
   });
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
+  await page.getByLabel('Open AI coach').click();
   const composer = page.getByLabel('Message AI coach');
   await composer.fill('Please explain:');
   await page.getByLabel('Transcribe voice', { exact: true }).click();

@@ -1209,7 +1209,7 @@ export function ChordExplorer({
   };
 
   const [activeView, setActiveView] = useState<'chord-explorer' | 'pinned' | 'songs' | 'songs-create' | 'settings'>('chord-explorer');
-  const [aiCoachOpen, setAiCoachOpen] = useState(true);
+  const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
   const [settingsSection, setSettingsSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts'>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);

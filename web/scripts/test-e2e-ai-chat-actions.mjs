@@ -17,6 +17,10 @@ try {
     }));
   });
   await page.goto(baseUrl);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Open AI coach').waitFor();
+  await page.waitForTimeout(500);
+  await page.getByLabel('Open AI coach').evaluate((element) => element.click());
   await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
   await page.getByText('Practice C', { exact: true }).waitFor();
   const renameButton = page.getByRole('button', { name: 'Rename chat Practice C' });
