@@ -74,6 +74,13 @@ void test('DEV-PORT-001: local dev starts from the standard port without disabli
   );
 });
 
+void test('HARNESS-SUPABASE-002/006: GitHub Actions provisions Supabase before verification', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  assert.match(workflow, /supabase\/setup-cli@/);
+  assert.match(workflow, /version:\s*2\.117\.0/);
+  assert.match(workflow, /npm run verify/);
+  assert.ok(workflow.indexOf('Install Supabase CLI') < workflow.indexOf('name: Verify'));
+});
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
   for (const view of [
     'chord-explorer',
