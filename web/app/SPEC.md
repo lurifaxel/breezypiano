@@ -135,8 +135,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-015: Each user message exposes an edit control near its lower-right edge.
 - AI-CHAT-016: The message edit control is available on desktop hover and mobile focus or tap.
 - AI-CHAT-017: Editing a user message replaces its bubble content with an inline editor; the bottom composer is not used for that edit.
-- AI-CHAT-018: Submitting an edited message removes that message and every later message in the same chat.
-- AI-CHAT-019: The edited message becomes the newest user message and continues the same chat.
+- AI-CHAT-018: Submitting an edited message removes that message and every later message in the same chat, including later tool inputs and outputs.
+- AI-CHAT-019: A non-empty edited user message becomes the newest user message and continues the same chat.
 - AI-CHAT-020: Pressing Escape cancels an ongoing edit and leaves the conversation unchanged.
 - AI-CHAT-021: The chat header has an X control in the top-left corner that closes the chat pane.
 - AI-CHAT-022: The current chat name is visible in the middle of the header.
@@ -167,6 +167,13 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-047: The existing automatic-open behavior remains unchanged on initial page load.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
+- AI-CHAT-067: An edited user message can be submitted empty.
+- AI-CHAT-068: Submitting an empty edit does not send an AI request.
+- AI-CHAT-069: An empty edit removes the edited message and later history, leaving the previous assistant answer visible.
+- AI-CHAT-070: Emptying the first user message leaves an empty conversation.
+- AI-CHAT-071: Saving an empty edit persists the rewind atomically.
+- AI-CHAT-072: Cancelling an empty edit leaves the complete conversation unchanged.
+- AI-CHAT-073: Rewinding a conversation preserves its identifier and all earlier messages.
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.
@@ -230,13 +237,23 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-050: A valid AI creation action does not display the empty-response notice.
 - AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section, chord progression, and sequence.
 - AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
-- AI-PERSIST-001: Chat history and guided results are browser-local during this first slice.
-- AI-PERSIST-002: Account synchronization and server-side history are deferred.
+- AI-PERSIST-001: Free-tier chat history persists only in browser storage.
+- AI-PERSIST-002: Paid-tier chat history persists in account-backed storage and recovers across authenticated sessions and devices.
+- AI-PERSIST-003: Each conversation has a stable identifier, name, creation time, and update time.
+- AI-PERSIST-004: Each persisted message has a stable identifier and belongs to exactly one conversation.
+- AI-PERSIST-005: Persisted messages retain their complete message object, including tool inputs and outputs.
+- AI-PERSIST-006: Streaming updates patch the pending message instead of creating duplicate messages.
+- AI-PERSIST-007: Replaying a message write with the same message identifier does not create another message.
+- AI-PERSIST-008: New messages append in conversation order.
+- AI-PERSIST-009: Reloading a conversation restores its complete persisted message history.
+- AI-PERSIST-010: Chat history does not expire automatically.
+- AI-PERSIST-011: Persisted message values round-trip without losing supported SDK-shaped values.
+- AI-PERSIST-012: Chat persistence never stores API keys or authorization values.
 - AI-MEMORY-001: AI memories are stored only in browser-local storage.
 - AI-MEMORY-002: Memories cover user preferences, piano abilities, and musical goals.
 - AI-MEMORY-003: Memories persist after reload and remain available across chats.
 - AI-MEMORY-004: The AI automatically identifies durable preferences, abilities, goals, and corrections worth remembering.
-- AI-MEMORY-005: The AI does not store secrets, API keys, credentials, raw transcripts, or complete chat messages.
+- AI-MEMORY-005: AI memory does not store secrets, API keys, credentials, raw transcripts, or complete chat messages as memories.
 - AI-MEMORY-006: New memories are deduplicated against existing memories.
 - AI-MEMORY-007: Updated user information replaces outdated memories instead of creating contradictions.
 - AI-MEMORY-008: The AI can automatically request relevant memories when they would improve its response.
