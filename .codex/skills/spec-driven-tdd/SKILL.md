@@ -29,3 +29,4 @@ description: Implement coding tasks with specification review, test-driven devel
 - Gate deployment on successful verification, preview with `supabase db push --linked --dry-run`,
   then apply with `supabase db push --linked --yes`.
 - Never use `supabase db reset --linked` or `--include-seed` in production deployment.
+- Keep unused local Supabase services disabled to reduce Docker memory usage.

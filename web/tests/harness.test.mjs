@@ -94,6 +94,15 @@ void test('HARNESS-SUPABASE-007/008/009: main deploys reviewed production migrat
   assert.match(deployment, /supabase db push --linked --yes/);
   assert.doesNotMatch(deployment, /db reset --linked|--include-seed/);
 });
+void test('HARNESS-SUPABASE-010: local Supabase starts only required services', async () => {
+  const config = await read('../supabase/config.toml');
+  assert.match(config, /\[studio\][^[]*enabled = false/);
+  assert.match(config, /\[realtime\][^[]*enabled = false/);
+  assert.match(config, /\[edge_runtime\][^[]*enabled = false/);
+  assert.match(config, /\[analytics\][^[]*enabled = false/);
+  assert.match(config, /\[storage\][^[]*enabled = true/);
+  assert.match(config, /\[local_smtp\][^[]*enabled = true/);
+});
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
   for (const view of [
     'chord-explorer',

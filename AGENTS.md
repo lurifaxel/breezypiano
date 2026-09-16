@@ -83,6 +83,7 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-007: Production migrations deploy only after verification succeeds on a push to `main`.
 - HARNESS-SUPABASE-008: Production deployment uses the protected `production` environment and its Supabase secrets.
 - HARNESS-SUPABASE-009: Production deployment previews migrations and never resets the database or includes seed data.
+- HARNESS-SUPABASE-010: Local Supabase starts only the database, API, Auth, Storage, and SMTP services required by the app.
 
 Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from
