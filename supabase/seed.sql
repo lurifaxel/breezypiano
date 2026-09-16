@@ -1,0 +1,2 @@
+-- Keep local seed data deterministic and development-only.
+-- User-scoped fixtures belong in backend tests after creating local Auth users.

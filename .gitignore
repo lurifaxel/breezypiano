@@ -29,4 +29,7 @@ images/
 .DS_Store
 .vercel
 .cache/
+
+# Local secrets
 .env*
+!.env.example

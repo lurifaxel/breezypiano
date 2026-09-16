@@ -113,6 +113,35 @@ stay under ignored `web/artifacts/`.
 Product requirements live in [web/app/SPEC.md](web/app/SPEC.md) and colocated view specs.
 See [web/README.md](web/README.md) for focused commands and verification limitations.
 
+## Local Supabase
+
+The local backend uses the Supabase CLI and Docker. Install dependencies, then start
+the local Postgres, Auth, Storage, Studio, and Mailpit services:
+
+```sh
+cd web
+npm ci
+supabase init
+supabase start
+supabase status
+```
+
+Run these commands from the repository root after the first initialization:
+
+```sh
+supabase db reset
+cd web
+npm run dev -- --port 3000
+```
+
+Copy the local URL and keys from `supabase status` into `web/.env.local`.
+That file is ignored. Never use production service-role keys locally.
+The local Mailpit URL captures magic links.
+
+Create schema changes with `supabase migration new <name>`, then run
+`supabase db reset` before committing the migration. Do not run
+`supabase db reset --linked` against production.
+
 ## Historical camera work
 
 The paused prototype explored held-chord recognition from prerecorded keyboard video.
