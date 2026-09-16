@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 import { supabaseContext } from '../../scripts/supabase-local.mjs';
@@ -8,7 +7,7 @@ const context = await supabaseContext();
 const auth = { persistSession: false, autoRefreshToken: false };
 const admin = createClient(context.values.NEXT_PUBLIC_SUPABASE_URL, context.values.SUPABASE_SERVICE_ROLE_KEY, { auth });
 
-const suffix = randomUUID();
+const suffix = context.projectId;
 const users = [
   { email: `harness-one-${suffix}@example.test`, password: `Harness-${suffix}` },
   { email: `harness-two-${suffix}@example.test`, password: `Harness-${suffix}` },

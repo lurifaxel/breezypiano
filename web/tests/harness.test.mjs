@@ -103,6 +103,10 @@ void test('HARNESS-SUPABASE-010: local Supabase starts only required services', 
   assert.match(config, /\[storage\][^[]*enabled = true/);
   assert.match(config, /\[local_smtp\][^[]*enabled = true/);
 });
+void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configured', async () => {
+  const verify = await read('scripts/verify.mjs');
+  assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
+});
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
   for (const view of [
     'chord-explorer',

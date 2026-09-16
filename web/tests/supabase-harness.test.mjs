@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   createSupabaseProjectId,
   createWorktreeConfig,
+  mergeLocalEnv,
   parseSupabaseEnv,
   supabaseStatusArgs,
 } from '../../scripts/supabase-local.mjs';
@@ -15,6 +16,14 @@ void test('HARNESS-SUPABASE-001: project identities are deterministic and isolat
   assert.equal(first, createSupabaseProjectId('/worktrees/alpha'));
   assert.notEqual(first, second);
   assert.match(first, /^breezypiano-[a-z0-9-]+$/);
+});
+
+void test('HARNESS-SUPABASE-002: local environment parsing preserves unrelated settings', () => {
+  const existing = parseSupabaseEnv('OPENAI_MODEL="gpt-test"\nNEXT_PUBLIC_SENTRY_DSN="https://sentry.test"');
+  const result = mergeLocalEnv(existing, { NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.test' });
+  assert.equal(result.OPENAI_MODEL, 'gpt-test');
+  assert.equal(result.NEXT_PUBLIC_SENTRY_DSN, 'https://sentry.test');
+  assert.equal(result.NEXT_PUBLIC_SUPABASE_URL, 'http://supabase.test');
 });
 
 void test('HARNESS-SUPABASE-001: generated config changes only the project identity', () => {

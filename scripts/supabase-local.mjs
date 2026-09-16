@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,7 +45,7 @@ export function createWorktreeConfig(source, projectId, ports = {}) {
 
 export function createWorktreePorts(worktreePath) {
   const hash = createHash('sha256').update(resolve(worktreePath)).digest().readUInt16BE(0);
-  const base = 55000 + (hash % 300) * 10;
+  const base = 55000 + (hash % 1053) * 10;
   return {
     SHADOW_PORT: base,
     API_PORT: base + 1,
@@ -53,6 +55,52 @@ export function createWorktreePorts(worktreePath) {
     ANALYTICS_PORT: base + 7,
     POOLER_PORT: base + 9,
   };
+}
+
+const portLockRoot = resolve(tmpdir(), 'breezypiano-supabase-port-locks');
+
+function portsFromBase(base) {
+  return {
+    SHADOW_PORT: base, API_PORT: base + 1, DB_PORT: base + 2,
+    STUDIO_PORT: base + 3, SMTP_PORT: base + 4, ANALYTICS_PORT: base + 7,
+    POOLER_PORT: base + 9,
+  };
+}
+
+function portAvailable(port) {
+  return new Promise((resolveAvailability) => {
+    const server = createServer();
+    server.once('error', () => resolveAvailability(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolveAvailability(true)));
+  });
+}
+
+async function portsAvailable(ports) {
+  return (await Promise.all(Object.values(ports).map(portAvailable))).every(Boolean);
+}
+
+export async function allocateWorktreePorts(worktreePath) {
+  const absolutePath = resolve(worktreePath);
+  const preferred = createWorktreePorts(absolutePath).SHADOW_PORT;
+  await mkdir(portLockRoot, { recursive: true });
+  for (let offset = 0; offset < 1053; offset += 1) {
+    const base = 55000 + ((preferred - 55000) / 10 + offset) % 1053 * 10;
+    const ports = portsFromBase(base);
+    const lock = resolve(portLockRoot, String(base));
+    let claimed = false;
+    try {
+      await mkdir(lock);
+      await writeFile(resolve(lock, 'worktree'), absolutePath);
+      claimed = true;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if ((await readFile(resolve(lock, 'worktree'), 'utf8').catch(() => '')) === absolutePath) return ports;
+      else continue;
+    }
+    if (claimed && await portsAvailable(ports)) return ports;
+    if (claimed) await rm(lock, { recursive: true, force: true });
+  }
+  throw new Error('No available Supabase port block remains');
 }
 
 export function supabaseInstanceDirectory(worktreePath) {
@@ -83,15 +131,16 @@ export function supabaseStatusArgs(workdir) {
 async function ensureInstance(worktreePath) {
   const instance = supabaseInstanceDirectory(worktreePath);
   const instanceSupabaseRoot = resolve(instance, 'supabase');
+  const ports = await allocateWorktreePorts(worktreePath);
   await mkdir(instanceSupabaseRoot, { recursive: true });
   const source = await readFile(resolve(supabaseRoot, 'config.toml'), 'utf8');
-  await writeFile(resolve(instanceSupabaseRoot, 'config.toml'), createWorktreeConfig(source, createSupabaseProjectId(worktreePath), createWorktreePorts(worktreePath)));
+  await writeFile(resolve(instanceSupabaseRoot, 'config.toml'), createWorktreeConfig(source, createSupabaseProjectId(worktreePath), ports));
   for (const name of ['migrations', 'seed.sql']) {
     const target = resolve(instanceSupabaseRoot, name);
     try { await symlink(resolve(supabaseRoot, name), target); }
     catch (error) { if (error.code !== 'EEXIST') throw error; }
   }
-  return instance;
+  return { instance, ports };
 }
 
 function runSupabase(args, { capture = false } = {}) {
@@ -110,31 +159,32 @@ async function readLocalEnv(worktreePath) {
   catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
 }
 
+export function mergeLocalEnv(existing, values) {
+  return {
+    ...existing,
+    ...values,
+    BREEZYPIANO_AI_MONTHLY_CREDITS: existing.BREEZYPIANO_AI_MONTHLY_CREDITS ?? '100',
+  };
+}
+
 async function writeLocalEnv(worktreePath, values) {
   const existing = await readLocalEnv(worktreePath);
-  const output = [
-    `NEXT_PUBLIC_SUPABASE_URL=${values.NEXT_PUBLIC_SUPABASE_URL}`,
-    `NEXT_PUBLIC_SUPABASE_ANON_KEY=${values.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-    `SUPABASE_SERVICE_ROLE_KEY=${values.SUPABASE_SERVICE_ROLE_KEY}`,
-    `OPENAI_API_KEY=${existing.OPENAI_API_KEY ?? ''}`,
-    `BREEZYPIANO_AI_ALLOWLIST=${existing.BREEZYPIANO_AI_ALLOWLIST ?? ''}`,
-    `BREEZYPIANO_AI_MONTHLY_CREDITS=${existing.BREEZYPIANO_AI_MONTHLY_CREDITS ?? '100'}`,
-    '',
-  ].join('\n');
+  const merged = mergeLocalEnv(existing, values);
+  const output = Object.entries(merged).map(([name, value]) => `${name}=${value}`).concat('').join('\n');
   const path = resolve(worktreePath, 'web', '.env.local');
   await writeFile(path, output, { mode: 0o600 });
   await chmod(path, 0o600);
 }
 
 export async function supabaseContext(worktreePath = repoRoot) {
-  const instance = await ensureInstance(worktreePath);
+  const { instance, ports } = await ensureInstance(worktreePath);
   const rawValues = parseSupabaseEnv(runSupabase(supabaseStatusArgs(instance), { capture: true }));
   const names = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
   const values = Object.fromEntries(names.map((name) => [name, rawValues[name] ?? '']));
   for (const name of names) {
     if (!values[name]) throw new Error(`Supabase status did not provide ${name}`);
   }
-  return { instance, projectId: createSupabaseProjectId(worktreePath), ports: createWorktreePorts(worktreePath), values };
+  return { instance, projectId: createSupabaseProjectId(worktreePath), ports, values };
 }
 
 async function migrations() {
@@ -144,7 +194,7 @@ async function migrations() {
 async function main() {
   const command = process.argv[2];
   const worktreePath = repoRoot;
-  const instance = await ensureInstance(worktreePath);
+  const { instance } = await ensureInstance(worktreePath);
   if (command === 'start') {
     runSupabase(['--workdir', instance, 'start'], { capture: true });
     const context = await supabaseContext(worktreePath);
