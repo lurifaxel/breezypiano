@@ -185,6 +185,7 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
 
 export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
+  const [localServerAccess, setLocalServerAccess] = useState<boolean | null>(null);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -246,6 +247,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     void supabase.auth.getSession().then(({ data }) => setManagedAccess(Boolean(data.session)));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setManagedAccess(Boolean(session)));
     return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/ai/status')
+      .then((response) => response.ok ? response.json() as Promise<{ available?: boolean }> : null)
+      .then((result) => { if (active) setLocalServerAccess(result?.available === true); })
+      .catch(() => { if (active) setLocalServerAccess(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => { midiActiveRef.current = midiActive; }, [midiActive]);
@@ -958,7 +968,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     <button type="button" aria-label="Resize AI coach" className="pointer-events-none absolute bottom-0 left-0 top-0 z-50 block w-2 cursor-col-resize border-0 bg-transparent lg:pointer-events-auto" onPointerDown={startResize} />
     <div ref={messagesScrollRef} onScroll={(event) => { const element = event.currentTarget; followStreamRef.current = isChatAtBottom(element.scrollHeight, element.scrollTop, element.clientHeight); }} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
-      {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
+      {!apiKey && !managedAccess && localServerAccess === false ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
       {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}

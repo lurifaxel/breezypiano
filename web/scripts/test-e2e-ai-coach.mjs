@@ -55,6 +55,9 @@ try {
       body: JSON.stringify({ text: '## Start here\n\nTry a **C major chord**.', citations: [{ title: 'Piano guide', url: 'https://example.com/piano-guide' }], action }),
     });
   });
+  await page.route('**/api/ai/status', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: false }) });
+  });
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('ai-coach-test-reset-v2')) {
       localStorage.removeItem('breezypiano-settings');

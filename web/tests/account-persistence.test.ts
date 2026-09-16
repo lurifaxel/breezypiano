@@ -6,7 +6,7 @@ import {
   mergeImportedData,
   sanitizeSettings,
 } from '../lib/account-persistence.ts';
-import { matchesAiAllowlist, resolveAiAccess } from '../lib/server-ai-access.ts';
+import { hasLocalAiAccess, matchesAiAllowlist, resolveAiAccess } from '../lib/server-ai-access.ts';
 import { emailAuthDescription, emailAuthLabel } from '../lib/account-auth-copy.ts';
 
 void test('ACCOUNT-004: sync snapshots exclude the browser-local OpenAI API key', () => {
@@ -64,6 +64,18 @@ void test('AI-PROVIDER-009: localhost prefers the configured OpenAI key over the
       'sk-from-browser',
     );
     assert.deepEqual(resolved.access, { apiKey: 'sk-from-env', managed: false });
+  } finally {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
+  }
+});
+
+void test('AI-PROVIDER-010: reports local server AI availability without exposing the key', () => {
+  const originalKey = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'sk-from-env';
+  try {
+    assert.equal(hasLocalAiAccess(new Request('http://localhost/api/ai/status')), true);
+    assert.equal(hasLocalAiAccess(new Request('https://app.example.com/api/ai/status')), false);
   } finally {
     if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = originalKey;

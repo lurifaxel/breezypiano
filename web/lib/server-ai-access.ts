@@ -19,6 +19,11 @@ export const matchesAiAllowlist = (user: { id: string; email?: string | null }, 
 const unlimitedAllowlisted = (user: { id: string; email?: string | null }) =>
   matchesAiAllowlist(user, process.env.BREEZYPIANO_AI_ALLOWLIST ?? '');
 
+export const hasLocalAiAccess = (request: Request) => {
+  const hostname = new URL(request.url).hostname;
+  return ['localhost', '127.0.0.1', '::1'].includes(hostname) && Boolean(process.env.OPENAI_API_KEY?.trim());
+};
+
 export const resolveAiAccess = async (request: Request, browserKey?: string): Promise<{ access?: Access; error?: Response }> => {
   const hostname = new URL(request.url).hostname;
   const localOpenAiKey = process.env.OPENAI_API_KEY?.trim();

@@ -101,6 +101,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
+- AI-PROVIDER-010: On localhost during development, the AI coach hides the missing-key prompt when `OPENAI_API_KEY` is configured on the server.
 - AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
