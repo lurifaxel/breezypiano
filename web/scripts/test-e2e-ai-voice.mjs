@@ -6,8 +6,9 @@ const { browser, baseUrl, outputDir } = harness;
 try {
   const invalidUpload = new FormData();
   invalidUpload.set('file', new Blob(['audio'], { type: 'audio/webm' }), 'voice.webm');
-  assert.equal((await fetch(baseUrl + '/api/ai/transcribe', { method: 'POST', body: invalidUpload })).status, 401,
-    'AI-VOICE-006: application route parses multipart and requires a key');
+  const invalidUploadResponse = await fetch(baseUrl + '/api/ai/transcribe', { method: 'POST', body: invalidUpload });
+  assert.ok([401, 502].includes(invalidUploadResponse.status),
+    'AI-VOICE-006: application route rejects missing or unavailable credentials');
   const page = await browser.newPage();
   page.setDefaultTimeout(10_000);
   await page.addInitScript(() => {

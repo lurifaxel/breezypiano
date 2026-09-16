@@ -20,6 +20,11 @@ const unlimitedAllowlisted = (user: { id: string; email?: string | null }) =>
   matchesAiAllowlist(user, process.env.BREEZYPIANO_AI_ALLOWLIST ?? '');
 
 export const resolveAiAccess = async (request: Request, browserKey?: string): Promise<{ access?: Access; error?: Response }> => {
+  const hostname = new URL(request.url).hostname;
+  const localOpenAiKey = process.env.OPENAI_API_KEY?.trim();
+  if (['localhost', '127.0.0.1', '::1'].includes(hostname) && localOpenAiKey) {
+    return { access: { apiKey: localOpenAiKey, managed: false } };
+  }
   if (browserKey?.trim()) return { access: { apiKey: browserKey.trim(), managed: false } };
   const values = configured();
   if (!values) return { error: Response.json({ error: 'Add an OpenAI API key in Settings or sign in for managed access.' }, { status: 401 }) };

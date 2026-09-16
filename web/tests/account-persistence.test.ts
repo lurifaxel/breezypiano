@@ -6,7 +6,7 @@ import {
   mergeImportedData,
   sanitizeSettings,
 } from '../lib/account-persistence.ts';
-import { matchesAiAllowlist } from '../lib/server-ai-access.ts';
+import { matchesAiAllowlist, resolveAiAccess } from '../lib/server-ai-access.ts';
 import { emailAuthDescription, emailAuthLabel } from '../lib/account-auth-copy.ts';
 
 void test('ACCOUNT-004: sync snapshots exclude the browser-local OpenAI API key', () => {
@@ -53,6 +53,21 @@ void test('ACCOUNT-015: allowlisted users match by email or Supabase user ID', (
   assert.equal(matchesAiAllowlist(user, 'other@example.com, friend@example.com'), true);
   assert.equal(matchesAiAllowlist(user, 'user-123'), true);
   assert.equal(matchesAiAllowlist(user, 'someone@example.com'), false);
+});
+
+void test('AI-PROVIDER-009: localhost prefers the configured OpenAI key over the browser key', async () => {
+  const originalKey = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'sk-from-env';
+  try {
+    const resolved = await resolveAiAccess(
+      new Request('http://localhost/api/ai'),
+      'sk-from-browser',
+    );
+    assert.deepEqual(resolved.access, { apiKey: 'sk-from-env', managed: false });
+  } finally {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
+  }
 });
 
 void test('SETTINGS-26: email access uses registration-aware wording', () => {
