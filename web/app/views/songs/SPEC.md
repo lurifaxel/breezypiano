@@ -185,6 +185,11 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-005: The Songs view provides a Guide notes mode for note-level guided practice.
 - SONG-NOTES-006: Guide notes requires every simultaneous note in the current note cluster before advancing.
 - SONG-NOTES-007: Existing chord-oriented modes remain available and unchanged when Notes or Guide notes is selected.
+- SONG-VIEW-010: The song display control presents Chords, classic Notes, and Falling notes as three side-by-side icon buttons.
+- SONG-VIEW-011: Chords is the default display mode when a song is opened without a saved display preference.
+- SONG-VIEW-012: The active song display mode is visibly selected and each icon has an accessible name.
+- SONG-NOTES-008: Falling notes displays separate left-hand and right-hand lanes above the global piano keyboard.
+- SONG-NOTES-009: Falling notes highlights a note when its matching piano key is played.
 
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.

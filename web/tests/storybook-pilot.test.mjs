@@ -14,12 +14,14 @@ void test('STORYBOOK-001: Storybook pilot is configured with component stories',
   await access(resolve(root, '.storybook/main.ts'));
   await access(resolve(root, 'components/ui/button.stories.tsx'));
   await access(resolve(root, 'components/piano-keyboard.stories.tsx'));
+  await access(resolve(root, 'components/song-display-modes.stories.tsx'));
 });
 
 void test('STORYBOOK-004: pilot stories include interaction and accessibility coverage', async () => {
   const storyPaths = [
     resolve(root, 'components/ui/button.stories.tsx'),
     resolve(root, 'components/piano-keyboard.stories.tsx'),
+    resolve(root, 'components/song-display-modes.stories.tsx'),
   ];
   const stories = await Promise.all(
     storyPaths.map((path) => readFile(path, 'utf8')),
