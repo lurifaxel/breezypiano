@@ -110,6 +110,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Chord grouping
 
+- SONG-GROUP-001: A hand group may contain one or more notes, power chords, chords, or sequences.
 - Chords remain in song order.
 - A section may contain zero, one, or two implicit chord groups.
 - The first group is the left-hand group and the second group is the right-hand group; this is positional meaning only.

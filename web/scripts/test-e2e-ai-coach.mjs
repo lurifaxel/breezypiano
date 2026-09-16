@@ -36,7 +36,7 @@ try {
     }
     let action;
     if (requestText.includes('make a song')) {
-      action = { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', lyrics: 'Created by the coach', chordGroups: { left: [0, 1], right: [2, 3] }, repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] };
+      action = { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', lyrics: 'Created by the coach', chordGroups: { left: [0], right: [1] }, repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] };
     } else if (requestText.includes('edit chord groups')) {
       const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
       action = { type: 'set_chord_groups', songId: song.id, sectionId: song.sections[0].id, left: [1, 2], right: [0, 3] };
@@ -221,7 +221,7 @@ try {
   const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
   assert.equal(createdSong.sections[0].lyrics, 'Created by the coach', 'AI-COACH-012: AI-created song preserves section lyrics');
-  assert.deepEqual(createdSong.sections[0].chordGroups, { left: [0, 1], right: [2, 3] }, 'AI-COACH-015: AI-created song preserves hand chord groups');
+  assert.deepEqual(createdSong.sections[0].chordGroups, { left: [0], right: [1] }, 'AI-COACH-015: AI-created song preserves single-item hand groups');
   assert.deepEqual(createdSong.sections[0].midiSequences[0][0], { pitch: 60, start: 0, duration: 400 }, 'AI-COACH-006: AI-created song includes sequence timing');
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
   await composer.fill('Please edit chord groups');
