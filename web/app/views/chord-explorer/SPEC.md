@@ -46,7 +46,8 @@ When a chord is selected, show:
 - a pin/unpin action;
 - inversion choices when the chord has multiple inversions;
 - music theory including structure, character, and voicing;
-- full theory details such as history and common use when the non-compact explorer card is shown.
+- history and common use in every chord details card, including compact cards.
+- CHORD-EXPLORER-THEORY-2: Every parsable chord quality receives theory text; uncovered qualities emit a diagnostic warning for later refinement.
 
 Selecting an inversion changes the selected voicing and keyboard highlights. Slash chords do not expose the ordinary inversion selector.
 
