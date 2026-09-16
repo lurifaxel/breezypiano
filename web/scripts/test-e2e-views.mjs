@@ -25,13 +25,19 @@ try {
   assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), '?', 'GLOBAL-KEYBOARD-012: keyboard marks an incomplete chord as unrecognized');
   const mainRegion = page.getByTestId('main-scroll-region');
   await page.waitForTimeout(250);
-  const closedPadding = await mainRegion.evaluate((element) => getComputedStyle(element).paddingRight);
+  const closedRegionBounds = await mainRegion.boundingBox();
+  assert.ok(closedRegionBounds && Math.abs(closedRegionBounds.x + closedRegionBounds.width - 1440) <= 1, `LAYOUT-004: closed middle pane does not reach the viewport (${JSON.stringify(closedRegionBounds)})`);
+  const closedMargin = await mainRegion.evaluate((element) => getComputedStyle(element).marginRight);
   await page.getByLabel('Open AI coach').click();
-  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  const coach = page.getByRole('complementary', { name: 'AI coach' });
+  await coach.waitFor();
   await page.waitForTimeout(250);
-  const openPadding = await mainRegion.evaluate((element) => getComputedStyle(element).paddingRight);
-  assert.notEqual(openPadding, closedPadding, 'LAYOUT-001/002: middle pane gives space to the open AI coach');
-  assert.ok(Number.parseFloat(openPadding) > Number.parseFloat(closedPadding), `LAYOUT-002: middle pane shrinks when AI coach opens (${closedPadding} -> ${openPadding})`);
+  const openRegionBounds = await mainRegion.boundingBox();
+  const coachBounds = await coach.boundingBox();
+  assert.ok(openRegionBounds && coachBounds && openRegionBounds.x + openRegionBounds.width <= coachBounds.x && coachBounds.x - (openRegionBounds.x + openRegionBounds.width) <= 16, `LAYOUT-004: open middle pane does not end beside chat (${JSON.stringify({ openRegionBounds, coachBounds })})`);
+  const openMargin = await mainRegion.evaluate((element) => getComputedStyle(element).marginRight);
+  assert.notEqual(openMargin, closedMargin, 'LAYOUT-001/002: middle pane gives space to the open AI coach');
+  assert.ok(Number.parseFloat(openMargin) > Number.parseFloat(closedMargin), `LAYOUT-002: middle pane shrinks when AI coach opens (${closedMargin} -> ${openMargin})`);
   await page.getByLabel('Close AI coach').click();
   const sidebar = page.getByTestId('sidebar');
 

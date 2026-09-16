@@ -57,6 +57,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
   chordTheory,
+  chordTheoryEntries,
   chordVoicingMatches,
   analyzeChord,
   identifyChord,
@@ -556,13 +557,9 @@ export function ChordExplorerDetails({
       {theory ? (
         <div className="mt-5 grid gap-2 rounded-lg border border-teal-300/12 bg-teal-300/5 p-3 text-sm">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Music theory</p>
-          <p className="text-muted-foreground"><span className="font-medium text-foreground">Structure:</span>{' '}{theory.formula}</p>
-          <p className="text-muted-foreground"><span className="font-medium text-foreground">Character:</span>{' '}{theory.character}</p>
-          <p className="text-muted-foreground"><span className="font-medium text-foreground">Voicing:</span>{' '}{theory.voicing}</p>
-          {!compact ? <>
-            <p className="text-muted-foreground"><span className="font-medium text-foreground">History:</span>{' '}{theory.history}</p>
-            <p className="text-muted-foreground"><span className="font-medium text-foreground">Common use:</span>{' '}{theory.commonUse}</p>
-          </> : null}
+          {chordTheoryEntries(theory).map(([label, value]) => (
+            <p key={label} className="text-muted-foreground"><span className="font-medium text-foreground">{label}:</span>{' '}{value}</p>
+          ))}
         </div>
       ) : null}
     </div>
@@ -2865,7 +2862,7 @@ export function ChordExplorer({
       <div className="relative flex min-h-screen">
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
-        <div data-testid="main-scroll-region" className="min-w-0 flex-1 pb-52 sm:pb-60 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:pr-[var(--ai-pane-space)]" style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px' } as CSSProperties}>
+        <div data-testid="main-scroll-region" className="min-w-0 flex-1 pb-52 sm:pb-60 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:mr-[var(--ai-pane-space)]" style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px' } as CSSProperties}>
           <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               {activeView === 'settings' ? <Button variant="ghost" size="icon-sm" onClick={() => setActiveView('chord-explorer')} aria-label="Back to app" title="Back to app"><ArrowLeft /></Button> : null}

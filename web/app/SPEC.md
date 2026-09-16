@@ -37,6 +37,7 @@
 - LAYOUT-001: On desktop, the middle pane occupies the space between the left navigation and AI coach.
 - LAYOUT-002: The middle pane shrinks when the AI coach opens or widens and expands when the coach closes or narrows.
 - LAYOUT-003: The middle pane content remains horizontally centered within its available space as either neighboring pane changes.
+- LAYOUT-004: On desktop, the middle pane's right edge reaches the viewport when chat is closed and the available boundary beside chat when chat is open.
 
 ## Marketing landing page
 
