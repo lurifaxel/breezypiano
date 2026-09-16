@@ -109,32 +109,35 @@ See [web/README.md](web/README.md) for focused commands and verification limitat
 
 ## Local Supabase
 
-The local backend uses the Supabase CLI and Docker. Install dependencies, then start
-the local Postgres, Auth, Storage, Studio, and Mailpit services:
+The local backend uses an isolated Supabase CLI project for each worktree.
+Install dependencies, then start the local Postgres, Auth, Storage, Studio, and Mailpit services:
 
 ```sh
 cd web
 npm ci
-supabase init
-supabase start
-supabase status
+npm run supabase:start
+npm run supabase:check
 ```
 
-Run these commands from the repository root after the first initialization:
+The harness derives a unique project identity and port block from the worktree path.
+It writes local URL and key values to the ignored `web/.env.local` file.
+The service-role key remains server-side and is never passed to browser contexts.
+
+Reset the isolated database before backend tests or after migration changes:
 
 ```sh
-supabase db reset
 cd web
-npm run dev -- --port 3000
+npm run supabase:reset
+npm run test:integration:supabase
 ```
 
-Copy the local URL and keys from `supabase status` into `web/.env.local`.
-That file is ignored. Never use production service-role keys locally.
+`npm run supabase:check` fails when Docker, the Supabase CLI, the local stack,
+or required local environment variables are unavailable.
 The local Mailpit URL captures magic links.
 
 Create schema changes with `supabase migration new <name>`, then run
-`supabase db reset` before committing the migration. Do not run
-`supabase db reset --linked` against production.
+`npm run supabase:reset` before committing the migration.
+Do not run `supabase db reset --linked` against production.
 
 ## Historical camera work
 

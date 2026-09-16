@@ -69,3 +69,18 @@ product coverage, production-runtime behavior, or real hardware.
 If setup, tests, or inspection are blocked, fix what is in scope and report the exact
 blocker and unverified behavior. Keep the PR draft; do not claim completion or substitute
 a weaker command. A missing tool or dependency is not a passing test.
+
+## Local backend harness
+
+The local Supabase stack is required for backend and account verification.
+
+- HARNESS-SUPABASE-001: Each worktree uses a deterministic, isolated local Supabase project identity.
+- HARNESS-SUPABASE-002: Backend verification fails when Docker, Supabase, or required local environment variables are unavailable.
+- HARNESS-SUPABASE-003: Database verification resets the local migrations before running account and RLS assertions.
+- HARNESS-SUPABASE-004: Configured account tests use a deterministic local Auth fixture and never use production credentials.
+- HARNESS-SUPABASE-005: Browser tests receive only publishable Supabase values; service-role credentials remain server-side.
+- HARNESS-SUPABASE-006: Verification reports the Supabase project identity, migration reset result, and configured test mode.
+
+Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
+`npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from
+`supabase status -o env`. Do not stop or reset another worktree's Supabase project.

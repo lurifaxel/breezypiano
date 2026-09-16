@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  createSupabaseProjectId,
+  createWorktreeConfig,
+  parseSupabaseEnv,
+  supabaseStatusArgs,
+} from '../../scripts/supabase-local.mjs';
+
+void test('HARNESS-SUPABASE-001: project identities are deterministic and isolated by worktree', () => {
+  const first = createSupabaseProjectId('/worktrees/alpha');
+  const second = createSupabaseProjectId('/worktrees/beta');
+
+  assert.equal(first, createSupabaseProjectId('/worktrees/alpha'));
+  assert.notEqual(first, second);
+  assert.match(first, /^breezypiano-[a-z0-9-]+$/);
+});
+
+void test('HARNESS-SUPABASE-001: generated config changes only the project identity', () => {
+  const source = '# comment\nproject_id = "breezypiano-local"\n[db]\nport = 54322\n';
+
+  assert.equal(
+    createWorktreeConfig(source, 'breezypiano-alpha-123'),
+    '# comment\nproject_id = "breezypiano-alpha-123"\n[db]\nport = 54322\n',
+  );
+});
+
+void test('HARNESS-SUPABASE-002/005: status output maps safe and server-only environment names', () => {
+  const result = parseSupabaseEnv([
+    'API_URL="http://127.0.0.1:54321"',
+    'ANON_KEY="publishable"',
+    'SERVICE_ROLE_KEY="server-only"',
+  ].join('\n'));
+
+  assert.deepEqual(result, {
+    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'publishable',
+    SUPABASE_SERVICE_ROLE_KEY: 'server-only',
+  });
+});
+
+void test('HARNESS-SUPABASE-006: status requests the explicit environment contract', () => {
+  assert.deepEqual(supabaseStatusArgs('/tmp/breezy-instance'), [
+    '--workdir', '/tmp/breezy-instance',
+    'status', '-o', 'env',
+    '--override-name', 'api.url=NEXT_PUBLIC_SUPABASE_URL',
+    '--override-name', 'api.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    '--override-name', 'auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY',
+  ]);
+});

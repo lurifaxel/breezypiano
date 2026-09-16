@@ -14,6 +14,7 @@ import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCached } from './verification-cache.mjs';
 import { withDirectoryLock } from './verification-lock.mjs';
+import { createSupabaseProjectId, createWorktreePorts } from '../../scripts/supabase-local.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const repoRoot = resolve(webRoot, '..');
@@ -71,23 +72,16 @@ const report = {
   },
   stages: [],
   assertionsPassed: false,
+  supabase: {
+    required: true, configured: false, projectId: createSupabaseProjectId(repoRoot),
+    ports: createWorktreePorts(repoRoot), migrationReset: false,
+  },
+  artifactsCaptured: false,
 };
 const cacheRoot = resolve(repoRoot, '.cache/breezypiano-verification');
-const cacheableStages = new Set([
-  'test:harness',
-  'test:view-specs',
-  'test:unit',
-  'lint',
-  'build',
-]);
-const commands = [
-  'test:harness',
-  'test:view-specs',
-  'test:unit',
-  'test:integration',
-  'lint',
-  'build',
-];
+const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
+const supabaseCommands = ['supabase:start', 'supabase:reset', 'supabase:check', 'test:integration:supabase'];
+const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build'];
 async function runStage(command) {
   const stage = {
     command: 'npm run ' + command,
@@ -161,14 +155,16 @@ async function runStage(command) {
   return stage;
 }
 try {
-  const stages = await Promise.all(commands.map(runStage));
-  const failures = stages.filter(({ exitCode }) => exitCode !== 0);
-  if (failures.length)
-    throw new Error(
-      failures
-        .map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')')
-        .join('\n'),
-    );
+  const fastStages = await Promise.all(commands.map(runStage));
+  const fastFailures = fastStages.filter(({ exitCode }) => exitCode !== 0);
+  if (fastFailures.length) throw new Error(fastFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
+  for (const command of ['test:integration', ...supabaseCommands]) {
+    const stage = await runStage(command);
+    if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
+  }
+  const backendStages = report.stages.filter(({ command }) => supabaseCommands.includes(command.replace('npm run ', '')));
+  report.supabase.migrationReset = backendStages.find(({ command }) => command === 'npm run supabase:reset')?.exitCode === 0;
+  report.supabase.configured = backendStages.every(({ exitCode }) => exitCode === 0);
   report.source.finalFingerprint = await fingerprint();
   if (report.source.finalFingerprint !== report.source.fingerprint)
     throw new Error(

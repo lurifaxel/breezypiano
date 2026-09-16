@@ -50,6 +50,14 @@ void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and
     assert.doesNotMatch(source, /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i, command);
   }
   assert.match(await read('scripts/ai-live-eval.mjs'), /createOpenAiStream/);
+  assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
+  assert.match(scripts.verify, /verify\.mjs/);
+  assert.doesNotMatch(scripts.verify, /playwright|screenshot|eval:ai/);
+  assert.equal(scripts['supabase:check'], 'node ../scripts/supabase-local.mjs check');
+  assert.equal(scripts['test:integration:supabase'], 'node scripts/test-supabase.mjs');
+  const verify = await read('scripts/verify.mjs');
+  assert.match(verify, /supabase:start.*supabase:reset.*supabase:check.*test:integration:supabase/s);
+  assert.match(verify, /migrationReset/);
 });
 
 void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {
