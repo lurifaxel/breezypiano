@@ -40,6 +40,7 @@ Song view is the editable, playable representation of a song. A section contains
 ## Chords
 
 - A chord represents notes played together.
+- SONG-LAYOUT-001: On desktop, the selected song content fills the available middle pane width without reserving an empty secondary column.
 - SONG-CHORD-REMOVE-001: Each chord remove control is attached to its top-right corner and overlaps the chord by about one quarter of the control's width and height.
 
 ## Transposition

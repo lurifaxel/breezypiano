@@ -79,6 +79,12 @@ try {
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
+  const songsContent = page.getByTestId('songs-content');
+  const songCard = page.getByTestId('song-card');
+  const songsContentBounds = await songsContent.boundingBox();
+  const songCardBounds = await songCard.boundingBox();
+  const songsContentPaddingRight = await songsContent.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight));
+  assert.ok(songsContentBounds && songCardBounds && Math.abs(songsContentBounds.x + songsContentBounds.width - songsContentPaddingRight - (songCardBounds.x + songCardBounds.width)) <= 2, `SONG-LAYOUT-001: selected song leaves an empty desktop column (${JSON.stringify({ songsContentBounds, songsContentPaddingRight, songCardBounds })})`);
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
   await lyrics.fill('Hello world');
   await lyrics.press('Home');
