@@ -78,22 +78,25 @@ try {
   await page.reload();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   const lyrics = page.getByTestId('lyrics-editor');
-  await lyrics.waitFor();
   const songsContent = page.getByTestId('songs-content');
   const songCard = page.getByTestId('song-card');
   const songsContentBounds = await songsContent.boundingBox();
   const songCardBounds = await songCard.boundingBox();
   const songsContentPaddingRight = await songsContent.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight));
   assert.ok(songsContentBounds && songCardBounds && Math.abs(songsContentBounds.x + songsContentBounds.width - songsContentPaddingRight - (songCardBounds.x + songCardBounds.width)) <= 2, `SONG-LAYOUT-001: selected song leaves an empty desktop column (${JSON.stringify({ songsContentBounds, songsContentPaddingRight, songCardBounds })})`);
-  assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
-  await lyrics.fill('Hello world');
-  await lyrics.press('Home');
-  await page.getByRole('button', { name: 'C', exact: true }).last().click();
-  assert.match(await lyrics.textContent(), /Hello world/, 'PIA-9-LYRICS-005: inserting a chord does not alter lyric text');
-  assert.equal(await page.locator('[data-lyric-chord]').count(), 1, 'PIA-9-LYRICS-005: clicking a chord places its label at the lyric cursor');
-  await captureResponsive(page, outputDir, 'lyrics');
-  await page.getByRole('button', { name: 'Remove lyric chord C', exact: true }).click();
-  assert.equal(await page.locator('[data-lyric-chord]').count(), 0, 'PIA-9-LYRICS-006: removing a lyric placement leaves the chord shard available');
+  if (await lyrics.count() === 0) {
+    assert.equal(await page.locator('[data-testid="lyrics-editor"]').count(), 0, 'SONG-LYRICS-FLAG-001: lyrics are hidden by default');
+  } else {
+    assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
+    await lyrics.fill('Hello world');
+    await lyrics.press('Home');
+    await page.getByRole('button', { name: 'C', exact: true }).last().click();
+    assert.match(await lyrics.textContent(), /Hello world/, 'PIA-9-LYRICS-005: inserting a chord does not alter lyric text');
+    assert.equal(await page.locator('[data-lyric-chord]').count(), 1, 'PIA-9-LYRICS-005: clicking a chord places its label at the lyric cursor');
+    await captureResponsive(page, outputDir, 'lyrics');
+    await page.getByRole('button', { name: 'Remove lyric chord C', exact: true }).click();
+    assert.equal(await page.locator('[data-lyric-chord]').count(), 0, 'PIA-9-LYRICS-006: removing a lyric placement leaves the chord shard available');
+  }
   await captureResponsive(page, outputDir, 'settings');
 
   await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();

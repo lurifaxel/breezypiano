@@ -78,6 +78,7 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
+import { lyricsEnabled } from '@/lib/feature-flags';
 import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, exportGuideLogs, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
@@ -2692,7 +2693,7 @@ export function ChordExplorer({
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();
       }} data-drag-preview={preview ?? undefined} data-dragging={isDragged ? 'true' : undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged && dragPreview?.kind === 'reorder' ? 'hidden' : ''}`}>
-      <button type="button" onMouseDown={(event) => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) event.preventDefault(); }} onClick={() => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) insertLyricsChord(song, section, chord.name); else selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
+      <button type="button" onMouseDown={(event) => { if (lyricsEnabled && lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) event.preventDefault(); }} onClick={() => { if (lyricsEnabled && lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) insertLyricsChord(song, section, chord.name); else selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };
@@ -2737,7 +2738,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
+      {lyricsEnabled ? <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Lyrics</p>
           <p className="text-xs text-muted-foreground">Click or drag a chord into the text</p>
@@ -2772,7 +2773,7 @@ export function ChordExplorer({
             return <span key={`${placement.chord}-${placement.index}`} className="inline-flex min-w-12 flex-col align-bottom"><span data-lyric-chord contentEditable={false} className="mx-0.5 inline-flex items-center self-start rounded bg-white/10 px-1.5 py-0.5 text-sm font-semibold leading-5 text-foreground"><span>{placement.chord}</span><button type="button" aria-label={`Remove lyric chord ${placement.chord}`} onMouseDown={(event) => event.preventDefault()} onClick={() => removeLyricsChord(song, section, placement)} className="ml-1 text-muted-foreground hover:text-red-300"><X className="size-3" /></button></span><span>{lyricText.slice(placement.index, nextIndex)}</span></span>;
           })] : lyricText}
         </div>
-      </div>
+      </div> : null}
       {(mode as string) === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);

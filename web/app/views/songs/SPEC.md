@@ -8,13 +8,14 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Lyrics
 
-- PIA-9-LYRICS-001: Every song section provides its own editable lyrics field above its chord shards.
-- PIA-9-LYRICS-002: Chord shards can be dragged into a section's lyrics field, placing a chord label above the text at the text cursor.
-- PIA-9-LYRICS-003: Placed chord labels persist with their section and highlight with the primary color during section playback.
-- PIA-9-LYRICS-004: Editing lyric text keeps placed chord labels anchored to the surrounding text.
-- PIA-9-LYRICS-005: A chord can be inserted at the last lyric cursor position by clicking its chord shard.
-- PIA-9-LYRICS-006: Removing a placed lyric chord removes only its lyric placement, not its chord shard.
-- PIA-9-LYRICS-007: The lyric editor presents chord labels above their associated lyric text in one editable surface.
+- SONG-LYRICS-FLAG-001: Lyrics UI and lyric placement affordances are hidden unless `NEXT_PUBLIC_ENABLE_LYRICS=1`.
+- PIA-9-LYRICS-001: When lyrics are enabled, every song section provides its own editable lyrics field above its chord shards.
+- PIA-9-LYRICS-002: When lyrics are enabled, chord shards can be dragged into a section's lyrics field, placing a chord label above the text at the text cursor.
+- PIA-9-LYRICS-003: When lyrics are enabled, placed chord labels persist with their section and highlight with the primary color during section playback.
+- PIA-9-LYRICS-004: When lyrics are enabled, editing lyric text keeps placed chord labels anchored to the surrounding text.
+- PIA-9-LYRICS-005: When lyrics are enabled, a chord can be inserted at the last lyric cursor position by clicking its chord shard.
+- PIA-9-LYRICS-006: When lyrics are enabled, removing a placed lyric chord removes only its lyric placement, not its chord shard.
+- PIA-9-LYRICS-007: When lyrics are enabled, the lyric editor presents chord labels above their associated lyric text in one editable surface.
 
 ## Creation
 

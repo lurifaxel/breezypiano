@@ -48,6 +48,9 @@ try {
 
   const chordsView = page.getByLabel('Song visual mode').getByLabel('Show chords view');
   if (await chordsView.getAttribute('aria-pressed') !== 'true') throw new Error('SONG-VIEW-011: Chords view is not the default display mode');
+  const lyricsVisible = await page.getByTestId('lyrics-editor').count() > 0;
+  const lyricsExpected = process.env.NEXT_PUBLIC_ENABLE_LYRICS === '1';
+  if (lyricsVisible !== lyricsExpected) throw new Error(`SONG-LYRICS-FLAG-001: Lyrics visibility was ${lyricsVisible}, expected ${lyricsExpected}`);
   const bpm = page.getByLabel('Song BPM');
   if (await bpm.inputValue() !== '100') throw new Error('SONG-PLAY-001: Missing songs default to 100 BPM');
   await bpm.fill('128');
