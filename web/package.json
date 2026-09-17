@@ -6,7 +6,7 @@
     "node": ">=22.23.2 <23"
   },
   "scripts": {
-    "dev": ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && vinext dev --host 127.0.0.1 --port 0",
+    "dev": ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && vinext dev --host 127.0.0.1 --port \"${BREEZYPIANO_PORT:-3000}\"",
     "storybook": "storybook dev --port 6006",
     "test:storybook": "vitest --project=storybook --run",
     "build": "vinext build",
