@@ -16,6 +16,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      BREEZYPIANO_E2E_CONCURRENCY: 1
     defaults:
       run:
         working-directory: web

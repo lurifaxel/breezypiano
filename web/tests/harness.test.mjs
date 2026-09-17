@@ -81,6 +81,10 @@ void test('HARNESS-SUPABASE-002/006: GitHub Actions provisions Supabase before v
   assert.match(workflow, /npm run verify/);
   assert.ok(workflow.indexOf('Install Supabase CLI') < workflow.indexOf('name: Verify'));
 });
+void test('HARNESS-CI-001: GitHub Actions serializes browser scenarios', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  assert.match(workflow, /BREEZYPIANO_E2E_CONCURRENCY:\s*1/);
+});
 void test('HARNESS-SUPABASE-007/008/009: main deploys reviewed production migrations', async () => {
   const workflow = await read('../.github/workflows/web-verify.yml');
   const deployment = workflow.slice(workflow.indexOf('deploy-production:'));
