@@ -15,8 +15,8 @@ nvm use
 npm run dev
 ```
 
-The local development server chooses a free port automatically to avoid workspace collisions.
-The terminal prints the exact local URL. Override it when needed with `npm run dev -- --port 3011`.
+The local development server tries port 3000 first, then chooses the next free port when needed.
+This keeps concurrent worktrees isolated. Set `BREEZYPIANO_PORT` or use `npm run dev -- --port 3011` to override it.
 
 Locally, the app remains available at the printed root URL. The marketing page is also
 available at `/landing`. In production, `breezypiano.com` serves marketing and

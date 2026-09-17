@@ -21,6 +21,12 @@ void test('completion runs browser scenarios once and exposes the documented pro
   assert.match(scripts['test:e2e:ai-live'], /^unset npm_config_prefix;/, 'live OpenAI test clears npm prefix before nvm');
 });
 
+void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {
+  const { scripts } = JSON.parse(await read('package.json'));
+  assert.match(scripts.dev, /--port .*3000/, 'npm run dev should try port 3000 first');
+  assert.doesNotMatch(scripts.dev, /--port 0(?:\s|$)/, 'npm run dev should not request an ephemeral port by default');
+});
+
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
   for (const view of ['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings']) {
     const spec = await read('app/views/' + view + '/SPEC.md');
