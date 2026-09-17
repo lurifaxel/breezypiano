@@ -41,6 +41,7 @@
 
 ## Marketing landing page
 
+- LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
 - LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
 - LANDING-002: The landing page presents Gratis, Pianista, and Virtuoso as a progression from local practice to connected practice and advanced coaching.
 - LANDING-003: The landing page's `Try now` action links to `https://app.breezypiano.com`.
