@@ -1064,10 +1064,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       return;
     }
     const emptyResponseMessage = describeAiEmptyResponse(Boolean(userMessage.attachments?.length));
-    if (shouldNameChat && chatId && currentApiKey) void requestChatTitle(currentApiKey, requestMessages.at(-1)?.content ?? content, context).then((name) => {
+    if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, requestMessages.at(-1)?.content ?? content, context).then((name) => {
       if (!name) return;
       setChats((current) => {
-        const targetId = chatId ?? current.find((chat) => chat.name === 'New AI chat')?.id;
+        const targetId = current.some((chat) => chat.id === chatId) ? chatId : current.find((chat) => chat.name === 'New AI chat')?.id ?? current[0]?.id;
         return current.map((chat) => chat.id === targetId && chat.name === 'New AI chat' ? { ...chat, name } : chat);
       });
     }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
