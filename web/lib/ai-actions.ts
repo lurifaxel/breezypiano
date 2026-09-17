@@ -25,7 +25,7 @@ export type AiAction =
   | { type: 'set_midi_device'; kind: 'input' | 'output'; deviceId: string }
   | { type: 'refresh_midi' }
   | { type: 'export_diagnostics' }
-  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'keyboards' | 'guide' | 'notes' | 'note-guide' }
+  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'notes' | 'falling-notes' }
   | { type: 'move_song_to_group'; songId: string; groupId: string }
   | { type: 'group_songs'; firstSongId: string; secondSongId: string }
   | { type: 'delete_song'; songId: string }
@@ -36,7 +36,8 @@ export type AiAction =
 
 export type AiCreatedSongSection = {
   name: string;
-  progression: string;
+  progression?: string;
+  noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>;
   repeats?: number;
   chordModes?: Array<'chord' | 'sequence'>;
   midiSequences?: Array<Array<{ pitch: number; start: number; duration: number }>>;
@@ -95,7 +96,15 @@ export const validateAiAction = (value: unknown): AiAction | null => {
     if (!section || typeof section !== 'object') return false;
     const candidate = section as Record<string, unknown>;
     const repeats = candidate.repeats;
-    return typeof candidate.name === 'string' && typeof candidate.progression === 'string'
+    const noteEvents = candidate.noteEvents;
+    const validNoteEvents = noteEvents === undefined || (Array.isArray(noteEvents) && noteEvents.every((note) => {
+      if (!note || typeof note !== 'object') return false;
+      const item = note as Record<string, unknown>;
+      return typeof item.id === 'string' && Number.isInteger(item.pitch) && Number.isFinite(item.start) && Number.isFinite(item.duration)
+        && (item.hand === 'left' || item.hand === 'right') && (item.velocity === undefined || Number.isFinite(item.velocity));
+    }));
+    return typeof candidate.name === 'string' && (typeof candidate.progression === 'string' || (Array.isArray(noteEvents) && noteEvents.length > 0))
+      && validNoteEvents
       && (repeats === undefined || (Number.isInteger(repeats) && (repeats as number) >= 1 && (repeats as number) <= 8))
       && (candidate.chordModes === undefined || (Array.isArray(candidate.chordModes) && candidate.chordModes.every((mode) => mode === 'chord' || mode === 'sequence')))
       && (candidate.midiSequences === undefined || (Array.isArray(candidate.midiSequences) && candidate.midiSequences.every((sequence) => Array.isArray(sequence) && sequence.every((note) => {
@@ -132,7 +141,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'set_song_bpm' && typeof action.songId === 'string' && Number.isInteger(action.bpm) && (action.bpm as number) >= 40 && (action.bpm as number) <= 240) return value as AiAction;
   if (action.type === 'set_midi_device' && (action.kind === 'input' || action.kind === 'output') && typeof action.deviceId === 'string') return value as AiAction;
   if (action.type === 'refresh_midi' || action.type === 'export_diagnostics') return value as AiAction;
-  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'keyboards', 'guide', 'notes', 'note-guide'].includes(action.mode)) return value as AiAction;
+  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'notes', 'falling-notes'].includes(action.mode)) return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
   const actionType = action.type as string;

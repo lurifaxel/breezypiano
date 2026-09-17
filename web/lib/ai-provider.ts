@@ -16,11 +16,57 @@ const memoryTools = [
   { type: 'function', name: 'recall_memory', description: 'Recall relevant saved user memories when they would make the answer more helpful. Do not request all memories by default.', parameters: { type: 'object', properties: { query: { type: 'string', maxLength: 120 }, category: { type: ['string', 'null'], enum: ['preference', 'ability', 'goal', null] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 10 } }, required: ['query', 'category', 'limit'], additionalProperties: false }, strict: true },
 ] as const;
 
+const createSongTool = {
+  type: 'function',
+  name: 'create_song',
+  description: 'Create a complete song. Use progression for simple harmony or noteEvents for melodies, rhythms, and exact arrangements. Do not use positional chord indexes.',
+  parameters: {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      artist: { type: 'string' },
+      sections: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            progression: { type: 'string' },
+            noteEvents: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  pitch: { type: 'integer' },
+                  start: { type: 'number' },
+                  duration: { type: 'number' },
+                  hand: { type: 'string', enum: ['left', 'right'] },
+                  velocity: { type: 'number' },
+                },
+                required: ['id', 'pitch', 'start', 'duration', 'hand'],
+                additionalProperties: false,
+              },
+            },
+            repeats: { type: 'integer' },
+            lyrics: { type: 'string' },
+          },
+          required: ['name'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['title', 'artist'],
+    additionalProperties: false,
+  },
+  strict: false,
+} as const;
+
 export const aiTools = [
   ...memoryTools,
   { type: 'function', name: 'read_app', description: 'Read a narrowly scoped, safe piece of current Breezy Piano state before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing'] }, songId: { type: ['string', 'null'] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 50 } }, required: ['query', 'songId', 'limit'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
-  { type: 'function', name: 'create_song', description: 'Create a complete song in the user library. Include sections, lyrics, chord progressions, left-hand and right-hand chord groups, repeats, modes, and sequence timing unless the user asks for metadata only.', parameters: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, progression: { type: 'string' }, lyrics: { type: 'string' }, chordGroups: { type: 'object', properties: { left: { type: 'array', items: { type: 'integer' } }, right: { type: 'array', items: { type: 'integer' } } }, required: ['left', 'right'], additionalProperties: false }, repeats: { type: 'integer' }, chordModes: { type: 'array', items: { type: 'string', enum: ['chord', 'sequence'] } }, midiSequences: { type: 'array', items: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number' }, duration: { type: 'number' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } } } }, required: ['name', 'progression'], additionalProperties: false } } }, required: ['title', 'artist'], additionalProperties: false }, strict: false },
+  createSongTool,
   { type: 'function', name: 'rename_song', description: 'Update a song title or artist.', parameters: { type: 'object', properties: { songId: { type: 'string' }, title: { type: 'string' }, artist: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'add_section', description: 'Add a section to a song, optionally with lyrics.', parameters: { type: 'object', properties: { songId: { type: 'string' }, name: { type: 'string' }, progression: { type: 'string' }, lyrics: { type: 'string' } }, required: ['songId', 'name'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'set_section_lyrics', description: 'Add or replace the full lyrics text for an existing song section. Replacing lyrics removes chord placements from that section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, lyrics: { type: 'string' } }, required: ['songId', 'sectionId', 'lyrics'], additionalProperties: false }, strict: true },
@@ -45,7 +91,7 @@ export const aiTools = [
   { type: 'function', name: 'set_midi_device', description: 'Select a safe MIDI input or output by the device ID returned from app settings.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['input', 'output'] }, deviceId: { type: 'string' } }, required: ['kind', 'deviceId'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'refresh_midi', description: 'Refresh the available MIDI input and output devices.', parameters: { type: 'object', properties: {}, additionalProperties: false }, strict: true },
   { type: 'function', name: 'export_diagnostics', description: 'Download recent redacted troubleshooting diagnostics. API keys and chat text are excluded.', parameters: { type: 'object', properties: {}, additionalProperties: false }, strict: true },
-  { type: 'function', name: 'set_song_visual_mode', description: 'Change a saved song display mode.', parameters: { type: 'object', properties: { songId: { type: 'string' }, mode: { type: 'string', enum: ['chords', 'keyboards', 'guide', 'notes', 'note-guide'] } }, required: ['songId', 'mode'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_song_visual_mode', description: 'Change a saved song display mode. Guided practice is controlled by Play, not a separate mode.', parameters: { type: 'object', properties: { songId: { type: 'string' }, mode: { type: 'string', enum: ['chords', 'notes', 'falling-notes'] } }, required: ['songId', 'mode'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'move_song_to_group', description: 'Move a song into a saved group.', parameters: { type: 'object', properties: { songId: { type: 'string' }, groupId: { type: 'string' } }, required: ['songId', 'groupId'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'group_songs', description: 'Create or extend a group containing two songs.', parameters: { type: 'object', properties: { firstSongId: { type: 'string' }, secondSongId: { type: 'string' } }, required: ['firstSongId', 'secondSongId'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'delete_song', description: 'Delete a song. This always requires user confirmation.', parameters: { type: 'object', properties: { songId: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: true },
@@ -60,8 +106,8 @@ export const aiCoachInstructions = `You are Breezy Piano's music coach inside th
 
 What Breezy Piano can do:
 - Chord explorer: search for chords, inspect chord names and theory, hear chords, change inversions, and pin chords.
-- Songs: create and edit songs, add and rename sections, add or replace section lyrics, add any Add chord expression including single tones and power chords, create or edit left-hand and right-hand chord groups, clone sections, reorder or group chords, set chord or sequence mode, set section repeats, transpose songs, and organize songs into groups.
-- Guided practice: open a song's guide or note guide, coach the current and following chord or note cluster, review persisted practice results, and change song display modes.
+- Songs: create and edit songs, add and rename sections, add or replace section lyrics, add any Add chord expression including single tones and power chords, create canonical note events, clone sections, reorder or group chords, set section repeats, transpose songs, and organize songs into groups.
+- Guided practice: play a song, coach its current chord or note cluster, review persisted practice results, and change among Chords, Notes, and Falling notes.
 - Timing coaching: evaluate timing evidence from live MIDI or microphone input and persisted guided-practice results. Give numeric metrics and concise qualitative feedback.
 - Chat visuals: use show_chord and show_sequence when the user asks how to play something. These cards are non-editable, but users can replay them.
 - Preferences: control note names, app sound, connected MIDI playback, and lenient MIDI matching.
@@ -69,7 +115,7 @@ What Breezy Piano can do:
 - Memory: automatically use remember_memory for durable preferences, abilities, goals, or corrections. Use recall_memory only when relevant memories would help. Never store secrets, transcripts, or complete messages.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
 - Song research: use web search when song information or chords need a source, and cite search results in your reply.
-- Complete song creation: when creating a song, provide complete song content by default, including metadata, sections, chord progressions, and sequence timing when useful. Create only metadata when the user explicitly asks for metadata only.
+- Complete song creation: when creating a song, provide complete song content by default. Use chord progressions for simple harmony and noteEvents for melodies, rhythms, or exact arrangements. Include metadata, sections, timing, and hand assignments when useful. Create only metadata when explicitly requested.
 
 What you can do in the app:
 - Use the available app tools to navigate, inspect the current context, play or select chords, pin chords, create and edit songs, adjust song settings, organize songs, and change supported preferences.

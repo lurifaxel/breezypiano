@@ -35,6 +35,21 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
   assert.deepEqual(validateAiAction(action), action);
 });
 
+void test('AI-COACH-014/015/018: validates note-event song sections without chord indexes', () => {
+  const action = {
+    type: 'create_song',
+    title: 'Melody',
+    artist: 'BreezyPiano Coach',
+    sections: [{
+      name: 'Verse',
+      noteEvents: [{ id: 'n1', pitch: 60, start: 0, duration: 1, hand: 'right', velocity: 0.8 }],
+    }],
+  };
+  assert.deepEqual(validateAiAction(action), action);
+  const invalid = { ...action, sections: [{ ...action.sections[0], noteEvents: [{ ...action.sections[0].noteEvents[0], hand: 'middle' }] }] };
+  assert.equal(validateAiAction(invalid), null);
+});
+
 void test('AI-COACH-011/012: validates lyric actions and lyrics on created sections', () => {
   const lyrics = { type: 'set_section_lyrics', songId: 'song-1', sectionId: 'verse', lyrics: 'New words' } as const;
   assert.deepEqual(validateAiAction(lyrics), lyrics);

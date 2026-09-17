@@ -46,7 +46,7 @@ try {
     throw new Error('NAV-6: Active song is not visibly highlighted in the left menu');
   }
 
-  await page.getByLabel('Song visual mode').getByLabel('Show guided practice').click();
+  await page.getByLabel('Song visual mode').getByLabel('Show chords').click();
   const bpm = page.getByLabel('Song BPM');
   if (await bpm.inputValue() !== '100') throw new Error('SONG-PLAY-001: Missing songs default to 100 BPM');
   await bpm.fill('128');
@@ -90,6 +90,7 @@ try {
 
   const verse = page.locator('[data-section-id="guide-section"]');
   if (!(await page.getByText('C', { exact: true }).count())) throw new Error('Guide did not start at the first chord');
+  await waitForClass(60, 'border-yellow');
   if (!(await note(60).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord did not receive a yellow outline');
   if (!(await note(64).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord third did not receive a yellow outline');
   if (!(await note(67).getAttribute('class')).includes('border-yellow')) throw new Error('Current chord fifth did not receive a yellow outline');

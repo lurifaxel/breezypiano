@@ -242,11 +242,11 @@ try {
   await page.getByTestId('left-hand-group').waitFor();
   await page.getByTestId('right-hand-group').waitFor();
   await captureResponsive(page, outputDir, 'ai-coach-chord-groups');
-  assert.equal(await page.getByRole('button', { name: 'Show chord chips' }).count(), 0, 'SONG-VIEW-001: Songs view removes the Chords display button');
-  const guideToggle = page.getByRole('button', { name: 'Show guided practice' });
-  assert.equal(await page.getByRole('button', { name: 'Show chord keyboards' }).count(), 0, 'SONG-VIEW-002: Songs view has no separate keyboard control');
-  assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'SONG-VIEW-005: Songs view uses the global keyboard');
-  assert.equal(await guideToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-003: Guide is a toggle');
+  assert.equal(await page.getByRole('button', { name: 'Show chords' }).count(), 1, 'SONG-VIEW-001: Songs view exposes Chords');
+  assert.equal(await page.getByRole('button', { name: 'Show classical notes' }).count(), 1, 'SONG-VIEW-001: Songs view exposes Notes');
+  assert.equal(await page.getByRole('button', { name: 'Show falling notes' }).count(), 1, 'SONG-VIEW-001: Songs view exposes Falling notes');
+  assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'SONG-VIEW-011: Songs view uses the global keyboard');
+  assert.equal(await page.getByRole('button', { name: 'Show chords' }).getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002/003: Chords is active by default');
   await page.getByLabel('Open AI coach').click();
   await composer.fill('Please delete AI Song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());

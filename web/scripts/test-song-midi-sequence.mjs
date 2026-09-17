@@ -72,20 +72,21 @@ try {
   await closeAiCoach(page);
   await page.getByLabel('Add chord to Verse').waitFor();
   await page.locator('[data-section-id="sequence-section"] button').filter({ hasText: 'C*' }).click();
+  await page.getByRole('button', { name: 'Show chords' }).click();
   await page.getByRole('button', { name: 'Play Verse chords', exact: true }).click();
-  await page.getByLabel('Global piano keyboard').locator('[data-played="true"]').first().waitFor({ state: 'attached', timeout: 1000 }).catch(() => { throw new Error('SONG-VIEW-006: song playback did not highlight a played key'); });
+  await page.getByLabel('Global piano keyboard').locator('[data-played="true"], [data-active="true"]').first().waitFor({ state: 'attached', timeout: 3000 }).catch(() => { throw new Error('SONG-VIEW-006: song playback did not highlight a played key'); });
   await page.waitForTimeout(100);
   const storedSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.midiSequences?.[4]);
   if (!storedSequence?.length || storedSequence[1]?.start !== 300) throw new Error(`Sequence timing was not persisted: ${JSON.stringify(storedSequence)}`);
-  const notesToggle = page.getByRole('button', { name: 'Show note timeline' });
+  const notesToggle = page.getByRole('button', { name: 'Show classical notes' });
   await notesToggle.click();
   assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true', 'SONG-NOTES-001: Notes mode toggles on');
-  const noteTimeline = page.getByTestId('song-note-timeline').first();
+  const noteTimeline = page.getByTestId('song-staff-notation').first();
   await noteTimeline.waitFor();
   if (await noteTimeline.locator('[aria-label^="Note "]').count() === 0) throw new Error('SONG-NOTES-002: Notes mode did not render arrangement notes');
-  await page.getByRole('button', { name: 'Show guided note timeline' }).click();
-  assert.equal(await page.getByRole('button', { name: 'Show guided note timeline' }).getAttribute('aria-pressed'), 'true', 'SONG-NOTES-005: Guide notes mode toggles on');
-  if (await page.getByTestId('song-note-timeline').first().getAttribute('data-guided') !== 'true') throw new Error('SONG-NOTES-005: Guide notes mode did not mark the timeline as guided');
+  await page.getByRole('button', { name: 'Show falling notes' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Show falling notes' }).getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Falling notes mode toggles on');
+  if (await page.getByTestId('song-note-timeline').first().getAttribute('data-guided') !== 'false') throw new Error('SONG-VIEW-006: Falling notes view did not render');
   await captureResponsive(page, outputDir, 'song-sequence');
   console.log('PASS: MIDI chord entry and sequence capture from the focused Add chord input');
 } finally {

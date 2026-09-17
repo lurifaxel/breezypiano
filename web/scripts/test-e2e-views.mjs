@@ -77,6 +77,17 @@ try {
   });
   await page.reload();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
+  await page.getByTestId('songs-content').waitFor();
+  const visualModes = page.getByLabel('Song visual mode');
+  assert.equal(await visualModes.getByRole('button').count(), 3, 'SONG-VIEW-001: Songs exposes three display controls');
+  assert.equal(await visualModes.getByLabel('Show chords').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002/003: Chords is active by default');
+  await visualModes.getByLabel('Show classical notes').click();
+  assert.equal(await page.getByTestId('song-staff-notation').count(), 1, 'SONG-VIEW-005: Notes renders classical notation');
+  assert.equal(await visualModes.getByLabel('Show classical notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Notes is visibly active');
+  await visualModes.getByLabel('Show falling notes').click();
+  assert.equal(await page.getByTestId('song-note-timeline').count(), 1, 'SONG-VIEW-006: Falling notes renders the falling timeline');
+  assert.equal(await visualModes.getByLabel('Show falling notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Falling notes is visibly active');
+  await visualModes.getByLabel('Show chords').click();
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
   const songsContent = page.getByTestId('songs-content');

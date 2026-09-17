@@ -1,15 +1,27 @@
-import { parseChord } from './chords.ts';
+import { identifyChord, noteNames, parseChord } from './chords.ts';
 import { CHORD_SHARD_DURATION_MS } from './song-shards.ts';
 import type { MidiSequenceNote } from './midi-sequence.ts';
 
 const CHORD_GAP_MS = 1000;
 
 export type NoteTimelineNote = {
+  id?: string;
   pitch: number;
   start: number;
   duration: number;
   sectionId: string;
   chordIndex: number;
+  hand?: 'left' | 'right';
+  velocity?: number;
+};
+
+export type CanonicalNoteEvent = {
+  id: string;
+  pitch: number;
+  start: number;
+  duration: number;
+  hand: 'left' | 'right';
+  velocity?: number;
 };
 
 export type NoteTimelineSection = {
@@ -20,10 +32,12 @@ export type NoteTimelineSection = {
   chordVoicings?: number[][];
   midiSequences?: MidiSequenceNote[][];
   chordModes?: Array<'chord' | 'sequence'>;
+  noteEvents?: CanonicalNoteEvent[];
 };
 
 export type NoteTimelineSong = {
   transposeOffset?: number;
+  bpm?: number;
   sections: NoteTimelineSection[];
 };
 
@@ -37,6 +51,10 @@ export const noteTimelineClusters = (notes: readonly NoteTimelineNote[]) => {
   return clusters;
 };
 
+export const projectNoteEventsToChordLabels = (notes: readonly NoteTimelineNote[]) => noteTimelineClusters(notes)
+  .map((cluster) => cluster.length > 1 ? identifyChord(cluster.map((note) => note.pitch))?.name : `${noteNames([cluster[0]!.pitch])[0] ?? '?'}*`)
+  .filter((label): label is string => Boolean(label));
+
 const shifted = (pitch: number, offset: number) => pitch + offset;
 
 export const buildSongNoteTimeline = (song: NoteTimelineSong): NoteTimelineNote[] => {
@@ -45,6 +63,25 @@ export const buildSongNoteTimeline = (song: NoteTimelineSong): NoteTimelineNote[
   const offset = song.transposeOffset ?? 0;
 
   for (const section of song.sections) {
+    if (section.noteEvents?.length) {
+      const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
+      const sectionRepeats = Math.max(1, section.repeats ?? 1);
+      const sectionDuration = Math.max(...section.noteEvents.map((note) => note.start + note.duration)) * beatMs;
+      for (let sectionRepeat = 0; sectionRepeat < sectionRepeats; sectionRepeat += 1) {
+        for (const note of section.noteEvents) notes.push({
+          id: note.id,
+          pitch: shifted(note.pitch, offset),
+          start: cursor + note.start * beatMs + sectionRepeat * (sectionDuration + CHORD_GAP_MS),
+          duration: note.duration * beatMs,
+          sectionId: section.id,
+          chordIndex: -1,
+          hand: note.hand,
+          velocity: note.velocity,
+        });
+      }
+      cursor += sectionRepeats * (sectionDuration + CHORD_GAP_MS);
+      continue;
+    }
     const tokens = section.progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
     const entries: Array<{ name: string; repeats: number }> = [];
     for (let index = 0; index < tokens.length; index += 1) {
