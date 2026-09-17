@@ -32,7 +32,7 @@ type AiCoachProps = {
   aiRealtimeEnabled: boolean;
   autoSendEnabled: boolean;
   midiActive: boolean;
-  onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string }) => AiActionResult;
+  onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string; prompt?: string }) => AiActionResult;
   onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
   leftBoundary?: number;
   open?: boolean;
@@ -208,7 +208,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [listening, setListening] = useState(false);
   const [realtimeListening, setRealtimeListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
-  const [pendingActionContext, setPendingActionContext] = useState<{ requestId?: string; responseId?: string }>({});
+  const [pendingActionContext, setPendingActionContext] = useState<{ requestId?: string; responseId?: string; prompt?: string }>({});
   const [autoSendPending, setAutoSendPending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -638,9 +638,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const decoder = new TextDecoder();
       let buffer = '';
       let answer = '';
-      let actionName = '';
-      let actionArguments = '';
       const citations: Citation[] = [];
+      const actionCalls = new Map<string, { name: string; arguments: string }>();
       const visualCalls = new Map<string, { name: string; arguments: string }>();
       const readCalls = new Map<string, { name: 'read_app'; arguments: string }>();
       const memoryCalls = new Map<string, { name: 'remember_memory' | 'recall_memory'; arguments: string }>();
@@ -662,9 +661,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations: payload.citations, visuals } : message));
         if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
         if (action) {
-          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
+          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId, prompt: content }); }
           else {
-            const result = onAction(action, { requestId });
+            const result = onAction(action, { requestId, prompt: content });
             setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
           }
         }
@@ -711,15 +710,25 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
               memoryCalls.set(callId, { name: item.name, arguments: '' });
             }
           }
-          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence' && item.name !== 'read_app' && item.name !== 'remember_memory' && item.name !== 'recall_memory') actionName = item.name ?? '';
-          if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'show_chord' || item.name === 'show_sequence')) visualCalls.set(item.call_id ?? item.id ?? item.name, { name: item.name, arguments: '' });
+          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence' && item.name !== 'read_app' && item.name !== 'remember_memory' && item.name !== 'recall_memory') {
+            const callId = item.call_id ?? item.id;
+            if (callId) {
+              if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+              actionCalls.set(callId, { name: item.name ?? '', arguments: '' });
+            }
+          }
+          if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'show_chord' || item.name === 'show_sequence')) {
+            const callId = item.call_id ?? item.id ?? item.name;
+            if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+            visualCalls.set(callId, { name: item.name, arguments: '' });
+          }
           if (type === 'response.function_call_arguments.delta' && delta) {
             const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
             const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
             if (callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: readCalls.get(callId)!.arguments + delta });
             else if (callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: memoryCalls.get(callId)!.arguments + delta });
             else if (callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: visualCalls.get(callId)!.arguments + delta });
-            else actionArguments += delta;
+            else if (callId && actionCalls.has(callId)) actionCalls.set(callId, { ...actionCalls.get(callId)!, arguments: actionCalls.get(callId)!.arguments + delta });
           }
           if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
           if (type === 'response.output_text.delta' && delta) {
@@ -759,13 +768,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
+        if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && actionCalls.has(callId)) actionCalls.set(callId, { ...actionCalls.get(callId)!, arguments: event.arguments });
       }
       const visuals = parseVisualCalls(visualCalls);
       queueSpeech('', true);
       logAppEvent('ai.stream.completed', { requestId, ...streamStats });
-      let action = actionName ? (() => {
-        try { return validateAiAction({ type: actionName, ...JSON.parse(actionArguments) }); } catch { return null; }
-      })() : null;
+      let actions = [...actionCalls.values()].map((call) => {
+        try { return validateAiAction({ type: call.name, ...JSON.parse(call.arguments) }); } catch { return null; }
+      }).filter((candidate): candidate is AiAction => Boolean(candidate));
       let finalAnswer = answer;
       let finalVisuals = visuals;
       if ((readCalls.size || memoryCalls.size) && streamStats.responseId) {
@@ -854,27 +864,28 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         });
         finalAnswer = followup.answer || finalAnswer;
         citations.push(...followup.citations);
-        const followupAction = followupCalls.find((call) => !isContextCall(call) && call.name !== 'show_chord' && call.name !== 'show_sequence');
-        if (followupAction) {
-          try { action = validateAiAction({ type: followupAction.name, ...JSON.parse(followupAction.arguments) }); } catch { action = null; }
-        }
+        const followupActions = followupCalls.filter((call) => !isContextCall(call) && call.name !== 'show_chord' && call.name !== 'show_sequence').map((call) => {
+          try { return validateAiAction({ type: call.name, ...JSON.parse(call.arguments) }); } catch { return null; }
+        }).filter((candidate): candidate is AiAction => Boolean(candidate));
+        actions = [...actions, ...followupActions];
         const followupVisuals = new Map(followupCalls.filter((call) => call.name === 'show_chord' || call.name === 'show_sequence').map((call) => [call.callId, { name: call.name, arguments: call.arguments }]));
         finalVisuals = parseVisualCalls(followupVisuals);
       }
-      if (action) {
-        if (action) {
-          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId }); }
-          else {
-            const result = onAction(action, { requestId, responseId: streamStats.responseId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
-          }
+      if (actions.length) {
+        const destructiveAction = actions.find(isDestructiveAiAction);
+        if (destructiveAction) {
+          setPendingAction(destructiveAction);
+          setPendingActionContext({ requestId, responseId: streamStats.responseId, prompt: content });
+        } else {
+          const results = actions.map((candidate) => ({ action: candidate, result: onAction(candidate, { requestId, responseId: streamStats.responseId, prompt: content }) }));
+          setMessages((current) => [...current, ...results.map(({ action: candidate, result }) => ({ id: crypto.randomUUID(), role: 'assistant' as const, content: describeActionResult(candidate, result) }))]);
         }
       }
-      setMessages((current) => action && !finalAnswer
+      setMessages((current) => actions.length && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || 'The AI returned no text. Please try again.', citations, visuals: finalVisuals } : message));
       if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
-      logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
+      logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: actions.length > 0 });
     } catch (caught) {
       const error = caught as Error;
       if (error.name !== 'AbortError') {

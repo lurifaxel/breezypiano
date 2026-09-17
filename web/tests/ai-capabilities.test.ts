@@ -26,6 +26,10 @@ void test('AI-CONTEXT-004: pulse excludes full state and secrets', () => {
     activeView: 'songs',
     selectedSongId: 'song-1',
     selectedChord: 'Cmaj7',
+    songs: [
+      { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma' },
+      { id: 'song-2', title: 'Private song', artist: 'Someone' },
+    ],
     counts: { songs: 2, groups: 1, pinnedChords: 1, guidedResults: 1 },
     guidedPractice: undefined,
   });

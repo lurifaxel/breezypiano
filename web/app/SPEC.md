@@ -103,6 +103,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
 - AI-PROVIDER-010: On localhost during development, the AI coach hides the missing-key prompt when `OPENAI_API_KEY` is configured on the server.
 - AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
+- AI-EVAL-001: The repository provides an opt-in live-model eval for AI song creation that verifies the tool call, persisted mutation, valid hand groups, assistant result, and absence of action rejection.
+- AI-EVAL-002: The live-model eval verifies editing an existing song's lyrics through the correct tool calls without rejection.
+- AI-EVAL-003: The live-model eval verifies a requested note sequence appears as a replayable sequence visual with the requested pitches.
+- AI-EVAL-004: The live-model eval verifies destructive song deletion requires confirmation before mutation.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
 - AI-CHAT-004: One conversation continues until the user starts a new chat.
@@ -295,6 +299,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-012: AI stream diagnostics distinguish a provider response with no text from a transport or parsing failure.
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
 - LOG-014: AI action rejection diagnostics record safe request correlation, action type, validation rule, expected result, and violation details without raw content or tool arguments.
+- LOG-015: During development, AI action rejections are written to local diagnostics with the prompt and action arguments for debugging.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
 

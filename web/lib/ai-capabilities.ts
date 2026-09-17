@@ -23,6 +23,7 @@ export type AiContextPulse = {
   activeView: string;
   selectedSongId: string | null;
   selectedChord?: string | null;
+  songs: Array<{ id: string; title: string; artist: string }>;
   counts: { songs: number; groups: number; pinnedChords: number; guidedResults: number };
   guidedPractice?: { targetChord: string | null; progress: number; total: number };
 };
@@ -61,6 +62,7 @@ export const buildAiContextPulse = (state: AiCapabilityState): AiContextPulse =>
   activeView: state.activeView,
   selectedSongId: state.selectedSongId,
   ...(state.selectedChord === undefined ? {} : { selectedChord: state.selectedChord }),
+  songs: state.songs.map(({ id, title, artist }) => ({ id, title, artist })),
   counts: {
     songs: state.songs.length,
     groups: state.songGroups.length,

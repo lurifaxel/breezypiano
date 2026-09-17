@@ -20,6 +20,20 @@ export type AiActionRejection = {
   details: Record<string, string | number | boolean | null>;
 };
 
+export const localAiActionRejectionContext = (
+  diagnostic: Pick<AiActionRejection, 'requestId' | 'responseId' | 'actionType' | 'violation' | 'expectedResult' | 'details'>,
+  local: { prompt?: string; arguments?: unknown } = {},
+) => ({
+  ...(diagnostic.requestId ? { requestId: diagnostic.requestId } : {}),
+  ...(diagnostic.responseId ? { responseId: diagnostic.responseId } : {}),
+  actionType: diagnostic.actionType,
+  violation: diagnostic.violation,
+  expectedResult: diagnostic.expectedResult,
+  ...diagnostic.details,
+  ...(local.prompt ? { userPrompt: local.prompt } : {}),
+  ...(local.arguments === undefined ? {} : { arguments: local.arguments }),
+});
+
 export const createAiActionRejection = ({
   requestId,
   responseId,

@@ -40,7 +40,8 @@
     "proof": "node scripts/capture-proof.mjs",
     "test:e2e:views": "node scripts/test-e2e-views.mjs",
     "test:e2e:landing": "node scripts/test-e2e-landing.mjs",
-    "test:e2e:account": "node scripts/test-e2e-account.mjs"
+    "test:e2e:account": "node scripts/test-e2e-account.mjs",
+    "test:evals": "node --env-file=.env --env-file=.env.local evals/runner.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

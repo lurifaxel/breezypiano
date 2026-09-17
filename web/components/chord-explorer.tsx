@@ -84,7 +84,7 @@ import { buildGuideVisualShardStates, createGuideRunContext, exportGuideLogs, lo
 import { exportAppLogs, logAppEvent } from '@/lib/app-logger';
 import { buildSongNoteTimeline, noteTimelineClusters } from '@/lib/song-note-timeline';
 import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@/lib/ai-capabilities';
-import { createAiActionRejection } from '@/lib/ai-diagnostics';
+import { createAiActionRejection, localAiActionRejectionContext } from '@/lib/ai-diagnostics';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 
 import { PianoKeyboard } from './piano-keyboard';
@@ -2134,7 +2134,7 @@ export function ChordExplorer({
     setSongMenuOpen(false);
   };
 
-  const applyAiAction = (action: AiAction, diagnosticContext: { requestId?: string; responseId?: string } = {}) => {
+  const applyAiAction = (action: AiAction, diagnosticContext: { requestId?: string; responseId?: string; prompt?: string } = {}) => {
     const done = () => ({ ok: true as const, summary: describeAiAction(action) });
     const fail = (error: string, details: Record<string, string | number | boolean | null> = {}) => {
       const violation = error.includes('chord groups') ? 'invalid_chord_groups' : error.includes('was not found') ? 'referenced_resource_not_found' : 'action_rejected';
@@ -2146,6 +2146,7 @@ export function ChordExplorer({
         expectedResult: action.type === 'create_song' ? 'create a song with valid sections and chord groups' : 'apply a valid supported action',
         details,
       });
+      if (process.env.NODE_ENV !== 'production') logAppEvent('ai.action.rejected', localAiActionRejectionContext(diagnostic, { prompt: diagnosticContext.prompt, arguments: action }), 'warn');
       Sentry.withScope((scope) => {
         scope.setTag('feature', 'ai-coach');
         scope.setTag('validation_stage', 'domain');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAiActionRejection } from '../lib/ai-diagnostics.ts';
+import { createAiActionRejection, localAiActionRejectionContext } from '../lib/ai-diagnostics.ts';
 
 void test('LOG-014: AI action rejection diagnostics preserve safe structured details', () => {
   const diagnostic = createAiActionRejection({
@@ -26,4 +26,25 @@ void test('LOG-014: AI action rejection diagnostics preserve safe structured det
     details: { chordCount: 3, leftGroupCount: 1, rightGroupCount: 0 },
   });
   assert.doesNotMatch(JSON.stringify(diagnostic), /raw user prompt|private title|private lyrics/);
+});
+
+void test('LOG-015: local AI rejection logs keep safe validation details only', () => {
+  assert.deepEqual(localAiActionRejectionContext({
+    actionType: 'create_song',
+    violation: 'invalid_chord_groups',
+    expectedResult: 'valid chord indexes grouped by hand',
+    details: { chordCount: 3, leftGroupCount: 1, rightGroupCount: 0 },
+  }, {
+    prompt: 'Create a song',
+    arguments: { lyrics: 'local-only lyrics' },
+  }), {
+    actionType: 'create_song',
+    violation: 'invalid_chord_groups',
+    expectedResult: 'valid chord indexes grouped by hand',
+    chordCount: 3,
+    leftGroupCount: 1,
+    rightGroupCount: 0,
+    userPrompt: 'Create a song',
+    arguments: { lyrics: 'local-only lyrics' },
+  });
 });

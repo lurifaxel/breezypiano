@@ -23,7 +23,10 @@ try {
       return;
     }
     if (requestCount === 0) {
-      assert.equal(body.context.songs, undefined, 'AI-CONTEXT-004: initial request excludes full songs');
+      assert.deepEqual(body.context.songs, [
+        { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma' },
+        { id: 'song-2', title: 'Private song', artist: 'Someone' },
+      ], 'AI-CONTEXT-004: initial request exposes only the safe song index');
       assert.equal(body.context.settings, undefined, 'AI-CONTEXT-004: initial request excludes settings');
       requestCount += 1;
       await route.fulfill({
