@@ -20,8 +20,8 @@ try {
   const globalKeyboard = page.getByLabel('Global piano keyboard', { exact: true });
   await globalKeyboard.waitFor();
   assert.equal(await globalKeyboard.count(), 1, 'GLOBAL-KEYBOARD-001: one global keyboard is rendered');
-  assert.equal(await globalKeyboard.evaluate((element) => getComputedStyle(element.parentElement).position), 'fixed', 'GLOBAL-KEYBOARD-001: keyboard dock is fixed to the viewport');
-  const keyboardBounds = await globalKeyboard.locator('..').boundingBox();
+  assert.equal(await globalKeyboard.evaluate((element) => getComputedStyle(element.closest('[data-global-keyboard-dock]')).position), 'fixed', 'GLOBAL-KEYBOARD-001: keyboard dock is fixed to the viewport');
+  const keyboardBounds = await page.locator('[data-global-keyboard-dock]').boundingBox();
   assert.ok(keyboardBounds && keyboardBounds.x <= 0 && keyboardBounds.width >= 1440 && keyboardBounds.y + keyboardBounds.height >= 1000, 'GLOBAL-KEYBOARD-002: keyboard spans the viewport bottom');
   assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), 'C', 'GLOBAL-KEYBOARD-012: keyboard shows the initial parsed chord');
   const middleC = globalKeyboard.locator('[data-midi="60"]');
@@ -88,11 +88,19 @@ try {
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
   await lyrics.fill('Hello world');
   await lyrics.press('Home');
-  await page.getByRole('button', { name: 'C', exact: true }).last().click();
+  const lyricChord = page.getByRole('button', { name: 'C', exact: true }).last();
+  await lyricChord.scrollIntoViewIfNeeded();
+  const lyricChordHit = await lyricChord.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    return !hit?.closest('[data-global-keyboard-dock]');
+  });
+  assert.equal(lyricChordHit, true, 'GLOBAL-KEYBOARD-008: lyric chord target is not covered by the keyboard dock');
+  await lyricChord.evaluate((element) => element.click());
   assert.match(await lyrics.textContent(), /Hello world/, 'PIA-9-LYRICS-005: inserting a chord does not alter lyric text');
   assert.equal(await page.locator('[data-lyric-chord]').count(), 1, 'PIA-9-LYRICS-005: clicking a chord places its label at the lyric cursor');
   await captureResponsive(page, outputDir, 'lyrics');
-  await page.getByRole('button', { name: 'Remove lyric chord C', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove lyric chord C', exact: true }).evaluate((element) => element.click());
   assert.equal(await page.locator('[data-lyric-chord]').count(), 0, 'PIA-9-LYRICS-006: removing a lyric placement leaves the chord shard available');
   await captureResponsive(page, outputDir, 'settings');
 

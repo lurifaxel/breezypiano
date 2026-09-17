@@ -1244,6 +1244,17 @@ export function ChordExplorer({
   const [timingEvents, setTimingEvents] = useState<Record<string, TimingEvent[]>>({});
   const [guideStartedAt, setGuideStartedAt] = useState<Record<string, number>>({});
   const [microphoneTiming, setMicrophoneTiming] = useState(false);
+  const globalKeyboardDockRef = useRef<HTMLDivElement>(null);
+  const [globalKeyboardDockHeight, setGlobalKeyboardDockHeight] = useState(208);
+  useLayoutEffect(() => {
+    const dock = globalKeyboardDockRef.current;
+    if (!dock) return;
+    const updateHeight = () => setGlobalKeyboardDockHeight(dock.getBoundingClientRect().height);
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, []);
   const [openAiKey, setOpenAiKey] = useState('');
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(false);
   const [aiRealtimeEnabled, setAiRealtimeEnabled] = useState(false);
@@ -2510,7 +2521,7 @@ export function ChordExplorer({
   const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
-    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
+    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-[var(--global-keyboard-dock-space)] backdrop-blur-xl transition-[width,transform] duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
       <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
           <span className={`grid shrink-0 place-items-center rounded-xl bg-amber-400 text-zinc-950 ${sidebarCollapsed ? 'size-9 lg:size-8' : 'size-9'}`}><Music2 className={sidebarCollapsed ? 'size-5 lg:size-4' : 'size-5'} /></span>
@@ -2706,7 +2717,7 @@ export function ChordExplorer({
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();
       }} data-drag-preview={preview ?? undefined} data-dragging={isDragged ? 'true' : undefined} className={`group/chord relative flex cursor-grab items-center gap-1 rounded-md ${previewClass} ${isDragged && dragPreview?.kind === 'reorder' ? 'hidden' : ''}`}>
-      <button type="button" onMouseDown={(event) => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) event.preventDefault(); }} onClick={() => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) insertLyricsChord(song, section, chord.name); else selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
+      <button type="button" onMouseDown={(event) => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) event.preventDefault(); }} onClick={() => { if (lyricSelectionRef.current?.songId === song.id && lyricSelectionRef.current.sectionId === section.id) insertLyricsChord(song, section, chord.name); else selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`relative z-10 rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };
@@ -2858,10 +2869,10 @@ export function ChordExplorer({
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
-      <div className="relative flex min-h-screen">
+      <div className="relative flex min-h-screen" style={{ '--global-keyboard-dock-space': `calc(${globalKeyboardDockHeight}px + 4rem)` } as CSSProperties}>
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
-        <div data-testid="main-scroll-region" className="min-w-0 flex-1 pb-52 sm:pb-60 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:mr-[var(--ai-pane-space)]" style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px' } as CSSProperties}>
+        <div data-testid="main-scroll-region" className="min-w-0 flex-1 pb-[var(--global-keyboard-dock-space)] lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:mr-[var(--ai-pane-space)]" style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px', scrollPaddingBottom: 'var(--global-keyboard-dock-space)' } as CSSProperties}>
           <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               {activeView === 'settings' ? <Button variant="ghost" size="icon-sm" onClick={() => setActiveView('chord-explorer')} aria-label="Back to app" title="Back to app"><ArrowLeft /></Button> : null}
@@ -3252,8 +3263,10 @@ export function ChordExplorer({
         onAction={applyAiAction}
         onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
+      <div ref={globalKeyboardDockRef} data-global-keyboard-dock className="pointer-events-none fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
+        <div className="pointer-events-none">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>
+        <div className="pointer-events-auto">
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
           playedNotes={globalKeyboardPlayedNotes}
@@ -3267,7 +3280,9 @@ export function ChordExplorer({
           showNoteNames={showNoteNames}
           className="h-24 rounded-lg sm:h-32 lg:h-36"
         />
-        {isGuideMode ? <div className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">{selectedSongGuideIndex >= selectedSongGuideChords.length ? 'You reached the end of the song.' : `Play ${parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p><Button type="button" variant="outline" size="sm" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
+        </div>
+        {isGuideMode ? <div className="pointer-events-auto mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">{selectedSongGuideIndex >= selectedSongGuideChords.length ? 'You reached the end of the song.' : `Play ${parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p><Button type="button" variant="outline" size="sm" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
+        </div>
       </div>
       {activeView !== 'songs-create' ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>
