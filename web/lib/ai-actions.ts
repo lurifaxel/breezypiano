@@ -25,7 +25,7 @@ export type AiAction =
   | { type: 'set_midi_device'; kind: 'input' | 'output'; deviceId: string }
   | { type: 'refresh_midi' }
   | { type: 'export_diagnostics' }
-  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'keyboards' | 'guide' | 'notes' | 'note-guide' }
+  | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'notes' | 'falling' }
   | { type: 'move_song_to_group'; songId: string; groupId: string }
   | { type: 'group_songs'; firstSongId: string; secondSongId: string }
   | { type: 'delete_song'; songId: string }
@@ -132,7 +132,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'set_song_bpm' && typeof action.songId === 'string' && Number.isInteger(action.bpm) && (action.bpm as number) >= 40 && (action.bpm as number) <= 240) return value as AiAction;
   if (action.type === 'set_midi_device' && (action.kind === 'input' || action.kind === 'output') && typeof action.deviceId === 'string') return value as AiAction;
   if (action.type === 'refresh_midi' || action.type === 'export_diagnostics') return value as AiAction;
-  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'keyboards', 'guide', 'notes', 'note-guide'].includes(action.mode)) return value as AiAction;
+  if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'notes', 'falling'].includes(action.mode)) return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
   const actionType = action.type as string;

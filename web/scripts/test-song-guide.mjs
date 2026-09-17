@@ -46,7 +46,8 @@ try {
     throw new Error('NAV-6: Active song is not visibly highlighted in the left menu');
   }
 
-  await page.getByLabel('Song visual mode').getByLabel('Show guided practice').click();
+  const chordsView = page.getByLabel('Song visual mode').getByLabel('Show chords view');
+  if (await chordsView.getAttribute('aria-pressed') !== 'true') throw new Error('SONG-VIEW-011: Chords view is not the default display mode');
   const bpm = page.getByLabel('Song BPM');
   if (await bpm.inputValue() !== '100') throw new Error('SONG-PLAY-001: Missing songs default to 100 BPM');
   await bpm.fill('128');

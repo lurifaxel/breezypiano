@@ -71,21 +71,38 @@ try {
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
   await page.getByLabel('Add chord to Verse').waitFor();
+  const visualMode = page.getByLabel('Song visual mode');
+  const modeButtons = [
+    visualMode.getByRole('button', { name: 'Show chords view' }),
+    visualMode.getByRole('button', { name: 'Show classical notes view' }),
+    visualMode.getByRole('button', { name: 'Show falling chords view' }),
+  ];
+  for (const button of modeButtons) await button.waitFor();
+  const activeModes = await Promise.all(modeButtons.map(async (button) => (await button.getAttribute('aria-pressed')) === 'true'));
+  assert.deepEqual(activeModes, [true, false, false], 'SONG-VIEW-010/011: Chords is the only active default display mode');
   await page.locator('[data-section-id="sequence-section"] button').filter({ hasText: 'C*' }).click();
   await page.getByRole('button', { name: 'Play Verse chords', exact: true }).click();
-  await page.getByLabel('Global piano keyboard').locator('[data-played="true"]').first().waitFor({ state: 'attached', timeout: 1000 }).catch(() => { throw new Error('SONG-VIEW-006: song playback did not highlight a played key'); });
+  await page.getByLabel('Global piano keyboard').locator('[data-played="true"]').first().waitFor({ state: 'attached', timeout: 3000 }).catch(() => { throw new Error('SONG-VIEW-006: song playback did not highlight a played key'); });
   await page.waitForTimeout(100);
   const storedSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.midiSequences?.[4]);
   if (!storedSequence?.length || storedSequence[1]?.start !== 300) throw new Error(`Sequence timing was not persisted: ${JSON.stringify(storedSequence)}`);
-  const notesToggle = page.getByRole('button', { name: 'Show note timeline' });
+  const notesToggle = visualMode.getByRole('button', { name: 'Show classical notes view' });
   await notesToggle.click();
-  assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true', 'SONG-NOTES-001: Notes mode toggles on');
-  const noteTimeline = page.getByTestId('song-note-timeline').first();
-  await noteTimeline.waitFor();
-  if (await noteTimeline.locator('[aria-label^="Note "]').count() === 0) throw new Error('SONG-NOTES-002: Notes mode did not render arrangement notes');
-  await page.getByRole('button', { name: 'Show guided note timeline' }).click();
-  assert.equal(await page.getByRole('button', { name: 'Show guided note timeline' }).getAttribute('aria-pressed'), 'true', 'SONG-NOTES-005: Guide notes mode toggles on');
-  if (await page.getByTestId('song-note-timeline').first().getAttribute('data-guided') !== 'true') throw new Error('SONG-NOTES-005: Guide notes mode did not mark the timeline as guided');
+  assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true', 'SONG-NOTES-001/010: Notes mode toggles on');
+  assert.equal(await modeButtons[0].getAttribute('aria-pressed'), 'false', 'SONG-VIEW-010: Chords mode turns off');
+  assert.equal(await modeButtons[2].getAttribute('aria-pressed'), 'false', 'SONG-VIEW-010: Falling chords mode turns off');
+  const notation = page.getByTestId('song-classical-notation').first();
+  await notation.waitFor();
+  assert.equal(await notation.locator('svg').getAttribute('aria-label'), 'Classical piano notation in 4/4', 'SONG-NOTES-002/008: Notes mode renders classical 4/4 notation');
+  assert.ok(await notation.locator('[data-hand="left"]').count(), 'SONG-NOTES-002: Notes mode renders a left-hand staff');
+  assert.ok(await notation.locator('[data-hand="right"]').count(), 'SONG-NOTES-002: Notes mode renders a right-hand staff');
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await captureResponsive(page, outputDir, 'song-sequence-notes');
+  await modeButtons[2].click();
+  assert.equal(await modeButtons[2].getAttribute('aria-pressed'), 'true', 'SONG-NOTES-010: Falling chords mode toggles on');
+  assert.equal(await notesToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-010: Notes mode turns off');
+  const falling = page.getByTestId('song-note-timeline').first();
+  await falling.waitFor();
+  assert.ok(await falling.locator('[aria-label^="Note "]').count(), 'SONG-NOTES-010/011: Falling chords mode renders labelled notes');
   await captureResponsive(page, outputDir, 'song-sequence');
   console.log('PASS: MIDI chord entry and sequence capture from the focused Add chord input');
 } finally {

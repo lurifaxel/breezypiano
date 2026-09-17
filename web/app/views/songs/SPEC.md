@@ -169,22 +169,27 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Song display controls
 
-- SONG-VIEW-001: The Songs view does not show a Chords display button.
+- SONG-VIEW-001: The Songs view provides a three-option display toggle labelled Chords, Notes, and Falling chords.
+- SONG-VIEW-010: The Chords, Notes, and Falling chords options are mutually exclusive, and exactly one is visibly active at all times.
+- SONG-VIEW-011: Chords is the default display mode for every song.
+- SONG-VIEW-012: Guided playback changes the active Chords or Notes display with playback highlights; it does not create a fourth display mode.
 - SONG-VIEW-002: The Songs view does not show a Keyboards control or a separate song chord keyboard.
 - SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
 - SONG-VIEW-004: The Songs view does not render a separate Chord Explorer panel.
 - SONG-VIEW-005: Selecting a song chord updates the global bottom keyboard.
 - SONG-VIEW-006: Song chord playback and sequence playback highlight notes on the global bottom keyboard.
 - SONG-VIEW-007: Notes mode directs falling notes toward the global bottom keyboard.
-- SONG-VIEW-008: The global bottom keyboard remains visible in chord, guide, notes, and guide-notes modes.
+- SONG-VIEW-008: The global bottom keyboard remains visible in Chords, Notes, and Falling chords modes.
 - SONG-VIEW-009: The Songs view remains usable when no chord is selected.
-- SONG-NOTES-001: The Songs view provides a Notes mode without changing chord, keyboard, or chord-guide visuals.
-- SONG-NOTES-002: Notes mode shows every current arrangement note as a timed vertical note falling toward a piano keyboard.
+- SONG-NOTES-001: The Songs view provides a Notes mode that renders classical notation from left to right without changing the global keyboard.
+- SONG-NOTES-002: Notes mode renders a grand staff with treble notation for the right hand and bass notation for the left hand.
+- SONG-NOTES-008: Notes mode defaults to 4/4 measures and derives note positions and durations from the song BPM and stored timing metadata.
+- SONG-NOTES-009: Notes mode highlights notes both when the app plays them and when the user holds the corresponding notes.
+- SONG-NOTES-010: Falling chords mode shows every current arrangement note as a timed vertical note falling toward the global piano keyboard.
+- SONG-NOTES-011: Falling chords mode labels notes using the global keyboard convention: C keys include the octave and other keys show pitch class only.
 - SONG-NOTES-003: Notes mode derives notes from the current chord arrangement, stored sequences, repeats, and transpose offset.
 - SONG-NOTES-004: Notes mode preserves simultaneous notes, relative starts, durations, ordering, and section boundaries.
-- SONG-NOTES-005: The Songs view provides a Guide notes mode for note-level guided practice.
-- SONG-NOTES-006: Guide notes requires every simultaneous note in the current note cluster before advancing.
-- SONG-NOTES-007: Existing chord-oriented modes remain available and unchanged when Notes or Guide notes is selected.
+- SONG-NOTES-007: Existing chord-oriented content remains available and unchanged when Notes or Falling chords is selected.
 
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.

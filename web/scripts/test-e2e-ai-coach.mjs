@@ -242,11 +242,15 @@ try {
   await page.getByTestId('left-hand-group').waitFor();
   await page.getByTestId('right-hand-group').waitFor();
   await captureResponsive(page, outputDir, 'ai-coach-chord-groups');
-  assert.equal(await page.getByRole('button', { name: 'Show chord chips' }).count(), 0, 'SONG-VIEW-001: Songs view removes the Chords display button');
-  const guideToggle = page.getByRole('button', { name: 'Show guided practice' });
+  const chordsView = page.getByRole('button', { name: 'Show chords view' });
+  const notesView = page.getByRole('button', { name: 'Show classical notes view' });
+  const fallingView = page.getByRole('button', { name: 'Show falling chords view' });
+  assert.equal(await chordsView.count(), 1, 'SONG-VIEW-001: Songs view provides a Chords display option');
   assert.equal(await page.getByRole('button', { name: 'Show chord keyboards' }).count(), 0, 'SONG-VIEW-002: Songs view has no separate keyboard control');
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'SONG-VIEW-005: Songs view uses the global keyboard');
-  assert.equal(await guideToggle.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-003: Guide is a toggle');
+  assert.equal(await chordsView.getAttribute('aria-pressed'), 'true', 'SONG-VIEW-010/011: Chords is active by default');
+  assert.equal(await notesView.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-010: Notes is inactive by default');
+  assert.equal(await fallingView.getAttribute('aria-pressed'), 'false', 'SONG-VIEW-010: Falling chords is inactive by default');
   await page.getByLabel('Open AI coach').click();
   await composer.fill('Please delete AI Song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
