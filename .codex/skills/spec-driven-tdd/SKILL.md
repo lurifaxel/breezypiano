@@ -14,4 +14,5 @@ description: Implement coding tasks with specification review, test-driven devel
 - Run focused tests, then the verification commands required by `AGENTS.md`.
 - Inspect required visual artifacts and report any unverified behavior. CHANGE MUST BE PROVEN BY SCREENSHOT OR GIF. DO NOT CLAIM COMPLETION WITHOUT INSPECTION.
 - Commit changes in semantic chunks and push each chunk to `main` immediately, unless instructed otherwise.
+- After each push, follow the Vercel deployment until ready, inspect its logs, and fix any issues when possible. Rerun verification and push the fix.
 - Do not report completion unless the required verification passes.

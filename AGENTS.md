@@ -11,30 +11,14 @@ Install the pinned test browser with `npx --no-install playwright-core install c
 
 ## Work sequence
 
-1. Start from current main on a task branch. Read `web/app/SPEC.md` and the relevant
-   `web/app/views/<view>/SPEC.md` before changing behavior. If asked to use worktrees
-   instead, use a suitable name, set it up and get to work immediately.
-2. Add a focused regression and observe it fail for the intended reason before
-   implementing the fix. Record the failing command/result.
-3. Implement the change and update the relevant acceptance statements and tests together.
-4. Iterate with `npm run verify:quick` or a focused `test:e2e:<feature>` command in `web/`.
-   For reusable UI component changes, run `npm run test:storybook` in `web/` and use
-   `npm run storybook` when inspecting or debugging component states.
-   Capture changed stories with `npm run screenshot:storybook -- --stories <story-id>`
-   and inspect the desktop and mobile PNGs before reporting the UI work complete.
-5. Before reporting implementation complete, run `cd web && npm run verify` on the final
-   source. A nonzero exit means verification failed. After further edits, rerun.
-6. Open and inspect the fresh desktop/mobile PNGs and relevant interaction GIFs listed
-   in that run's report. Check state correctness, clipping, wrapping, spacing, and contrast.
-   Artifact capture alone does not count as inspection.
-7. Report the source revision, verification report, observed results, inspected artifacts,
-   and any remaining gaps. Inline relevant visual proof when the interface supports it.
-8. Commit small coherent changes and open a PR. Do not push directly to main or merge
-   unless explicitly requested. Keep generated evidence and large assets out of Git.
-9. After any merge to `main`, check the resulting Vercel deployment until it is ready.
-   Inspect deployment logs and run a production smoke check for the changed behavior.
-   If anything breaks, fix it on a task branch, rerun verification, merge the fix, and
-   push `main` again. Do not report the merge complete until the Vercel check passes.
+For implementation tasks, use `.codex/skills/spec-driven-tdd/SKILL.md`.
+It owns the generic specification review, TDD loop, verification, and completion gate.
+
+Use a task branch from current `main`. If asked to use worktrees, set one up immediately.
+Keep generated evidence and large assets out of Git. Commit coherent changes and open a PR.
+
+After merging to `main`, check the Vercel deployment until it is ready. Inspect deployment
+logs and run a production smoke check for changed behavior. Fix failures on a task branch.
 
 ## Specifications
 
@@ -48,6 +32,15 @@ Use stable requirement IDs for new statements and include IDs in test failures.
 Existing specs are being migrated incrementally; a spec file's existence does not prove coverage.
 
 ## Verification contract
+
+Finding production issues should be done using the Sentry CLI. Example:
+
+```sh
+cd web
+node_modules/.bin/sentry-cli issues list \
+  -o axel-norell -p breezypiano \
+  --query 'feature:ai-coach environment:production'
+```
 
 `npm run verify` runs harness/spec checks, unit tests, type-aware lint, build,
 all registered browser tests, and explorer screenshots once. `verify:all` is an alias.
