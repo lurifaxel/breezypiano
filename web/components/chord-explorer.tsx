@@ -790,7 +790,7 @@ export function ChordExplorer({
     songSequencePlayedNotesTimerRef.current = window.setTimeout(() => {
       setSongSequencePlayedNotes([]);
       songSequencePlayedNotesTimerRef.current = null;
-    }, Math.max(1, ...notes.map((note) => note.duration)));
+    }, Math.max(600, ...notes.map((note) => note.duration)));
     const output = midiOutputRef.current;
     if (shouldUseMidiPlayback(playSpeakerThroughMidi, output)) {
       try {
@@ -1469,7 +1469,7 @@ export function ChordExplorer({
       activeView !== 'songs'
       || !selectedSongId
       || !songGuidePlaying[selectedSongId]
-      || (songVisualModes[selectedSongId] ?? 'chords') !== 'guide'
+      || (songVisualModes[selectedSongId] ?? 'chords') === 'note-guide'
       || !selectedSongUpcomingChord
       || !selectedSongGuideMatched
     ) return;
@@ -1766,7 +1766,6 @@ export function ChordExplorer({
     setSongNoteGuideProgress((current) => ({ ...current, [song.id]: 0 }));
     setSongGuideLastMatched((current) => ({ ...current, [song.id]: null }));
     setSongGuideAdvanceKey(null);
-    setSongVisualModes((current) => ({ ...current, [song.id]: current[song.id] === 'note-guide' ? 'note-guide' : 'guide' }));
     setSongGuidePlaying((current) => ({ ...current, [song.id]: true }));
   };
 
@@ -2371,7 +2370,7 @@ export function ChordExplorer({
     }
     if (action.type === 'set_song_visual_mode') {
       if (!song) return fail(`Song ${action.songId} was not found`);
-      setSongVisualModes((current) => ({ ...current, [action.songId]: action.mode }));
+      setSongVisualModes((current) => ({ ...current, [action.songId]: action.mode === 'guide' || action.mode === 'keyboards' ? 'chords' : action.mode }));
       return done();
     }
     if (action.type === 'move_song_to_group') {
@@ -2845,7 +2844,9 @@ export function ChordExplorer({
     if (remote.settings && typeof remote.settings === 'object') saveSettings(remote.settings as Record<string, boolean | string>);
   };
 
-  const selectedSongMode = selectedSongId ? songVisualModes[selectedSongId] ?? 'chords' : 'chords';
+  const selectedSongMode = selectedSongId
+    ? (songVisualModes[selectedSongId] === 'guide' || songVisualModes[selectedSongId] === 'keyboards' ? 'chords' : songVisualModes[selectedSongId] ?? 'chords')
+    : 'chords';
   const guideNotes = selectedSongUpcomingChord?.midiNotes?.length
     ? selectedSongUpcomingChord.midiNotes
     : selectedSongUpcomingChord ? projectChordNotesToVoicing(parseChord(selectedSongUpcomingChord.name)?.midiNotes ?? [], midiHeldNotes) : [];
@@ -2853,8 +2854,11 @@ export function ChordExplorer({
     ? selectedSongFollowingChord.midiNotes
     : selectedSongFollowingChord ? parseChord(selectedSongFollowingChord.name)?.midiNotes ?? [] : [];
   const noteGuideNotes = selectedSongNoteGuideCluster?.map((note) => note.pitch) ?? [];
-  const isGuideMode = activeView === 'songs' && selectedSongMode === 'guide';
   const isNoteGuideMode = activeView === 'songs' && selectedSongMode === 'note-guide';
+  const isGuideMode = activeView === 'songs'
+    && selectedSongMode === 'chords'
+    && !isNoteGuideMode
+    && (selectedSongGuideIsPlaying || (guideStartedAt[selectedSongId ?? ''] !== undefined && selectedSongGuideChords.length > 0 && selectedSongGuideIndex >= selectedSongGuideChords.length));
   const globalKeyboardHints = isGuideMode ? guideNotes : isNoteGuideMode ? noteGuideNotes : [];
   const globalKeyboardActiveNotes = isGuideMode
     ? notesInExpectedChord(midiHeldNotes, guideNotes, lenientMidiMatching)
@@ -2927,7 +2931,6 @@ export function ChordExplorer({
                           <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
                         </div>
                         <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
-                          <Button type="button" variant={mode === 'guide' ? 'default' : 'outline'} size="sm" aria-label="Show guided practice" aria-pressed={mode === 'guide'} onClick={() => { if (mode !== 'guide') { setSongGuideAdvanceKey(null); const selectedLocation = selectedSongChordLocation?.songId === song.id ? selectedSongChordLocation : null; setSongGuideProgress((current) => ({ ...current, [song.id]: selectedLocation ? songGuideIndexAfterChord(song, selectedLocation) : 0 })); } setSongVisualModes((current) => ({ ...current, [song.id]: mode === 'guide' ? 'chords' : 'guide' })); }}>Guide</Button>
                           <Button type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show note timeline" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: mode === 'notes' ? 'chords' : 'notes' }))}>Notes</Button>
                           <Button type="button" variant={mode === 'note-guide' ? 'default' : 'outline'} size="sm" aria-label="Show guided note timeline" aria-pressed={mode === 'note-guide'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: mode === 'note-guide' ? 'chords' : 'note-guide' }))}>Guide notes</Button>
                         </div>

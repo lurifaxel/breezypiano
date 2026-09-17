@@ -172,12 +172,12 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-VIEW-001: The Songs view does not show a Chords display button.
 - SONG-VIEW-002: The Songs view does not show a Keyboards control or a separate song chord keyboard.
-- SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
+- SONG-VIEW-003: Guided practice is a playback state layered onto Chords; the Songs view does not show a separate Guide display control.
 - SONG-VIEW-004: The Songs view does not render a separate Chord Explorer panel.
 - SONG-VIEW-005: Selecting a song chord updates the global bottom keyboard.
 - SONG-VIEW-006: Song chord playback and sequence playback highlight notes on the global bottom keyboard.
 - SONG-VIEW-007: Notes mode directs falling notes toward the global bottom keyboard.
-- SONG-VIEW-008: The global bottom keyboard remains visible in chord, guide, notes, and guide-notes modes.
+- SONG-VIEW-008: The global bottom keyboard remains visible in chord, notes, and guide-notes modes.
 - SONG-VIEW-009: The Songs view remains usable when no chord is selected.
 - SONG-NOTES-001: The Songs view provides a Notes mode without changing chord, keyboard, or chord-guide visuals.
 - SONG-NOTES-002: Notes mode shows every current arrangement note as a timed vertical note falling toward a piano keyboard.
