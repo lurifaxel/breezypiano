@@ -9,6 +9,9 @@ Use Node from the root `.nvmrc`. Source `${NVM_DIR:-$HOME/.nvm}/nvm.sh` if neede
 then run `nvm use` at the repository root. In `web/`, install with `npm ci`.
 The web component suite uses jsdom and does not require a browser install.
 
+Use `adr-tools` for Architecture Decision Records. Store ADRs in `docs/adr/`.
+Create or update an ADR when a decision is difficult to reverse and affects system structure.
+
 ## Work sequence
 
 For implementation tasks, use `.codex/skills/spec-driven-tdd/SKILL.md`.
