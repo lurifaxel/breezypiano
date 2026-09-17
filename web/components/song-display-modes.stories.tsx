@@ -31,7 +31,8 @@ export const ThreeViewToggle: Story = {
     await expect(canvas.getByLabelText('Right hand lane')).toBeInTheDocument();
     await expect(canvas.getByLabelText('E4 falling note')).toHaveClass('bg-white');
     await expect(canvas.getByLabelText('E4 falling note')).toHaveClass('rounded-xl');
-    await expect(canvas.getByLabelText('E4 falling note')).toHaveAttribute('style', expect.stringContaining('width: 1.92308%'));
+    await expect(canvas.getByLabelText('E4 falling note')).toHaveAttribute('style', expect.stringContaining('width: 1.28846%'));
+    await expect(canvas.getByLabelText('C#4 falling note')).toHaveAttribute('style', expect.stringContaining('width: 1.26923%'));
     await expect(args.onModeChange).toHaveBeenCalledWith('falling-notes');
   },
 };
@@ -48,4 +49,19 @@ export const ClassicNotes: Story = {
 
 export const FallingNotesIdle: Story = {
   args: { activeMode: 'falling-notes', playedNotes: [] },
+};
+
+export const FallingNotesApproaching: Story = {
+  args: { activeMode: 'falling-notes', fallingNotesState: 'approaching', playedNotes: [] },
+};
+
+export const FallingNotesHitting: Story = {
+  args: { activeMode: 'falling-notes', fallingNotesState: 'hitting', playedNotes: [60, 67] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('C4 falling note')).toHaveClass('bg-white');
+    await expect(canvas.getByLabelText('G4 falling note')).toHaveClass('bg-white');
+    await expect(canvas.getByLabelText('C4 falling note')).toHaveAttribute('style', expect.stringContaining('height: 28%'));
+    await expect(canvas.getByLabelText('G4 falling note')).toHaveAttribute('style', expect.stringContaining('height: 26%'));
+  },
 };

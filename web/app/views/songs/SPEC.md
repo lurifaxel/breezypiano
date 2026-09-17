@@ -191,6 +191,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-012: The active song display mode is visibly selected and each icon has an accessible name.
 - SONG-NOTES-008: Falling notes displays separate left-hand and right-hand lanes above the global piano keyboard.
 - SONG-NOTES-009: Falling notes highlights a note when its matching piano key is played.
+- SONG-NOTES-010: Falling notes use the top-surface width and horizontal center of the target piano key, including narrower white-key tops and black keys.
+- SONG-NOTES-011: In the falling-notes hitting state, each active note reaches the top of its matching piano key without a visible gap.
 
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.
