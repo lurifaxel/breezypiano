@@ -48,6 +48,12 @@ try {
 
   const chordsView = page.getByLabel('Song visual mode').getByLabel('Show chords view');
   if (await chordsView.getAttribute('aria-pressed') !== 'true') throw new Error('SONG-VIEW-011: Chords view is not the default display mode');
+  const modeToggle = page.locator('[data-slot="toggle-group"][aria-label="Song visual mode"]');
+  if (await modeToggle.count() !== 1 || await modeToggle.getAttribute('data-spacing') !== '0') throw new Error('SONG-VIEW-013: Song display options are not rendered as one joined toggle group');
+  const modeBounds = await modeToggle.boundingBox();
+  const transposeBounds = await page.getByLabel('Song transpose', { exact: true }).boundingBox();
+  const playbackBounds = await page.getByLabel('Song playback', { exact: true }).boundingBox();
+  if (!modeBounds || !transposeBounds || !playbackBounds || Math.max(Math.abs(modeBounds.y - transposeBounds.y), Math.abs(modeBounds.y - playbackBounds.y)) > 2) throw new Error('SONG-VIEW-013: Song display toggle is not aligned with neighboring controls');
   const lyricsVisible = await page.getByTestId('lyrics-editor').count() > 0;
   const lyricsExpected = process.env.NEXT_PUBLIC_ENABLE_LYRICS === '1';
   if (lyricsVisible !== lyricsExpected) throw new Error(`SONG-LYRICS-FLAG-001: Lyrics visibility was ${lyricsVisible}, expected ${lyricsExpected}`);

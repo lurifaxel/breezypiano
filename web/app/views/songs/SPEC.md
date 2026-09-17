@@ -174,6 +174,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-010: The Chords, Notes, and Falling chords options are mutually exclusive, and exactly one is visibly active at all times.
 - SONG-VIEW-011: Chords is the default display mode for every song.
 - SONG-VIEW-012: Guided playback changes the active Chords or Notes display with playback highlights; it does not create a fourth display mode.
+- SONG-VIEW-013: The three song display options render as one joined toggle group, with its top edge aligned to the neighboring song controls.
 - SONG-VIEW-002: The Songs view does not show a Keyboards control or a separate song chord keyboard.
 - SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
 - SONG-VIEW-004: The Songs view does not render a separate Chord Explorer panel.

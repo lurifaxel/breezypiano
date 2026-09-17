@@ -2899,11 +2899,25 @@ export function ChordExplorer({
                           <Input id={`song-bpm-${song.id}`} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={normalizeSongBpm(song.bpm)} onChange={(event) => updateSong(song.id, { bpm: normalizeSongBpm(Number(event.target.value)) })} className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
                           <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
-                          <Button type="button" variant={mode === 'chords' ? 'default' : 'outline'} size="sm" aria-label="Show chords view" aria-pressed={mode === 'chords'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }))}>Chords</Button>
-                          <Button type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show classical notes view" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'notes' }))}>Notes</Button>
-                          <Button type="button" variant={mode === 'falling' ? 'default' : 'outline'} size="sm" aria-label="Show falling chords view" aria-pressed={mode === 'falling'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'falling' }))}>Falling chords</Button>
-                        </div>
+                        <ToggleGroup
+                          aria-label="Song visual mode"
+                          multiple={false}
+                          value={[mode]}
+                          onValueChange={(value) => {
+                            const nextMode = value[0];
+                            if (nextMode === 'chords' || nextMode === 'notes' || nextMode === 'falling') {
+                              setSongVisualModes((current) => ({ ...current, [song.id]: nextMode }));
+                            }
+                          }}
+                          variant="outline"
+                          size="sm"
+                          spacing={0}
+                          className="shrink-0 self-start"
+                        >
+                          <ToggleGroupItem value="chords" aria-label="Show chords view" className="px-2.5 text-xs">Chords</ToggleGroupItem>
+                          <ToggleGroupItem value="notes" aria-label="Show classical notes view" className="px-2.5 text-xs">Notes</ToggleGroupItem>
+                          <ToggleGroupItem value="falling" aria-label="Show falling chords view" className="px-2.5 text-xs">Falling chords</ToggleGroupItem>
+                        </ToggleGroup>
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3 pt-0">
