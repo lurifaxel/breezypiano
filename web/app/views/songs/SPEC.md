@@ -2,7 +2,13 @@
 
 ## Purpose
 
-Song view is the editable, playable representation of a song. A section contains an ordered progression of chords and one section-level playback control.
+Song view is the editable, playable representation of a song. A section contains canonical timed note events, optional chord labels, and one section-level playback control.
+
+- SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.
+- SONG-MUSIC-002: Note-event timing is stored in beats; playback derives seconds from the song BPM.
+- SONG-MUSIC-003: Note events preserve velocity when supplied, while velocity may remain unset during editing.
+- SONG-MUSIC-004: Note events are the source of truth for playback and every song display mode.
+- SONG-MUSIC-005: A chord label may describe note events without replacing them or discarding their timing.
 
 - The section name input expands to fit its current text.
 
@@ -70,8 +76,8 @@ Song view is the editable, playable representation of a song. A section contains
 ## Sequences
 
 - While the Add chord input is focused, Command/Ctrl-Enter captures the attached MIDI keyboard events since focus.
-- A sequence records each note's pitch and duration.
-- A sequence preserves the relative timing between notes.
+- A sequence records each note's pitch, duration, and relative start.
+- A sequence preserves the relative timing between notes in beat units.
 - A sequence preserves simultaneous notes and note order.
 - A sequence is named after its first played note.
 - A sequence name ends with an asterisk.
@@ -169,22 +175,41 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Song display controls
 
-- SONG-VIEW-001: The Songs view does not show a Chords display button.
-- SONG-VIEW-002: The Songs view does not show a Keyboards control or a separate song chord keyboard.
-- SONG-VIEW-003: The Guide control is a toggle that shows or hides guided practice.
-- SONG-VIEW-004: The Songs view does not render a separate Chord Explorer panel.
-- SONG-VIEW-005: Selecting a song chord updates the global bottom keyboard.
-- SONG-VIEW-006: Song chord playback and sequence playback highlight notes on the global bottom keyboard.
-- SONG-VIEW-007: Notes mode directs falling notes toward the global bottom keyboard.
-- SONG-VIEW-008: The global bottom keyboard remains visible in chord, guide, notes, and guide-notes modes.
-- SONG-VIEW-009: The Songs view remains usable when no chord is selected.
-- SONG-NOTES-001: The Songs view provides a Notes mode without changing chord, keyboard, or chord-guide visuals.
-- SONG-NOTES-002: Notes mode shows every current arrangement note as a timed vertical note falling toward a piano keyboard.
-- SONG-NOTES-003: Notes mode derives notes from the current chord arrangement, stored sequences, repeats, and transpose offset.
-- SONG-NOTES-004: Notes mode preserves simultaneous notes, relative starts, durations, ordering, and section boundaries.
-- SONG-NOTES-005: The Songs view provides a Guide notes mode for note-level guided practice.
-- SONG-NOTES-006: Guide notes requires every simultaneous note in the current note cluster before advancing.
-- SONG-NOTES-007: Existing chord-oriented modes remain available and unchanged when Notes or Guide notes is selected.
+- SONG-VIEW-001: The Songs view provides three adjacent display controls: Chords, Notes, and Falling notes.
+- SONG-VIEW-002: Exactly one display control is visibly active at all times.
+- SONG-VIEW-003: Chords is the default display mode when no mode was previously selected.
+- SONG-VIEW-004: Chords mode shows the editable chord and sequence arrangement.
+- SONG-VIEW-005: Notes mode shows classical staff notation flowing from left to right.
+- SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
+- SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
+- SONG-VIEW-008: The Songs view does not show a separate song keyboard or Chord Explorer panel.
+- SONG-VIEW-009: Selecting a song chord updates the global bottom keyboard.
+- SONG-VIEW-010: Song playback and sequence playback highlight their sounding notes on the global bottom keyboard.
+- SONG-VIEW-011: The global bottom keyboard remains visible in every display mode.
+- SONG-VIEW-012: The Songs view remains usable when no chord is selected.
+
+## Chord projection
+
+- SONG-PROJECTION-001: Chords mode can project canonical note events into readable chord labels without modifying the note events.
+- SONG-PROJECTION-002: Projection recognizes inversions, slash chords, sevenths, extensions, suspended chords, and power chords when supported by the notes.
+- SONG-PROJECTION-003: Projection chooses the simplest accurate chord label for each harmonic span.
+- SONG-PROJECTION-004: Projection uses explicit timing boundaries and splits labels when the harmony materially changes.
+- SONG-PROJECTION-005: When multiple chord labels are plausible, projection chooses the highest-confidence label and exposes alternatives in details.
+- SONG-PROJECTION-006: A sequential passage with no meaningful harmony uses the first chronological tone followed by an asterisk.
+- SONG-PROJECTION-007: A non-sequential passage with no meaningful harmony uses a neutral melody or note indicator.
+- SONG-PROJECTION-008: Derived chord labels visibly identify their inferred provenance without cluttering the primary arrangement.
+- SONG-PROJECTION-009: Editing a derived chord previews its effect and requires explicit confirmation before rewriting note events.
+- SONG-PROJECTION-010: An explicit lossy conversion may simplify note events into chords, and the conversion supports undo or version history.
+
+## Shared playback representation
+
+- SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
+- SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.
+- SONG-NOTES-003: Note events include transposition and configured repeats when deriving the playable arrangement.
+- SONG-NOTES-004: Playback uses one shared cursor and note-highlight state across all three display modes.
+- SONG-NOTES-005: During guided playback, the current target and user progress overlay the selected representation rather than creating a fourth display mode.
+- SONG-NOTES-006: Note-level guidance requires every simultaneous note in the current note cluster before advancing.
+- SONG-NOTES-007: Chord-level guidance uses the existing chord-matching rules against the canonical note events.
 
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.

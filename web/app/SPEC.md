@@ -189,8 +189,14 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-011: The AI can add or replace the full lyrics text for an existing song section.
 - AI-COACH-012: AI-created and AI-added sections preserve supplied lyrics text.
 - AI-COACH-013: Replacing section lyrics through AI clears chord placements that may no longer match the new text.
-- AI-COACH-014: The AI can create and replace a section's left-hand and right-hand chord groups using chord indexes.
-- AI-COACH-015: AI-created sections preserve valid left-hand and right-hand chord groups.
+- AI-COACH-014: The AI can create canonical timed note events with pitch, beat start, duration, hand assignment, and optional velocity.
+- AI-COACH-015: The AI can create chord-based song content that the app expands into canonical timed note events.
+- AI-COACH-017: The AI does not use positional chord indexes for hand assignment or note grouping.
+- AI-COACH-018: AI-created note events preserve every supplied pitch, timing, duration, hand assignment, and optional velocity.
+- AI-COACH-019: AI-created chord labels may be authored or derived, and their provenance remains distinguishable.
+- AI-COACH-020: AI-created content is normalized and validated before saving or playback.
+- AI-COACH-021: Invalid AI content returns structured errors naming the failing field or path and a concise correction hint.
+- AI-COACH-022: After invalid content, the AI receives the validation result and may retry without losing the original request.
 - AI-COACH-016: The AI can add every chord expression supported by Add chord, including scientific single tones and power chords.
 - AI-CONTEXT-007: Safe settings reads include current MIDI availability, permission, and connected-device status without secrets.
 - AI-CONTEXT-008: Tool follow-ups continue from browser-local function-call items and outputs without relying on a stored OpenAI response ID.
@@ -236,7 +242,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.
 - AI-CHAT-049: Escape cancels an inline edit and restores the original user message bubble.
 - AI-CHAT-050: A valid AI creation action does not display the empty-response notice.
-- AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section, chord progression, and sequence.
+- AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section and canonical musical event.
+- AI-COACH-023: The AI chooses chord input for simple harmonic requests and note-event input for melodies, rhythms, and exact arrangements.
 - AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
 - AI-PERSIST-001: Free-tier chat history persists only in browser storage.
 - AI-PERSIST-002: Paid-tier chat history persists in account-backed storage and recovers across authenticated sessions and devices.
