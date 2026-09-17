@@ -1,4 +1,4 @@
-# 7. Normalize account-backed persistence in Supabase
+# 7. Normalize persisted domain data across storage backends
 
 Date: 2026-09-17
 
@@ -11,10 +11,13 @@ Proposed
 The current `account_data` table stores several domains in one JSON document.
 The product specs require account recovery, RLS, ordering, deletion, and cross-device chat persistence.
 One document cannot enforce those invariants or support safe partial updates.
+Free-tier data remains browser-local, but it still needs the same domain boundaries and invariants.
 
 ## Decision
 
-Replace account-wide JSON persistence with normalized user-owned tables.
+Use normalized domain records for every persisted app domain, regardless of its storage backend.
+Supabase account data will use user-owned tables.
+Browser-local data will use equivalent separate collections or records rather than one account-wide blob.
 
 The proposed tables are:
 
@@ -26,15 +29,18 @@ The proposed tables are:
 - `section_sequences` and `section_sequence_notes` for recorded MIDI data.
 - `pinned_chords` for user chord pins.
 - `practice_runs` and `practice_results` for guided practice history.
-- `conversations` and `messages` for paid-tier chat persistence.
+- `conversations` and `messages` for chat persistence, with the browser-local adapter serving free-tier chats.
 - `ai_credit_accounts` and `ai_credit_ledger` for managed AI credits.
 
 Every user-owned table will reference `auth.users` and enforce ownership with RLS.
 Messages will retain complete SDK-shaped values in a protected JSON payload.
 Stable identifiers, ordering constraints, and idempotency constraints will be database-backed.
 
-Browser-local storage remains authoritative for anonymous use, free-tier chats, memories, diagnostics,
-OpenAI keys, and temporary media. Supabase Storage is out of scope until a spec requires durable files.
+Browser-local storage remains authoritative for anonymous use and free-tier data.
+That data includes settings, songs, practice history, chats, memories, diagnostics, and temporary media.
+Each domain remains separately addressable and follows the same identity, ordering, deletion, and redaction rules.
+OpenAI keys remain browser-local and are never persisted as domain data.
+Supabase Storage is out of scope until a spec requires durable files.
 
 The migration will temporarily support importing existing `account_data` snapshots.
 
