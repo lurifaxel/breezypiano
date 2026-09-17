@@ -141,6 +141,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
 - AI-PROVIDER-010: OpenAI route failures return concise actionable messages and never expose raw provider error details.
 - AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
+- AI-CHAT-074: The open AI coach exposes `aria-busy="false"` only after browser chat storage has hydrated.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
 - AI-CHAT-004: One conversation continues until the user starts a new chat.
