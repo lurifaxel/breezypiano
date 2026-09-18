@@ -8,6 +8,8 @@ export const removeChordRowBreak = (breaks: readonly number[], chordIndex: numbe
   .filter((index) => index !== chordIndex)
   .map((index) => index > chordIndex ? index - 1 : index);
 
+export const insertChordRowBreak = (breaks: readonly number[], chordIndex: number) => [...new Set([...breaks, chordIndex])].sort((a, b) => a - b);
+
 export const reorderChordRowBreaks = (breaks: readonly number[], order: readonly number[], movedIndex: number) => {
   const newIndexByOldIndex = new Map(order.map((oldIndex, newIndex) => [oldIndex, newIndex]));
   return [...new Set(breaks.map((oldIndex) => oldIndex === movedIndex ? oldIndex : newIndexByOldIndex.get(oldIndex)).filter((index): index is number => index !== undefined))].sort((a, b) => a - b);

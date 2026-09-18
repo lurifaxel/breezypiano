@@ -70,7 +70,7 @@ import {
   parseToneAsChord,
   projectChordNotesToVoicing,
 } from '@/lib/chords';
-import { adjustLyricChordPlacements, removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick, type LyricChordPlacement } from '@/lib/song-edit';
+import { adjustLyricChordPlacements, insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick, type LyricChordPlacement } from '@/lib/song-edit';
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
@@ -678,6 +678,7 @@ export function ChordExplorer({
   const selectedMidiInputIdRef = useRef<string>('');
   const activeChordInputRef = useRef<ActiveChordInput | null>(null);
   const [selectedSongChordLocation, setSelectedSongChordLocation] = useState<SelectedSongChord | null>(null);
+  const splitSelectedSongChordRowRef = useRef<() => void>(() => {});
   const editingSongChordLocationRef = useRef<SelectedSongChord | null>(null);
   const persistSongChordEditRef = useRef<(location: SelectedSongChord, name: string, voicing?: number[]) => void>(() => {});
   const focusedMidiChordKeyRef = useRef<string | null>(null);
@@ -1069,6 +1070,11 @@ export function ChordExplorer({
         target.matches('input, textarea, select, [contenteditable="true"]')
       )
         return;
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        splitSelectedSongChordRowRef.current();
+        return;
+      }
       if (event.key.toLowerCase() === 'i') {
         event.preventDefault();
         logGuideEvent('keyboardAction', { key: event.key, action: 'advanceInversion', handled: true, prevented: true });
@@ -1937,6 +1943,15 @@ export function ChordExplorer({
       setNewChordBySection((current) => ({ ...current, [section.id]: completion }));
       return;
     }
+    if (event.key === 'Backspace' && !currentChord.trim()) {
+      const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+      if (chords.length) {
+        event.preventDefault();
+        setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: false }));
+        removeChordFromSection(songId, section, chords.length - 1);
+      }
+      return;
+    }
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const hasSequence = captureMidiSequence(midiSequenceEventsRef.current).length > 0;
@@ -2118,6 +2133,25 @@ export function ChordExplorer({
     }));
     loadSongChord(chord, nextLocation);
   };
+
+  const splitSelectedSongChordRow = () => {
+    const selected = selectedSongChordLocation;
+    const song = selected ? songs.find((candidate) => candidate.id === selected.songId) : undefined;
+    const section = song?.sections.find((candidate) => candidate.id === selected?.sectionId);
+    if (!selected || !song || !section) return;
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+    const nextIndex = selected.chordIndex + 1;
+    if (nextIndex >= chords.length) {
+      setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: true }));
+      return;
+    }
+    updateSongSection(song.id, section.id, { chordRowBreaks: insertChordRowBreak(section.chordRowBreaks ?? [], nextIndex) });
+    selectSongChord(chords[nextIndex]!.name, { songId: song.id, sectionId: section.id, chordIndex: nextIndex });
+  };
+
+  useEffect(() => {
+    splitSelectedSongChordRowRef.current = splitSelectedSongChordRow;
+  });
 
   const handleSongChordBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
     const relatedTarget = event.relatedTarget;

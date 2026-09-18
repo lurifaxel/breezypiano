@@ -98,6 +98,11 @@ try {
   await chordInput.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('[data-chord-row-break="true"]').length === 1);
   assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 1, 'SONG-CHORD-ROW-001: Cmd+Enter without a chord keeps the pending new row');
+  await page.getByRole('button', { name: 'C', exact: true }).last().click();
+  await page.keyboard.press('Control+Enter');
+  assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), 'G', 'SONG-CHORD-ROW-004: the next chord is selected after splitting the row');
+  await chordInput.press('Backspace');
+  assert.equal(await page.locator('[data-section-id="lyrics-section"] [data-lane-item]').count(), 3, 'SONG-CHORD-ROW-005: Backspace in an empty chord input removes the previous chord');
   await captureResponsive(page, outputDir, 'chord-rows');
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();

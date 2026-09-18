@@ -24,7 +24,7 @@ import {
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
 import { createChordPlaybackPlan } from '../lib/chord-audio.ts';
-import { removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '../lib/song-edit.ts';
+import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '../lib/song-edit.ts';
 
 void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('C')?.midiNotes, [60, 64, 67]);
@@ -64,6 +64,7 @@ void test('unparseable note edits are named with a question mark', () => {
 });
 
 void test('SONG-CHORD-ROW-003: row breaks follow unaffected chords and stay at the boundary of a moved break chord', () => {
+  assert.deepEqual(insertChordRowBreak([1], 3), [1, 3]);
   assert.deepEqual(removeChordRowBreak([1, 3, 4], 1), [2, 3]);
   assert.deepEqual(reorderChordRowBreaks([1, 3], [1, 2, 0, 3], 0), [0, 3]);
   assert.deepEqual(reorderChordRowBreaks([1, 3], [1, 0, 2, 3], 1), [1, 3]);
