@@ -1275,6 +1275,13 @@ export function ChordExplorer({
   const browserPersistTimerRef = useRef<number | null>(null);
   const [accountMode, setAccountMode] = useState<'browser' | 'account'>('browser');
   const [settingsRevision, setSettingsRevision] = useState(0);
+  const setPersistenceMode = useCallback((mode: 'browser' | 'account') => {
+    if (mode === 'account' && browserPersistTimerRef.current !== null) {
+      window.clearTimeout(browserPersistTimerRef.current);
+      browserPersistTimerRef.current = null;
+    }
+    setAccountMode(mode);
+  }, []);
   useEffect(() => { setAccountPersistenceMode(accountMode); }, [accountMode]);
   useEffect(() => {
     const refresh = () => setSettingsRevision((revision) => revision + 1);
@@ -3580,7 +3587,7 @@ export function ChordExplorer({
         onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />
       <div className={activeView === 'settings' ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}>
-        <AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setAccountMode} onReset={resetAccountData} />
+        <AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} onReset={resetAccountData} />
       </div>
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>

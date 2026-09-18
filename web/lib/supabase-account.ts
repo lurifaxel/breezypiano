@@ -34,14 +34,9 @@ const writeRows = async (client: SupabaseClient, table: string, rows: Row[]) => 
   if (result.error) throw result.error;
 };
 
-const replace = async (client: SupabaseClient, userId: string, normalized: NormalizedAccountRows) => {
-  const deleteOrder: Table[] = ['messages', 'sectionSequenceNotes', 'sectionSequences', 'sectionChordGroupMembers', 'sectionChordGroups', 'sectionLyricChords', 'sectionChords', 'songSections', 'songGroupMembers', 'songGroups', 'practiceResults', 'practiceRuns', 'pinnedChords', 'memories', 'conversations', 'songs', 'userSettings'];
-  for (const key of deleteOrder) {
-    const result = await client.from(tables[key]).delete().eq('user_id', userId);
-    if (result.error) throw result.error;
-  }
-  const insertOrder: Table[] = ['userSettings', 'songs', 'songGroups', 'songGroupMembers', 'songSections', 'sectionChords', 'sectionLyricChords', 'sectionChordGroups', 'sectionChordGroupMembers', 'sectionSequences', 'sectionSequenceNotes', 'pinnedChords', 'practiceRuns', 'practiceResults', 'conversations', 'messages', 'memories'];
-  for (const key of insertOrder) await writeRows(client, tables[key], normalized[key]);
+const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows) => {
+  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized });
+  if (result.error) throw result.error;
 };
 
 const groupBy = (rows: Row[], key: string) => rows.reduce<Record<string, Row[]>>((groups, row) => {
@@ -107,6 +102,12 @@ export const loadAccountData = async (client: SupabaseClient, userId: string): P
   const rows = {} as NormalizedAccountRows;
   for (const [key, table] of Object.entries(tables) as Array<[Table, string]>) rows[key] = key === 'userSettings' ? [result.data as Row] : await read(client, table, userId);
   return denormalizeAccountRows(rows);
+};
+
+export const loadAccountEntitlement = async (client: SupabaseClient, userId: string) => {
+  const result = await client.from('account_entitlements').select('tier').eq('user_id', userId).maybeSingle();
+  if (result.error) throw result.error;
+  return result.data as { tier?: unknown } | null;
 };
 
 export const loadAccountChats = async (client: SupabaseClient, userId: string) => {

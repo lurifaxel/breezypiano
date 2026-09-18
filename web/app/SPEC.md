@@ -113,6 +113,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-022: Only authenticated paid-tier users synchronize account data; free anonymous users never write domain data to Supabase.
 - ACCOUNT-023: Paid account persistence uses normalized frontend and Supabase domain records for songs, groups, practice results, chats, memories, pins, and settings.
 - ACCOUNT-024: Account synchronization reconstructs the same domain data shape after reload without restoring browser-only credentials.
+- ACCOUNT-025: Authenticated users without a paid entitlement remain on browser-local persistence.
+- ACCOUNT-026: Account authentication initializes once per Supabase client, independently of mutable app data.
+- ACCOUNT-027: Successful account activation disables browser persistence before applying remote data.
+- ACCOUNT-028: Replacing an account snapshot commits all normalized records atomically or preserves the previous snapshot.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.

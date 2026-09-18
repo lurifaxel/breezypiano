@@ -16,6 +16,7 @@ void test('ACCOUNT-003/010 and AI-PERSIST-003/004: normalized account tables exi
   for (const table of tables) {
     assert.match(migration, new RegExp(`create table (if not exists )?public\\.${table}\\b`), `missing table ${table}`);
     if (table.startsWith('ai_credit_')) assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`), `missing RLS registration for ${table}`);
+    else if (table === 'account_entitlements') assert.match(migration, /alter table public\.account_entitlements enable row level security/);
     else assert.match(migration, new RegExp(`'${table}'`), `missing RLS registration for ${table}`);
   }
   assert.match(migration, /alter table public\.%I enable row level security/);
@@ -34,4 +35,11 @@ void test('AI-PERSIST-009: credit balances are readable but server-managed', () 
   assert.match(migration, /create policy "Users can read their own credit ledger"[^]*?for select/);
   assert.match(migration, /create table if not exists public\.ai_credit_accounts/);
   assert.doesNotMatch(migration, /drop table if exists public\.ai_credit_accounts/);
+});
+
+void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replacement is atomic', () => {
+  assert.match(migration, /create or replace function public\.has_paid_entitlement/);
+  assert.match(migration, /has_paid_entitlement\(auth\.uid\(\)\)/);
+  assert.match(migration, /create or replace function public\.replace_account_snapshot/);
+  assert.match(migration, /jsonb_populate_recordset/);
 });

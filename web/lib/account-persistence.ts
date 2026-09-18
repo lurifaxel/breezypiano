@@ -12,6 +12,8 @@ export type SyncSnapshot = AccountData;
 export type ImportChoice = 'account' | 'browser' | 'both';
 export type MergePreference = 'account' | 'browser';
 
+export const isPaidEntitlement = (value: { tier?: unknown } | null | undefined) => value?.tier === 'pianista' || value?.tier === 'virtuoso';
+
 /** Remove credentials before data crosses the account boundary. */
 export const sanitizeSettings = (settings: Record<string, unknown>) => {
   const { openAiKey: _openAiKey, ...safeSettings } = settings;

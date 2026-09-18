@@ -215,20 +215,105 @@ create table if not exists public.ai_credit_ledger (
   created_at timestamptz not null default now()
 );
 
+create or replace function public.has_paid_entitlement(target_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.account_entitlements
+    where user_id = target_user_id and tier in ('pianista', 'virtuoso')
+  );
+$$;
+
+revoke execute on function public.has_paid_entitlement(uuid) from public, anon;
+grant execute on function public.has_paid_entitlement(uuid) to authenticated, service_role;
+
 do $$
 declare
   table_name text;
 begin
   foreach table_name in array array[
-    'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'song_sections', 'section_chords',
+    'user_settings', 'songs', 'song_groups', 'song_group_members', 'song_sections', 'section_chords',
     'section_lyric_chords', 'section_chord_groups', 'section_chord_group_members',
     'section_sequences', 'section_sequence_notes', 'pinned_chords', 'practice_runs',
     'practice_results', 'conversations', 'messages', 'ai_memories'
   ] loop
     execute format('alter table public.%I enable row level security', table_name);
-    execute format('create policy "Users own %1$s" on public.%1$s for all using (auth.uid() = user_id) with check (auth.uid() = user_id)', table_name);
+    execute format('drop policy if exists "Users own %1$s" on public.%1$s', table_name);
+    execute format('create policy "Paid users own %1$s" on public.%1$s for all using (auth.uid() = user_id and public.has_paid_entitlement(auth.uid())) with check (auth.uid() = user_id and public.has_paid_entitlement(auth.uid()))', table_name);
   end loop;
 end $$;
+
+alter table public.account_entitlements enable row level security;
+drop policy if exists "Users own account_entitlements" on public.account_entitlements;
+create policy "Users can read their entitlement" on public.account_entitlements
+  for select using (auth.uid() = user_id);
+
+create or replace function public.replace_account_snapshot(p_snapshot jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  delete from public.messages where user_id = auth.uid();
+  delete from public.section_sequence_notes where user_id = auth.uid();
+  delete from public.section_sequences where user_id = auth.uid();
+  delete from public.section_chord_group_members where user_id = auth.uid();
+  delete from public.section_chord_groups where user_id = auth.uid();
+  delete from public.section_lyric_chords where user_id = auth.uid();
+  delete from public.section_chords where user_id = auth.uid();
+  delete from public.song_sections where user_id = auth.uid();
+  delete from public.song_group_members where user_id = auth.uid();
+  delete from public.song_groups where user_id = auth.uid();
+  delete from public.practice_results where user_id = auth.uid();
+  delete from public.practice_runs where user_id = auth.uid();
+  delete from public.pinned_chords where user_id = auth.uid();
+  delete from public.ai_memories where user_id = auth.uid();
+  delete from public.conversations where user_id = auth.uid();
+  delete from public.songs where user_id = auth.uid();
+  delete from public.user_settings where user_id = auth.uid();
+
+  insert into public.user_settings (user_id, show_note_names, play_midi_sounds, play_speaker_through_midi, lenient_midi_matching, verbose_guide_logging, ai_voice_enabled, ai_transcription_enabled, ai_realtime_enabled, ai_auto_send_enabled, selected_midi_input_id, selected_midi_output_id)
+    select user_id, coalesce(show_note_names, false), coalesce(play_midi_sounds, false), coalesce(play_speaker_through_midi, false), coalesce(lenient_midi_matching, false), coalesce(verbose_guide_logging, true), coalesce(ai_voice_enabled, false), coalesce(ai_transcription_enabled, false), coalesce(ai_realtime_enabled, false), coalesce(ai_auto_send_enabled, false), coalesce(selected_midi_input_id, ''), coalesce(selected_midi_output_id, '') from jsonb_populate_recordset(null::public.user_settings, coalesce(p_snapshot->'userSettings', '[]'::jsonb));
+  insert into public.songs (user_id, id, title, artist, transpose_offset, bpm)
+    select user_id, id, title, artist, transpose_offset, bpm from jsonb_populate_recordset(null::public.songs, coalesce(p_snapshot->'songs', '[]'::jsonb));
+  insert into public.song_groups (user_id, id, name)
+    select user_id, id, name from jsonb_populate_recordset(null::public.song_groups, coalesce(p_snapshot->'songGroups', '[]'::jsonb));
+  insert into public.song_group_members (user_id, group_id, song_id, position)
+    select user_id, group_id, song_id, position from jsonb_populate_recordset(null::public.song_group_members, coalesce(p_snapshot->'songGroupMembers', '[]'::jsonb));
+  insert into public.song_sections (user_id, id, song_id, position, name, lyrics, repeats)
+    select user_id, id, song_id, position, name, lyrics, repeats from jsonb_populate_recordset(null::public.song_sections, coalesce(p_snapshot->'songSections', '[]'::jsonb));
+  insert into public.section_chords (user_id, id, section_id, position, name, repeats, mode, voicing)
+    select user_id, id, section_id, position, name, repeats, mode, voicing from jsonb_populate_recordset(null::public.section_chords, coalesce(p_snapshot->'sectionChords', '[]'::jsonb));
+  insert into public.section_lyric_chords (user_id, section_id, text_index, chord)
+    select user_id, section_id, text_index, chord from jsonb_populate_recordset(null::public.section_lyric_chords, coalesce(p_snapshot->'sectionLyricChords', '[]'::jsonb));
+  insert into public.section_chord_groups (user_id, id, section_id, hand)
+    select user_id, id, section_id, hand from jsonb_populate_recordset(null::public.section_chord_groups, coalesce(p_snapshot->'sectionChordGroups', '[]'::jsonb));
+  insert into public.section_chord_group_members (user_id, group_id, chord_id, position)
+    select user_id, group_id, chord_id, position from jsonb_populate_recordset(null::public.section_chord_group_members, coalesce(p_snapshot->'sectionChordGroupMembers', '[]'::jsonb));
+  insert into public.section_sequences (user_id, id, chord_id, position)
+    select user_id, id, chord_id, position from jsonb_populate_recordset(null::public.section_sequences, coalesce(p_snapshot->'sectionSequences', '[]'::jsonb));
+  insert into public.section_sequence_notes (user_id, sequence_id, position, midi_note, relative_start_ms, duration_ms)
+    select user_id, sequence_id, position, midi_note, relative_start_ms, duration_ms from jsonb_populate_recordset(null::public.section_sequence_notes, coalesce(p_snapshot->'sectionSequenceNotes', '[]'::jsonb));
+  insert into public.pinned_chords (user_id, chord_name)
+    select user_id, chord_name from jsonb_populate_recordset(null::public.pinned_chords, coalesce(p_snapshot->'pinnedChords', '[]'::jsonb));
+  insert into public.practice_results (user_id, id, song_id, section_id, target_chord, played_notes, matched, recorded_at, timing_offset_ms, timing_source)
+    select user_id, id, song_id, section_id, target_chord, played_notes, matched, recorded_at, timing_offset_ms, timing_source from jsonb_populate_recordset(null::public.practice_results, coalesce(p_snapshot->'practiceResults', '[]'::jsonb));
+  insert into public.conversations (user_id, id, name, created_at, updated_at)
+    select user_id, id, name, created_at, updated_at from jsonb_populate_recordset(null::public.conversations, coalesce(p_snapshot->'conversations', '[]'::jsonb));
+  insert into public.messages (user_id, id, conversation_id, sequence_number, role, payload, created_at, updated_at)
+    select user_id, id, conversation_id, sequence_number, role, payload, created_at, updated_at from jsonb_populate_recordset(null::public.messages, coalesce(p_snapshot->'messages', '[]'::jsonb));
+  insert into public.ai_memories (user_id, id, category, content, created_at, updated_at)
+    select user_id, id, category, content, created_at, updated_at from jsonb_populate_recordset(null::public.ai_memories, coalesce(p_snapshot->'memories', '[]'::jsonb));
+end;
+$$;
+
+revoke execute on function public.replace_account_snapshot(jsonb) from public, anon;
+grant execute on function public.replace_account_snapshot(jsonb) to authenticated, service_role;
 
 alter table public.ai_credit_accounts enable row level security;
 alter table public.ai_credit_ledger enable row level security;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { normalizeAccountData } from '../lib/account-sync.ts';
-import { denormalizeAccountRows } from '../lib/supabase-account.ts';
+import { denormalizeAccountRows, saveAccountData } from '../lib/supabase-account.ts';
 
 void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', () => {
   const rows = normalizeAccountData('user-1', {
@@ -51,4 +51,12 @@ void test('ACCOUNT-024: normalized reads fetch every page', async () => {
   const pages = [[{ id: 1 }, { id: 2 }], [{ id: 3 }], []];
   const rows = await readAllRows(async (from, _to) => pages[Math.floor(from / 2)] ?? [], 2);
   assert.deepEqual(rows, [{ id: 1 }, { id: 2 }, { id: 3 }]);
+});
+
+void test('ACCOUNT-028: account snapshots use one atomic replacement operation', async () => {
+  const calls: Array<{ name: string; args: unknown }> = [];
+  const client = { rpc: async (name: string, args: unknown) => { calls.push({ name, args }); return { error: null }; } } as never;
+  await saveAccountData(client, 'user-1', { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.name, 'replace_account_snapshot');
 });

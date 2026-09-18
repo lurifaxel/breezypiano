@@ -7,6 +7,7 @@ import {
   mergeAccountData,
   mergeImportedData,
   sanitizeSettings,
+  isPaidEntitlement,
 } from '../lib/account-persistence.ts';
 import { matchesAiAllowlist, resolveAiAccess } from '../lib/server-ai-access.ts';
 import { emailAuthDescription, emailAuthLabel } from '../lib/account-auth-copy.ts';
@@ -59,6 +60,13 @@ void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cl
 void test('ACCOUNT-022: anonymous persistence remains local until authentication', () => {
   assert.deepEqual(importChoices(true, false), ['browser']);
   assert.deepEqual(importChoices(false, false), []);
+});
+
+void test('ACCOUNT-025: only paid entitlements activate account persistence', () => {
+  assert.equal(isPaidEntitlement({ tier: 'pianista' }), true);
+  assert.equal(isPaidEntitlement({ tier: 'virtuoso' }), true);
+  assert.equal(isPaidEntitlement({ tier: 'gratis' }), false);
+  assert.equal(isPaidEntitlement(null), false);
 });
 
 void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {

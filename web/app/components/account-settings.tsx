@@ -1,17 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { emailAuthDescription, emailAuthLabel } from '@/lib/account-auth-copy';
-import { buildSyncSnapshot, hasImportableData, mergeAccountData, type AccountData, type ImportChoice, type MergePreference } from '@/lib/account-persistence';
+import { buildSyncSnapshot, hasImportableData, isPaidEntitlement, mergeAccountData, type AccountData, type ImportChoice, type MergePreference } from '@/lib/account-persistence';
 import { clearBrowserPersistence, readBrowserData } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
-import { loadAccountData, saveAccountData } from '@/lib/supabase-account';
+import { loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 
 type Props = {
   data: AccountData;
   onLoad: (data: Partial<AccountData>) => void;
-  showHeading?: boolean;
   onLoadChats?: (chats: unknown[]) => void;
   onAccountModeChange?: (mode: 'browser' | 'account') => void;
   onReset?: () => void;
@@ -20,26 +19,32 @@ type Props = {
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
 const labels: Record<ImportChoice, string> = { account: 'Use account data', browser: 'Use browser data', both: 'Use both' };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, onReset }: Props) {
+export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange, onReset }: Props) {
   const [email, setEmail] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
+  const [paidAccount, setPaidAccount] = useState(false);
   const [pending, setPending] = useState<PendingChoice | null>(null);
   const [accountReady, setAccountReady] = useState(false);
   const [status, setStatus] = useState('');
   const supabase = getSupabase();
+  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onReset });
+  useEffect(() => {
+    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onReset };
+  }, [data, onAccountModeChange, onLoad, onLoadChats, onReset]);
 
   const browserSnapshot = useCallback(async () => {
     const stored = await readBrowserData();
-    return { ...data, chats: stored.chats.length ? stored.chats : data.chats, memories: stored.memories.length ? stored.memories : data.memories, settings: { ...stored.settings, ...data.settings } } satisfies AccountData;
-  }, [data]);
+    const current = latest.current.data;
+    return { ...current, chats: stored.chats.length ? stored.chats : current.chats, memories: stored.memories.length ? stored.memories : current.memories, settings: { ...stored.settings, ...current.settings } } satisfies AccountData;
+  }, []);
 
   const activateAccount = useCallback(async (account: AccountData) => {
-    onLoad(account);
-    onLoadChats?.(account.chats);
+    latest.current.onAccountModeChange?.('account');
     await clearBrowserPersistence();
-    onAccountModeChange?.('account');
+    latest.current.onLoad(account);
+    latest.current.onLoadChats?.(account.chats);
     setAccountReady(true);
-  }, [onAccountModeChange, onLoad, onLoadChats]);
+  }, []);
 
   const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string) => {
     if (!supabase) return;
@@ -48,10 +53,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       await activateAccount(account);
       setStatus(message);
     } catch {
-      onAccountModeChange?.('browser');
+      latest.current.onAccountModeChange?.('browser');
       setStatus('Account sync failed. Your browser data remains available. Retry when connected.');
     }
-  }, [activateAccount, onAccountModeChange, supabase]);
+  }, [activateAccount, supabase]);
 
   const finishChoice = useCallback(async (choice: ImportChoice, preference: MergePreference = 'account') => {
     if (!pending) return;
@@ -69,6 +74,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const loadAccount = useCallback(async (id: string) => {
     if (!supabase) return;
     try {
+      const entitlement = await loadAccountEntitlement(supabase, id);
+      const eligible = isPaidEntitlement(entitlement);
+      setPaidAccount(eligible);
+      if (!eligible) {
+        latest.current.onAccountModeChange?.('browser');
+        setStatus('Account sync is available for paid accounts. Your browser data remains local.');
+        return;
+      }
       const [account, browser] = await Promise.all([loadAccountData(supabase, id), browserSnapshot()]);
       if (account && hasImportableData(browser)) {
         setPending({ userId: id, browser, account });
@@ -81,10 +94,15 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       await saveAndActivate(id, browser, hasImportableData(browser) ? 'Browser data was synced to your account.' : 'Account ready.');
     } catch {
-      onAccountModeChange?.('browser');
+      latest.current.onAccountModeChange?.('browser');
       setStatus('Account sync failed. Your browser data remains available. Retry when connected.');
     }
-  }, [activateAccount, browserSnapshot, onAccountModeChange, saveAndActivate, supabase]);
+  }, [activateAccount, browserSnapshot, saveAndActivate, supabase]);
+
+  const loadAccountRef = useRef(loadAccount);
+  useEffect(() => {
+    loadAccountRef.current = loadAccount;
+  }, [loadAccount]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -92,24 +110,25 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     void supabase.auth.getUser().then(({ data: result }) => {
       if (active) {
         setUserId(result.user?.id ?? null);
-        if (result.user) void loadAccount(result.user.id);
+        if (result.user) void loadAccountRef.current(result.user.id);
       }
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       setUserId(session?.user.id ?? null);
+      setPaidAccount(false);
       setAccountReady(false);
-      if (event === 'SIGNED_IN' && session?.user) void loadAccount(session.user.id);
+      if (event === 'SIGNED_IN' && session?.user) void loadAccountRef.current(session.user.id);
       if (event === 'SIGNED_OUT') {
         setPending(null);
-        onReset?.();
-        onLoadChats?.([]);
+        latest.current.onReset?.();
+        latest.current.onLoadChats?.([]);
         void clearBrowserPersistence();
-        onAccountModeChange?.('browser');
+        latest.current.onAccountModeChange?.('browser');
       }
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
-  }, [loadAccount, onAccountModeChange, onLoadChats, onReset, supabase]);
+  }, [supabase]);
 
   useEffect(() => {
     if (!supabase || !userId || pending || !accountReady) return;
@@ -132,8 +151,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     setStatus(error ? error.message : 'Magic link sent. Check your email.');
   };
 
-  if (!supabase) return <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
+  if (!supabase) return <div className="rounded-xl border border-white/10 bg-black/15 p-4"><p className="font-medium">Account sync</p><p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div className="rounded-xl border border-amber-300/30 bg-amber-300/5 p-4"><p className="font-medium">Choose where to keep your Breezy Piano data</p><p className="mt-1 text-sm text-muted-foreground">We found data in this browser and in your account. Choose which version you want to use.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void finishChoice('account')}>{labels.account}</Button><Button type="button" variant="outline" onClick={() => void finishChoice('browser')}>{labels.browser}</Button><Button type="button" onClick={() => void finishChoice('both', 'account')}>{labels.both} · account wins</Button><Button type="button" variant="outline" onClick={() => void finishChoice('both', 'browser')}>{labels.both} · browser wins</Button></div></div>;
-  if (userId) return <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
-  return <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Use the app anonymously, or sign in to sync your non-secret data.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void signIn('google')}>Google</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('azure')}>Microsoft</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('apple')}>Apple</Button></div><div className="mt-3 flex gap-2"><input aria-label="Email for magic link" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm" /><Button type="button" size="sm" onClick={() => void sendMagicLink()}>{emailAuthLabel}</Button></div><p className="mt-2 text-xs text-muted-foreground">{emailAuthDescription}</p>{hasImportableData(data) ? <p className="mt-3 text-xs text-muted-foreground">After signing in, you can choose how to combine this browser&apos;s data with your account.</p> : null}{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
+  if (userId && paidAccount) return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
+  return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><p className="font-medium">Account sync</p><p className="mt-1 text-sm text-muted-foreground">Use the app anonymously, or sign in to sync your paid account data.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void signIn('google')}>Google</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('azure')}>Microsoft</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('apple')}>Apple</Button></div><div className="mt-3 flex gap-2"><input aria-label="Email for magic link" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm" /><Button type="button" size="sm" onClick={() => void sendMagicLink()}>{emailAuthLabel}</Button></div><p className="mt-2 text-xs text-muted-foreground">{emailAuthDescription}</p>{hasImportableData(data) ? <p className="mt-3 text-xs text-muted-foreground">After signing in, you can choose how to combine this browser&apos;s data with your account.</p> : null}{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
 }
