@@ -2861,7 +2861,13 @@ export function ChordExplorer({
     : isNoteGuideMode
       ? midiHeldNotes.filter((note) => noteGuideNotes.includes(note))
       : selectedKeys;
-  const globalKeyboardPlayedNotes = isGuideMode ? midiHeldNotes : activeView === 'songs' ? songSequencePlayedNotes : midiHeldNotes;
+  const globalKeyboardPlayedNotes = activeView === 'songs' && songSequencePlayedNotes.length
+    ? songSequencePlayedNotes
+    : isGuideMode
+      ? midiHeldNotes
+      : activeView === 'songs'
+        ? songSequencePlayedNotes
+        : midiHeldNotes;
   const keyboardPlayingNotes = midiHeldNotes.length ? midiHeldNotes : selectedKeys;
   const parsedKeyboardChord = identifyChord(keyboardPlayingNotes);
   const keyboardPlayingLabel = parsedKeyboardChord?.name ?? (keyboardPlayingNotes.length === 1 ? noteNames(keyboardPlayingNotes)[0] ?? '--' : keyboardPlayingNotes.length ? '?' : '--');
