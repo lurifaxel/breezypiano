@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
+
+const tables = [
+  'user_settings', 'account_entitlements', 'songs', 'song_sections', 'section_chords',
+  'section_lyric_chords', 'section_chord_groups', 'section_chord_group_members',
+  'section_sequences', 'section_sequence_notes', 'pinned_chords', 'practice_runs',
+  'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',
+  'ai_credit_ledger',
+];
+
+void test('ACCOUNT-003/010 and AI-PERSIST-003/004: normalized account tables exist with ownership controls', () => {
+  for (const table of tables) {
+    assert.match(migration, new RegExp(`create table public\\.${table}\\b`), `missing table ${table}`);
+    assert.match(migration, new RegExp(`'${table}'`), `missing RLS registration for ${table}`);
+  }
+  assert.match(migration, /alter table public\.%I enable row level security/);
+  assert.match(migration, /auth\.uid\(\) = user_id/);
+});
+
+void test('AI-PERSIST-005/007/008: messages preserve payloads and enforce ordering and idempotency', () => {
+  assert.match(migration, /payload jsonb not null/);
+  assert.match(migration, /unique \(conversation_id, id\)/);
+  assert.match(migration, /sequence_number integer not null/);
+});

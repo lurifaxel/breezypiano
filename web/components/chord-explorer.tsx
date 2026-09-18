@@ -93,6 +93,7 @@ import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@
 import { createAiActionRejection } from '@/lib/ai-diagnostics';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
+import { readBrowserData, writeBrowserData } from '@/lib/browser-persistence';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
@@ -377,10 +378,6 @@ const readStoredLenientMidiMatchSetting = () => {
 };
 
 const readStoredVerboseGuideLoggingSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).verboseGuideLogging !== false;
-const readStoredAiVoiceSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).aiVoiceEnabled === true;
-const readStoredAiTranscriptionSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).aiTranscriptionEnabled === true;
-const readStoredAiRealtimeSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).aiRealtimeEnabled === true;
-const readStoredAiAutoSendSetting = () => readStored<Record<string, unknown>>(settingsKey, {}).aiAutoSendEnabled === true;
 
 const subscribeToSettings = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
@@ -1283,6 +1280,7 @@ export function ChordExplorer({
     () => false,
   );
   const storageHydratedRef = useRef(false);
+  const browserPersistTimerRef = useRef<number | null>(null);
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -1601,22 +1599,24 @@ export function ChordExplorer({
   }, [activeView]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
-      const storedSongs = readStored<Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>>(songsKey, []);
+    let active = true;
+    void readBrowserData().then((stored) => {
+      if (!active) return;
+      setPinnedChords(stored.pinnedChords as string[]);
+      const storedSongs = stored.songs as Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>;
       setSongs(storedSongs.map((song) => song.score && !song.sections ? { ...song, sections: projectScoreToSongSections(song.score) } as Song : song as Song));
-      setSongGroups(readStored<SongGroup[]>(songGroupsKey, []));
-      setGuidedResults(readStored<GuidedResult[]>(guidedResultsKey, []));
-      setOpenAiKey(readStored<Record<string, unknown>>(settingsKey, {}).openAiKey as string ?? '');
-      setAiVoiceEnabled(readStoredAiVoiceSetting());
-      setAiRealtimeEnabled(readStoredAiRealtimeSetting());
-      setAiTranscriptionEnabled(readStoredAiTranscriptionSetting());
-      setAiAutoSendEnabled(readStoredAiAutoSendSetting());
-      setAiMemories(readStoredMemories(window.localStorage));
+      setSongGroups(stored.songGroups as SongGroup[]);
+      setGuidedResults(stored.guidedResults as GuidedResult[]);
+      setOpenAiKey(stored.settings.openAiKey as string ?? '');
+      setAiVoiceEnabled(stored.settings.aiVoiceEnabled === true);
+      setAiRealtimeEnabled(stored.settings.aiRealtimeEnabled === true);
+      setAiTranscriptionEnabled(stored.settings.aiTranscriptionEnabled === true);
+      setAiAutoSendEnabled(stored.settings.aiAutoSendEnabled === true);
+      setAiMemories(stored.memories as AiMemory[]);
       storageHydratedRef.current = true;
-      logAppEvent('app.storage.hydrated', { pinnedChordCount: readStored<string[]>(pinnedChordsKey, []).length, songCount: readStored<Song[]>(songsKey, []).length, guidedResultCount: readStored<GuidedResult[]>(guidedResultsKey, []).length });
+      logAppEvent('app.storage.hydrated', { pinnedChordCount: stored.pinnedChords.length, songCount: stored.songs.length, guidedResultCount: stored.guidedResults.length });
     });
-    return () => window.clearTimeout(timer);
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -1639,8 +1639,13 @@ export function ChordExplorer({
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
+    if (browserPersistTimerRef.current !== null) window.clearTimeout(browserPersistTimerRef.current);
+    browserPersistTimerRef.current = window.setTimeout(() => {
+      void writeBrowserData({ pinnedChords, songs, songGroups, guidedResults, chats: [], memories: aiMemories, settings: readStored<Record<string, unknown>>(settingsKey, {}) });
+      browserPersistTimerRef.current = null;
+    }, 50);
     try { window.localStorage.setItem(pinnedChordsKey, JSON.stringify(pinnedChords)); logAppEvent('storage.updated', { key: pinnedChordsKey, itemCount: pinnedChords.length }); } catch { logAppEvent('storage.update_failed', { key: pinnedChordsKey }, 'warn'); }
-  }, [pinnedChords]);
+  }, [aiMemories, guidedResults, pinnedChords, songs, songGroups]);
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
@@ -1686,12 +1691,12 @@ export function ChordExplorer({
   useEffect(() => {
     if (!storageHydratedRef.current) return;
     try { window.localStorage.setItem(songGroupsKey, JSON.stringify(songGroups)); logAppEvent('storage.updated', { key: songGroupsKey, itemCount: songGroups.length }); } catch { logAppEvent('storage.update_failed', { key: songGroupsKey }, 'warn'); }
-  }, [songGroups]);
+  }, [songGroups, pinnedChords, songs, guidedResults, aiMemories]);
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
     try { window.localStorage.setItem(guidedResultsKey, JSON.stringify(guidedResults)); logAppEvent('storage.updated', { key: guidedResultsKey, itemCount: guidedResults.length }); } catch { logAppEvent('storage.update_failed', { key: guidedResultsKey }, 'warn'); }
-  }, [guidedResults]);
+  }, [guidedResults, pinnedChords, songs, songGroups, aiMemories]);
 
   useEffect(() => {
     const storedPosition = window.sessionStorage.getItem(scrollPositionKey);

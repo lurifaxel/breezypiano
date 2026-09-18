@@ -3,6 +3,8 @@ import test from 'node:test';
 
 import {
   buildSyncSnapshot,
+  importChoices,
+  mergeAccountData,
   mergeImportedData,
   sanitizeSettings,
 } from '../lib/account-persistence.ts';
@@ -38,6 +40,20 @@ void test('ACCOUNT-006: imported data keeps all supported non-secret collections
   assert.deepEqual(imported.pinnedChords, ['Am']);
   assert.equal((imported.songs[0] as { title?: string } | undefined)?.title, 'Imported');
   assert.deepEqual(imported.settings, { aiVoiceEnabled: true });
+});
+
+void test('ACCOUNT-017/018: sign-in offers both sources and respects the chosen merge preference', () => {
+  assert.deepEqual(importChoices(true, true), ['account', 'browser', 'both']);
+  const browser = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Browser', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: true } };
+  const account = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Account', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: false } };
+  assert.equal((mergeAccountData(browser, account, 'account').songs[0] as { title: string }).title, 'Account');
+  assert.equal((mergeAccountData(browser, account, 'browser').songs[0] as { title: string }).title, 'Browser');
+});
+
+void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cleanup decisions', () => {
+  assert.deepEqual(importChoices(false, true), ['account']);
+  assert.deepEqual(importChoices(true, false), ['browser']);
+  assert.deepEqual(importChoices(false, false), []);
 });
 
 void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {

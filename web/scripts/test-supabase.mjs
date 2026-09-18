@@ -30,20 +30,26 @@ try {
     clients.push(client);
   }
 
-  const snapshot = { songs: [{ id: 'harness-song', name: 'Local RLS proof' }], settings: { openAiKey: null } };
-  const { error: insertError } = await clients[0].from('account_data').upsert({ user_id: created[0], data: snapshot });
-  assert.equal(insertError, null, 'HARNESS-SUPABASE-003: user can write own account data');
+  const song = { user_id: created[0], id: 'harness-song', title: 'Local RLS proof', artist: 'Harness' };
+  const { error: insertError } = await clients[0].from('songs').upsert(song);
+  assert.equal(insertError, null, 'HARNESS-SUPABASE-003: user can write own normalized song');
 
-  const { data: ownData, error: ownReadError } = await clients[0].from('account_data').select('data').eq('user_id', created[0]).single();
-  assert.equal(ownReadError, null, 'HARNESS-SUPABASE-003: user can read own account data');
-  assert.deepEqual(ownData.data, snapshot, 'HARNESS-SUPABASE-003: account data round-trips');
+  const { data: ownData, error: ownReadError } = await clients[0].from('songs').select('title').eq('id', song.id).single();
+  assert.equal(ownReadError, null, 'HARNESS-SUPABASE-003: user can read own normalized song');
+  assert.equal(ownData.title, song.title, 'HARNESS-SUPABASE-003: normalized song round-trips');
 
-  const { data: otherData, error: otherReadError } = await clients[1].from('account_data').select('data').eq('user_id', created[0]);
+  const { data: otherData, error: otherReadError } = await clients[1].from('songs').select('title').eq('id', song.id);
   assert.equal(otherReadError, null, 'HARNESS-SUPABASE-004: RLS hides another user data');
   assert.deepEqual(otherData, [], 'HARNESS-SUPABASE-004: RLS returns no other user rows');
 
-  const { error: forbiddenWriteError } = await clients[1].from('account_data').insert({ user_id: created[0], data: {} });
+  const { error: forbiddenWriteError } = await clients[1].from('songs').insert(song);
   assert.ok(forbiddenWriteError, 'HARNESS-SUPABASE-004: RLS rejects another user write');
+
+  const { error: memoryError } = await clients[0].from('ai_memories').insert({
+    user_id: created[0], id: 'harness-memory', category: 'goal', content: 'Learn piano',
+    created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  });
+  assert.equal(memoryError, null, 'AI-MEMORY-022: authenticated memories persist in Supabase');
 
   const { data: firstCredit, error: firstCreditError } = await admin.rpc('consume_ai_credits', {
     p_user_id: created[0], p_monthly_credits: 100, p_cost: 100,

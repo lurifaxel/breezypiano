@@ -104,6 +104,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
 - ACCOUNT-015: Registered users on the managed allowlist receive unlimited free-tier AI access.
 - ACCOUNT-016: Concurrent managed AI requests cannot spend more credits than the account balance, and accepted requests debit the ledger exactly once.
+- ACCOUNT-017: After sign-in, users with browser and account data choose account data, browser data, or both.
+- ACCOUNT-018: When combining browser and account data, users choose which source wins conflicting records.
+- ACCOUNT-019: Successful account synchronization removes browser persistence and uses the account as the sole source.
+- ACCOUNT-020: Failed account synchronization preserves browser data and allows retrying.
+- ACCOUNT-021: Signing out starts a fresh anonymous browser workspace without deleting account data.
+- ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
@@ -353,8 +359,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section and canonical musical event.
 - AI-COACH-023: The AI chooses chord input for simple harmonic requests and note-event input for melodies, rhythms, and exact arrangements.
 - AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
-- AI-PERSIST-001: Free-tier chat history persists only in browser storage.
-- AI-PERSIST-002: Paid-tier chat history persists in account-backed storage and recovers across authenticated sessions and devices.
+- AI-PERSIST-001: Anonymous chat history persists only in browser storage.
+- AI-PERSIST-002: Authenticated chat history persists in account-backed storage and recovers across authenticated sessions and devices.
 - AI-PERSIST-003: Each conversation has a stable identifier, name, creation time, and update time.
 - AI-PERSIST-004: Each persisted message has a stable identifier and belongs to exactly one conversation.
 - AI-PERSIST-005: Persisted messages retain their complete message object, including tool inputs and outputs.
@@ -365,7 +371,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-PERSIST-010: Chat history does not expire automatically.
 - AI-PERSIST-011: Persisted message values round-trip without losing supported SDK-shaped values.
 - AI-PERSIST-012: Chat persistence never stores API keys or authorization values.
-- AI-MEMORY-001: AI memories are stored only in browser-local storage.
+- AI-MEMORY-001: Anonymous AI memories are stored only in browser-local storage.
 - AI-MEMORY-002: Memories cover user preferences, piano abilities, and musical goals.
 - AI-MEMORY-003: Memories persist after reload and remain available across chats.
 - AI-MEMORY-004: The AI automatically identifies durable preferences, abilities, goals, and corrections worth remembering.
@@ -376,7 +382,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-009: Memory retrieval returns only records relevant to the current request.
 - AI-MEMORY-010: The AI does not retrieve all memories for every request by default.
 - AI-MEMORY-011: Retrieved memories are sent only to the configured OpenAI request.
-- AI-MEMORY-012: Memory writes and reads never send data to a separate application backend.
+- AI-MEMORY-012: Anonymous memory writes and reads never send data to a separate application backend.
+- AI-MEMORY-022: Authenticated AI memories persist in account-backed storage and recover across authenticated sessions and devices.
 - AI-MEMORY-013: Memory failures never block chat, voice, dictation, or app actions.
 - AI-MEMORY-014: The AI does not claim to remember information unless the memory write succeeds.
 - AI-MEMORY-015: Users can inspect stored memories in Settings.
