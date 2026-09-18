@@ -16,6 +16,11 @@ const song = {
       { id: 'left-2', pitch: 52, start: 2, duration: 1, hand: 'left' as const },
       { id: 'right-4', pitch: 74, start: 2, duration: 2, hand: 'right' as const },
       { id: 'left-3', pitch: 55, start: 3, duration: 1, hand: 'left' as const },
+      { id: 'right-5', pitch: 72, start: 4, duration: 0.5, hand: 'right' as const },
+      { id: 'right-6', pitch: 74, start: 4.5, duration: 0.5, hand: 'right' as const },
+      { id: 'right-7', pitch: 76, start: 5, duration: 1, hand: 'right' as const },
+      { id: 'left-4', pitch: 48, start: 4, duration: 2, hand: 'left' as const },
+      { id: 'left-5', pitch: 52, start: 6, duration: 2, hand: 'left' as const },
     ],
   }],
 };
