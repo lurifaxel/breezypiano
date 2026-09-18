@@ -110,6 +110,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-020: Failed account synchronization preserves browser data and allows retrying.
 - ACCOUNT-021: Signing out starts a fresh anonymous browser workspace without deleting account data.
 - ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
+- ACCOUNT-022: Only authenticated paid-tier users synchronize account data; free anonymous users never write domain data to Supabase.
+- ACCOUNT-023: Paid account persistence uses normalized frontend and Supabase domain records for songs, groups, practice results, chats, memories, pins, and settings.
+- ACCOUNT-024: Account synchronization reconstructs the same domain data shape after reload without restoring browser-only credentials.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.

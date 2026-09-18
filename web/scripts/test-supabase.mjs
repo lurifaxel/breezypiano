@@ -38,6 +38,11 @@ try {
   assert.equal(ownReadError, null, 'HARNESS-SUPABASE-003: user can read own normalized song');
   assert.equal(ownData.title, song.title, 'HARNESS-SUPABASE-003: normalized song round-trips');
 
+  const { error: groupError } = await clients[0].from('song_groups').insert({ user_id: created[0], id: 'harness-group', name: 'Local group' });
+  assert.equal(groupError, null, 'ACCOUNT-023: paid account can write normalized song groups');
+  const { error: memberError } = await clients[0].from('song_group_members').insert({ user_id: created[0], group_id: 'harness-group', song_id: song.id, position: 0 });
+  assert.equal(memberError, null, 'ACCOUNT-023: paid account can write normalized group membership');
+
   const { data: otherData, error: otherReadError } = await clients[1].from('songs').select('title').eq('id', song.id);
   assert.equal(otherReadError, null, 'HARNESS-SUPABASE-004: RLS hides another user data');
   assert.deepEqual(otherData, [], 'HARNESS-SUPABASE-004: RLS returns no other user rows');

@@ -40,6 +40,24 @@ create table public.songs (
   unique (user_id, id)
 );
 
+create table public.song_groups (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  name text not null,
+  primary key (user_id, id),
+  unique (user_id, id)
+);
+
+create table public.song_group_members (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  group_id text not null,
+  song_id text not null,
+  position integer not null check (position >= 0),
+  primary key (user_id, group_id, song_id),
+  foreign key (user_id, group_id) references public.song_groups(user_id, id) on delete cascade,
+  foreign key (user_id, song_id) references public.songs(user_id, id) on delete cascade
+);
+
 create table public.song_sections (
   user_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
@@ -207,7 +225,7 @@ declare
   table_name text;
 begin
   foreach table_name in array array[
-    'user_settings', 'account_entitlements', 'songs', 'song_sections', 'section_chords',
+    'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'song_sections', 'section_chords',
     'section_lyric_chords', 'section_chord_groups', 'section_chord_group_members',
     'section_sequences', 'section_sequence_notes', 'pinned_chords', 'practice_runs',
     'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',

@@ -56,6 +56,11 @@ void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cl
   assert.deepEqual(importChoices(false, false), []);
 });
 
+void test('ACCOUNT-022: anonymous persistence remains local until authentication', () => {
+  assert.deepEqual(importChoices(true, false), ['browser']);
+  assert.deepEqual(importChoices(false, false), []);
+});
+
 void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {
   assert.deepEqual(
     sanitizeSettings({ openAiKey: 'sk-secret', selectedMidiInputId: 'piano', showNoteNames: true }),

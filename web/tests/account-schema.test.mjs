@@ -5,7 +5,7 @@ import test from 'node:test';
 const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
 
 const tables = [
-  'user_settings', 'account_entitlements', 'songs', 'song_sections', 'section_chords',
+  'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'song_sections', 'section_chords',
   'section_lyric_chords', 'section_chord_groups', 'section_chord_group_members',
   'section_sequences', 'section_sequence_notes', 'pinned_chords', 'practice_runs',
   'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',

@@ -24,6 +24,7 @@ import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
+import { saveAccountChats } from '@/lib/supabase-account';
 
 type Citation = { url: string; title?: string };
 
@@ -42,6 +43,7 @@ type AiCoachProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onPaneWidthChange?: (width: number) => void;
+  persistenceMode?: 'browser' | 'account';
 };
 
 type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
@@ -323,7 +325,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser' }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -666,7 +668,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => {
     const hydrationTimer = window.setTimeout(() => {
-      const stored = readStoredChats();
+      const stored = persistenceMode === 'account' ? { chats: [], activeChatId: null, paneWidth: 410 } : readStoredChats();
       const hydratedChats = stored.chats.length ? stored.chats : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
       setChats(hydratedChats);
       setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
@@ -677,7 +679,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       logAppEvent('ai.chat.hydrated', { chatCount: stored.chats.length, messageCount: stored.chats.reduce((count, chat) => count + chat.messages.length, 0) });
     }, 0);
     return () => window.clearTimeout(hydrationTimer);
-  }, [onPaneWidthChange]);
+  }, [onPaneWidthChange, persistenceMode]);
+
+  useEffect(() => {
+    const loadAccountChats = (event: Event) => {
+      const chats = (event as CustomEvent<unknown[]>).detail;
+      if (!Array.isArray(chats)) return;
+      const hydratedChats = chats.length ? chats as ChatConversation[] : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
+      setChats(hydratedChats);
+      setActiveChatId(hydratedChats[0]?.id ?? null);
+      setStorageHydrated(true);
+    };
+    window.addEventListener('breezypiano-account-chat-load', loadAccountChats);
+    return () => window.removeEventListener('breezypiano-account-chat-load', loadAccountChats);
+  }, []);
 
   useEffect(() => {
     const reloadAccountChats = () => {
@@ -697,10 +712,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => {
     if (!storageHydrated) return;
-    try { window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth })); logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
+    if (persistenceMode === 'account') {
+      void getSupabase()?.auth.getUser().then(({ data: result }) => {
+        const client = getSupabase();
+        if (client && result.user) void saveAccountChats(client, result.user.id, chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
+      });
+    } else {
+      try { window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth })); logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
+    }
     window.dispatchEvent(new Event('breezypiano-account-chat-updated'));
     if (followStreamRef.current) endRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [activeChat?.id, activeChatId, chats, paneWidth, storageHydrated]);
+  }, [activeChat?.id, activeChatId, chats, paneWidth, persistenceMode, storageHydrated]);
 
   useEffect(() => {
     followStreamRef.current = true;

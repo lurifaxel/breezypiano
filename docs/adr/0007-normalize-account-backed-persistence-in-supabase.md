@@ -24,6 +24,7 @@ The proposed tables are:
 - `user_settings` for safe account settings.
 - `account_entitlements` for tier and managed-AI access.
 - `songs`, `song_sections`, and `section_chords` for musical content.
+- `song_groups` and `song_group_members` for song organization.
 - `section_lyric_chords` for lyric placement.
 - `section_chord_groups` and `section_chord_group_members` for hand groups.
 - `section_sequences` and `section_sequence_notes` for recorded MIDI data.
