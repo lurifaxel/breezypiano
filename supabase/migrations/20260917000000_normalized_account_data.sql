@@ -1,8 +1,3 @@
-drop table if exists public.account_data cascade;
-drop table if exists public.ai_usage cascade;
-drop table if exists public.ai_credit_ledger cascade;
-drop table if exists public.ai_credit_accounts cascade;
-
 create table public.user_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
   show_note_names boolean not null default false,
@@ -204,14 +199,14 @@ create table public.ai_memories (
   unique (user_id, id)
 );
 
-create table public.ai_credit_accounts (
+create table if not exists public.ai_credit_accounts (
   user_id uuid primary key references auth.users(id) on delete cascade,
   balance integer not null default 100 check (balance >= 0),
   credit_period date not null default date_trunc('month', current_date)::date,
   updated_at timestamptz not null default now()
 );
 
-create table public.ai_credit_ledger (
+create table if not exists public.ai_credit_ledger (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
   amount integer not null,
@@ -228,13 +223,23 @@ begin
     'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'song_sections', 'section_chords',
     'section_lyric_chords', 'section_chord_groups', 'section_chord_group_members',
     'section_sequences', 'section_sequence_notes', 'pinned_chords', 'practice_runs',
-    'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',
-    'ai_credit_ledger'
+    'practice_results', 'conversations', 'messages', 'ai_memories'
   ] loop
     execute format('alter table public.%I enable row level security', table_name);
     execute format('create policy "Users own %1$s" on public.%1$s for all using (auth.uid() = user_id) with check (auth.uid() = user_id)', table_name);
   end loop;
 end $$;
+
+alter table public.ai_credit_accounts enable row level security;
+alter table public.ai_credit_ledger enable row level security;
+drop policy if exists "Users own ai_credit_accounts" on public.ai_credit_accounts;
+drop policy if exists "Users own ai_credit_ledger" on public.ai_credit_ledger;
+drop policy if exists "Users can read their own credit balance" on public.ai_credit_accounts;
+drop policy if exists "Users can read their own credit ledger" on public.ai_credit_ledger;
+create policy "Users can read their own credit balance" on public.ai_credit_accounts
+  for select using (auth.uid() = user_id);
+create policy "Users can read their own credit ledger" on public.ai_credit_ledger
+  for select using (auth.uid() = user_id);
 
 create or replace function public.consume_ai_credits(p_user_id uuid, p_monthly_credits integer, p_cost integer)
 returns boolean

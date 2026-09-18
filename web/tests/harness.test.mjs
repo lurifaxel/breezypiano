@@ -109,8 +109,16 @@ void test('HARNESS-SUPABASE-010: local Supabase starts only required services', 
 });
 void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configured', async () => {
   const verify = await read('scripts/verify.mjs');
+  assert.match(verify, /report\.supabase\.configured = false/);
   assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
 });
+void test('HARNESS-SUPABASE-008: production credentials remain available to both migration steps', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const deployment = workflow.slice(workflow.indexOf('deploy-production:'));
+  assert.match(deployment, /deploy-production:[\s\S]*?env:[\s\S]*?SUPABASE_ACCESS_TOKEN:/);
+  assert.match(deployment, /deploy-production:[\s\S]*?env:[\s\S]*?SUPABASE_DB_PASSWORD:/);
+});
+
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
   for (const view of [
     'chord-explorer',

@@ -14,8 +14,9 @@ const tables = [
 
 void test('ACCOUNT-003/010 and AI-PERSIST-003/004: normalized account tables exist with ownership controls', () => {
   for (const table of tables) {
-    assert.match(migration, new RegExp(`create table public\\.${table}\\b`), `missing table ${table}`);
-    assert.match(migration, new RegExp(`'${table}'`), `missing RLS registration for ${table}`);
+    assert.match(migration, new RegExp(`create table (if not exists )?public\\.${table}\\b`), `missing table ${table}`);
+    if (table.startsWith('ai_credit_')) assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`), `missing RLS registration for ${table}`);
+    else assert.match(migration, new RegExp(`'${table}'`), `missing RLS registration for ${table}`);
   }
   assert.match(migration, /alter table public\.%I enable row level security/);
   assert.match(migration, /auth\.uid\(\) = user_id/);
@@ -25,4 +26,12 @@ void test('AI-PERSIST-005/007/008: messages preserve payloads and enforce orderi
   assert.match(migration, /payload jsonb not null/);
   assert.match(migration, /unique \(conversation_id, id\)/);
   assert.match(migration, /sequence_number integer not null/);
+});
+
+void test('AI-PERSIST-009: credit balances are readable but server-managed', () => {
+  assert.doesNotMatch(migration, /create policy "Users own ai_credit_accounts"[^]*?for all/);
+  assert.match(migration, /create policy "Users can read their own credit balance"[^]*?for select/);
+  assert.match(migration, /create policy "Users can read their own credit ledger"[^]*?for select/);
+  assert.match(migration, /create table if not exists public\.ai_credit_accounts/);
+  assert.doesNotMatch(migration, /drop table if exists public\.ai_credit_accounts/);
 });

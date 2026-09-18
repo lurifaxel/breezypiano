@@ -15,7 +15,7 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
       sections: [{
         id: 'section-1',
         name: 'Verse',
-        progression: 'C G',
+        progression: 'C x 2 G',
         lyrics: 'Hello',
       }],
     }],
@@ -42,6 +42,13 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
   assert.equal('openAiKey' in (rows.userSettings[0] ?? {}), false);
 
   const restored = denormalizeAccountRows(rows);
-  assert.equal((restored.songs[0] as { sections: Array<{ progression: string }> }).sections[0]?.progression, 'C G');
+  assert.equal((restored.songs[0] as { sections: Array<{ progression: string }> }).sections[0]?.progression, 'C x 2 G');
   assert.equal((restored.chats[0] as { messages: Array<{ content: string }> }).messages[0]?.content, 'Help');
+});
+
+void test('ACCOUNT-024: normalized reads fetch every page', async () => {
+  const { readAllRows } = await import('../lib/supabase-account.ts');
+  const pages = [[{ id: 1 }, { id: 2 }], [{ id: 3 }], []];
+  const rows = await readAllRows(async (from, _to) => pages[Math.floor(from / 2)] ?? [], 2);
+  assert.deepEqual(rows, [{ id: 1 }, { id: 2 }, { id: 3 }]);
 });

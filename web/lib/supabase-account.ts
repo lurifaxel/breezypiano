@@ -13,11 +13,20 @@ const tables: Record<Table, string> = {
   practiceRuns: 'practice_runs', practiceResults: 'practice_results', conversations: 'conversations', messages: 'messages', memories: 'ai_memories',
 };
 
-const read = async (client: SupabaseClient, table: string, userId: string) => {
-  const result = await client.from(table).select('*').eq('user_id', userId);
+export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Promise<T[]> | T[], pageSize = 1000) => {
+  const rows: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const page = await fetchPage(from, from + pageSize - 1);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+};
+
+const read = async (client: SupabaseClient, table: string, userId: string) => readAllRows(async (from, to) => {
+  const result = await client.from(table).select('*').eq('user_id', userId).range(from, to);
   if (result.error) throw result.error;
   return (result.data ?? []) as Row[];
-};
+});
 
 const writeRows = async (client: SupabaseClient, table: string, rows: Row[]) => {
   if (!rows.length) return;
@@ -71,7 +80,7 @@ export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData
         return sequence ? (notesBySequence[String(sequence.id)] ?? []).sort((a, b) => Number(a.position) - Number(b.position)).map((note) => ({ pitch: note.midi_note, start: note.relative_start_ms, duration: note.duration_ms })) : [];
       });
       return {
-        id: section.id, name: section.name, progression: chords.map((chord) => chord.name).join(' '), lyrics: section.lyrics,
+        id: section.id, name: section.name, progression: chords.map((chord) => Number(chord.repeats) > 1 ? `${String(chord.name)} x ${String(chord.repeats)}` : String(chord.name)).join(' '), lyrics: section.lyrics,
         repeats: section.repeats, chordVoicings, midiSequences, chordModes: chords.map((chord) => chord.mode),
         lyricChords: (lyricsBySection[String(section.id)] ?? []).map((placement) => ({ index: placement.text_index, chord: placement.chord })),
         ...(chordGroups.left.length || chordGroups.right.length ? { chordGroups } : {}),
@@ -100,7 +109,25 @@ export const loadAccountData = async (client: SupabaseClient, userId: string): P
   return denormalizeAccountRows(rows);
 };
 
-export const saveAccountData = async (client: SupabaseClient, userId: string, data: AccountData) => replace(client, userId, normalizeAccountData(userId, data));
+export const loadAccountChats = async (client: SupabaseClient, userId: string) => {
+  const conversations = await read(client, 'conversations', userId);
+  const messages = await read(client, 'messages', userId);
+  const messagesByConversation = groupBy(messages, 'conversation_id');
+  return conversations.map((conversation) => ({
+    id: conversation.id,
+    name: conversation.name,
+    createdAt: timestamp(conversation.created_at),
+    updatedAt: timestamp(conversation.updated_at),
+    messages: (messagesByConversation[String(conversation.id)] ?? [])
+      .sort((a, b) => Number(a.sequence_number) - Number(b.sequence_number))
+      .map((message) => message.payload),
+  }));
+};
+
+export const saveAccountData = async (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
+  const chats = preserveExistingChats && data.chats.length === 0 ? await loadAccountChats(client, userId) : data.chats;
+  return replace(client, userId, normalizeAccountData(userId, { ...data, chats }));
+};
 
 export const saveAccountChats = async (client: SupabaseClient, userId: string, chats: unknown[]) => {
   const normalized = normalizeAccountData(userId, { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats, memories: [], settings: {} });

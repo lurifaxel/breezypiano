@@ -14,12 +14,13 @@ type Props = {
   showHeading?: boolean;
   onLoadChats?: (chats: unknown[]) => void;
   onAccountModeChange?: (mode: 'browser' | 'account') => void;
+  onReset?: () => void;
 };
 
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
 const labels: Record<ImportChoice, string> = { account: 'Use account data', browser: 'Use browser data', both: 'Use both' };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange }: Props) {
+export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, onReset }: Props) {
   const [email, setEmail] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingChoice | null>(null);
@@ -101,16 +102,19 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       if (event === 'SIGNED_IN' && session?.user) void loadAccount(session.user.id);
       if (event === 'SIGNED_OUT') {
         setPending(null);
+        onReset?.();
+        onLoadChats?.([]);
+        void clearBrowserPersistence();
         onAccountModeChange?.('browser');
       }
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
-  }, [loadAccount, onAccountModeChange, supabase]);
+  }, [loadAccount, onAccountModeChange, onLoadChats, onReset, supabase]);
 
   useEffect(() => {
     if (!supabase || !userId || pending || !accountReady) return;
     const timer = window.setTimeout(() => {
-      void saveAccountData(supabase, userId, buildSyncSnapshot(data)).catch(() => setStatus('Account sync failed. Retry when connected.'));
+      void saveAccountData(supabase, userId, buildSyncSnapshot(data), true).catch(() => setStatus('Account sync failed. Retry when connected.'));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [accountReady, data, pending, supabase, userId]);

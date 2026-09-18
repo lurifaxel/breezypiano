@@ -62,7 +62,8 @@ const keyed = (store: StoreName, value: unknown, index: number) => {
 
 export const readBrowserData = async (): Promise<AccountData> => {
   if (!available()) return readLegacyBrowserData();
-  const database = await openDatabase();
+  let database: IDBDatabase;
+  try { database = await openDatabase(); } catch { return readLegacyBrowserData(); }
   try {
     const transaction = database.transaction(stores, 'readonly');
     const read = (store: StoreName) => new Promise<unknown[]>((resolve, reject) => {
@@ -74,17 +75,24 @@ export const readBrowserData = async (): Promise<AccountData> => {
     const browserData = { pinnedChords, songs, songGroups, guidedResults, chats, memories, settings: { ...asObject(settings[0]), ...asObject(credentials[0]) } };
     const hasIndexedData = [pinnedChords, songs, songGroups, guidedResults, chats, memories].some((items) => items.length > 0)
       || Object.keys(browserData.settings).length > 0;
-    return hasLegacyDomainData() ? readLegacyBrowserData() : hasIndexedData ? browserData : readLegacyBrowserData();
+    const legacyData = readLegacyBrowserData();
+    if (hasLegacyDomainData()) return legacyData;
+    if (!hasIndexedData) return legacyData;
+    return { ...browserData, settings: { ...browserData.settings, ...legacyData.settings } };
+  } catch { return readLegacyBrowserData();
   } finally { database.close(); }
 };
 
-export const writeBrowserData = async (data: AccountData) => {
+type BrowserDataWrite = Omit<AccountData, 'chats'> & { chats?: unknown[] };
+
+export const writeBrowserData = async (data: BrowserDataWrite) => {
   if (!available()) return;
   const database = await openDatabase();
   try {
     const transaction = database.transaction(stores, 'readwrite');
-    const values: Record<StoreName, unknown> = { ...data, credentials: { openAiKey: data.settings.openAiKey } };
+    const values: Partial<Record<StoreName, unknown>> = { ...data, credentials: { openAiKey: data.settings.openAiKey } };
     for (const store of stores) {
+      if (store === 'chats' && data.chats === undefined) continue;
       const objectStore = transaction.objectStore(store);
       objectStore.clear();
       const value = values[store];
@@ -98,12 +106,27 @@ export const writeBrowserData = async (data: AccountData) => {
   } finally { database.close(); }
 };
 
+export const writeBrowserChats = async (chats: unknown[]) => {
+  if (!available()) return;
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(['chats'], 'readwrite');
+    const objectStore = transaction.objectStore('chats');
+    objectStore.clear();
+    chats.forEach((chat, index) => objectStore.put(keyed('chats', chat, index)));
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error('Could not write browser chats.'));
+    });
+  } finally { database.close(); }
+};
+
 export const clearBrowserPersistence = async () => {
   if (available()) {
     const database = await openDatabase();
     try {
-      const transaction = database.transaction(stores.filter((store) => store !== 'credentials'), 'readwrite');
-      for (const store of stores) if (store !== 'credentials') transaction.objectStore(store).clear();
+      const transaction = database.transaction(stores, 'readwrite');
+      for (const store of stores) transaction.objectStore(store).clear();
       await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear browser data.'));

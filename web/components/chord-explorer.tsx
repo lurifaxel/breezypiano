@@ -1274,7 +1274,13 @@ export function ChordExplorer({
   const storageHydratedRef = useRef(false);
   const browserPersistTimerRef = useRef<number | null>(null);
   const [accountMode, setAccountMode] = useState<'browser' | 'account'>('browser');
+  const [settingsRevision, setSettingsRevision] = useState(0);
   useEffect(() => { setAccountPersistenceMode(accountMode); }, [accountMode]);
+  useEffect(() => {
+    const refresh = () => setSettingsRevision((revision) => revision + 1);
+    window.addEventListener('breezypiano-settings-change', refresh);
+    return () => window.removeEventListener('breezypiano-settings-change', refresh);
+  }, []);
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -1635,11 +1641,11 @@ export function ChordExplorer({
     if (!storageHydratedRef.current || accountMode === 'account') return;
     if (browserPersistTimerRef.current !== null) window.clearTimeout(browserPersistTimerRef.current);
     browserPersistTimerRef.current = window.setTimeout(() => {
-      void writeBrowserData({ pinnedChords, songs, songGroups, guidedResults, chats: [], memories: aiMemories, settings: readStored<Record<string, unknown>>(settingsKey, {}) });
+      void writeBrowserData({ pinnedChords, songs, songGroups, guidedResults, memories: aiMemories, settings: readStored<Record<string, unknown>>(settingsKey, {}) });
       browserPersistTimerRef.current = null;
     }, 50);
     try { window.localStorage.setItem(pinnedChordsKey, JSON.stringify(pinnedChords)); logAppEvent('storage.updated', { key: pinnedChordsKey, itemCount: pinnedChords.length }); } catch { logAppEvent('storage.update_failed', { key: pinnedChordsKey }, 'warn'); }
-  }, [accountMode, aiMemories, guidedResults, pinnedChords, songs, songGroups]);
+  }, [accountMode, aiMemories, guidedResults, pinnedChords, settingsRevision, songs, songGroups]);
 
   useEffect(() => {
     if (!storageHydratedRef.current || accountMode === 'account') return;
@@ -3123,6 +3129,19 @@ export function ChordExplorer({
     if (Array.isArray(remote.memories)) setAiMemories(remote.memories as AiMemory[]);
     if (remote.settings && typeof remote.settings === 'object') saveSettings(remote.settings as Record<string, boolean | string>);
   };
+  const resetAccountData = useCallback(() => {
+    setPinnedChords([]);
+    setSongs([]);
+    setSongGroups([]);
+    setGuidedResults([]);
+    setAiMemories([]);
+    setOpenAiKey('');
+    setAiVoiceEnabled(false);
+    setAiRealtimeEnabled(false);
+    setAiTranscriptionEnabled(false);
+    setAiAutoSendEnabled(false);
+    window.localStorage.removeItem(settingsKey);
+  }, []);
 
   const selectedSongMode = selectedSongId ? songVisualModes[selectedSongId] ?? 'chords' : 'chords';
   const guideNotes = selectedSongUpcomingChord?.midiNotes?.length
@@ -3224,7 +3243,7 @@ export function ChordExplorer({
               </div>
             </section>
           ) : activeView === 'settings' ? (
-            <><div className="mx-auto max-w-3xl px-5 pt-8 sm:px-8"><AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setAccountMode} /></div>
+            <>
             <section className={`mx-auto max-w-3xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="mb-5 flex flex-wrap gap-2" aria-label="Settings menus">
                 {([['general', 'General settings'], ['midi', 'MIDI settings'], ['ai', 'AI settings'], ['shortcuts', 'Keyboard settings']] as const).map(([id, label]) => <Button key={id} type="button" variant={settingsSection === id ? 'default' : 'outline'} aria-pressed={settingsSection === id} onClick={() => setSettingsSection(id)}>{label}</Button>)}
@@ -3560,6 +3579,9 @@ export function ChordExplorer({
         onAction={applyAiAction}
         onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />
+      <div className={activeView === 'settings' ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}>
+        <AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setAccountMode} onReset={resetAccountData} />
+      </div>
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>
         <PianoKeyboard

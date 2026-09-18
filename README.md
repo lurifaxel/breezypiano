@@ -110,7 +110,7 @@ See [web/README.md](web/README.md) for focused commands and verification limitat
 ## Local Supabase
 
 The local backend uses an isolated Supabase CLI project for each worktree.
-Install dependencies, then start the local Postgres, Auth, Storage, Studio, and Mailpit services:
+Install dependencies, then start the local Postgres, Auth, Storage, and Mailpit services:
 
 ```sh
 cd web

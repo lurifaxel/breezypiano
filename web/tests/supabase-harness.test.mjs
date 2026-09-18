@@ -5,6 +5,7 @@ import {
   createSupabaseProjectId,
   createWorktreeConfig,
   mergeLocalEnv,
+  mergeLocalEnvText,
   parseSupabaseEnv,
   supabaseStatusArgs,
 } from '../../scripts/supabase-local.mjs';
@@ -24,6 +25,15 @@ void test('HARNESS-SUPABASE-002: local environment parsing preserves unrelated s
   assert.equal(result.OPENAI_MODEL, 'gpt-test');
   assert.equal(result.NEXT_PUBLIC_SENTRY_DSN, 'https://sentry.test');
   assert.equal(result.NEXT_PUBLIC_SUPABASE_URL, 'http://supabase.test');
+});
+
+void test('HARNESS-SUPABASE-002: local environment rewriting preserves raw unrelated lines', () => {
+  const result = mergeLocalEnvText('OPENAI_API_KEY="sk-test#fragment"\n# keep this\n', {
+    NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.test',
+  });
+  assert.match(result, /^OPENAI_API_KEY="sk-test#fragment"$/m);
+  assert.match(result, /^# keep this$/m);
+  assert.match(result, /^NEXT_PUBLIC_SUPABASE_URL=http:\/\/supabase\.test$/m);
 });
 
 void test('HARNESS-SUPABASE-001: generated config changes only the project identity', () => {

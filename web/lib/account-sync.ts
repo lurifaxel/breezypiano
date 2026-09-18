@@ -31,10 +31,12 @@ const iso = (value: unknown, fallback = new Date(0).toISOString()) => new Date(n
 
 const progressionTokens = (progression: string) => {
   const tokens = progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
-  const result: string[] = [];
+  const result: Array<{ name: string; repeats: number }> = [];
   for (let index = 0; index < tokens.length; index += 1) {
-    if (tokens[index]?.toLowerCase() === 'x') { index += 1; continue; }
-    result.push(tokens[index]!);
+    if (tokens[index]?.toLowerCase() === 'x') continue;
+    const next = tokens[index + 1]?.toLowerCase() === 'x' ? Number(tokens[index + 2]) : 1;
+    result.push({ name: tokens[index]!, repeats: Number.isInteger(next) && next > 0 ? next : 1 });
+    if (next !== 1) index += 2;
   }
   return result;
 };
@@ -76,11 +78,11 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
       const sectionId = id(section, `${songId}-section-${sectionIndex}`);
       rows.songSections.push({ user_id: userId, id: sectionId, song_id: songId, position: sectionIndex, name: string(section.name, `Section ${sectionIndex + 1}`), lyrics: string(section.lyrics), repeats: number(section.repeats, 1) });
       const names = progressionTokens(string(section.progression));
-      names.forEach((name, chordIndex) => {
+      names.forEach(({ name, repeats }, chordIndex) => {
         const chordId = `${sectionId}-chord-${chordIndex}`;
         const voicing = array(array(section.chordVoicings)[chordIndex]);
         const sequence = array(array(section.midiSequences)[chordIndex]);
-        rows.sectionChords.push({ user_id: userId, id: chordId, section_id: sectionId, position: chordIndex, name, repeats: 1, mode: array(section.chordModes)[chordIndex] === 'sequence' ? 'sequence' : 'chord', voicing });
+        rows.sectionChords.push({ user_id: userId, id: chordId, section_id: sectionId, position: chordIndex, name, repeats, mode: array(section.chordModes)[chordIndex] === 'sequence' ? 'sequence' : 'chord', voicing });
         if (sequence.length) {
           const sequenceId = `${chordId}-sequence`;
           rows.sectionSequences.push({ user_id: userId, id: sequenceId, chord_id: chordId, position: 0 });

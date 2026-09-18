@@ -79,6 +79,22 @@ async function portsAvailable(ports) {
   return (await Promise.all(Object.values(ports).map(portAvailable))).every(Boolean);
 }
 
+const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWait, milliseconds));
+
+async function lockOwner(lock) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const owner = await readFile(resolve(lock, 'worktree'), 'utf8').catch(() => '');
+    if (owner) return owner;
+    await wait(10);
+  }
+  return '';
+}
+
+function worktreeStackIsRunning(worktreePath) {
+  const instance = supabaseInstanceDirectory(worktreePath);
+  return spawnSync('supabase', ['--workdir', instance, 'status'], { cwd: repoRoot, stdio: 'ignore', timeout: 5000 }).status === 0;
+}
+
 export async function allocateWorktreePorts(worktreePath) {
   const absolutePath = resolve(worktreePath);
   const preferred = createWorktreePorts(absolutePath).SHADOW_PORT;
@@ -94,8 +110,10 @@ export async function allocateWorktreePorts(worktreePath) {
       claimed = true;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      if ((await readFile(resolve(lock, 'worktree'), 'utf8').catch(() => '')) === absolutePath) return ports;
-      else continue;
+      const owner = await lockOwner(lock);
+      if (owner !== absolutePath) continue;
+      if (await portsAvailable(ports) || worktreeStackIsRunning(absolutePath)) return ports;
+      await rm(lock, { recursive: true, force: true });
     }
     if (claimed && await portsAvailable(ports)) return ports;
     if (claimed) await rm(lock, { recursive: true, force: true });
@@ -167,12 +185,28 @@ export function mergeLocalEnv(existing, values) {
   };
 }
 
+const envValue = (value) => {
+  const stringValue = String(value);
+  return /^[A-Za-z0-9_./:-]+$/.test(stringValue) ? stringValue : JSON.stringify(stringValue);
+};
+
+export function mergeLocalEnvText(existingText, values) {
+  const mergedValues = { ...values, BREEZYPIANO_AI_MONTHLY_CREDITS: values.BREEZYPIANO_AI_MONTHLY_CREDITS ?? '100' };
+  const written = new Set();
+  const lines = existingText.split(/\r?\n/).map((line) => {
+    const match = line.match(/^([A-Z][A-Z0-9_]*)=(.*)$/);
+    if (!match || !(match[1] in mergedValues)) return line;
+    written.add(match[1]);
+    return `${match[1]}=${envValue(mergedValues[match[1]])}`;
+  }).filter((line, index, all) => !(index === all.length - 1 && line === ''));
+  for (const [name, value] of Object.entries(mergedValues)) if (!written.has(name)) lines.push(`${name}=${envValue(value)}`);
+  return lines.concat('').join('\n');
+}
+
 async function writeLocalEnv(worktreePath, values) {
-  const existing = await readLocalEnv(worktreePath);
-  const merged = mergeLocalEnv(existing, values);
-  const output = Object.entries(merged).map(([name, value]) => `${name}=${value}`).concat('').join('\n');
   const path = resolve(worktreePath, 'web', '.env.local');
-  await writeFile(path, output, { mode: 0o600 });
+  const existingText = await readFile(path, 'utf8').catch((error) => error.code === 'ENOENT' ? '' : Promise.reject(error));
+  await writeFile(path, mergeLocalEnvText(existingText, values), { mode: 0o600 });
   await chmod(path, 0o600);
 }
 
@@ -211,7 +245,7 @@ async function main() {
     const context = await supabaseContext(worktreePath);
     const localEnv = await readLocalEnv(worktreePath);
     for (const name of Object.keys(context.values)) {
-      if (!localEnv[name]) throw new Error(`web/.env.local is missing ${name}; run npm run supabase:start`);
+      if (localEnv[name] !== context.values[name]) throw new Error(`web/.env.local has stale or missing ${name}; run npm run supabase:start`);
     }
     console.log(JSON.stringify({ projectId: context.projectId, ports: context.ports, configured: true }, null, 2));
     return;

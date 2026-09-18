@@ -7,10 +7,9 @@ const context = await supabaseContext();
 const auth = { persistSession: false, autoRefreshToken: false };
 const admin = createClient(context.values.NEXT_PUBLIC_SUPABASE_URL, context.values.SUPABASE_SERVICE_ROLE_KEY, { auth });
 
-const suffix = context.projectId;
 const users = [
-  { email: `harness-one-${suffix}@example.test`, password: `Harness-${suffix}` },
-  { email: `harness-two-${suffix}@example.test`, password: `Harness-${suffix}` },
+  { email: 'harness-one@example.test', password: 'Harness-local-fixture-1' },
+  { email: 'harness-two@example.test', password: 'Harness-local-fixture-2' },
 ];
 const created = [];
 
@@ -47,7 +46,7 @@ try {
   assert.equal(otherReadError, null, 'HARNESS-SUPABASE-004: RLS hides another user data');
   assert.deepEqual(otherData, [], 'HARNESS-SUPABASE-004: RLS returns no other user rows');
 
-  const { error: forbiddenWriteError } = await clients[1].from('songs').insert(song);
+  const { error: forbiddenWriteError } = await clients[1].from('songs').insert({ ...song, id: 'harness-cross-user', user_id: created[0] });
   assert.ok(forbiddenWriteError, 'HARNESS-SUPABASE-004: RLS rejects another user write');
 
   const { error: memoryError } = await clients[0].from('ai_memories').insert({

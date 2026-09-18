@@ -14,7 +14,7 @@ import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCached } from './verification-cache.mjs';
 import { withDirectoryLock } from './verification-lock.mjs';
-import { createSupabaseProjectId, createWorktreePorts } from '../../scripts/supabase-local.mjs';
+import { createSupabaseProjectId, createWorktreePorts, supabaseContext } from '../../scripts/supabase-local.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const repoRoot = resolve(webRoot, '..');
@@ -165,6 +165,9 @@ try {
   const backendStages = report.stages.filter(({ command }) => supabaseCommands.includes(command.replace('npm run ', '')));
   report.supabase.migrationReset = backendStages.find(({ command }) => command === 'npm run supabase:reset')?.exitCode === 0;
   report.supabase.configured = backendStages.every(({ exitCode }) => exitCode === 0);
+  const context = await supabaseContext(repoRoot);
+  report.supabase.projectId = context.projectId;
+  report.supabase.ports = context.ports;
   report.source.finalFingerprint = await fingerprint();
   if (report.source.finalFingerprint !== report.source.fingerprint)
     throw new Error(
