@@ -191,6 +191,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-013: The classical Notes surface renders inferred rests, dotted noteheads, and tuplet labels from canonical timing gaps and subdivisions.
 - SONG-NOTES-014: The classical Notes surface renders phrase slurs above connected note groups without changing canonical note timing.
 - SONG-NOTES-015: During playback or active guidance, a translucent vertical playhead aligns with the active canonical note time.
+- SONG-NOTES-016: Notes outside either five-line staff receive ledger lines at the correct pitch positions.
+- SONG-NOTES-017: Canonical note velocity can produce a restrained dynamic marking without changing note timing or pitch.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
 - SONG-VIEW-008: The Songs view does not show a separate song keyboard or Chord Explorer panel.

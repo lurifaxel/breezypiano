@@ -9,7 +9,7 @@ const song = {
     name: 'Verse',
     progression: '',
     noteEvents: [
-      { id: 'right-1', pitch: 72, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'right-1', pitch: 72, start: 0, duration: 1, hand: 'right' as const, velocity: 0.35 },
       { id: 'left-1', pitch: 48, start: 0, duration: 2, hand: 'left' as const },
       { id: 'right-2', pitch: 76, start: 1, duration: 0.5, hand: 'right' as const },
       { id: 'right-3', pitch: 79, start: 1.5, duration: 0.5, hand: 'right' as const },
@@ -26,6 +26,7 @@ const song = {
       { id: 'right-triplet-3', pitch: 79, start: 8, duration: 0.25, hand: 'right' as const },
       { id: 'left-5', pitch: 52, start: 8, duration: 2, hand: 'left' as const },
       { id: 'right-whole', pitch: 69, start: 8, duration: 4, hand: 'right' as const },
+      { id: 'right-ledger', pitch: 84, start: 9, duration: 1, hand: 'right' as const },
     ],
   }],
 };
@@ -56,6 +57,8 @@ export const ClassicalDark: Story = {
     await expect(canvasElement.querySelector('[data-note-dotted="true"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-notation-tuplet="3"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-notation-slur="true"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-notation-ledger="true"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-notation-dynamic="true"]')).toHaveTextContent('p');
   },
 };
 

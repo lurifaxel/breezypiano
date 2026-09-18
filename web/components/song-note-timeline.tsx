@@ -48,6 +48,16 @@ const diatonicPitch = (pitch: number) => {
   return (Math.floor(pitch / 12) - 1) * 7 + steps[pitch % 12]!;
 };
 const noteTop = (pitch: number, baseline: number) => 52 - (diatonicPitch(pitch) - diatonicPitch(baseline)) * 6.5;
+const ledgerOffsets = (position: number) => {
+  const lines: number[] = [];
+  if (position < 0) {
+    for (let y = -13; y >= position - 1; y -= 13) lines.push(y);
+  }
+  if (position > 52) {
+    for (let y = 65; y <= position + 1; y += 13) lines.push(y);
+  }
+  return lines;
+};
 const noteIdentity = (note: { id?: string; pitch: number; start: number }) => (note.id ?? note.pitch) + '-' + note.start;
 
 export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
@@ -76,6 +86,14 @@ export function SongStaffNotation({ song, section, playing = false, guided = fal
       if (group.every((note) => note.duration <= beatMs * 0.5) && span <= beatMs * 1.1) tuplets.push({ left: noteLeft(first.start, layoutDuration), right: noteLeft(last.start, layoutDuration), top: hand === 'right' ? 68 : 68 });
     }
     const slurNotes = handNotes.slice(0, Math.min(4, handNotes.length));
+    const velocities = handNotes.map((note) => note.velocity).filter((velocity): velocity is number => typeof velocity === 'number');
+    const lowestVelocity = velocities.length ? Math.min(...velocities) : null;
+    const dynamic = lowestVelocity === null ? null : lowestVelocity < 0.45 ? 'p' : lowestVelocity < 0.6 ? 'mp' : lowestVelocity < 0.8 ? 'mf' : 'f';
+    const ledgerLines = handNotes.flatMap((note) => ledgerOffsets(noteTop(note.pitch, baseline)).map((line) => ({
+      key: noteIdentity(note) + '-' + line,
+      left: noteLeft(note.start, layoutDuration),
+      top: line,
+    })));
     const beamStems = new Map<string, { y: number; stemUp: boolean }>();
     const beams = handNotes.slice(0, -1).flatMap((note, index) => {
       const next = handNotes[index + 1];
@@ -97,6 +115,8 @@ export function SongStaffNotation({ song, section, playing = false, guided = fal
       <span className="absolute left-12 top-2 z-10 text-sm font-serif text-white/75" aria-hidden="true">♭♭♭</span>
       <span className="absolute left-[5.9rem] top-1 z-10 flex flex-col text-center font-serif text-[0.72rem] font-semibold leading-[0.8rem] text-white/75" aria-hidden="true"><span>4</span><span>4</span></span>
       <div className="absolute inset-x-0 top-0 h-[53px] bg-[repeating-linear-gradient(to_bottom,rgba(255,255,255,.68)_0_1px,transparent_1px_13px)]" aria-hidden="true" />
+      {hand === 'right' && dynamic ? <span data-notation-dynamic="true" className="absolute left-[14%] top-[62px] z-20 font-serif text-xl italic text-white/80" aria-hidden="true">{dynamic}</span> : null}
+      {ledgerLines.map((line) => <span key={line.key} data-notation-ledger="true" className="pointer-events-none absolute z-10 h-px w-7 -translate-x-1/2 bg-white/60" style={{ left: line.left + '%', top: line.top }} aria-hidden="true" />)}
       <svg className="pointer-events-none absolute inset-x-0 top-0 z-10 h-full w-full overflow-visible" viewBox="0 0 100 300" preserveAspectRatio="none" data-notation-beam="true" data-beam-attached="true" aria-hidden="true">
         {beams.map((beam) => <line key={beam.left} x1={beam.left} y1={beam.y[0]} x2={beam.left + beam.width} y2={beam.y[1]} stroke="white" strokeOpacity="0.9" strokeLinecap="round" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />)}
       </svg>
