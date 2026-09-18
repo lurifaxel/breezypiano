@@ -119,6 +119,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-028: Replacing an account snapshot commits all normalized records atomically or preserves the previous snapshot.
 - ACCOUNT-029: Account chat saves are serialized, and only the latest pending snapshot is written after an in-flight save.
 - ACCOUNT-030: Browser cleanup attempts every storage backend and failed cleanup keeps account activation in browser mode.
+- ACCOUNT-031: Account-mode memory reads, writes, and deletes use hydrated account memory state.
+- ACCOUNT-032: Account data saves and chat saves serialize per account without stale cross-path overwrites.
+- ACCOUNT-033: Meaningful browser-only settings participate in the account import choice.
+- ACCOUNT-034: Failed account or browser-data choices remain available for retry.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.

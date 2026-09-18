@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createLatestSaveQueue } from '../lib/chat-persistence.ts';
+import { createCoalescingSaveQueue, createLatestSaveQueue } from '../lib/chat-persistence.ts';
 
 void test('ACCOUNT-029: chat saves serialize and retain the latest pending snapshot', async () => {
   const started: string[] = [];
@@ -22,4 +22,24 @@ void test('ACCOUNT-029: chat saves serialize and retain the latest pending snaps
   release.shift()?.();
   await Promise.all([first, second, third]);
   assert.deepEqual(saved, ['first', 'third']);
+});
+
+void test('ACCOUNT-032: account and chat saves share serialization while coalescing their own kind', async () => {
+  const started: string[] = [];
+  const release: Array<() => void> = [];
+  const queue = createCoalescingSaveQueue();
+  const save = (label: string) => queue(label.startsWith('chat') ? 'chats' : 'data', async () => {
+    started.push(label);
+    await new Promise<void>((resolve) => release.push(resolve));
+  });
+  const first = save('data-1');
+  const second = save('chat-1');
+  const third = save('chat-2');
+  assert.deepEqual(started, ['data-1']);
+  release.shift()?.();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(started, ['data-1', 'chat-2']);
+  release.shift()?.();
+  await Promise.all([first, second, third]);
 });

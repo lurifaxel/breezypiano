@@ -19,13 +19,12 @@ import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
 import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
-import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, type AiMemoryCategory } from '@/lib/ai-memory';
+import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
-import { saveAccountChats } from '@/lib/supabase-account';
-import { createLatestSaveQueue } from '@/lib/chat-persistence';
+import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
 
 type Citation = { url: string; title?: string };
@@ -41,6 +40,8 @@ type AiCoachProps = {
   inputNotes: number[];
   onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string }) => AiActionResult;
   onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
+  memories: AiMemory[];
+  onMemoriesChange: (memories: AiMemory[]) => void;
   leftBoundary?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -327,7 +328,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser' }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser' }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -395,7 +396,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const speechAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserRecognition | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const accountChatSaveQueueRef = useRef<((snapshot: ChatConversation[]) => Promise<void>) | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const realtimeConnectionRef = useRef<RTCPeerConnection | null>(null);
@@ -722,14 +722,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   useEffect(() => {
     if (!storageHydrated) return;
     if (persistenceMode === 'account') {
-      if (!accountChatSaveQueueRef.current) {
-        accountChatSaveQueueRef.current = createLatestSaveQueue(async (snapshot) => {
-          const client = getSupabase();
-          const { data: result } = await client?.auth.getUser() ?? { data: { user: null } };
-          if (client && result.user) await saveAccountChats(client, result.user.id, snapshot);
-        });
-      }
-      void accountChatSaveQueueRef.current(chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
+      void getSupabase()?.auth.getUser().then(({ data: result }) => {
+        const client = getSupabase();
+        if (client && result.user) void enqueueAccountChatSave(client, result.user.id, chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
+      });
     } else {
       try {
         window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth }));
@@ -1309,15 +1305,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             try {
               const request = JSON.parse(call.arguments) as { category?: AiMemoryCategory; content?: string; query?: string; limit?: number };
               if (call.name === 'remember_memory' && request.category && request.content) {
-                const memories = addMemory(readStoredMemories(window.localStorage), { category: request.category, content: request.content });
-                writeStoredMemories(window.localStorage, memories);
-                logAppEvent('ai.memory.write', { requestId, category: request.category, contentChars: request.content.length, itemCount: memories.length });
-                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ ok: memories.length > 0 }) };
+                const nextMemories = addMemory(memories, { category: request.category, content: request.content });
+                onMemoriesChange(nextMemories);
+                logAppEvent('ai.memory.write', { requestId, category: request.category, contentChars: request.content.length, itemCount: nextMemories.length });
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ ok: nextMemories.length > 0 }) };
               }
               if (call.name === 'recall_memory' && typeof request.query === 'string') {
-                const memories = recallMemories(readStoredMemories(window.localStorage), { query: request.query, category: request.category, limit: request.limit });
-                logAppEvent('ai.memory.read', { requestId, category: request.category ?? null, queryChars: request.query.length, itemCount: memories.length });
-                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories }) };
+                const matches = recallMemories(memories, { query: request.query, category: request.category, limit: request.limit });
+                logAppEvent('ai.memory.read', { requestId, category: request.category ?? null, queryChars: request.query.length, itemCount: matches.length });
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories: matches }) };
               }
               logAppEvent('ai.memory.invalid', { requestId, name: call.name, argumentChars: call.arguments.length, fields: Object.keys(request) });
             } catch { /* invalid memory calls are reported to the model */ }

@@ -6,7 +6,7 @@ import { emailAuthDescription, emailAuthLabel } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, isPaidEntitlement, mergeAccountData, type AccountData, type ImportChoice, type MergePreference } from '@/lib/account-persistence';
 import { clearBrowserPersistence, readBrowserData } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
-import { loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
+import { enqueueAccountDataSave, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 
 type Props = {
   data: AccountData;
@@ -58,9 +58,10 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
       await saveAccountData(supabase, id, buildSyncSnapshot(account));
       await activateAccount(account);
       setStatus(message);
-    } catch {
+    } catch (error) {
       latest.current.onAccountModeChange?.('browser');
       setStatus('Account sync failed. Your browser data remains available. Retry when connected.');
+      throw error;
     }
   }, [activateAccount, supabase]);
 
@@ -75,8 +76,10 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
       return;
     }
     const selected = choice === 'browser' ? pending.browser : mergeAccountData(pending.browser, pending.account, preference);
-    setPending(null);
-    await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.');
+    try {
+      await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.');
+      setPending(null);
+    } catch { /* Keep the choice open so the user can retry. */ }
   }, [activateAccount, pending, saveAndActivate]);
 
   const loadAccount = useCallback(async (id: string) => {
@@ -141,7 +144,7 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
   useEffect(() => {
     if (!supabase || !userId || pending || !accountReady) return;
     const timer = window.setTimeout(() => {
-      void saveAccountData(supabase, userId, buildSyncSnapshot(data), true).catch(() => setStatus('Account sync failed. Retry when connected.'));
+      void enqueueAccountDataSave(supabase, userId, buildSyncSnapshot(data), true).catch(() => setStatus('Account sync failed. Retry when connected.'));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [accountReady, data, pending, supabase, userId]);

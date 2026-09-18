@@ -252,14 +252,17 @@ drop policy if exists "Users own account_entitlements" on public.account_entitle
 create policy "Users can read their entitlement" on public.account_entitlements
   for select using (auth.uid() = user_id);
 
-create or replace function public.replace_account_snapshot(p_snapshot jsonb)
+create or replace function public.replace_account_snapshot(p_snapshot jsonb, p_preserve_chats boolean default false)
 returns void
 language plpgsql
 security invoker
 set search_path = public
 as $$
 begin
-  delete from public.messages where user_id = auth.uid();
+  if not p_preserve_chats then
+    delete from public.messages where user_id = auth.uid();
+    delete from public.conversations where user_id = auth.uid();
+  end if;
   delete from public.section_sequence_notes where user_id = auth.uid();
   delete from public.section_sequences where user_id = auth.uid();
   delete from public.section_chord_group_members where user_id = auth.uid();
@@ -273,7 +276,6 @@ begin
   delete from public.practice_runs where user_id = auth.uid();
   delete from public.pinned_chords where user_id = auth.uid();
   delete from public.ai_memories where user_id = auth.uid();
-  delete from public.conversations where user_id = auth.uid();
   delete from public.songs where user_id = auth.uid();
   delete from public.user_settings where user_id = auth.uid();
 
@@ -303,17 +305,19 @@ begin
     select user_id, chord_name from jsonb_populate_recordset(null::public.pinned_chords, coalesce(p_snapshot->'pinnedChords', '[]'::jsonb));
   insert into public.practice_results (user_id, id, song_id, section_id, target_chord, played_notes, matched, recorded_at, timing_offset_ms, timing_source)
     select user_id, id, song_id, section_id, target_chord, played_notes, matched, recorded_at, timing_offset_ms, timing_source from jsonb_populate_recordset(null::public.practice_results, coalesce(p_snapshot->'practiceResults', '[]'::jsonb));
-  insert into public.conversations (user_id, id, name, created_at, updated_at)
-    select user_id, id, name, created_at, updated_at from jsonb_populate_recordset(null::public.conversations, coalesce(p_snapshot->'conversations', '[]'::jsonb));
-  insert into public.messages (user_id, id, conversation_id, sequence_number, role, payload, created_at, updated_at)
-    select user_id, id, conversation_id, sequence_number, role, payload, created_at, updated_at from jsonb_populate_recordset(null::public.messages, coalesce(p_snapshot->'messages', '[]'::jsonb));
+  if not p_preserve_chats then
+    insert into public.conversations (user_id, id, name, created_at, updated_at)
+      select user_id, id, name, created_at, updated_at from jsonb_populate_recordset(null::public.conversations, coalesce(p_snapshot->'conversations', '[]'::jsonb));
+    insert into public.messages (user_id, id, conversation_id, sequence_number, role, payload, created_at, updated_at)
+      select user_id, id, conversation_id, sequence_number, role, payload, created_at, updated_at from jsonb_populate_recordset(null::public.messages, coalesce(p_snapshot->'messages', '[]'::jsonb));
+  end if;
   insert into public.ai_memories (user_id, id, category, content, created_at, updated_at)
     select user_id, id, category, content, created_at, updated_at from jsonb_populate_recordset(null::public.ai_memories, coalesce(p_snapshot->'memories', '[]'::jsonb));
 end;
 $$;
 
-revoke execute on function public.replace_account_snapshot(jsonb) from public, anon;
-grant execute on function public.replace_account_snapshot(jsonb) to authenticated, service_role;
+revoke execute on function public.replace_account_snapshot(jsonb, boolean) from public, anon;
+grant execute on function public.replace_account_snapshot(jsonb, boolean) to authenticated, service_role;
 
 create or replace function public.replace_account_chats(p_snapshot jsonb)
 returns void

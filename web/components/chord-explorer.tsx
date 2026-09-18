@@ -1627,21 +1627,23 @@ export function ChordExplorer({
   }, []);
 
   useEffect(() => {
-    const refreshMemories = () => setAiMemories(readStoredMemories(window.localStorage));
+    const refreshMemories = () => {
+      if (accountMode !== 'account') setAiMemories(readStoredMemories(window.localStorage));
+    };
     window.addEventListener('breezypiano-memory-change', refreshMemories);
     return () => window.removeEventListener('breezypiano-memory-change', refreshMemories);
-  }, []);
+  }, [accountMode]);
 
-  const removeAiMemory = (id: string) => {
-    const next = deleteMemory(readStoredMemories(window.localStorage), id);
-    writeStoredMemories(window.localStorage, next);
+  const updateAiMemories = useCallback((next: AiMemory[]) => {
     setAiMemories(next);
-  };
+    if (accountMode === 'browser') writeStoredMemories(window.localStorage, next);
+  }, [accountMode]);
+
+  const removeAiMemory = (id: string) => updateAiMemories(deleteMemory(aiMemories, id));
 
   const clearAiMemories = () => {
     if (!window.confirm('Clear all saved AI memories?')) return;
-    writeStoredMemories(window.localStorage, []);
-    setAiMemories([]);
+    updateAiMemories([]);
   };
 
   useEffect(() => {
@@ -3583,6 +3585,8 @@ export function ChordExplorer({
         onPaneWidthChange={setAiPaneWidth}
         context={aiContextPulse}
         persistenceMode={accountMode}
+        memories={aiMemories}
+        onMemoriesChange={updateAiMemories}
         onAction={applyAiAction}
         onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />

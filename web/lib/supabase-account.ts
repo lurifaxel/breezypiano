@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccountData } from './account-persistence';
 import { normalizeAccountData, type NormalizedAccountRows } from './account-sync.ts';
+import { createCoalescingSaveQueue } from './chat-persistence.ts';
 
 type Row = Record<string, unknown>;
 type Table = keyof NormalizedAccountRows;
@@ -28,8 +29,8 @@ const read = async (client: SupabaseClient, table: string, userId: string) => re
   return (result.data ?? []) as Row[];
 });
 
-const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows) => {
-  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized });
+const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows, preserveChats = false) => {
+  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats });
   if (result.error) throw result.error;
 };
 
@@ -120,8 +121,7 @@ export const loadAccountChats = async (client: SupabaseClient, userId: string) =
 };
 
 export const saveAccountData = async (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
-  const chats = preserveExistingChats && data.chats.length === 0 ? await loadAccountChats(client, userId) : data.chats;
-  return replace(client, userId, normalizeAccountData(userId, { ...data, chats }));
+  return replace(client, userId, normalizeAccountData(userId, data), preserveExistingChats);
 };
 
 export const saveAccountChats = async (client: SupabaseClient, userId: string, chats: unknown[]) => {
@@ -131,3 +131,19 @@ export const saveAccountChats = async (client: SupabaseClient, userId: string, c
   });
   if (result.error) throw result.error;
 };
+
+const accountSaveQueues = new Map<string, ReturnType<typeof createCoalescingSaveQueue>>();
+const accountSaveQueue = (userId: string) => {
+  let queue = accountSaveQueues.get(userId);
+  if (!queue) {
+    queue = createCoalescingSaveQueue();
+    accountSaveQueues.set(userId, queue);
+  }
+  return queue;
+};
+
+export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) =>
+  accountSaveQueue(userId)('data', () => saveAccountData(client, userId, data, preserveExistingChats));
+
+export const enqueueAccountChatSave = (client: SupabaseClient, userId: string, chats: unknown[]) =>
+  accountSaveQueue(userId)('chats', () => saveAccountChats(client, userId, chats));

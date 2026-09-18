@@ -66,4 +66,4 @@ export const importChoices = (hasBrowserData: boolean, hasAccountData: boolean):
 
 export const hasImportableData = (data: AccountData) => Object.values(data)
   .filter((value) => Array.isArray(value))
-  .some((value) => value.length > 0);
+  .some((value) => value.length > 0) || Object.keys(sanitizeSettings(data.settings)).length > 0;

@@ -24,3 +24,24 @@ export const createLatestSaveQueue = <T>(save: (value: T) => Promise<void>) => {
     return running;
   };
 };
+
+export const createCoalescingSaveQueue = () => {
+  const pending = new Map<string, () => Promise<void>>();
+  let running: Promise<void> | null = null;
+
+  const drain = async () => {
+    let failure: unknown;
+    while (pending.size) {
+      const [key, save] = pending.entries().next().value as [string, () => Promise<void>];
+      pending.delete(key);
+      try { await save(); } catch (error) { failure ??= error; }
+    }
+    if (failure) throw failure;
+  };
+
+  return (key: string, save: () => Promise<void>) => {
+    pending.set(key, save);
+    if (!running) running = drain().finally(() => { running = null; });
+    return running;
+  };
+};

@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   buildSyncSnapshot,
+  hasImportableData,
   importChoices,
   mergeAccountData,
   mergeImportedData,
@@ -60,6 +61,13 @@ void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cl
 void test('ACCOUNT-022: anonymous persistence remains local until authentication', () => {
   assert.deepEqual(importChoices(true, false), ['browser']);
   assert.deepEqual(importChoices(false, false), []);
+});
+
+void test('ACCOUNT-033: meaningful browser settings count as importable data', () => {
+  const empty = { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} };
+  assert.equal(hasImportableData(empty), false);
+  assert.equal(hasImportableData({ ...empty, settings: { showNoteNames: true } }), true);
+  assert.equal(hasImportableData({ ...empty, settings: { openAiKey: 'browser-secret' } }), false);
 });
 
 void test('ACCOUNT-025: only paid entitlements activate account persistence', () => {
