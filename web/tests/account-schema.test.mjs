@@ -41,5 +41,6 @@ void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replace
   assert.match(migration, /create or replace function public\.has_paid_entitlement/);
   assert.match(migration, /has_paid_entitlement\(auth\.uid\(\)\)/);
   assert.match(migration, /create or replace function public\.replace_account_snapshot/);
+  assert.match(migration, /create or replace function public\.replace_account_chats/);
   assert.match(migration, /jsonb_populate_recordset/);
 });

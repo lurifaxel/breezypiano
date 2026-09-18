@@ -40,7 +40,13 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
 
   const activateAccount = useCallback(async (account: AccountData) => {
     latest.current.onAccountModeChange?.('account');
-    await clearBrowserPersistence();
+    try {
+      await clearBrowserPersistence();
+    } catch (error) {
+      latest.current.onAccountModeChange?.('browser');
+      setStatus('We could not clear this browser\'s saved data. Your local data is unchanged. Try again.');
+      throw error;
+    }
     latest.current.onLoad(account);
     latest.current.onLoadChats?.(account.chats);
     setAccountReady(true);
@@ -61,9 +67,11 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
   const finishChoice = useCallback(async (choice: ImportChoice, preference: MergePreference = 'account') => {
     if (!pending) return;
     if (choice === 'account') {
-      setPending(null);
-      await activateAccount(pending.account);
-      setStatus('Account data loaded.');
+      try {
+        await activateAccount(pending.account);
+        setPending(null);
+        setStatus('Account data loaded.');
+      } catch { /* Keep the choice open so the user can retry. */ }
       return;
     }
     const selected = choice === 'browser' ? pending.browser : mergeAccountData(pending.browser, pending.account, preference);

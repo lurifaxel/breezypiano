@@ -62,6 +62,14 @@ try {
   });
   assert.equal(snapshotError, null, 'ACCOUNT-028: paid account replacement is atomic');
 
+  const { error: chatSnapshotError } = await clients[0].rpc('replace_account_chats', {
+    p_snapshot: {
+      conversations: [{ user_id: created[0], id: 'harness-chat', name: 'Harness chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+      messages: [{ user_id: created[0], id: 'harness-message', conversation_id: 'harness-chat', sequence_number: 0, role: 'user', payload: { content: 'Hello' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+    },
+  });
+  assert.equal(chatSnapshotError, null, 'ACCOUNT-029: paid account chat replacement is atomic');
+
   const { data: otherData, error: otherReadError } = await clients[1].from('songs').select('title').eq('id', song.id);
   assert.equal(otherReadError, null, 'HARNESS-SUPABASE-004: RLS hides another user data');
   assert.deepEqual(otherData, [], 'HARNESS-SUPABASE-004: RLS returns no other user rows');

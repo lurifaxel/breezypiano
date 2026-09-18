@@ -28,12 +28,6 @@ const read = async (client: SupabaseClient, table: string, userId: string) => re
   return (result.data ?? []) as Row[];
 });
 
-const writeRows = async (client: SupabaseClient, table: string, rows: Row[]) => {
-  if (!rows.length) return;
-  const result = await client.from(table).upsert(rows);
-  if (result.error) throw result.error;
-};
-
 const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows) => {
   const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized });
   if (result.error) throw result.error;
@@ -132,10 +126,8 @@ export const saveAccountData = async (client: SupabaseClient, userId: string, da
 
 export const saveAccountChats = async (client: SupabaseClient, userId: string, chats: unknown[]) => {
   const normalized = normalizeAccountData(userId, { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats, memories: [], settings: {} });
-  for (const table of ['messages', 'conversations']) {
-    const result = await client.from(table).delete().eq('user_id', userId);
-    if (result.error) throw result.error;
-  }
-  await writeRows(client, 'conversations', normalized.conversations);
-  await writeRows(client, 'messages', normalized.messages);
+  const result = await client.rpc('replace_account_chats', {
+    p_snapshot: { conversations: normalized.conversations, messages: normalized.messages },
+  });
+  if (result.error) throw result.error;
 };

@@ -117,6 +117,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-026: Account authentication initializes once per Supabase client, independently of mutable app data.
 - ACCOUNT-027: Successful account activation disables browser persistence before applying remote data.
 - ACCOUNT-028: Replacing an account snapshot commits all normalized records atomically or preserves the previous snapshot.
+- ACCOUNT-029: Account chat saves are serialized, and only the latest pending snapshot is written after an in-flight save.
+- ACCOUNT-030: Browser cleanup attempts every storage backend and failed cleanup keeps account activation in browser mode.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.

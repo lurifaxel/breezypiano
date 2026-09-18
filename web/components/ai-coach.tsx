@@ -25,6 +25,7 @@ import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { saveAccountChats } from '@/lib/supabase-account';
+import { createLatestSaveQueue } from '@/lib/chat-persistence';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
 
 type Citation = { url: string; title?: string };
@@ -394,6 +395,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const speechAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserRecognition | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const accountChatSaveQueueRef = useRef<((snapshot: ChatConversation[]) => Promise<void>) | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const realtimeConnectionRef = useRef<RTCPeerConnection | null>(null);
@@ -720,10 +722,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   useEffect(() => {
     if (!storageHydrated) return;
     if (persistenceMode === 'account') {
-      void getSupabase()?.auth.getUser().then(({ data: result }) => {
-        const client = getSupabase();
-        if (client && result.user) void saveAccountChats(client, result.user.id, chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
-      });
+      if (!accountChatSaveQueueRef.current) {
+        accountChatSaveQueueRef.current = createLatestSaveQueue(async (snapshot) => {
+          const client = getSupabase();
+          const { data: result } = await client?.auth.getUser() ?? { data: { user: null } };
+          if (client && result.user) await saveAccountChats(client, result.user.id, snapshot);
+        });
+      }
+      void accountChatSaveQueueRef.current(chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
     } else {
       try {
         window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth }));

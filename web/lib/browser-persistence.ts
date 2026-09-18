@@ -121,19 +121,29 @@ export const writeBrowserChats = async (chats: unknown[]) => {
   } finally { database.close(); }
 };
 
+export const cleanupBrowserBackends = async (clearIndexedDb: () => Promise<void>, clearLegacy: () => Promise<void> | void) => {
+  let failure: unknown;
+  try { await clearIndexedDb(); } catch (error) { failure = error; }
+  try { await clearLegacy(); } catch (error) { failure ??= error; }
+  if (failure) throw failure;
+};
+
 export const clearBrowserPersistence = async () => {
-  if (available()) {
-    const database = await openDatabase();
-    try {
-      const transaction = database.transaction(stores, 'readwrite');
-      for (const store of stores) transaction.objectStore(store).clear();
-      await new Promise<void>((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear browser data.'));
-      });
-    } finally { database.close(); }
-  }
-  for (const key of Object.values(legacyKeys)) window.localStorage.removeItem(key);
+  await cleanupBrowserBackends(
+    async () => {
+      if (!available()) return;
+      const database = await openDatabase();
+      try {
+        const transaction = database.transaction(stores, 'readwrite');
+        for (const store of stores) transaction.objectStore(store).clear();
+        await new Promise<void>((resolve, reject) => {
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear browser data.'));
+        });
+      } finally { database.close(); }
+    },
+    () => { for (const key of Object.values(legacyKeys)) window.localStorage.removeItem(key); },
+  );
 };
 
 export const browserPersistenceStores = stores;
