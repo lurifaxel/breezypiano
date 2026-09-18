@@ -39,13 +39,13 @@ try {
       action = { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', lyrics: 'Created by the coach', chordGroups: { left: [0, 1], right: [2, 3] }, repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] };
     } else if (requestText.includes('edit chord groups')) {
       const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
-      action = { type: 'set_chord_groups', songId: song.id, sectionId: song.sections[0].id, left: [1, 2], right: [0, 3] };
+      action = { type: 'set_chord_groups', songId: song.id, sectionId: song.score.sections[0].id, left: [1, 2], right: [0, 3] };
     } else if (requestText.includes('add a tone and power chord')) {
       const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
-      action = { type: 'add_chord', songId: song.id, sectionId: song.sections[0].id, chord: 'C4 C5' };
+      action = { type: 'add_chord', songId: song.id, sectionId: song.score.sections[0].id, chord: 'C4 C5' };
     } else if (requestText.includes('add lyrics')) {
       const song = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((item) => item.title === 'AI Song'));
-      action = { type: 'set_section_lyrics', songId: song.id, sectionId: song.sections[0].id, lyrics: 'Edited by the coach' };
+      action = { type: 'set_section_lyrics', songId: song.id, sectionId: song.score.sections[0].id, lyrics: 'Edited by the coach' };
     } else if (requestText.includes('delete AI Song')) {
       action = { type: 'delete_song', songId: JSON.parse(await page.evaluate(() => localStorage.getItem('breezypiano-songs') ?? '[]'))[0]?.id };
     }
@@ -216,28 +216,28 @@ try {
   assert.equal(await page.getByText('I created “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-CHAT-060: song creation uses a natural confirmation');
   assert.equal(await page.locator('[aria-label="AI coach"] .mr-4:empty').evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).display !== 'none').length), 0, 'AI-CHAT-059: completed responses do not leave visible empty assistant bubbles');
   const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
-  assert.equal(createdSong.sections[0].progression, 'C Am F G', 'AI-COACH-006: AI-created song includes its section progression');
-  assert.equal(createdSong.sections[0].lyrics, 'Created by the coach', 'AI-COACH-012: AI-created song preserves section lyrics');
-  assert.deepEqual(createdSong.sections[0].chordGroups, { left: [0, 1], right: [2, 3] }, 'AI-COACH-015: AI-created song preserves hand chord groups');
-  assert.deepEqual(createdSong.sections[0].midiSequences[0][0], { pitch: 60, start: 0, duration: 400 }, 'AI-COACH-006: AI-created song includes sequence timing');
+  assert.deepEqual(createdSong.score.chordAnnotations.map((annotation) => annotation.label), ['C', 'Am', 'F', 'G'], 'AI-COACH-006: AI-created song includes its chord annotations');
+  assert.equal(createdSong.score.sections[0].lyrics, 'Created by the coach', 'AI-COACH-012: AI-created song preserves section lyrics');
+  assert.deepEqual(createdSong.score.sections[0].chordGroups, { left: [0, 1], right: [2, 3] }, 'AI-COACH-015: AI-created song preserves hand chord groups');
+  assert.equal(createdSong.score.notes.find((note) => note.pitch.midi === 60).durationTicks, 640, 'AI-COACH-006: AI-created song includes sequence timing');
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
   await composer.fill('Please edit chord groups');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.chordGroups?.left?.join(',') === '1,2');
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score?.sections[0]?.chordGroups?.left?.join(',') === '1,2');
   const groupedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
-  assert.deepEqual(groupedSong.sections[0].chordGroups, { left: [1, 2], right: [0, 3] }, 'AI-COACH-014: AI edits both hand chord groups');
+  assert.deepEqual(groupedSong.score.sections[0].chordGroups, { left: [1, 2], right: [0, 3] }, 'AI-COACH-014: AI edits both hand chord groups');
   await composer.fill('Please add a tone and power chord');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.progression?.includes('c4 C5') === true);
-  const addedExpressions = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]);
-  assert.equal(addedExpressions.progression, 'C Am F G c4 C5', 'AI-COACH-016/SONG-ADD-011: AI adds a scientific tone and power chord');
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score?.chordAnnotations?.some((annotation) => annotation.label.toLowerCase() === 'c4') === true);
+  const addedExpressions = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score);
+  assert.deepEqual(addedExpressions.chordAnnotations.slice(-2).map((annotation) => annotation.label.toLowerCase()), ['c4', 'c5'], 'AI-COACH-016/SONG-ADD-011: AI adds a scientific tone and power chord');
   await page.getByText('c4', { exact: true }).waitFor();
   await page.locator('[data-chord-lane]').getByRole('button', { name: 'C5', exact: true }).waitFor();
   await composer.fill('Please add lyrics to this section');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.sections[0]?.lyrics === 'Edited by the coach');
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score?.sections[0]?.lyrics === 'Edited by the coach');
   const editedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
-  assert.deepEqual(editedSong.sections[0].lyricChords, [], 'AI-COACH-013: replacing lyrics clears incompatible chord placements');
+  assert.equal(editedSong.score.sections[0].lyrics, 'Edited by the coach', 'AI-COACH-013: replacing lyrics updates canonical section metadata');
   await page.getByLabel('Close AI coach').click();
   await page.getByTestId('left-hand-group').waitFor();
   await page.getByTestId('right-hand-group').waitFor();

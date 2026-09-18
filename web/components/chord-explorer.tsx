@@ -237,6 +237,8 @@ const buildScoreForSections = (title: string, artist: string, sections: SongSect
     id: section.id,
     name: section.name,
     repeatCount: section.repeats,
+    lyrics: section.lyrics,
+    chordGroups: section.chordGroups,
     notes: section.noteEvents?.map((note) => ({
       id: note.id,
       pitch: note.pitch,
@@ -250,8 +252,8 @@ const buildScoreForSections = (title: string, artist: string, sections: SongSect
       return sequence.map((note, noteIndex) => ({
         id: `${section.id}-note-${chordIndex}-${noteIndex}`,
         pitch: note.pitch,
-        startTick: startTick + Math.round(note.start * SCORE_TICKS_PER_QUARTER),
-        durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
+        startTick: startTick + Math.round((note.start / 600) * SCORE_TICKS_PER_QUARTER),
+        durationTicks: Math.max(1, Math.round((note.duration / 600) * SCORE_TICKS_PER_QUARTER)),
         hand: note.pitch < 60 ? 'left' as const : 'right' as const,
       }));
     }),
