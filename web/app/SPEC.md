@@ -175,6 +175,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-071: Saving an empty edit persists the rewind atomically.
 - AI-CHAT-072: Cancelling an empty edit leaves the complete conversation unchanged.
 - AI-CHAT-073: Rewinding a conversation preserves its identifier and all earlier messages.
+- AI-CHAT-074: A new chat starts title generation immediately after its first user message, without waiting for the assistant response; the result updates only that chat and does not overwrite a user rename.
 - AI-CONTEXT-001: Every request includes the current app view and relevant selected song state.
 - AI-CONTEXT-002: Guided-practice context includes the current target, progress, and persisted results.
 - AI-CONTEXT-003: Unrelated songs and private settings are excluded from requests.

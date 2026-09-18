@@ -30,6 +30,7 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: requestText.includes('Second chat') ? 'Second chat' : 'Practice C' }) });
       return;
     }
+    if (requestText === 'How should I practice C?') await new Promise((resolve) => setTimeout(resolve, 800));
     if (requestText.includes('Show me C and a sequence')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }] }] }) });
       return;
@@ -148,8 +149,16 @@ try {
   await composer.press('Shift+Enter');
   assert.equal(await composer.inputValue(), 'How should I practice C?\n', 'AI-CHAT-013: Shift+Enter inserts a newline');
   const requestSeen = page.waitForRequest('**/api/ai');
+  const firstAssistantResponse = page.waitForResponse((response) => {
+    if (!response.url().includes('/api/ai')) return false;
+    const requestText = JSON.parse(response.request().postData() ?? '{}').messages?.at(-1)?.content ?? '';
+    return requestText === 'How should I practice C?';
+  });
   await composer.press('Enter');
   await requestSeen;
+  await page.getByRole('button', { name: 'Rename chat Practice C' }).waitFor();
+  assert.equal(await page.getByText('Try a C major chord.', { exact: true }).count(), 0, 'AI-CHAT-074: chat title updates before the assistant response completes');
+  await firstAssistantResponse;
   const userLayout = await page.locator('[aria-label="AI coach"] .ml-8').first().evaluate((element) => ({ left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right, parentRight: element.parentElement?.getBoundingClientRect().right }));
   assert.equal(userLayout.parentRight - userLayout.right <= 16.1, true, 'AI-CHAT-061: user messages align right');
   await page.waitForFunction(() => window.localStorage.getItem('breezypiano-ai-chat')?.includes('Try a **C major chord**.') === true);

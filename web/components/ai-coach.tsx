@@ -598,6 +598,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!content || (voiceActive && !autoSendSubmitting)) return;
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
     stopSpeech();
+    const chatId = activeChat?.id;
     const shouldNameChat = messages.length === 0 && activeChat?.name === 'New AI chat';
     const userMessage: ChatMessage = { id: editingMessageId ?? crypto.randomUUID(), role: 'user', content };
     const nextMessages = editingMessageId ? editChatFromMessage(messages, editingMessageId, content) : [...messages, userMessage];
@@ -608,6 +609,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setBusy(true);
     abortRef.current = new AbortController();
     const currentApiKey = apiKey || readStoredApiKey();
+    if (shouldNameChat && chatId && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => {
+      if (!name) return;
+      setChats((current) => current.map((chat) => chat.id === chatId && chat.name === 'New AI chat' ? { ...chat, name } : chat));
+    }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
     let phase = 'request';
@@ -650,7 +655,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         setMessages((current) => action && !answer
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations: payload.citations, visuals } : message));
-        if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
         if (action) {
           if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
           else {
@@ -863,7 +867,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || 'The AI returned no text. Please try again.', citations, visuals: finalVisuals } : message));
-      if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, content, context).then((name) => { if (name) setChats((current) => current.map((chat) => chat.id === activeChat?.id ? { ...chat, name } : chat)); }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
       logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
     } catch (caught) {
       const error = caught as Error;
