@@ -22,34 +22,78 @@ const fallingKeyGeometry = (pitch: number) => {
   return { left, width };
 };
 
+const pitchLabel = (pitch: number) => {
+  const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  return names[pitch % 12] + (Math.floor(pitch / 12) - 1);
+};
+
 export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   return <div className="mt-3 bg-zinc-950/70 py-3" data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'}>
     <div className="relative h-64 overflow-hidden bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-amber-300/20 via-teal-300/10 to-transparent" aria-hidden="true" />
-      {notes.map((note, index) => { const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch))); const active = playedNotes.includes(note.pitch); return <span key={note.id ?? `${note.pitch}-${note.start}-${index}`} aria-label={`Note ${pitchLabel(note.pitch)}`} className={`absolute top-0 overflow-hidden rounded-full border text-center text-[9px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ${note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500'} ${active ? 'brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : ''} ${playing ? 'animate-[note-fall_linear_infinite]' : ''}`} style={{ left: `${geometry.left}%`, width: `${geometry.width}%`, minWidth: '8px', height: `${Math.max(14, (note.duration / duration) * 240)}px`, top: playing ? '0px' : `${(note.start / duration) * 240}px`, animationDuration: `${Math.max(1200, duration)}ms`, animationDelay: playing ? `${-note.start}ms` : '0ms' }}>{pitchLabel(note.pitch)}</span>; })}
+      {notes.map((note, index) => {
+        const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));
+        const active = playedNotes.includes(note.pitch);
+        return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} className={'absolute top-0 overflow-hidden rounded-full border text-center text-[9px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing ? ' animate-[note-fall_linear_infinite]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: Math.max(14, (note.duration / duration) * 240) + 'px', top: playing ? '0px' : (note.start / duration) * 240 + 'px', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms' }}>{pitchLabel(note.pitch)}</span>;
+      })}
     </div>
   </div>;
 }
 
-const pitchLabel = (pitch: number) => {
-  const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-  return `${names[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+const noteLeft = (start: number, duration: number) => 9 + (start / duration) * 88;
+const diatonicPitch = (pitch: number) => {
+  const steps = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+  return (Math.floor(pitch / 12) - 1) * 7 + steps[pitch % 12]!;
 };
+const noteTop = (pitch: number, baseline: number, staffTop: number) => staffTop + 48 - (diatonicPitch(pitch) - diatonicPitch(baseline)) * 6;
 
 export function SongStaffNotation({ song, section, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
-  return <div className="mt-3 overflow-x-auto bg-[#17130e] py-3" data-testid="song-staff-notation" data-guided={guided ? 'true' : 'false'}>
-    <div className="relative h-44 min-w-[34rem] overflow-hidden bg-[#211b14] px-3">
-      <div className="absolute inset-x-3 top-1/2 h-20 -translate-y-1/2 bg-[linear-gradient(to_bottom,transparent_0,transparent_19px,rgba(245,158,11,.28)_20px,transparent_21px,transparent_39px,rgba(245,158,11,.28)_40px,transparent_41px,transparent_59px,rgba(245,158,11,.28)_60px,transparent_61px,transparent_79px,rgba(245,158,11,.28)_80px)]" aria-hidden="true" />
-      {notes.map((note) => {
-        const left = 2 + (note.start / duration) * 94;
-        const top = Math.max(12, Math.min(132, 92 - (note.pitch - 60) * 3.5));
+  const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
+  const measureCount = Math.max(1, Math.ceil(duration / (beatMs * 4)));
+  const renderStaff = (hand: 'left' | 'right', top: number, clef: string, label: string) => {
+    const handNotes = notes.filter((note) => note.hand === hand || (!note.hand && hand === 'right'));
+    const baseline = hand === 'right' ? 64 : 43;
+    const beams = handNotes.slice(0, -1).flatMap((note, index) => {
+      const next = handNotes[index + 1];
+      if (note.duration > beatMs * 0.75 || next.start > note.start + note.duration + 0.001 || next.duration > beatMs * 0.75) return [];
+      const left = noteLeft(note.start, duration);
+      const nextLeft = noteLeft(next.start, duration);
+      const topPosition = Math.min(noteTop(note.pitch, baseline, top), noteTop(next.pitch, baseline, top)) - 22;
+      return [{ left, width: nextLeft - left, top: topPosition }];
+    });
+    return <div className="absolute inset-x-0" style={{ top }} data-staff={hand} data-staff-label={label}>
+      <span className="absolute left-1 top-[-11px] z-10 font-serif text-[3.5rem] leading-none text-white/90" aria-hidden="true">{clef}</span>
+      <span className="absolute left-12 top-1 z-10 whitespace-pre text-xs font-semibold leading-5 text-white/80" aria-hidden="true">♭♭♭   4{'\n'}              4</span>
+      <div className="absolute inset-x-0 top-0 h-[49px] bg-[repeating-linear-gradient(to_bottom,rgba(255,255,255,.62)_0_1px,transparent_1px_12px)]" aria-hidden="true" />
+      {Array.from({ length: measureCount + 1 }, (_, index) => <span key={'bar-' + index} className="absolute top-0 h-[49px] w-px bg-white/40" style={{ left: noteLeft(index * beatMs * 4, duration) + '%' }} aria-hidden="true" />)}
+      {beams.map((beam) => <span key={beam.left} data-notation-beam="true" className="absolute z-10 h-[3px] rounded-full bg-white/90" style={{ left: beam.left + '%', width: beam.width + '%', top: beam.top }} aria-hidden="true" />)}
+      {handNotes.map((note) => {
         const active = playedNotes.includes(note.pitch);
-        return <span key={note.id ?? `${note.pitch}-${note.start}`} aria-label={`Note ${pitchLabel(note.pitch)}`} className={`absolute h-3.5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border ${active ? 'border-amber-100 bg-amber-200 shadow-[0_0_16px_rgb(253_224_71/85%)]' : 'border-amber-200/80 bg-amber-300/80'} ${note.hand === 'left' ? 'rotate-[-12deg]' : 'rotate-[12deg]'}`} style={{ left: `${left}%`, top: `${top}px` }}><span className="absolute bottom-1/2 left-1/2 h-8 w-px -translate-y-full bg-amber-100/70" aria-hidden="true" /></span>;
+        const topPosition = noteTop(note.pitch, baseline, top);
+        const stemUp = topPosition > top + 20;
+        const wholeOrHalf = note.duration >= beatMs * 1.75;
+        const left = noteLeft(note.start, duration);
+        const noteClass = [
+          'absolute z-20 h-[11px] w-[17px] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-[50%] border-2',
+          wholeOrHalf ? 'bg-transparent' : 'bg-white',
+          active ? 'border-amber-300 bg-amber-300 shadow-[0_0_18px_rgb(245_158_11/80%)]' : 'border-white/90',
+        ].join(' ');
+        return <span key={(note.id ?? note.pitch) + '-' + note.start} data-note-pitch={pitchLabel(note.pitch)} data-note-hand={hand} data-note-active={active ? 'true' : undefined} className={noteClass} style={{ left: left + '%', top: topPosition }}>
+          {!wholeOrHalf ? <span className={'absolute h-8 w-[2px] bg-white/90 ' + (stemUp ? 'bottom-1/2 left-full origin-bottom' : 'left-0 top-1/2 origin-top rotate-180')} aria-hidden="true" /> : null}
+        </span>;
       })}
+    </div>;
+  };
+  return <div className="mt-3 overflow-x-auto bg-zinc-950 py-3" data-testid="song-staff-notation" data-guided={guided ? 'true' : 'false'} data-staff-notation-version="classical-dark">
+    <div className="relative min-h-[19rem] min-w-[42rem] overflow-hidden bg-zinc-950 px-3" data-testid="staff-notation-system">
+      <span className="absolute left-1 top-1 text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-white/50">Notes</span>
+      <span className="absolute right-2 top-1 font-serif text-sm italic text-white/60" aria-label="Tempo">{'♩ = ' + Math.round(song.bpm ?? 100)}</span>
+      {renderStaff('right', 72, '𝄞', 'Right hand treble staff')}
+      {renderStaff('left', 200, '𝄢', 'Left hand bass staff')}
     </div>
   </div>;
 }

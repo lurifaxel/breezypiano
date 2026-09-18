@@ -83,7 +83,7 @@ try {
   assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true', 'SONG-NOTES-001: Notes mode toggles on');
   const noteTimeline = page.getByTestId('song-staff-notation').first();
   await noteTimeline.waitFor();
-  if (await noteTimeline.locator('[aria-label^="Note "]').count() === 0) throw new Error('SONG-NOTES-002: Notes mode did not render arrangement notes');
+  if (await noteTimeline.locator('[data-note-pitch]').count() === 0) throw new Error('SONG-NOTES-002: Notes mode did not render arrangement notes');
   await page.getByRole('button', { name: 'Show falling notes' }).click();
   assert.equal(await page.getByRole('button', { name: 'Show falling notes' }).getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Falling notes mode toggles on');
   if (await page.getByTestId('song-note-timeline').first().getAttribute('data-guided') !== 'false') throw new Error('SONG-VIEW-006: Falling notes view did not render');

@@ -1,0 +1,49 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { SongStaffNotation } from './song-note-timeline';
+
+const song = {
+  bpm: 84,
+  sections: [{
+    id: 'storybook-section',
+    name: 'Verse',
+    progression: '',
+    noteEvents: [
+      { id: 'right-1', pitch: 72, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'left-1', pitch: 48, start: 0, duration: 2, hand: 'left' as const },
+      { id: 'right-2', pitch: 76, start: 1, duration: 0.5, hand: 'right' as const },
+      { id: 'right-3', pitch: 79, start: 1.5, duration: 0.5, hand: 'right' as const },
+      { id: 'left-2', pitch: 52, start: 2, duration: 1, hand: 'left' as const },
+      { id: 'right-4', pitch: 74, start: 2, duration: 2, hand: 'right' as const },
+      { id: 'left-3', pitch: 55, start: 3, duration: 1, hand: 'left' as const },
+    ],
+  }],
+};
+
+const meta = {
+  title: 'Songs/SongStaffNotation',
+  component: SongStaffNotation,
+  parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
+  args: { song, section: song.sections[0] },
+} satisfies Meta<typeof SongStaffNotation>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ClassicalDark: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('song-staff-notation')).toBeInTheDocument();
+    await expect(canvas.getByTestId('staff-notation-system')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-note-pitch="C5"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-note-pitch="C3"]')).toHaveAttribute('data-note-hand', 'left');
+  },
+};
+
+export const Highlighted: Story = {
+  args: { playedNotes: [72, 48] },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-note-pitch="C5"]')).toHaveAttribute('data-note-active', 'true');
+    await expect(canvasElement.querySelector('[data-note-pitch="C3"]')).toHaveAttribute('data-note-active', 'true');
+  },
+};

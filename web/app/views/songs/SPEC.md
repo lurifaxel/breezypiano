@@ -181,6 +181,9 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-003: Chords is the default display mode when no mode was previously selected.
 - SONG-VIEW-004: Chords mode shows the editable chord and sequence arrangement.
 - SONG-VIEW-005: Notes mode shows classical staff notation flowing from left to right.
+- SONG-NOTES-006: The classical Notes surface uses a dark Songs-view canvas with white notation and amber highlighting only for currently played notes.
+- SONG-NOTES-007: The classical Notes surface presents separate treble and bass staves, with note positions and durations derived from canonical note timing.
+- SONG-NOTES-008: Notes-specific styling is scoped to the notation surface and does not redesign the surrounding Songs view or application shell.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
 - SONG-VIEW-008: The Songs view does not show a separate song keyboard or Chord Explorer panel.

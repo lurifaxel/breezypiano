@@ -20,6 +20,7 @@ void test('STORYBOOK-004: pilot stories include interaction and accessibility co
   const storyPaths = [
     resolve(root, 'components/ui/button.stories.tsx'),
     resolve(root, 'components/piano-keyboard.stories.tsx'),
+    resolve(root, 'components/song-note-timeline.stories.tsx'),
   ];
   const stories = await Promise.all(
     storyPaths.map((path) => readFile(path, 'utf8')),
