@@ -23,6 +23,7 @@
     "screenshot:storybook": "node scripts/capture-storybook.mjs",
     "verify:quick": "npm run test:unit && npm run lint",
     "supabase:start": "node ../scripts/supabase-local.mjs start",
+    "supabase:stop": "node ../scripts/supabase-local.mjs stop",
     "supabase:reset": "node ../scripts/supabase-local.mjs reset",
     "supabase:check": "node ../scripts/supabase-local.mjs check",
     "supabase:env": "node ../scripts/supabase-local.mjs env",

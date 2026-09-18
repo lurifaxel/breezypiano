@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const supabaseRoot = resolve(repoRoot, 'supabase');
+const ephemeralRunId = () => process.env.BREEZYPIANO_SUPABASE_RUN_ID ?? '';
+const isEphemeral = () => Boolean(ephemeralRunId());
 
 const portKeys = [
   ['54320', 'SHADOW_PORT'],
@@ -28,7 +30,7 @@ const unquote = (value) => {
 
 export function createSupabaseProjectId(worktreePath) {
   const absolutePath = resolve(worktreePath);
-  const hash = createHash('sha256').update(absolutePath).digest('hex').slice(0, 8);
+  const hash = createHash('sha256').update(`${absolutePath}\0${ephemeralRunId()}`).digest('hex').slice(0, 8);
   return `breezypiano-worktree-${hash}`;
 }
 
@@ -58,6 +60,11 @@ export function createWorktreePorts(worktreePath) {
 }
 
 const portLockRoot = resolve(tmpdir(), 'breezypiano-supabase-port-locks');
+
+const reservationOwner = (worktreePath) => {
+  const absolutePath = resolve(worktreePath);
+  return isEphemeral() ? `${absolutePath}\0${createSupabaseProjectId(worktreePath)}` : absolutePath;
+};
 
 function portsFromBase(base) {
   return {
@@ -97,6 +104,7 @@ function worktreeStackIsRunning(worktreePath) {
 
 export async function allocateWorktreePorts(worktreePath) {
   const absolutePath = resolve(worktreePath);
+  const reservation = reservationOwner(worktreePath);
   const preferred = createWorktreePorts(absolutePath).SHADOW_PORT;
   await mkdir(portLockRoot, { recursive: true });
   for (let offset = 0; offset < 1053; offset += 1) {
@@ -106,12 +114,12 @@ export async function allocateWorktreePorts(worktreePath) {
     let claimed = false;
     try {
       await mkdir(lock);
-      await writeFile(resolve(lock, 'worktree'), absolutePath);
+      await writeFile(resolve(lock, 'worktree'), reservation);
       claimed = true;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      const owner = await lockOwner(lock);
-      if (owner !== absolutePath) continue;
+      const currentOwner = await lockOwner(lock);
+      if (currentOwner !== reservation) continue;
       if (await portsAvailable(ports) || worktreeStackIsRunning(absolutePath)) return ports;
       await rm(lock, { recursive: true, force: true });
     }
@@ -119,6 +127,16 @@ export async function allocateWorktreePorts(worktreePath) {
     if (claimed) await rm(lock, { recursive: true, force: true });
   }
   throw new Error('No available Supabase port block remains');
+}
+
+async function releaseWorktreePorts(worktreePath) {
+  const owner = reservationOwner(worktreePath);
+  const entries = await readdir(portLockRoot, { withFileTypes: true }).catch((error) => error.code === 'ENOENT' ? [] : Promise.reject(error));
+  await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
+    const lock = resolve(portLockRoot, entry.name);
+    const currentOwner = await readFile(resolve(lock, 'worktree'), 'utf8').catch(() => '');
+    if (currentOwner === owner) await rm(lock, { recursive: true, force: true });
+  }));
 }
 
 export function supabaseInstanceDirectory(worktreePath) {
@@ -228,6 +246,22 @@ async function migrations() {
 async function main() {
   const command = process.argv[2];
   const worktreePath = repoRoot;
+  if (command === 'stop') {
+    const instance = supabaseInstanceDirectory(worktreePath);
+    let stopped = false;
+    try {
+      const args = ['stop', '--workdir', instance];
+      if (isEphemeral()) args.push('--no-backup', '--yes');
+      runSupabase(args, { capture: true });
+      stopped = true;
+    } finally {
+      if (stopped) {
+        await releaseWorktreePorts(worktreePath);
+        if (isEphemeral()) await rm(instance, { recursive: true, force: true });
+      }
+    }
+    return;
+  }
   const { instance } = await ensureInstance(worktreePath);
   if (command === 'start') {
     runSupabase(['--workdir', instance, 'start'], { capture: true });
@@ -255,7 +289,7 @@ async function main() {
     console.log(Object.entries(context.values).map(([name, value]) => `${name}=${JSON.stringify(value)}`).join('\n'));
     return;
   }
-  throw new Error('Usage: node scripts/supabase-local.mjs <start|reset|check|env>');
+  throw new Error('Usage: node scripts/supabase-local.mjs <start|stop|reset|check|env>');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

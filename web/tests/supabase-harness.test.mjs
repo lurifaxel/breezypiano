@@ -19,6 +19,16 @@ void test('HARNESS-SUPABASE-001: project identities are deterministic and isolat
   assert.match(first, /^breezypiano-[a-z0-9-]+$/);
 });
 
+void test('HARNESS-SUPABASE-011: verification runs use a distinct project identity', () => {
+  const normal = createSupabaseProjectId('/worktrees/alpha');
+  process.env.BREEZYPIANO_SUPABASE_RUN_ID = '/tmp/verify-run';
+  try {
+    assert.notEqual(normal, createSupabaseProjectId('/worktrees/alpha'));
+  } finally {
+    delete process.env.BREEZYPIANO_SUPABASE_RUN_ID;
+  }
+});
+
 void test('HARNESS-SUPABASE-002: local environment parsing preserves unrelated settings', () => {
   const existing = parseSupabaseEnv('OPENAI_MODEL="gpt-test"\nNEXT_PUBLIC_SENTRY_DSN="https://sentry.test"');
   const result = mergeLocalEnv(existing, { NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.test' });

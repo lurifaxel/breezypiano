@@ -135,6 +135,14 @@ npm run test:integration:supabase
 or required local environment variables are unavailable.
 The local Mailpit URL captures magic links.
 
+Stop this worktree's stack when finished:
+
+```sh
+npm run supabase:stop
+```
+
+Full verification uses a temporary isolated stack and stops it automatically.
+
 Create schema changes with `supabase migration new <name>`, then run
 `npm run supabase:reset` before committing the migration.
 Do not run `supabase db reset --linked` against production.

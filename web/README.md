@@ -40,6 +40,7 @@ The start command creates `web/.env.local` from local Supabase status values.
 The reset command applies every migration and the deterministic seed.
 The integration test verifies Auth sessions, account-data RLS, and AI credit exhaustion.
 These commands fail when Docker, the Supabase CLI, or required local credentials are unavailable.
+Full verification uses a temporary Supabase stack and stops it automatically.
 
 ## Verification
 

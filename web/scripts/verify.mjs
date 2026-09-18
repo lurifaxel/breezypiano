@@ -8,6 +8,7 @@ import {
   readFile,
   readdir,
   readlink,
+  rm,
   writeFile,
 } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
@@ -21,8 +22,10 @@ const repoRoot = resolve(webRoot, '..');
 const artifactRoot = resolve(webRoot, 'artifacts');
 await mkdir(artifactRoot, { recursive: true });
 const runDir = await mkdtemp(resolve(artifactRoot, 'verify-'));
-const git = (args) =>
-  execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+process.env.BREEZYPIANO_SUPABASE_RUN_ID = runDir;
+const localEnvPath = resolve(webRoot, '.env.local');
+const previousLocalEnv = await readFile(localEnvPath, 'utf8').catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error));
+const git = (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 async function fingerprint() {
   const paths = [
@@ -178,6 +181,20 @@ try {
   report.error = error.message;
   process.exitCode = 1;
 } finally {
+  try {
+    const cleanup = await runStage('supabase:stop');
+    if (cleanup.exitCode !== 0 && !report.error) {
+      report.error = 'npm run supabase:stop failed (exit ' + cleanup.exitCode + ')';
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    if (!report.error) {
+      report.error = 'npm run supabase:stop failed: ' + error.message;
+      process.exitCode = 1;
+    }
+  }
+  if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
+  else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
   report.files = await artifacts(runDir);
   report.finishedAt = new Date().toISOString();
   const reportPath = resolve(runDir, 'report.json');
