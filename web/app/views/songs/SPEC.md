@@ -188,6 +188,9 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-010: Hollow half notes retain a stem, while only whole notes are hollow and stemless.
 - SONG-NOTES-011: Classical Notes presents treble and bass as one grand-staff system with a connecting brace and shared vertical barlines.
 - SONG-NOTES-012: Grand-staff measure lines align both hands to the same canonical timing boundaries.
+- SONG-NOTES-013: The classical Notes surface renders inferred rests, dotted noteheads, and tuplet labels from canonical timing gaps and subdivisions.
+- SONG-NOTES-014: The classical Notes surface renders phrase slurs above connected note groups without changing canonical note timing.
+- SONG-NOTES-015: During playback or active guidance, a translucent vertical playhead aligns with the active canonical note time.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
 - SONG-VIEW-008: The Songs view does not show a separate song keyboard or Chord Explorer panel.

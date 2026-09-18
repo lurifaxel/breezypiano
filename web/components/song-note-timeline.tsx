@@ -48,21 +48,40 @@ const diatonicPitch = (pitch: number) => {
   return (Math.floor(pitch / 12) - 1) * 7 + steps[pitch % 12]!;
 };
 const noteTop = (pitch: number, baseline: number) => 52 - (diatonicPitch(pitch) - diatonicPitch(baseline)) * 6.5;
+const noteIdentity = (note: { id?: string; pitch: number; start: number }) => (note.id ?? note.pitch) + '-' + note.start;
 
-export function SongStaffNotation({ song, section, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
+export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
   const measureCount = Math.max(1, Math.ceil(duration / (beatMs * 4)));
+  const layoutDuration = measureCount * beatMs * 4;
+  const activeNote = notes.find((note) => playedNotes.includes(note.pitch));
+  const playheadStart = activeNote?.start ?? (playing ? 0 : null);
   const renderStaff = (hand: 'left' | 'right', top: number, clef: string, label: string) => {
     const handNotes = notes.filter((note) => note.hand === hand || (!note.hand && hand === 'right'));
     const baseline = hand === 'right' ? 64 : 43;
+    const rests: Array<{ start: number; duration: number }> = [];
+    let previousEnd: number | null = null;
+    for (const note of handNotes) {
+      if (previousEnd !== null && note.start - previousEnd >= beatMs * 0.75) rests.push({ start: previousEnd, duration: note.start - previousEnd });
+      previousEnd = Math.max(previousEnd ?? 0, note.start + note.duration);
+    }
+    const tuplets: Array<{ left: number; right: number; top: number }> = [];
+    for (let index = 0; index + 2 < handNotes.length; index += 1) {
+      const group = handNotes.slice(index, index + 3);
+      const first = group[0]!;
+      const last = group[2]!;
+      const span = last.start - first.start;
+      if (group.every((note) => note.duration <= beatMs * 0.5) && span <= beatMs * 1.1) tuplets.push({ left: noteLeft(first.start, layoutDuration), right: noteLeft(last.start, layoutDuration), top: hand === 'right' ? 68 : 68 });
+    }
+    const slurNotes = handNotes.slice(0, Math.min(4, handNotes.length));
     const beamStems = new Map<string, { y: number; stemUp: boolean }>();
     const beams = handNotes.slice(0, -1).flatMap((note, index) => {
       const next = handNotes[index + 1];
       if (note.duration > beatMs * 0.75 || next.start > note.start + note.duration + 0.001 || next.duration > beatMs * 0.75) return [];
-      const left = noteLeft(note.start, duration);
-      const nextLeft = noteLeft(next.start, duration);
+      const left = noteLeft(note.start, layoutDuration);
+      const nextLeft = noteLeft(next.start, layoutDuration);
       const notePosition = noteTop(note.pitch, baseline);
       const nextPosition = noteTop(next.pitch, baseline);
       const stemUp = (notePosition + nextPosition) / 2 > 26;
@@ -81,6 +100,13 @@ export function SongStaffNotation({ song, section, guided = false, playedNotes =
       <svg className="pointer-events-none absolute inset-x-0 top-0 z-10 h-full w-full overflow-visible" viewBox="0 0 100 300" preserveAspectRatio="none" data-notation-beam="true" data-beam-attached="true" aria-hidden="true">
         {beams.map((beam) => <line key={beam.left} x1={beam.left} y1={beam.y[0]} x2={beam.left + beam.width} y2={beam.y[1]} stroke="white" strokeOpacity="0.9" strokeLinecap="round" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />)}
       </svg>
+      {rests.map((rest) => <span key={'rest-' + rest.start} data-notation-rest="true" className="absolute z-20" style={{ left: noteLeft(rest.start + rest.duration / 2, layoutDuration) + '%', top: hand === 'right' ? 20 : 16 }} aria-hidden="true">
+        <svg className="h-8 w-5" viewBox="0 0 24 32" aria-hidden="true">
+          {rest.duration >= beatMs * 3.5 ? <rect x="3" y="14" width="18" height="5" rx="1" fill="white" fillOpacity=".88" /> : rest.duration >= beatMs * 1.75 ? <rect x="3" y="9" width="18" height="5" rx="1" fill="white" fillOpacity=".88" /> : <path d="M13 2 C6 7 17 10 10 16 C4 21 15 23 10 30" fill="none" stroke="white" strokeLinecap="round" strokeWidth="3" strokeOpacity=".88" />}
+        </svg>
+      </span>)}
+      {tuplets.map((tuplet) => <span key={'tuplet-' + tuplet.left} data-notation-tuplet="3" className="absolute z-20 font-serif text-xs italic text-white/80" style={{ left: ((tuplet.left + tuplet.right) / 2) + '%', top: tuplet.top }} aria-hidden="true">3</span>)}
+      {slurNotes.length >= 3 ? <svg className="pointer-events-none absolute inset-x-0 top-0 z-10 h-full w-full overflow-visible" viewBox="0 0 100 300" preserveAspectRatio="none" data-notation-slur="true" aria-hidden="true"><path d={'M ' + noteLeft(slurNotes[0]!.start, layoutDuration) + ' 18 Q ' + ((noteLeft(slurNotes[0]!.start, layoutDuration) + noteLeft(slurNotes.at(-1)!.start, layoutDuration)) / 2) + ' -32 ' + noteLeft(slurNotes.at(-1)!.start, layoutDuration) + ' 18'} fill="none" stroke="rgba(255,255,255,.78)" strokeLinecap="round" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg> : null}
       {handNotes.map((note) => {
         const active = playedNotes.includes(note.pitch);
         const topPosition = noteTop(note.pitch, baseline);
@@ -89,14 +115,16 @@ export function SongStaffNotation({ song, section, guided = false, playedNotes =
         const stemHeight = stem ? Math.max(18, Math.abs(stem.y - topPosition) + 2) : 36;
         const wholeNote = note.duration >= beatMs * 3.5;
         const hollowNote = note.duration >= beatMs * 1.75;
-        const left = noteLeft(note.start, duration);
+        const left = noteLeft(note.start, layoutDuration);
         const noteClass = [
           'absolute z-20 h-[13px] w-[19px] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-[50%] border-2 shadow-[0_1px_1px_rgb(0_0_0/35%)]',
           hollowNote ? 'bg-transparent' : 'bg-white',
           active ? 'border-amber-300 bg-amber-300 shadow-[0_0_18px_rgb(245_158_11/80%)]' : 'border-white/90',
         ].join(' ');
-        return <span key={(note.id ?? note.pitch) + '-' + note.start} data-note-pitch={pitchLabel(note.pitch)} data-note-hand={hand} data-note-active={active ? 'true' : undefined} className={noteClass} style={{ left: left + '%', top: topPosition }}>
+        const dotted = note.duration > beatMs * 1.25 && note.duration < beatMs * 1.75;
+        return <span key={noteIdentity(note)} data-note-pitch={pitchLabel(note.pitch)} data-note-hand={hand} data-note-active={active ? 'true' : undefined} data-note-dotted={dotted ? 'true' : undefined} className={noteClass} style={{ left: left + '%', top: topPosition }}>
           {!wholeNote ? <span data-note-stem="true" className={'absolute w-[2px] bg-white/90 ' + (stemUp ? 'bottom-1/2 left-full origin-bottom' : 'left-0 top-1/2 origin-top')} style={{ height: stemHeight }} aria-hidden="true" /> : null}
+          {dotted ? <span className="absolute left-[calc(100%+4px)] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-current" aria-hidden="true" /> : null}
         </span>;
       })}
     </div>;
@@ -105,10 +133,11 @@ export function SongStaffNotation({ song, section, guided = false, playedNotes =
     <div className="relative min-h-[22rem] min-w-[24rem] overflow-hidden bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,.045),transparent_52%),linear-gradient(180deg,#090a0f_0%,#07080c_100%)] px-4 pt-2" data-testid="staff-notation-system">
       <span className="absolute left-4 top-2 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-white/45">Notes</span>
       <span className="absolute right-4 top-2 font-serif text-sm italic text-white/60" aria-label="Tempo">{'♩ = ' + Math.round(song.bpm ?? 100)}</span>
+      {playheadStart !== null ? <span data-testid="notation-playhead" className="pointer-events-none absolute top-[4.6rem] z-30 h-[12.1rem] w-8 -translate-x-1/2 bg-amber-300/10 shadow-[0_0_24px_rgb(245_158_11/12%)]" style={{ left: noteLeft(playheadStart, layoutDuration) + '%' }} aria-hidden="true" /> : null}
       <svg className="pointer-events-none absolute left-0 top-[4.6rem] z-20 h-[12.1rem] w-7 overflow-visible" viewBox="0 0 28 300" preserveAspectRatio="none" data-testid="grand-staff-brace" aria-hidden="true">
         <path d="M24 2 C8 24 8 116 19 150 C8 184 8 276 24 298" fill="none" stroke="rgba(255,255,255,.8)" strokeLinecap="round" strokeWidth="2.2" />
       </svg>
-      {Array.from({ length: measureCount + 1 }, (_, index) => <span key={'grand-bar-' + index} data-grand-staff-barline="true" className="pointer-events-none absolute top-[4.6rem] z-10 h-[12.1rem] w-px bg-white/45" style={{ left: noteLeft(index * beatMs * 4, duration) + '%' }} aria-hidden="true" />)}
+      {Array.from({ length: measureCount + 1 }, (_, index) => <span key={'grand-bar-' + index} data-grand-staff-barline="true" className="pointer-events-none absolute top-[4.6rem] z-10 h-[12.1rem] w-px bg-white/45" style={{ left: noteLeft(index * beatMs * 4, layoutDuration) + '%' }} aria-hidden="true" />)}
       <span className="absolute left-4 right-4 top-[9.45rem] h-px bg-white/8" aria-hidden="true" />
       {renderStaff('right', 74, '𝄞', 'Right hand treble staff')}
       {renderStaff('left', 214, '𝄢', 'Left hand bass staff')}

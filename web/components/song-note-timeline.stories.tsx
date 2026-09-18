@@ -20,7 +20,11 @@ const song = {
       { id: 'right-6', pitch: 74, start: 4.5, duration: 0.5, hand: 'right' as const },
       { id: 'right-7', pitch: 76, start: 5, duration: 1, hand: 'right' as const },
       { id: 'left-4', pitch: 48, start: 4, duration: 2, hand: 'left' as const },
-      { id: 'left-5', pitch: 52, start: 6, duration: 2, hand: 'left' as const },
+      { id: 'right-dotted', pitch: 81, start: 6, duration: 1.5, hand: 'right' as const },
+      { id: 'right-triplet-1', pitch: 76, start: 7.5, duration: 0.25, hand: 'right' as const },
+      { id: 'right-triplet-2', pitch: 77, start: 7.75, duration: 0.25, hand: 'right' as const },
+      { id: 'right-triplet-3', pitch: 79, start: 8, duration: 0.25, hand: 'right' as const },
+      { id: 'left-5', pitch: 52, start: 8, duration: 2, hand: 'left' as const },
       { id: 'right-whole', pitch: 69, start: 8, duration: 4, hand: 'right' as const },
     ],
   }],
@@ -48,6 +52,10 @@ export const ClassicalDark: Story = {
     await expect(canvasElement.querySelector('[data-notation-beam="true"]')).toHaveAttribute('data-beam-attached', 'true');
     await expect(canvasElement.querySelector('[data-note-pitch="D5"] [data-note-stem="true"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-note-pitch="A4"] [data-note-stem="true"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-notation-rest="true"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-note-dotted="true"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-notation-tuplet="3"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-notation-slur="true"]')).toBeInTheDocument();
   },
 };
 
@@ -56,5 +64,6 @@ export const Highlighted: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-note-pitch="C5"]')).toHaveAttribute('data-note-active', 'true');
     await expect(canvasElement.querySelector('[data-note-pitch="C3"]')).toHaveAttribute('data-note-active', 'true');
+    await expect(canvasElement.querySelector('[data-testid="notation-playhead"]')).toBeInTheDocument();
   },
 };
