@@ -30,6 +30,9 @@ void test('SONG-SCORE-001/002/004: normalizes a partial score draft into a versi
   assert.equal(result.value.notes[0]?.pitch.written.step, 'C');
   assert.equal(result.value.notes[0]?.staffId, 'staff-right-verse');
   assert.equal(result.value.notes[0]?.voiceId, 'voice-right-verse');
+  assert.deepEqual(result.value.measures[0]?.timeSignature, { beats: 4, beatType: 4 });
+  assert.deepEqual(result.value.measures[0]?.keySignature, { fifths: 0, mode: 'major' });
+  assert.deepEqual(result.value.repeats, []);
   assert.equal(validateScoreGraph(result.value).length, 0);
 });
 
@@ -120,4 +123,22 @@ void test('SONG-SCORE-004/005: rejects invalid structural timing and cross refer
   assert.ok(errors.some((error) => error.path === 'measures[0].sectionId'));
   assert.ok(errors.some((error) => error.path === 'rests[0].staffId'));
   assert.ok(errors.some((error) => error.path === 'tempoMap[1].startTick'));
+});
+
+void test('SONG-SCORE-003/005: validates notation metadata references and ranges', () => {
+  const normalized = normalizeScoreDraft({ title: 'Notation metadata', sections: [{ id: 'verse', name: 'Verse', notes: [{ id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 }] }] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  const invalid = {
+    ...normalized.value,
+    measures: [{ ...normalized.value.measures[0]!, timeSignature: { beats: 0, beatType: 4 } }],
+    notes: [{ ...normalized.value.notes[0]!, id: 'n1', dots: 4 }],
+    repeats: [{ id: 'repeat-1', startMeasureId: 'missing', endMeasureId: normalized.value.measures[0]!.id, times: 1 }],
+    dynamics: [{ id: 'dynamic-1', noteId: 'missing', value: 'f' as const }],
+  };
+  const errors = validateScoreGraph(invalid);
+  assert.ok(errors.some((error) => error.path === 'measures[0].timeSignature'));
+  assert.ok(errors.some((error) => error.path === 'notes[0].dots'));
+  assert.ok(errors.some((error) => error.path === 'repeats[0].startMeasureId'));
+  assert.ok(errors.some((error) => error.path === 'dynamics[0].noteId'));
 });

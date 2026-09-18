@@ -9,6 +9,9 @@ export type ScoreClef = 'treble' | 'bass';
 export type ScoreProvenance = 'authored' | 'derived' | 'imported';
 
 export type WrittenPitch = { step: PitchStep; alter: number; octave: number };
+export type ScoreTimeSignature = { beats: number; beatType: number };
+export type ScoreKeySignature = { fifths: number; mode: 'major' | 'minor' };
+export type ScoreEngravingHints = { stemDirection?: 'up' | 'down' | 'auto'; beam?: 'auto' | 'start' | 'continue' | 'end' };
 
 export type ScoreNote = {
   id: string;
@@ -21,6 +24,8 @@ export type ScoreNote = {
   voiceId: string;
   attackGroupId?: string;
   velocity?: number;
+  dots?: number;
+  engraving?: ScoreEngravingHints;
 };
 
 export type ScoreRest = {
@@ -38,6 +43,8 @@ export type ScoreMeasure = {
   index: number;
   startTick: number;
   durationTicks: number;
+  timeSignature: ScoreTimeSignature;
+  keySignature: ScoreKeySignature;
 };
 
 export type ScoreStaff = { id: string; sectionId: string; clef: ScoreClef; voiceIds: string[] };
@@ -52,6 +59,8 @@ export type ScoreChordAnnotation = {
 };
 export type ScoreRelation = { id: string; type: 'beam' | 'tuplet' | 'tie' | 'slur'; noteIds: string[]; ratio?: [number, number] };
 export type ScoreSection = { id: string; name: string; measureIds: string[]; repeatCount: number };
+export type ScoreRepeat = { id: string; startMeasureId: string; endMeasureId: string; times: number };
+export type ScoreDynamic = { id: string; noteId?: string; measureId?: string; value: 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' };
 
 export type ScoreGraph = {
   schemaVersion: typeof SCORE_SCHEMA_VERSION;
@@ -67,6 +76,8 @@ export type ScoreGraph = {
   chordAnnotations: ScoreChordAnnotation[];
   relations: ScoreRelation[];
   tempoMap: Array<{ startTick: number; bpm: number }>;
+  repeats: ScoreRepeat[];
+  dynamics: ScoreDynamic[];
 };
 
 export type ScoreDraftNote = {
@@ -129,6 +140,8 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
     if (!Number.isInteger(measure.index) || measure.index < 0) errors.push(error(`measures[${index}].index`, 'measure index must be a non-negative integer'));
     if (!Number.isInteger(measure.startTick) || measure.startTick < 0) errors.push(error(`measures[${index}].startTick`, 'measure start tick must be a non-negative integer'));
     if (!Number.isInteger(measure.durationTicks) || measure.durationTicks <= 0) errors.push(error(`measures[${index}].durationTicks`, 'measure duration must be a positive integer'));
+    if (!Number.isInteger(measure.timeSignature.beats) || measure.timeSignature.beats <= 0 || !Number.isInteger(measure.timeSignature.beatType) || measure.timeSignature.beatType <= 0) errors.push(error(`measures[${index}].timeSignature`, 'time signature values must be positive integers'));
+    if (!Number.isInteger(measure.keySignature.fifths) || measure.keySignature.fifths < -7 || measure.keySignature.fifths > 7) errors.push(error(`measures[${index}].keySignature.fifths`, 'key signature fifths must be between -7 and 7'));
   });
   score.sections.forEach((section, index) => section.measureIds.forEach((measureId, measureIndex) => {
     if (!measureIds.has(measureId)) errors.push(error(`sections[${index}].measureIds[${measureIndex}]`, 'unknown measure reference'));
@@ -154,6 +167,7 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
     if (!Number.isInteger(note.pitch.midi) || note.pitch.midi < 0 || note.pitch.midi > 127) errors.push(error(`notes[${index}].pitch.midi`, 'MIDI pitch must be an integer from 0 through 127'));
     if (!Number.isInteger(note.startTick) || note.startTick < 0) errors.push(error(`notes[${index}].startTick`, 'start tick must be a non-negative integer'));
     if (!Number.isInteger(note.durationTicks) || note.durationTicks <= 0) errors.push(error(`notes[${index}].durationTicks`, 'duration ticks must be a positive integer'));
+    if (note.dots !== undefined && (!Number.isInteger(note.dots) || note.dots < 0 || note.dots > 3)) errors.push(error(`notes[${index}].dots`, 'dots must be an integer from 0 through 3'));
     if (!sectionIds.has(note.sectionId)) errors.push(error(`notes[${index}].sectionId`, 'unknown section reference'));
     if (!staffIds.has(note.staffId)) errors.push(error(`notes[${index}].staffId`, 'unknown staff reference'));
     if (!voiceIds.has(note.voiceId)) errors.push(error(`notes[${index}].voiceId`, 'unknown voice reference'));
@@ -190,6 +204,17 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
     if (!Number.isFinite(tempo.bpm) || tempo.bpm < 20 || tempo.bpm > 300) errors.push(error(`tempoMap[${index}].bpm`, 'BPM must be between 20 and 300'));
     if (index > 0 && tempo.startTick <= score.tempoMap[index - 1]!.startTick) errors.push(error(`tempoMap[${index}].startTick`, 'tempo map must be strictly ordered'));
   });
+  score.repeats.forEach((repeat, index) => {
+    register(repeat.id, `repeats[${index}].id`);
+    if (!measureIds.has(repeat.startMeasureId)) errors.push(error(`repeats[${index}].startMeasureId`, 'unknown measure reference'));
+    if (!measureIds.has(repeat.endMeasureId)) errors.push(error(`repeats[${index}].endMeasureId`, 'unknown measure reference'));
+    if (!Number.isInteger(repeat.times) || repeat.times < 2) errors.push(error(`repeats[${index}].times`, 'repeat times must be an integer of at least 2'));
+  });
+  score.dynamics.forEach((dynamic, index) => {
+    register(dynamic.id, `dynamics[${index}].id`);
+    if (dynamic.noteId && !score.notes.some((note) => note.id === dynamic.noteId)) errors.push(error(`dynamics[${index}].noteId`, 'unknown note reference'));
+    if (dynamic.measureId && !measureIds.has(dynamic.measureId)) errors.push(error(`dynamics[${index}].measureId`, 'unknown measure reference'));
+  });
   return errors;
 };
 
@@ -211,7 +236,7 @@ export const normalizeScoreDraft = (draft: ScoreGraphDraft): NormalizedScoreResu
     const measureCount = Math.ceil(end / SCORE_TICKS_PER_MEASURE);
     for (let index = 0; index < measureCount; index += 1) section.measureIds.push(`${section.id}-measure-${index + 1}`);
   });
-  const measures = sections.flatMap((section) => section.measureIds.map((id, index) => ({ id, sectionId: section.id, index, startTick: index * SCORE_TICKS_PER_MEASURE, durationTicks: SCORE_TICKS_PER_MEASURE })));
+  const measures = sections.flatMap((section) => section.measureIds.map((id, index) => ({ id, sectionId: section.id, index, startTick: index * SCORE_TICKS_PER_MEASURE, durationTicks: SCORE_TICKS_PER_MEASURE, timeSignature: { beats: 4, beatType: 4 }, keySignature: { fifths: 0, mode: 'major' as const } })));
   const staves = sections.flatMap((section) => [{ id: `staff-right-${section.id}`, sectionId: section.id, clef: 'treble' as const, voiceIds: [`voice-right-${section.id}`] }, { id: `staff-left-${section.id}`, sectionId: section.id, clef: 'bass' as const, voiceIds: [`voice-left-${section.id}`] }]);
   const voices = staves.flatMap((staff) => staff.voiceIds.map((id) => ({ id, staffId: staff.id, order: 0 })));
   for (const note of notes) {
@@ -221,7 +246,7 @@ export const normalizeScoreDraft = (draft: ScoreGraphDraft): NormalizedScoreResu
       note.voiceId = note.voiceId.replace('voice-right', `voice-right-${section.id}`).replace('voice-left', `voice-left-${section.id}`);
     } else errors.push(error(`notes.${note.id}.sectionId`, 'unknown section reference'));
   }
-  const score: ScoreGraph = { schemaVersion: SCORE_SCHEMA_VERSION, ticksPerQuarter: SCORE_TICKS_PER_QUARTER, title: draft.title, artist: draft.artist, sections, measures, staves, voices, notes, rests: draft.rests ?? [], chordAnnotations: draft.chordAnnotations ?? [], relations: draft.relations ?? [], tempoMap: draft.tempoMap ?? [{ startTick: 0, bpm: 100 }] };
+  const score: ScoreGraph = { schemaVersion: SCORE_SCHEMA_VERSION, ticksPerQuarter: SCORE_TICKS_PER_QUARTER, title: draft.title, artist: draft.artist, sections, measures, staves, voices, notes, rests: draft.rests ?? [], chordAnnotations: draft.chordAnnotations ?? [], relations: draft.relations ?? [], tempoMap: draft.tempoMap ?? [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
   errors.push(...validateScoreGraph(score));
   if (!sectionIds.has(notes[0]?.sectionId ?? '') && notes.length) errors.push(error('notes[0].sectionId', 'unknown section reference'));
   return errors.length ? { ok: false, errors } : { ok: true, value: score };
