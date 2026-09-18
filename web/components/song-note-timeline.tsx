@@ -78,7 +78,6 @@ export function SongStaffNotation({ song, section, guided = false, playedNotes =
       <span className="absolute left-12 top-2 z-10 text-sm font-serif text-white/75" aria-hidden="true">♭♭♭</span>
       <span className="absolute left-[5.9rem] top-1 z-10 flex flex-col text-center font-serif text-[0.72rem] font-semibold leading-[0.8rem] text-white/75" aria-hidden="true"><span>4</span><span>4</span></span>
       <div className="absolute inset-x-0 top-0 h-[53px] bg-[repeating-linear-gradient(to_bottom,rgba(255,255,255,.68)_0_1px,transparent_1px_13px)]" aria-hidden="true" />
-      {Array.from({ length: measureCount + 1 }, (_, index) => <span key={'bar-' + index} className="absolute top-0 h-[53px] w-px bg-white/45" style={{ left: noteLeft(index * beatMs * 4, duration) + '%' }} aria-hidden="true" />)}
       <svg className="pointer-events-none absolute inset-x-0 top-0 z-10 h-full w-full overflow-visible" viewBox="0 0 100 300" preserveAspectRatio="none" data-notation-beam="true" data-beam-attached="true" aria-hidden="true">
         {beams.map((beam) => <line key={beam.left} x1={beam.left} y1={beam.y[0]} x2={beam.left + beam.width} y2={beam.y[1]} stroke="white" strokeOpacity="0.9" strokeLinecap="round" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />)}
       </svg>
@@ -106,6 +105,10 @@ export function SongStaffNotation({ song, section, guided = false, playedNotes =
     <div className="relative min-h-[22rem] min-w-[24rem] overflow-hidden bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,.045),transparent_52%),linear-gradient(180deg,#090a0f_0%,#07080c_100%)] px-4 pt-2" data-testid="staff-notation-system">
       <span className="absolute left-4 top-2 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-white/45">Notes</span>
       <span className="absolute right-4 top-2 font-serif text-sm italic text-white/60" aria-label="Tempo">{'♩ = ' + Math.round(song.bpm ?? 100)}</span>
+      <svg className="pointer-events-none absolute left-0 top-[4.6rem] z-20 h-[12.1rem] w-7 overflow-visible" viewBox="0 0 28 300" preserveAspectRatio="none" data-testid="grand-staff-brace" aria-hidden="true">
+        <path d="M24 2 C8 24 8 116 19 150 C8 184 8 276 24 298" fill="none" stroke="rgba(255,255,255,.8)" strokeLinecap="round" strokeWidth="2.2" />
+      </svg>
+      {Array.from({ length: measureCount + 1 }, (_, index) => <span key={'grand-bar-' + index} data-grand-staff-barline="true" className="pointer-events-none absolute top-[4.6rem] z-10 h-[12.1rem] w-px bg-white/45" style={{ left: noteLeft(index * beatMs * 4, duration) + '%' }} aria-hidden="true" />)}
       <span className="absolute left-4 right-4 top-[9.45rem] h-px bg-white/8" aria-hidden="true" />
       {renderStaff('right', 74, '𝄞', 'Right hand treble staff')}
       {renderStaff('left', 214, '𝄢', 'Left hand bass staff')}
