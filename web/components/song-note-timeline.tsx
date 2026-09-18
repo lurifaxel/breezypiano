@@ -88,15 +88,16 @@ export function SongStaffNotation({ song, section, guided = false, playedNotes =
         const stem = beamStems.get((note.id ?? note.pitch) + '-' + note.start);
         const stemUp = stem?.stemUp ?? topPosition > 26;
         const stemHeight = stem ? Math.max(18, Math.abs(stem.y - topPosition) + 2) : 36;
-        const wholeOrHalf = note.duration >= beatMs * 1.75;
+        const wholeNote = note.duration >= beatMs * 3.5;
+        const hollowNote = note.duration >= beatMs * 1.75;
         const left = noteLeft(note.start, duration);
         const noteClass = [
           'absolute z-20 h-[13px] w-[19px] -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-[50%] border-2 shadow-[0_1px_1px_rgb(0_0_0/35%)]',
-          wholeOrHalf ? 'bg-transparent' : 'bg-white',
+          hollowNote ? 'bg-transparent' : 'bg-white',
           active ? 'border-amber-300 bg-amber-300 shadow-[0_0_18px_rgb(245_158_11/80%)]' : 'border-white/90',
         ].join(' ');
         return <span key={(note.id ?? note.pitch) + '-' + note.start} data-note-pitch={pitchLabel(note.pitch)} data-note-hand={hand} data-note-active={active ? 'true' : undefined} className={noteClass} style={{ left: left + '%', top: topPosition }}>
-          {!wholeOrHalf ? <span className={'absolute w-[2px] bg-white/90 ' + (stemUp ? 'bottom-1/2 left-full origin-bottom' : 'left-0 top-1/2 origin-top')} style={{ height: stemHeight }} aria-hidden="true" /> : null}
+          {!wholeNote ? <span data-note-stem="true" className={'absolute w-[2px] bg-white/90 ' + (stemUp ? 'bottom-1/2 left-full origin-bottom' : 'left-0 top-1/2 origin-top')} style={{ height: stemHeight }} aria-hidden="true" /> : null}
         </span>;
       })}
     </div>;

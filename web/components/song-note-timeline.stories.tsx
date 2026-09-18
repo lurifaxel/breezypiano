@@ -21,6 +21,7 @@ const song = {
       { id: 'right-7', pitch: 76, start: 5, duration: 1, hand: 'right' as const },
       { id: 'left-4', pitch: 48, start: 4, duration: 2, hand: 'left' as const },
       { id: 'left-5', pitch: 52, start: 6, duration: 2, hand: 'left' as const },
+      { id: 'right-whole', pitch: 69, start: 8, duration: 4, hand: 'right' as const },
     ],
   }],
 };
@@ -43,6 +44,8 @@ export const ClassicalDark: Story = {
     await expect(canvasElement.querySelector('[data-note-pitch="C5"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-note-pitch="C3"]')).toHaveAttribute('data-note-hand', 'left');
     await expect(canvasElement.querySelector('[data-notation-beam="true"]')).toHaveAttribute('data-beam-attached', 'true');
+    await expect(canvasElement.querySelector('[data-note-pitch="D5"] [data-note-stem="true"]')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-note-pitch="A4"] [data-note-stem="true"]')).toBeNull();
   },
 };
 

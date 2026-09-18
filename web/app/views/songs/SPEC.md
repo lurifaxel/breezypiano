@@ -185,6 +185,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-007: The classical Notes surface presents separate treble and bass staves, with note positions and durations derived from canonical note timing.
 - SONG-NOTES-008: Notes-specific styling is scoped to the notation surface and does not redesign the surrounding Songs view or application shell.
 - SONG-NOTES-009: Beams connect the stem endpoints of adjacent short notes in the same rhythmic group, instead of floating independently above the noteheads.
+- SONG-NOTES-010: Hollow half notes retain a stem, while only whole notes are hollow and stemless.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
 - SONG-VIEW-008: The Songs view does not show a separate song keyboard or Chord Explorer panel.
