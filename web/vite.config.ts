@@ -7,7 +7,7 @@ import { nitro } from 'nitro/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import vinext from 'vinext';
 import { defineConfig, loadEnv, type Plugin, type PluginOption, type UserConfig } from 'vite';
-import hostingConfig from './.openai/hosting.json';
+import hostingConfig from './.openai/hosting.json' with { type: 'json' };
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   '00000000-0000-4000-8000-000000000000';
