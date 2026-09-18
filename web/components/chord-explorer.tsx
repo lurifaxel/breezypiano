@@ -93,6 +93,7 @@ import { scientificToneLabel } from '@/lib/keyboard-labels';
 import { AiCoach } from './ai-coach';
 import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
+import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { AccountSettings } from '@/app/components/account-settings';
 import type { AccountData } from '@/lib/account-persistence';
@@ -1567,7 +1568,8 @@ export function ChordExplorer({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPinnedChords(readStored<string[]>(pinnedChordsKey, []));
-      setSongs(readStored<Song[]>(songsKey, []));
+      const storedSongs = readStored<Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>>(songsKey, []);
+      setSongs(storedSongs.map((song) => song.score && !song.sections ? { ...song, sections: projectScoreToSongSections(song.score) } as Song : song as Song));
       setSongGroups(readStored<SongGroup[]>(songGroupsKey, []));
       setGuidedResults(readStored<GuidedResult[]>(guidedResultsKey, []));
       setOpenAiKey(readStored<Record<string, unknown>>(settingsKey, {}).openAiKey as string ?? '');
@@ -1607,7 +1609,7 @@ export function ChordExplorer({
 
   useEffect(() => {
     if (!storageHydratedRef.current) return;
-    try { window.localStorage.setItem(songsKey, JSON.stringify(songs)); logAppEvent('storage.updated', { key: songsKey, itemCount: songs.length }); } catch { logAppEvent('storage.update_failed', { key: songsKey }, 'warn'); }
+    try { window.localStorage.setItem(songsKey, JSON.stringify(prepareSongsForStorage(songs))); logAppEvent('storage.updated', { key: songsKey, itemCount: songs.length }); } catch { logAppEvent('storage.update_failed', { key: songsKey }, 'warn'); }
   }, [songs]);
 
   useEffect(() => {

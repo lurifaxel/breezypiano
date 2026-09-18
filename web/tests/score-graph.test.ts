@@ -9,6 +9,7 @@ import {
 import { compileChordProjection, compileFallingNoteProjection, compileNotationProjection, compilePerformanceProjection } from '../lib/score-projections.ts';
 import { scoreToMusicXml } from '../lib/score-musicxml.ts';
 import { applyScoreCommand } from '../lib/score-commands.ts';
+import { prepareSongsForStorage, projectScoreToSongSections } from '../lib/score-song-storage.ts';
 
 void test('SONG-SCORE-001/002/004: normalizes a partial score draft into a versioned graph', () => {
   const draft: ScoreGraphDraft = {
@@ -79,6 +80,15 @@ void test('SONG-SCORE-007: authored chord annotations remain the chord projectio
   if (!normalized.ok) return;
   assert.equal(compileChordProjection(normalized.value)[0]?.label, 'Cadd9');
   assert.equal(compileChordProjection(normalized.value)[0]?.provenance, 'authored');
+});
+
+void test('SONG-SCORE-009: canonical songs persist the score, not duplicate legacy sections', () => {
+  const normalized = normalizeScoreDraft({ title: 'Stored', sections: [{ id: 'verse', name: 'Verse', notes: [{ id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 }] }] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  const stored = prepareSongsForStorage([{ id: 'song-1', sections: [{ id: 'legacy' }], score: normalized.value }]);
+  assert.equal('sections' in stored[0]!, false);
+  assert.equal(projectScoreToSongSections(normalized.value)[0]?.noteEvents[0]?.pitch, 60);
 });
 
 void test('SONG-SCORE-003/005: rejects duplicate IDs and unknown references', () => {
