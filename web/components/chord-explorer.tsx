@@ -92,6 +92,7 @@ import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
 import { AiCoach } from './ai-coach';
 import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
+import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { AccountSettings } from '@/app/components/account-settings';
 import type { AccountData } from '@/lib/account-persistence';
@@ -114,7 +115,7 @@ const MIDI_CAPTURE_SETTLE_MS = 900;
 
 type LyricChord = LyricChordPlacement;
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricChords?: LyricChord[]; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }> };
-type Song = { id: string; title: string; artist: string; sections: SongSection[]; transposeOffset?: number; bpm?: number };
+type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; transposeOffset?: number; bpm?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
 type ActiveChordInput = { songId: string; sectionId: string };
@@ -2123,6 +2124,7 @@ export function ChordExplorer({
       title: songTitle.trim(),
       artist: songArtist.trim(),
       sections: [],
+      score: createEmptyScoreGraph(songTitle.trim(), songArtist.trim()),
       bpm: DEFAULT_SONG_BPM,
     }]);
     setSongTitle('');
@@ -2208,7 +2210,41 @@ export function ChordExplorer({
           rightGroupCount: invalidChordGroupSection.chordGroups.right.length,
         });
       }
-      setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections }]);
+      const scoreResult = normalizeScoreDraft({
+        title: action.title.trim(),
+        artist: action.artist.trim(),
+        sections: sections.map((section) => ({
+          id: section.id,
+          name: section.name,
+          repeatCount: section.repeats,
+          notes: section.noteEvents?.map((note) => ({
+            id: note.id,
+            pitch: note.pitch,
+            startTick: Math.round(note.start * SCORE_TICKS_PER_QUARTER),
+            durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
+            hand: note.hand,
+            velocity: note.velocity,
+          })) ?? parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).flatMap((chord, chordIndex) => {
+            const startTick = chordIndex * SCORE_TICKS_PER_QUARTER * 4;
+            const sequence = chord.midiSequence?.length ? chord.midiSequence : (chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((pitch) => ({ pitch, start: 0, duration: 4 }));
+            return sequence.map((note, noteIndex) => ({
+              id: `${section.id}-note-${chordIndex}-${noteIndex}`,
+              pitch: note.pitch,
+              startTick: startTick + Math.round(note.start * SCORE_TICKS_PER_QUARTER),
+              durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
+              hand: note.pitch < 60 ? 'left' as const : 'right' as const,
+            }));
+          }),
+        })),
+        chordAnnotations: sections.flatMap((section) => parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).map((chord, chordIndex) => {
+          const prefix = `${section.id}-note-${chordIndex}-`;
+          const noteIds = (section.noteEvents?.filter((note) => Math.round(note.start * SCORE_TICKS_PER_QUARTER) === chordIndex * SCORE_TICKS_PER_QUARTER * 4).map((note) => note.id)
+            ?? (chord.midiSequence?.length ? chord.midiSequence : chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((_, noteIndex) => `${prefix}${noteIndex}`));
+          return { id: `${section.id}-chord-${chordIndex}`, label: chord.name, noteIds, startTick: chordIndex * SCORE_TICKS_PER_QUARTER * 4, durationTicks: SCORE_TICKS_PER_QUARTER * 4, provenance: 'authored' as const };
+        }).filter((annotation) => annotation.noteIds.length)),
+      });
+      if (!scoreResult.ok) return fail('The requested score graph was invalid', { errorCount: scoreResult.errors.length });
+      setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections, score: scoreResult.value }]);
       setSelectedSongId(songId);
       setActiveView('songs');
       return done();

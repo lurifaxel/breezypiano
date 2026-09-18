@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  SCORE_TICKS_PER_QUARTER,
+  normalizeScoreDraft,
+  validateScoreGraph,
+  type ScoreGraphDraft,
+} from '../lib/score-graph.ts';
+import { compileChordProjection, compileFallingNoteProjection, compileNotationProjection, compilePerformanceProjection } from '../lib/score-projections.ts';
+import { scoreToMusicXml } from '../lib/score-musicxml.ts';
+import { applyScoreCommand } from '../lib/score-commands.ts';
+
+void test('SONG-SCORE-001/002/004: normalizes a partial score draft into a versioned graph', () => {
+  const draft: ScoreGraphDraft = {
+    title: 'Sketch',
+    sections: [{
+      id: 'verse',
+      name: 'Verse',
+      notes: [{ pitch: 60, startTick: 0, durationTicks: SCORE_TICKS_PER_QUARTER, hand: 'right' }],
+    }],
+  };
+  const result = normalizeScoreDraft(draft);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.value.schemaVersion, 1);
+  assert.equal(result.value.ticksPerQuarter, SCORE_TICKS_PER_QUARTER);
+  assert.equal(result.value.notes.length, 1);
+  assert.equal(result.value.notes[0]?.pitch.midi, 60);
+  assert.equal(result.value.notes[0]?.pitch.written.step, 'C');
+  assert.equal(result.value.notes[0]?.staffId, 'staff-right-verse');
+  assert.equal(result.value.notes[0]?.voiceId, 'voice-right-verse');
+  assert.equal(validateScoreGraph(result.value).length, 0);
+});
+
+void test('SONG-SCORE-006/007: applies immutable score commands and protects references', () => {
+  const normalized = normalizeScoreDraft({ title: 'Commands', sections: [{ id: 'verse', name: 'Verse' }] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  const added = applyScoreCommand(normalized.value, {
+    type: 'add_note',
+    note: { id: 'n1', sectionId: 'verse', pitch: { midi: 60 }, startTick: 0, durationTicks: 960, staffId: 'staff-right-verse', voiceId: 'voice-right-verse' },
+  });
+  assert.equal(added.ok, true);
+  if (!added.ok) return;
+  assert.equal(normalized.value.notes.length, 0);
+  const linked = applyScoreCommand(added.value, { type: 'add_chord_annotation', annotation: { id: 'c1', label: 'C', noteIds: ['n1'], startTick: 0, durationTicks: 960, provenance: 'authored' } });
+  assert.equal(linked.ok, true);
+  if (!linked.ok) return;
+  const removed = applyScoreCommand(linked.value, { type: 'remove_note', noteId: 'n1' });
+  assert.equal(removed.ok, false);
+});
+
+void test('SONG-SCORE-006/010: compiles immutable score projections for every display mode', () => {
+  const normalized = normalizeScoreDraft({ title: 'Projection', sections: [{ id: 'verse', name: 'Verse', notes: [
+    { id: 'c', pitch: 60, startTick: 0, durationTicks: 960, hand: 'left' },
+    { id: 'e', pitch: 64, startTick: 0, durationTicks: 960, hand: 'right' },
+  ] }] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  const score = normalized.value;
+  assert.equal(compilePerformanceProjection(score)[0]?.startMs, 0);
+  assert.equal(compileFallingNoteProjection(score)[1]?.pitchLabel, 'E4');
+  assert.equal(compileNotationProjection(score).length, 1);
+  assert.deepEqual(compileChordProjection(score)[0]?.noteIds, ['c', 'e']);
+  assert.equal(score.notes[0]?.startTick, 0);
+  const musicXml = scoreToMusicXml(score);
+  assert.match(musicXml, /score-partwise version="4.0"/);
+  assert.match(musicXml, /<sign>F<\/sign>/);
+  assert.match(musicXml, /<step>C<\/step>/);
+});
+
+void test('SONG-SCORE-007: authored chord annotations remain the chord projection label', () => {
+  const normalized = normalizeScoreDraft({
+    title: 'Authored chord',
+    sections: [{ id: 'verse', name: 'Verse', notes: [{ id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 }] }],
+    chordAnnotations: [{ id: 'a1', label: 'Cadd9', noteIds: ['n1'], startTick: 0, durationTicks: 960, provenance: 'authored' }],
+  });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  assert.equal(compileChordProjection(normalized.value)[0]?.label, 'Cadd9');
+  assert.equal(compileChordProjection(normalized.value)[0]?.provenance, 'authored');
+});
+
+void test('SONG-SCORE-003/005: rejects duplicate IDs and unknown references', () => {
+  const draft: ScoreGraphDraft = {
+    title: 'Broken',
+    sections: [{ id: 'verse', name: 'Verse', notes: [{ id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 }] }],
+    notes: [{ id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 }],
+    chordAnnotations: [{ id: 'chord-1', label: 'C', noteIds: ['missing-note'], startTick: 0, durationTicks: 960, provenance: 'authored' }],
+  };
+  const result = normalizeScoreDraft(draft);
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.ok(result.errors.some((error) => error.path.includes('notes')));
+  assert.ok(result.errors.some((error) => error.path.includes('chordAnnotations')));
+});
+
+void test('SONG-SCORE-004/005: rejects invalid structural timing and cross references', () => {
+  const normalized = normalizeScoreDraft({ title: 'Invalid', sections: [{ id: 'verse', name: 'Verse' }] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  const invalid = {
+    ...normalized.value,
+    measures: [{ ...normalized.value.measures[0]!, sectionId: 'missing', durationTicks: 0 }],
+    rests: [{ id: 'rest-1', sectionId: 'verse', startTick: 0, durationTicks: 0, staffId: 'missing', voiceId: 'missing' }],
+    tempoMap: [{ startTick: 960, bpm: 100 }, { startTick: 0, bpm: 100 }],
+  };
+  const errors = validateScoreGraph(invalid);
+  assert.ok(errors.some((error) => error.path === 'measures[0].sectionId'));
+  assert.ok(errors.some((error) => error.path === 'rests[0].staffId'));
+  assert.ok(errors.some((error) => error.path === 'tempoMap[1].startTick'));
+});

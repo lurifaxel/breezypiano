@@ -217,6 +217,19 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Shared playback representation
 
+## Canonical score graph
+
+- SONG-SCORE-001: Every persisted song stores a versioned score graph with an explicit schema version and ticks-per-quarter resolution.
+- SONG-SCORE-002: Score notes preserve stable IDs, sounding MIDI pitch, written pitch spelling, rational start and duration ticks, optional hand, staff, voice, attack-group, and velocity metadata.
+- SONG-SCORE-003: Score measures, staves, voices, rests, chord annotations, and notation relations use stable IDs and validated cross-references.
+- SONG-SCORE-004: Score graph normalization assigns missing IDs and documented defaults but rejects missing essential musical fields with path-specific errors.
+- SONG-SCORE-005: Score graph validation rejects duplicate IDs, invalid timing, invalid pitch, unknown references, and inconsistent measure boundaries.
+- SONG-SCORE-006: Score graph changes are applied through domain commands and never mutate projections directly.
+- SONG-SCORE-007: Chord annotations reference note IDs and never replace or discard note truth.
+- SONG-SCORE-008: Repeat definitions remain playback instructions and do not duplicate written score notes.
+- SONG-SCORE-009: Legacy progression, voicing, sequence, and mode fields are not written to newly persisted songs.
+- SONG-SCORE-010: Valid score graphs compile into performance, notation, falling-note, and chord projections without mutating canonical score data.
+
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.
 - SONG-NOTES-003: Note events include transposition and configured repeats when deriving the playable arrangement.

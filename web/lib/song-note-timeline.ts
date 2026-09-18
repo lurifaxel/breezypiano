@@ -1,6 +1,8 @@
 import { identifyChord, noteNames, parseChord } from './chords.ts';
 import { CHORD_SHARD_DURATION_MS } from './song-shards.ts';
 import type { MidiSequenceNote } from './midi-sequence.ts';
+import type { ScoreGraph } from './score-graph.ts';
+import { compilePerformanceProjection } from './score-projections.ts';
 
 const CHORD_GAP_MS = 1000;
 
@@ -36,6 +38,7 @@ export type NoteTimelineSection = {
 };
 
 export type NoteTimelineSong = {
+  score?: ScoreGraph;
   transposeOffset?: number;
   bpm?: number;
   sections: NoteTimelineSection[];
@@ -58,6 +61,7 @@ export const projectNoteEventsToChordLabels = (notes: readonly NoteTimelineNote[
 const shifted = (pitch: number, offset: number) => pitch + offset;
 
 export const buildSongNoteTimeline = (song: NoteTimelineSong): NoteTimelineNote[] => {
+  if (song.score) return compilePerformanceProjection(song.score).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: note.startMs, duration: note.durationMs, sectionId: note.sectionId, chordIndex: -1, hand: note.hand, velocity: note.velocity }));
   const notes: NoteTimelineNote[] = [];
   let cursor = 0;
   const offset = song.transposeOffset ?? 0;
