@@ -2892,7 +2892,10 @@ export function ChordExplorer({
   };
   const applyAccountData = (remote: Partial<AccountData>) => {
     if (Array.isArray(remote.pinnedChords)) setPinnedChords(remote.pinnedChords as string[]);
-    if (Array.isArray(remote.songs)) setSongs(remote.songs as Song[]);
+    if (Array.isArray(remote.songs)) {
+      const remoteSongs = remote.songs as Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>;
+      setSongs(remoteSongs.map((song) => song.score && !song.sections ? { ...song, sections: projectScoreToSongSections(song.score) } as Song : song as Song));
+    }
     if (Array.isArray(remote.songGroups)) setSongGroups(remote.songGroups as SongGroup[]);
     if (Array.isArray(remote.guidedResults)) setGuidedResults(remote.guidedResults as GuidedResult[]);
     if (Array.isArray(remote.memories)) setAiMemories(remote.memories as AiMemory[]);
