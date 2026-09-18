@@ -2750,7 +2750,7 @@ export function ChordExplorer({
       && previewPlaceholderIndex !== null
       && previewPlaceholderPosition === position
       && <span data-drag-placeholder aria-hidden="true" className="shrink-0" style={{ width: `${dragPlaceholderSize?.width ?? 1}px`, height: `${dragPlaceholderSize?.height ?? 32}px`, marginLeft: `${dragPlaceholderSize?.marginLeft ?? 0}px`, marginRight: `${dragPlaceholderSize?.marginRight ?? 0}px`, marginTop: `${dragPlaceholderSize?.marginTop ?? 0}px`, marginBottom: `${dragPlaceholderSize?.marginBottom ?? 0}px` }} />;
-    return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section rounded-lg border border-white/8 bg-black/15 p-3">
+    return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section py-4 first:pt-1">
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
         <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -2762,7 +2762,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
+      <div className="mt-3 pt-1">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Lyrics</p>
           <p className="text-xs text-muted-foreground">Click or drag a chord into the text</p>
@@ -2789,7 +2789,7 @@ export function ChordExplorer({
           onKeyUp={(event) => { lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(event.currentTarget) }; }}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => placeLyricsChord(song, section, event)}
-          className="min-h-28 whitespace-pre-wrap rounded-lg border border-white/10 bg-black/10 p-3 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:border-amber-300 focus-visible:ring-2 focus-visible:ring-amber-300/20"
+          className="min-h-28 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
           data-placeholder="Write lyrics here"
         >
           {lyricPlacements.length ? [<span key="lyrics-before-first">{lyricText.slice(0, lyricPlacements[0]!.index)}</span>, ...lyricPlacements.map((placement, index) => {

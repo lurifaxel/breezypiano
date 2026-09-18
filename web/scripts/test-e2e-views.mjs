@@ -92,11 +92,15 @@ try {
   await lyrics.waitFor();
   const songsContent = page.getByTestId('songs-content');
   const songCard = page.getByTestId('song-card');
+  const songSection = page.locator('[data-section-id="lyrics-section"]');
+  assert.equal(await songSection.evaluate((element) => getComputedStyle(element).borderWidth), '0px', 'SONG-LAYOUT-002: section content has no enclosing border');
+  assert.equal(await lyrics.evaluate((element) => getComputedStyle(element).borderWidth), '0px', 'SONG-LAYOUT-002: lyrics surface has no enclosing border');
   const songsContentBounds = await songsContent.boundingBox();
   const songCardBounds = await songCard.boundingBox();
   const songsContentPaddingRight = await songsContent.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight));
   assert.ok(songsContentBounds && songCardBounds && Math.abs(songsContentBounds.x + songsContentBounds.width - songsContentPaddingRight - (songCardBounds.x + songCardBounds.width)) <= 2, `SONG-LAYOUT-001: selected song leaves an empty desktop column (${JSON.stringify({ songsContentBounds, songsContentPaddingRight, songCardBounds })})`);
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
+  await captureResponsive(page, outputDir, 'songs-clean');
   await lyrics.fill('Hello world');
   await lyrics.press('Home');
   await page.getByRole('button', { name: 'C', exact: true }).last().click();
