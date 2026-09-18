@@ -229,6 +229,42 @@ const parseProgression = (progression: string, chordVoicings: number[][] = [], m
 const serializeProgression = (chords: ProgressionChord[]) =>
   chords.map((chord) => `${chord.name}${chord.repeats ? ` ×${chord.repeats}` : ''}`).join(' ');
 
+const buildScoreForSections = (title: string, artist: string, sections: SongSection[]) => normalizeScoreDraft({
+  title,
+  artist,
+  sections: sections.map((section) => ({
+    id: section.id,
+    name: section.name,
+    repeatCount: section.repeats,
+    notes: section.noteEvents?.map((note) => ({
+      id: note.id,
+      pitch: note.pitch,
+      startTick: Math.round(note.start * SCORE_TICKS_PER_QUARTER),
+      durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
+      hand: note.hand,
+      velocity: note.velocity,
+    })) ?? parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).flatMap((chord, chordIndex) => {
+      const startTick = chordIndex * SCORE_TICKS_PER_QUARTER * 4;
+      const sequence = chord.midiSequence?.length ? chord.midiSequence : (chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((pitch) => ({ pitch, start: 0, duration: 4 }));
+      return sequence.map((note, noteIndex) => ({
+        id: `${section.id}-note-${chordIndex}-${noteIndex}`,
+        pitch: note.pitch,
+        startTick: startTick + Math.round(note.start * SCORE_TICKS_PER_QUARTER),
+        durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
+        hand: note.pitch < 60 ? 'left' as const : 'right' as const,
+      }));
+    }),
+  })),
+  chordAnnotations: sections.flatMap((section) => parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).map((chord, chordIndex) => {
+    const prefix = `${section.id}-note-${chordIndex}-`;
+    const noteIds = section.noteEvents
+      ?.filter((note) => Math.round(note.start * SCORE_TICKS_PER_QUARTER) === chordIndex * SCORE_TICKS_PER_QUARTER * 4)
+      .map((note) => note.id)
+      ?? (chord.midiSequence?.length ? chord.midiSequence : chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((_, noteIndex) => `${prefix}${noteIndex}`);
+    return { id: `${section.id}-chord-${chordIndex}`, label: chord.name, noteIds, startTick: chordIndex * SCORE_TICKS_PER_QUARTER * 4, durationTicks: SCORE_TICKS_PER_QUARTER * 4, provenance: 'authored' as const };
+  }).filter((annotation) => annotation.noteIds.length)),
+});
+
 const songGuideChords = (song: Song): SongGuideChord[] =>
   song.sections.flatMap((section, sectionIndex) =>
     Array.from({ length: Math.max(1, section.repeats ?? 1) }, (_, sectionRepeat) =>
@@ -1649,7 +1685,13 @@ export function ChordExplorer({
       const previous = songs.find((song) => song.id === songId)?.bpm;
       logGuideEvent('bpmChange', { songId, previousBpm: normalizeSongBpm(previous), bpm: normalizeSongBpm(update.bpm) });
     }
-    setSongs((current) => current.map((song) => song.id === songId ? { ...song, ...update } : song));
+    setSongs((current) => current.map((song) => {
+      if (song.id !== songId) return song;
+      const next = { ...song, ...update };
+      if (!song.score || (update.title === undefined && update.artist === undefined)) return next;
+      const scoreResult = buildScoreForSections(next.title, next.artist, next.sections);
+      return scoreResult.ok ? { ...next, score: scoreResult.value } : next;
+    }));
   };
 
   const placeLyricsChord = (song: Song, section: SongSection, event: React.DragEvent<HTMLElement>) => {
@@ -1760,28 +1802,24 @@ export function ChordExplorer({
   };
 
   const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection>) => {
-    setSongs((current) => current.map((song) => song.id === songId ? {
-      ...song,
-      sections: song.sections.map((section) => section.id === sectionId ? { ...section, ...update } : section),
-    } : song));
+    setSongs((current) => current.map((song) => {
+      if (song.id !== songId) return song;
+      const sections = song.sections.map((section) => section.id === sectionId ? { ...section, ...update } : section);
+      if (!song.score) return { ...song, sections };
+      const scoreResult = buildScoreForSections(song.title, song.artist, sections);
+      return scoreResult.ok ? { ...song, sections, score: scoreResult.value } : { ...song, sections };
+    }));
   };
 
   function persistSongChordEdit(location: SelectedSongChord, name: string, voicing?: number[]) {
-    setSongs((current) => current.map((song) => {
-      if (song.id !== location.songId) return song;
-      const transposeOffset = song.transposeOffset ?? 0;
-      return {
-        ...song,
-        sections: song.sections.map((section) => {
-          if (section.id !== location.sectionId) return section;
-          const progression = replaceProgressionChord(section.progression, location.chordIndex, transposeChordName(name, -transposeOffset));
-          if (progression === null) return section;
-          const chordVoicings = [...(section.chordVoicings ?? [])];
-          if (voicing?.length) chordVoicings[location.chordIndex] = transposeMidiNotes(voicing, -transposeOffset);
-          return { ...section, progression, chordVoicings };
-        }),
-      };
-    }));
+    const song = songs.find((candidate) => candidate.id === location.songId);
+    const section = song?.sections.find((candidate) => candidate.id === location.sectionId);
+    if (!song || !section) return;
+    const progression = replaceProgressionChord(section.progression, location.chordIndex, transposeChordName(name, -(song.transposeOffset ?? 0)));
+    if (progression === null) return;
+    const chordVoicings = [...(section.chordVoicings ?? [])];
+    if (voicing?.length) chordVoicings[location.chordIndex] = transposeMidiNotes(voicing, -(song.transposeOffset ?? 0));
+    updateSongSection(location.songId, location.sectionId, { progression, chordVoicings });
   }
 
   useEffect(() => {
@@ -1834,15 +1872,12 @@ export function ChordExplorer({
       midiCaptureFinalizeTimerRef.current = null;
     }
     const name = sequenceName(sequence);
-    setSongs((current) => current.map((song) => song.id === songId ? {
-      ...song,
-      sections: song.sections.map((item) => item.id === section.id ? {
-        ...item,
-        progression: serializeProgression([...parseProgression(item.progression, item.chordVoicings, item.midiSequences), { name, midiSequence: sequence, mode: 'sequence' }]),
-        midiSequences: [...(item.midiSequences ?? []), sequence],
-        chordModes: [...(item.chordModes ?? []), 'sequence'],
-      } : item),
-    } : song));
+    const nextChords = [...parseProgression(section.progression, section.chordVoicings, section.midiSequences), { name, midiSequence: sequence, mode: 'sequence' as const }];
+    updateSongSection(songId, section.id, {
+      progression: serializeProgression(nextChords),
+      midiSequences: [...(section.midiSequences ?? []), sequence],
+      chordModes: [...(section.chordModes ?? []), 'sequence'],
+    });
     setNewChordBySection((current) => ({ ...current, [section.id]: '' }));
     midiSequenceEventsRef.current = [];
     midiSequenceRecordingRef.current = false;
@@ -1865,16 +1900,14 @@ export function ChordExplorer({
       ? [{ name: capturedChord.name, midiNotes: capturedChord.midiNotes, mode }]
       : parseProgression(chordNames, [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
-    setSongs((current) => current.map((song) => song.id === songId ? {
-      ...song,
-      sections: song.sections.map((section) => section.id === sectionId ? {
-        ...section,
-        progression: serializeProgression([...parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes), ...chords]),
-        chordVoicings: [...(section.chordVoicings ?? []), ...chords.map((chord) => chord.midiNotes ?? [])],
-        midiSequences: [...(section.midiSequences ?? []), ...chords.map((chord, index) => index === 0 && capturedSequence.length ? capturedSequence : chord.midiSequence ?? chordShardSequence(chord.midiNotes ?? [], 'chord'))],
-        chordModes: [...(section.chordModes ?? []), ...chords.map(() => mode)],
-      } : section),
-    } : song));
+    const section = song?.sections.find((item) => item.id === sectionId);
+    if (!section) return;
+    updateSongSection(songId, sectionId, {
+      progression: serializeProgression([...parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes), ...chords]),
+      chordVoicings: [...(section.chordVoicings ?? []), ...chords.map((chord) => chord.midiNotes ?? [])],
+      midiSequences: [...(section.midiSequences ?? []), ...chords.map((chord, index) => index === 0 && capturedSequence.length ? capturedSequence : chord.midiSequence ?? chordShardSequence(chord.midiNotes ?? [], 'chord'))],
+      chordModes: [...(section.chordModes ?? []), ...chords.map(() => mode)],
+    });
     setNewChordBySection((current) => ({ ...current, [sectionId]: '' }));
   };
 
@@ -1994,7 +2027,8 @@ export function ChordExplorer({
       const [moved] = sections.splice(draggedSection.index, 1);
       if (!moved) return song;
       sections.splice(draggedSection.index < targetIndex ? targetIndex - 1 : targetIndex, 0, moved);
-      return { ...song, sections };
+      const scoreResult = song.score ? buildScoreForSections(song.title, song.artist, sections) : null;
+      return scoreResult?.ok ? { ...song, sections, score: scoreResult.value } : { ...song, sections };
     }));
     setDraggedSection(null);
   };
@@ -2003,21 +2037,32 @@ export function ChordExplorer({
     setSongs((current) => current.map((song) => song.id === songId ? {
       ...song,
       sections: [...song.sections, { id: `section-${Date.now()}`, name: 'New section', progression: '', repeats: 1 }],
-    } : song));
+    } : song).map((song) => {
+      if (song.id !== songId || !song.score) return song;
+      const scoreResult = buildScoreForSections(song.title, song.artist, song.sections);
+      return scoreResult.ok ? { ...song, score: scoreResult.value } : song;
+    }));
   };
 
   const removeSongSection = (songId: string, sectionId: string) => {
-    setSongs((current) => current.map((song) => song.id === songId ? {
-      ...song,
-      sections: song.sections.filter((section) => section.id !== sectionId),
-    } : song));
+    setSongs((current) => current.map((song) => {
+      if (song.id !== songId) return song;
+      const sections = song.sections.filter((section) => section.id !== sectionId);
+      if (!song.score) return { ...song, sections };
+      const scoreResult = buildScoreForSections(song.title, song.artist, sections);
+      return scoreResult.ok ? { ...song, sections, score: scoreResult.value } : { ...song, sections };
+    }));
   };
 
   const cloneSongSection = (songId: string, section: SongSection) => {
     setSongs((current) => current.map((song) => song.id === songId ? {
       ...song,
       sections: [...song.sections.slice(0, song.sections.findIndex((item) => item.id === section.id) + 1), { ...section, id: `${section.id}-copy-${Date.now()}`, name: `${section.name || 'Section'} copy` }, ...song.sections.slice(song.sections.findIndex((item) => item.id === section.id) + 1)],
-    } : song));
+    } : song).map((song) => {
+      if (song.id !== songId || !song.score) return song;
+      const scoreResult = buildScoreForSections(song.title, song.artist, song.sections);
+      return scoreResult.ok ? { ...song, score: scoreResult.value } : song;
+    }));
   };
 
   const selectSongChord = (chord: string, clickedLocation?: SelectedSongChord) => {
@@ -2210,39 +2255,7 @@ export function ChordExplorer({
           rightGroupCount: invalidChordGroupSection.chordGroups.right.length,
         });
       }
-      const scoreResult = normalizeScoreDraft({
-        title: action.title.trim(),
-        artist: action.artist.trim(),
-        sections: sections.map((section) => ({
-          id: section.id,
-          name: section.name,
-          repeatCount: section.repeats,
-          notes: section.noteEvents?.map((note) => ({
-            id: note.id,
-            pitch: note.pitch,
-            startTick: Math.round(note.start * SCORE_TICKS_PER_QUARTER),
-            durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
-            hand: note.hand,
-            velocity: note.velocity,
-          })) ?? parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).flatMap((chord, chordIndex) => {
-            const startTick = chordIndex * SCORE_TICKS_PER_QUARTER * 4;
-            const sequence = chord.midiSequence?.length ? chord.midiSequence : (chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((pitch) => ({ pitch, start: 0, duration: 4 }));
-            return sequence.map((note, noteIndex) => ({
-              id: `${section.id}-note-${chordIndex}-${noteIndex}`,
-              pitch: note.pitch,
-              startTick: startTick + Math.round(note.start * SCORE_TICKS_PER_QUARTER),
-              durationTicks: Math.max(1, Math.round(note.duration * SCORE_TICKS_PER_QUARTER)),
-              hand: note.pitch < 60 ? 'left' as const : 'right' as const,
-            }));
-          }),
-        })),
-        chordAnnotations: sections.flatMap((section) => parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).map((chord, chordIndex) => {
-          const prefix = `${section.id}-note-${chordIndex}-`;
-          const noteIds = (section.noteEvents?.filter((note) => Math.round(note.start * SCORE_TICKS_PER_QUARTER) === chordIndex * SCORE_TICKS_PER_QUARTER * 4).map((note) => note.id)
-            ?? (chord.midiSequence?.length ? chord.midiSequence : chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((_, noteIndex) => `${prefix}${noteIndex}`));
-          return { id: `${section.id}-chord-${chordIndex}`, label: chord.name, noteIds, startTick: chordIndex * SCORE_TICKS_PER_QUARTER * 4, durationTicks: SCORE_TICKS_PER_QUARTER * 4, provenance: 'authored' as const };
-        }).filter((annotation) => annotation.noteIds.length)),
-      });
+      const scoreResult = buildScoreForSections(action.title.trim(), action.artist.trim(), sections);
       if (!scoreResult.ok) return fail('The requested score graph was invalid', { errorCount: scoreResult.errors.length });
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections, score: scoreResult.value }]);
       setSelectedSongId(songId);
@@ -2256,7 +2269,10 @@ export function ChordExplorer({
     }
     if (action.type === 'add_section') {
       if (!song) return fail(`Song ${action.songId} was not found`);
-      setSongs((current) => current.map((song) => song.id === action.songId ? { ...song, sections: [...song.sections, { id: `section-${Date.now()}`, name: action.name, progression: action.progression ?? '', lyrics: action.lyrics, repeats: 1 }] } : song));
+      const section = { id: `section-${crypto.randomUUID()}`, name: action.name, progression: action.progression ?? '', lyrics: action.lyrics, repeats: 1 };
+      const sections = [...song.sections, section];
+      const scoreResult = song.score ? buildScoreForSections(song.title, song.artist, sections) : null;
+      setSongs((current) => current.map((candidate) => candidate.id !== action.songId ? candidate : scoreResult?.ok ? { ...candidate, sections, score: scoreResult.value } : { ...candidate, sections }));
       setSelectedSongId(action.songId);
       setActiveView('songs');
       return done();
