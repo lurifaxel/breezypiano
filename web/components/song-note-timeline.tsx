@@ -1,6 +1,7 @@
 'use client';
 
 import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { VexFlowSongStaff } from './vexflow-song-staff';
 
 type SongNoteTimelineProps = {
   song: NoteTimelineSong;
@@ -42,25 +43,9 @@ export function SongNoteTimeline({ song, section, playing = false, guided = fals
   </div>;
 }
 
-const noteLeft = (start: number, duration: number) => 14 + (start / duration) * 78;
-const diatonicPitch = (pitch: number) => {
-  const steps = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
-  return (Math.floor(pitch / 12) - 1) * 7 + steps[pitch % 12]!;
-};
-const noteTop = (pitch: number, baseline: number) => 52 - (diatonicPitch(pitch) - diatonicPitch(baseline)) * 6.5;
-const ledgerOffsets = (position: number) => {
-  const lines: number[] = [];
-  if (position < 0) {
-    for (let y = -13; y >= position - 1; y -= 13) lines.push(y);
-  }
-  if (position > 52) {
-    for (let y = 65; y <= position + 1; y += 13) lines.push(y);
-  }
-  return lines;
-};
-const noteIdentity = (note: { id?: string; pitch: number; start: number }) => (note.id ?? note.pitch) + '-' + note.start;
-
 export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
+  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} />;
+  /*
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
@@ -163,4 +148,5 @@ export function SongStaffNotation({ song, section, playing = false, guided = fal
       {renderStaff('left', 214, '𝄢', 'Left hand bass staff')}
     </div>
   </div>;
+  */
 }

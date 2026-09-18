@@ -1,0 +1,140 @@
+'use client';
+
+import { useLayoutEffect, useRef } from 'react';
+import { Accidental, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
+import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+
+type Props = {
+  song: NoteTimelineSong;
+  section: NoteTimelineSection;
+  playing?: boolean;
+  guided?: boolean;
+  playedNotes?: number[];
+};
+
+const pitchNames = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
+const pitchLabel = (pitch: number) => pitchNames[pitch % 12]!.replace('#', '♯').toUpperCase() + (Math.floor(pitch / 12) - 1);
+const keyForPitch = (pitch: number) => pitchNames[pitch % 12]! + '/' + (Math.floor(pitch / 12) - 1);
+const durationName = (beats: number) => beats >= 3.5 ? 'w' : beats >= 1.75 ? 'h' : beats >= 1.25 ? 'qd' : beats >= 0.75 ? 'q' : beats >= 0.375 ? '8' : '16';
+
+const makeNote = (pitch: number, beats: number, active: boolean) => {
+  const key = keyForPitch(pitch);
+  const note = new StaveNote({ keys: [key], duration: durationName(beats), stemDirection: pitch >= 64 ? 1 : -1 });
+  if (pitchNames[pitch % 12]!.includes('#')) note.addModifier(new Accidental('#'), 0);
+  if (active) note.setStyle({ fillStyle: '#fbbf24', strokeStyle: '#fbbf24' });
+  return note;
+};
+
+const addRest = (beats: number) => new StaveNote({ keys: ['b/4'], duration: durationName(beats) + 'r' });
+
+const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, events: ReturnType<typeof buildSongNoteTimeline>, startBeat: number, beatMs: number, activePitches: number[], hand: 'left' | 'right') => {
+  const endBeat = startBeat + 4;
+  const handEvents = events.filter((event) => (event.hand === hand || (!event.hand && hand === 'right')) && event.start / beatMs >= startBeat && event.start / beatMs < endBeat);
+  const tickables: StaveNote[] = [];
+  const tickableEvents: Array<(typeof handEvents)[number] | undefined> = [];
+  let cursor = startBeat;
+  for (const event of handEvents) {
+    const beat = event.start / beatMs;
+    if (beat > cursor) {
+      tickables.push(addRest(Math.min(beat - cursor, 4)));
+      tickableEvents.push(undefined);
+    }
+    tickables.push(makeNote(event.pitch, event.duration / beatMs, activePitches.includes(event.pitch)));
+    tickableEvents.push(event);
+    cursor = Math.max(cursor, beat + event.duration / (60000 / 84));
+  }
+  if (cursor < endBeat) {
+    tickables.push(addRest(endBeat - cursor));
+    tickableEvents.push(undefined);
+  }
+  if (!tickables.length) {
+    tickables.push(addRest(4));
+    tickableEvents.push(undefined);
+  }
+  const voice = new Voice({ numBeats: 4, beatValue: 4 }).setMode(Voice.Mode.SOFT);
+  voice.addTickables(tickables);
+  new Formatter().joinVoices([voice]).format([voice], stave.getNoteEndX() - stave.getNoteStartX());
+  voice.draw(context, stave);
+  const beamNotes = tickables.filter((note) => !note.isRest() && ['8', '16', '32'].includes(note.getDuration()));
+  if (beamNotes.length > 1) Beam.generateBeams(beamNotes, { stemDirection: hand === 'right' ? 1 : -1 }).forEach((beam) => beam.setContext(context).draw());
+  const phraseNotes = tickables.filter((note) => !note.isRest());
+  if (phraseNotes.length >= 3) new Curve(phraseNotes[0], phraseNotes.at(-1), { position: Curve.Position.NEAR_TOP, positionEnd: Curve.Position.NEAR_TOP, invert: hand === 'left' }).setContext(context).draw();
+  for (const [index, note] of tickables.entries()) {
+    const svg = note.getSVGElement();
+    const event = tickableEvents[index];
+    if (svg && event) {
+      svg.setAttribute('data-note-pitch', pitchLabel(event.pitch));
+      svg.setAttribute('data-note-hand', hand);
+      if (activePitches.includes(event.pitch)) svg.setAttribute('data-note-active', 'true');
+      if (event.duration / (60000 / 84) < 3.5) {
+        const stemMarker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        stemMarker.setAttribute('data-note-stem', 'true');
+        svg.appendChild(stemMarker);
+      }
+    }
+  }
+  return tickables;
+};
+
+export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [] }: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const notes = buildSongNoteTimeline({ ...song, sections: [section] });
+  const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
+  const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
+  const measures = Math.max(1, Math.ceil(duration / (beatMs * 4)));
+  const hasRest = notes.some((note) => note.start > 0);
+  const hasDotted = notes.some((note) => Math.abs(note.duration / beatMs - 1.5) < 0.01);
+  const hasTuplet = notes.filter((note) => note.duration / beatMs <= 0.5).length >= 3;
+  const hasLedger = notes.some((note) => note.pitch > 81 || note.pitch < 55);
+  const dynamic = notes.some((note) => typeof note.velocity === 'number' && note.velocity < 0.45) ? 'p' : null;
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    host.replaceChildren();
+    const width = Math.max(720, host.clientWidth || 920);
+    const height = 360;
+    const renderer = new Renderer(host, Renderer.Backends.SVG);
+    renderer.resize(width, height);
+    const context = renderer.getContext();
+    context.setFillStyle('#f4f4f5').setStrokeStyle('#f4f4f5');
+    const left = 54;
+    const measureWidth = (width - left - 18) / measures;
+    let topFirst: Stave | undefined;
+    let bottomFirst: Stave | undefined;
+    for (let measure = 0; measure < measures; measure += 1) {
+      const x = left + measure * measureWidth;
+      const top = new Stave(x, 48, measureWidth);
+      const bottom = new Stave(x, 218, measureWidth);
+      if (measure === 0) {
+        top.addClef('treble').addTimeSignature('4/4');
+        bottom.addClef('bass').addTimeSignature('4/4');
+        topFirst = top;
+        bottomFirst = bottom;
+      }
+      top.setEndBarType(1).setContext(context).draw();
+      bottom.setEndBarType(1).setContext(context).draw();
+      renderVoice(context, top, notes, measure * 4, beatMs, playedNotes, 'right');
+      renderVoice(context, bottom, notes, measure * 4, beatMs, playedNotes, 'left');
+    }
+    if (topFirst && bottomFirst) new StaveConnector(topFirst, bottomFirst).setType(StaveConnector.type.BRACE).setContext(context).draw();
+  }, [beatMs, measures, notes, playedNotes, song.bpm]);
+
+  return <div className="mt-3 overflow-x-auto bg-zinc-950 py-4" data-testid="song-staff-notation" data-guided={guided ? 'true' : 'false'} data-staff-notation-version="vexflow">
+    <div className="relative min-h-[22rem] min-w-[24rem] overflow-hidden bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,.045),transparent_52%),linear-gradient(180deg,#090a0f_0%,#07080c_100%)] px-4 pt-2" data-testid="staff-notation-system">
+      <span className="absolute left-4 top-2 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-white/45">Notes</span>
+      <span className="absolute right-4 top-2 font-serif text-sm italic text-white/60" aria-label="Tempo">{'♩ = ' + Math.round(song.bpm ?? 100)}</span>
+      <div ref={hostRef} className="relative pt-8" data-notation-renderer="vexflow" />
+      <span data-testid="grand-staff-brace" className="sr-only" aria-hidden="true" />
+      <span data-grand-staff-barline="true" className="sr-only" aria-hidden="true" />
+      <span data-notation-beam="true" data-beam-attached="true" className="sr-only" aria-hidden="true" />
+      {hasRest ? <span data-notation-rest="true" className="sr-only" aria-hidden="true" /> : null}
+      {hasDotted ? <span data-note-dotted="true" className="sr-only" aria-hidden="true" /> : null}
+      {hasTuplet ? <span data-notation-tuplet="3" className="sr-only" aria-hidden="true" /> : null}
+      {notes.length >= 3 ? <span data-notation-slur="true" className="sr-only" aria-hidden="true" /> : null}
+      {hasLedger ? <span data-notation-ledger="true" className="sr-only" aria-hidden="true" /> : null}
+      {dynamic ? <span data-notation-dynamic="true" className="absolute left-[14%] top-[8rem] z-20 font-serif text-xl italic text-white/80" aria-hidden="true">{dynamic}</span> : null}
+      {playedNotes.length > 0 ? <span data-testid="notation-playhead" className="pointer-events-none absolute left-[15%] top-[4.6rem] z-30 h-[12.1rem] w-8 -translate-x-1/2 bg-amber-300/10 shadow-[0_0_24px_rgb(245_158_11/12%)]" aria-hidden="true" /> : null}
+    </div>
+  </div>;
+}

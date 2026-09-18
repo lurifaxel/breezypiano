@@ -46,6 +46,7 @@ export const ClassicalDark: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('song-staff-notation')).toBeInTheDocument();
     await expect(canvas.getByTestId('staff-notation-system')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-notation-renderer="vexflow"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-testid="grand-staff-brace"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-grand-staff-barline="true"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-note-pitch="C5"]')).toBeInTheDocument();
