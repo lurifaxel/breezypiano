@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
-import { logAppEvent } from '@/lib/app-logger';
+import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
@@ -135,14 +135,17 @@ const readStoredApiKey = () => {
 };
 
 const requestChatTitle = async (apiKey: string, content: string, context: unknown) => {
+  const messages = [{ role: 'user', content: `Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. User's first question: ${content}` }];
+  logLocalAppEvent('ai.chat.naming.request', { messages, context });
   const response = await fetch('/api/ai', {
     method: 'POST',
     headers: await authHeaders({ 'content-type': 'application/json' }),
-    body: JSON.stringify({ apiKey, messages: [{ role: 'user', content: `Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. User's first question: ${content}` }], context }),
+    body: JSON.stringify({ apiKey, messages, context }),
   });
   if (!response.ok) throw new Error('Chat naming failed.');
   if (response.headers.get('content-type')?.includes('application/json')) {
     const payload = await response.json() as { text?: string };
+    logLocalAppEvent('ai.chat.naming.response', { response: payload });
     return payload.text?.trim().replace(/^#+\s*/, '').split('\n')[0]?.slice(0, 48) || null;
   }
   if (!response.body) return null;
@@ -166,6 +169,7 @@ const requestChatTitle = async (apiKey: string, content: string, context: unknow
     if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') title += event.delta;
     if (event.type === 'response.output_text.done' && typeof event.text === 'string' && !title) title = event.text;
   }
+  logLocalAppEvent('ai.chat.naming.response', { response: { title } });
   return title.trim().replace(/^#+\s*/, '').split('\n')[0]?.slice(0, 48) || null;
 };
 
@@ -616,6 +620,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
     let phase = 'request';
+    const requestMessages = nextMessages.map(({ role, content: text }) => ({ role, content: text }));
+    logLocalAppEvent('ai.request.trace', { requestId, request: { messages: requestMessages, context } });
     logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
       const response = await fetch('/api/ai', {
@@ -647,6 +653,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (response.headers.get('content-type')?.includes('application/json')) {
         phase = 'json';
         const payload = await response.json() as { text?: string; citations?: Citation[]; action?: unknown; visuals?: unknown[] };
+        logLocalAppEvent('ai.response.trace', { requestId, response: payload });
         answer = payload.text ?? '';
         queueSpeech(answer, true);
         const visuals = payload.visuals?.map(validateAiVisual).filter((visual): visual is AiVisual => Boolean(visual)) ?? [];
@@ -667,6 +674,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!response.body) throw new Error('The AI provider returned an empty stream.');
       phase = 'stream';
       logAppEvent('ai.stream.started', { requestId });
+      const streamTraceEvents: unknown[] = [];
       const reader = response.body.getReader();
       while (true) {
         const chunk = await reader.read();
@@ -675,6 +683,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         buffer += decoder.decode(chunk.value, { stream: true });
         const parsed = consumeSseBuffer(buffer);
         buffer = parsed.remainder;
+        streamTraceEvents.push(...parsed.events);
         if (parsed.parseErrors) logAppEvent('ai.stream.parse_failed', { requestId, parseErrors: parsed.parseErrors }, 'warn');
         for (const event of parsed.events) {
           const type = typeof event.type === 'string' ? event.type : 'unknown';
@@ -726,6 +735,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       buffer += decoder.decode();
       const finalParsed = consumeSseBuffer(buffer, true);
+      streamTraceEvents.push(...finalParsed.events);
       if (finalParsed.parseErrors) logAppEvent('ai.stream.parse_failed', { requestId, parseErrors: finalParsed.parseErrors }, 'warn');
       for (const event of finalParsed.events) {
         const type = typeof event.type === 'string' ? event.type : 'unknown';
@@ -757,6 +767,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const visuals = parseVisualCalls(visualCalls);
       queueSpeech('', true);
       logAppEvent('ai.stream.completed', { requestId, ...streamStats });
+      logLocalAppEvent('ai.response.trace', { requestId, response: { streamStats, events: streamTraceEvents } });
       let action = actionName ? (() => {
         try { return validateAiAction({ type: actionName, ...JSON.parse(actionArguments) }); } catch { return null; }
       })() : null;
@@ -808,10 +819,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             replayedItemCount: toolOutputs.length,
             callNames: [...new Set(toolOutputs.filter((item) => item.type === 'function_call').map((item) => item.name))],
           });
+          const followupRequest = { messages: requestMessages, context, previousResponseId: streamStats.responseId, toolOutputs };
+          logLocalAppEvent('ai.context_followup.request_trace', { requestId, round, request: followupRequest });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
             headers: await authHeaders({ 'content-type': 'application/json' }),
-            body: JSON.stringify({ apiKey: currentApiKey, messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })), context, previousResponseId: streamStats.responseId, toolOutputs }),
+            body: JSON.stringify({ apiKey: currentApiKey, ...followupRequest }),
             signal: abortRef.current?.signal,
           });
           if (!followupResponse.ok) {
@@ -825,7 +838,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             throw new Error('The AI context read failed.');
           }
           logAppEvent('ai.context_followup.received', { requestId, round, status: followupResponse.status, contentType: followupResponse.headers.get('content-type') ?? 'unknown' });
-          return collectAiResponse(followupResponse);
+          const followup = await collectAiResponse(followupResponse);
+          logLocalAppEvent('ai.context_followup.response_trace', { requestId, round, response: followup });
+          return followup;
         };
         let toolHistory = buildContextToolItems(initialCalls);
         let followup = await requestFollowup(toolHistory, 1, initialCalls.length);
@@ -871,6 +886,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     } catch (caught) {
       const error = caught as Error;
       if (error.name !== 'AbortError') {
+        logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
         setError(error.message || 'The AI request failed.');
         const errorName = error.name || 'Error';
         const errorStack = error.stack;

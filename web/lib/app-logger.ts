@@ -13,6 +13,7 @@ const MAX_ENTRIES = 1000;
 const storageKey = 'breezypiano-diagnostics';
 const sessionId = `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const sensitiveKey = /^(api.?key|authorization|cookie|credential|password|prompt|secret|token|transcript|content|message|value)$/i;
+const localTraceCredentialKey = /^(api.?key|authorization|cookie|credential|password|secret|.*token)$/i;
 const noisyKey = /^(key|code|x|y|repeat|modifiers)$/i;
 const entries: AppLogEntry[] = readStoredEntries();
 let pending: AppLogEntry[] = [];
@@ -41,6 +42,18 @@ const safeContext = (context: unknown): unknown => {
   }));
 };
 
+const localTraceContext = (context: unknown): unknown => {
+  if (context === null || typeof context === 'string' || typeof context === 'number' || typeof context === 'boolean') return context;
+  if (typeof context === 'bigint') return Number(context);
+  if (Array.isArray(context)) return context.map((item) => localTraceContext(item));
+  if (typeof context !== 'object') return undefined;
+  return Object.fromEntries(Object.entries(context).flatMap(([key, value]) => {
+    if (localTraceCredentialKey.test(key)) return [];
+    const traceValue = localTraceContext(value);
+    return traceValue === undefined ? [] : [[key, traceValue]];
+  }));
+};
+
 export const sanitizeAppLogContext = (context: AppLogContext = {}): AppLogContext => safeContext(context) as AppLogContext;
 
 export const createAppLogEntry = (
@@ -54,6 +67,19 @@ export const createAppLogEntry = (
   level: overrides.level ?? 'info',
   event,
   context: sanitizeAppLogContext(context),
+});
+
+export const createLocalAppLogEntry = (
+  event: string,
+  context: AppLogContext = {},
+  overrides: Partial<Pick<AppLogEntry, 'sessionId' | 'timestamp' | 'namespace' | 'level'>> = {},
+): AppLogEntry => ({
+  timestamp: overrides.timestamp ?? new Date().toISOString(),
+  sessionId: overrides.sessionId ?? sessionId,
+  namespace: overrides.namespace ?? 'breezypiano:app',
+  level: overrides.level ?? 'debug',
+  event,
+  context: localTraceContext(context) as AppLogContext,
 });
 
 export const serializeAppLogs = (logs: AppLogEntry[]) => logs.map((entry) => JSON.stringify(entry)).join('\n') + (logs.length ? '\n' : '');
@@ -95,6 +121,17 @@ export const logAppEvent = (event: string, context: AppLogContext = {}, level: A
     if (pending.length > MAX_ENTRIES) pending.splice(0, pending.length - MAX_ENTRIES);
     queueFlush();
   }
+  return entry;
+};
+
+export const logLocalAppEvent = (event: string, context: AppLogContext = {}, level: AppLogLevel = 'debug', namespace = 'breezypiano:app') => {
+  if (typeof window === 'undefined' || process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) return null;
+  const entry = createLocalAppLogEntry(event, context, { level, namespace });
+  const consoleMethod = level === 'error' ? console.error : level === 'warn' ? console.warn : level === 'debug' ? console.debug : console.info;
+  consoleMethod(`[${namespace}] ${event}`, entry.context);
+  pending.push(entry);
+  if (pending.length > MAX_ENTRIES) pending.splice(0, pending.length - MAX_ENTRIES);
+  queueFlush();
   return entry;
 };
 

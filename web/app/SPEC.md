@@ -292,17 +292,18 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-001: The app records structured lifecycle, navigation, persistence, media, MIDI, guided-practice, and AI request events through one browser-local logger.
 - LOG-002: Every event includes an ISO timestamp, session identifier, namespace, level, event name, and structured context.
 - LOG-003: Correlated AI requests include a request identifier and phase-specific events for start, response, stream, completion, and failure.
-- LOG-004: Logger context excludes API keys, credentials, raw chat text, prompts, transcripts, cookies, and authorization values.
+- LOG-004: Standard diagnostics context excludes API keys, credentials, raw chat text, prompts, transcripts, cookies, and authorization values.
 - LOG-005: Logger context records safe diagnostic summaries, such as lengths, counts, statuses, identifiers, and error categories.
 - LOG-006: High-frequency input events remain excluded unless verbose diagnostics are explicitly enabled.
 - LOG-007: Recent events persist in browser storage with a bounded size and survive reloads when storage is available.
 - LOG-008: Settings provides an Export diagnostics action that downloads recent structured events as JSON Lines.
-- LOG-009: Exported diagnostics contain no raw chat text or secrets.
+- LOG-009: Exported standard diagnostics contain no raw chat text or secrets.
 - LOG-010: Diagnostic export and persistence failures never block the user’s app action.
 - LOG-011: AI stream diagnostics record safe event-type counts, byte counts, text-delta counts, completion status, and response identifiers when provided.
 - LOG-012: AI stream diagnostics distinguish a provider response with no text from a transport or parsing failure.
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
 - LOG-014: AI action rejection diagnostics record safe request correlation, action type, validation rule, expected result, and violation details without raw content or tool arguments.
+- LOG-015: Local development logs include complete AI request messages, app context, tool arguments and outputs, and provider response traces, while still excluding API keys, authorization values, cookies, and credentials.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
 

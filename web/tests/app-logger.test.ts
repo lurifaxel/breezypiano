@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAppLogEntry, serializeAppLogs } from '../lib/app-logger.ts';
+import { createAppLogEntry, createLocalAppLogEntry, serializeAppLogs } from '../lib/app-logger.ts';
 
 void test('LOG-002/004/005: app log entries preserve safe metadata and redact sensitive fields', () => {
   const entry = createAppLogEntry('ai.request.started', {
@@ -32,4 +32,19 @@ void test('LOG-008/009: app logs serialize as JSON Lines without raw chat text',
   assert.equal(serialized.split('\n').length, 2);
   assert.match(serialized, /ai\.response\.completed/);
   assert.doesNotMatch(serialized, /raw chat text/);
+});
+
+void test('LOG-015: local AI traces preserve prompts and tool data but redact credentials', () => {
+  const entry = createLocalAppLogEntry('ai.trace', {
+    request: { messages: [{ role: 'user', content: 'Create Imagine by John Lennon.' }], context: { selectedSong: null } },
+    tool: { name: 'create_song', arguments: { title: 'Imagine' }, output: { ok: true } },
+    apiKey: 'sk-secret',
+    authorization: 'Bearer secret',
+  }, { timestamp: '2026-09-18T12:00:00.000Z', sessionId: 'session-1' });
+  const context = entry.context as { request: { messages: Array<{ content: string }> }; tool: { output: { ok: boolean } } };
+
+  assert.equal(context.request.messages[0].content, 'Create Imagine by John Lennon.');
+  assert.equal(context.tool.output.ok, true);
+  assert.equal('apiKey' in entry.context, false);
+  assert.equal('authorization' in entry.context, false);
 });
