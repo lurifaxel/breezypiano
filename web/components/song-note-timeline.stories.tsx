@@ -42,6 +42,7 @@ export const ClassicalDark: Story = {
     await expect(canvas.getByTestId('staff-notation-system')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-note-pitch="C5"]')).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-note-pitch="C3"]')).toHaveAttribute('data-note-hand', 'left');
+    await expect(canvasElement.querySelector('[data-notation-beam="true"]')).toHaveAttribute('data-beam-attached', 'true');
   },
 };
 
