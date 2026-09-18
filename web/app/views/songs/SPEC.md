@@ -231,6 +231,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SCORE-010: Valid score graphs compile into performance, notation, falling-note, and chord projections without mutating canonical score data.
 - SONG-SCORE-011: AI song instructions describe compact chord, power-chord, sequence, and note-event drafts as inputs normalized into the validated score graph, including retrying path-specific validation failures.
 - SONG-SCORE-012: Canonical score sections preserve lyrics and chord hand-group metadata, while sequence durations normalize into score ticks and project back to the established playback units.
+- SONG-SCORE-013: The supported MusicXML 4.0 subset imports into a validated score graph and exports without discarding supported note timing or pitch data.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

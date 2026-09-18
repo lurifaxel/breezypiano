@@ -1,4 +1,4 @@
-import type { ScoreGraph, ScoreMeasure, ScoreNote, ScoreRest } from './score-graph.ts';
+import { normalizeScoreDraft, validateScoreGraph, type ScoreGraph, type ScoreGraphDraft, type ScoreMeasure, type ScoreNote, type ScoreRest, type NormalizedScoreResult } from './score-graph.ts';
 
 const escapeXml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 const durationType = (ticks: number, divisions: number) => {
@@ -30,4 +30,51 @@ const measureXml = (score: ScoreGraph, measure: ScoreMeasure, number: number) =>
 export const scoreToMusicXml = (score: ScoreGraph) => {
   const measures = score.measures.map((measure, index) => measureXml(score, measure, index + 1)).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${escapeXml(score.title)}</work-title></work><part-list><score-part id="P1"><part-name>${escapeXml(score.title || 'Piano')}</part-name></score-part></part-list><part id="P1">${measures}</part></score-partwise>`;
+};
+
+const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1];
+const blocks = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`, 'g'))].map((match) => match[1]!);
+const xmlPitch = (noteXmlText: string) => {
+  const step = tag(noteXmlText, 'step') as ScoreNote['pitch']['written']['step'] | undefined;
+  const octave = Number(tag(noteXmlText, 'octave'));
+  const alter = Number(tag(noteXmlText, 'alter') ?? 0);
+  if (!step || !Number.isInteger(octave) || !Number.isInteger(alter)) return null;
+  const base = ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 } as Record<string, number>)[step];
+  return { midi: (octave + 1) * 12 + base + alter, written: { step, octave, alter } };
+};
+
+/** Imports the supported MusicXML subset emitted by scoreToMusicXml. Unsupported XML is rejected. */
+export const musicXmlToScore = (xml: string): NormalizedScoreResult => {
+  if (!xml.includes('<score-partwise') || !xml.includes('version="4.0"')) return { ok: false, errors: [{ path: 'xml', message: 'expected MusicXML 4.0 score-partwise document' }] };
+  const title = tag(xml, 'work-title') ?? 'Imported score';
+  const notes: ScoreGraphDraft['notes'] = [];
+  const rests: ScoreRest[] = [];
+  const measures = blocks(xml, 'measure');
+  let noteId = 1;
+  let restId = 1;
+  measures.forEach((measureXmlText, measureIndex) => {
+    const divisions = Number(tag(measureXmlText, 'divisions') ?? 960);
+    const cursors = new Map<number, number>();
+    let previousStart = -1;
+    for (const noteXmlText of blocks(measureXmlText, 'note')) {
+      const staff = Number(tag(noteXmlText, 'staff') ?? 1);
+      const hand = staff === 2 ? 'left' as const : 'right' as const;
+      const duration = Number(tag(noteXmlText, 'duration'));
+      if (!Number.isInteger(duration) || duration <= 0 || !Number.isInteger(divisions) || divisions <= 0) continue;
+      const startTick = measureIndex * 3840 + (noteXmlText.includes('<chord/>') ? previousStart : cursors.get(staff) ?? 0);
+      if (noteXmlText.includes('<rest/>')) {
+        rests.push({ id: `rest-${restId++}`, sectionId: 'musicxml', startTick, durationTicks: Math.round(duration * 960 / divisions), staffId: hand === 'left' ? 'staff-left-musicxml' : 'staff-right-musicxml', voiceId: hand === 'left' ? 'voice-left-musicxml' : 'voice-right-musicxml' });
+      } else {
+        const pitch = xmlPitch(noteXmlText);
+        if (pitch) notes.push({ id: `note-${noteId++}`, pitch: pitch.midi, startTick, durationTicks: Math.max(1, Math.round(duration * 960 / divisions)), hand });
+      }
+      previousStart = startTick;
+      if (!noteXmlText.includes('<chord/>')) cursors.set(staff, (cursors.get(staff) ?? 0) + Math.round(duration * 960 / divisions));
+    }
+  });
+  const result = normalizeScoreDraft({ title, sections: [{ id: 'musicxml', name: 'Imported score', notes }] });
+  if (!result.ok) return result;
+  const score = { ...result.value, rests };
+  const errors = validateScoreGraph(score);
+  return errors.length ? { ok: false, errors } : { ok: true, value: score };
 };

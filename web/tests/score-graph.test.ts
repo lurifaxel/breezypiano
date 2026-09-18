@@ -7,7 +7,7 @@ import {
   type ScoreGraphDraft,
 } from '../lib/score-graph.ts';
 import { compileChordProjection, compileFallingNoteProjection, compileNotationProjection, compilePerformanceProjection } from '../lib/score-projections.ts';
-import { scoreToMusicXml } from '../lib/score-musicxml.ts';
+import { musicXmlToScore, scoreToMusicXml } from '../lib/score-musicxml.ts';
 import { applyScoreCommand } from '../lib/score-commands.ts';
 import { prepareSongsForStorage, projectScoreToSongSections } from '../lib/score-song-storage.ts';
 
@@ -79,6 +79,9 @@ void test('SONG-SCORE-006/010: compiles immutable score projections for every di
   assert.match(musicXml, /score-partwise version="4.0"/);
   assert.match(musicXml, /<sign>F<\/sign>/);
   assert.match(musicXml, /<step>C<\/step>/);
+  const imported = musicXmlToScore(musicXml);
+  assert.equal(imported.ok, true);
+  if (imported.ok) assert.equal(imported.value.notes.length, score.notes.length);
 });
 
 void test('SONG-SCORE-007: authored chord annotations remain the chord projection label', () => {
