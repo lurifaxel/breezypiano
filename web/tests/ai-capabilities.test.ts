@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '../lib/ai-capabilities.ts';
+import { normalizeScoreDraft } from '../lib/score-graph.ts';
 
 const state: AiCapabilityState = {
   activeView: 'songs',
@@ -42,4 +43,14 @@ void test('AI-CONTEXT-005/006: reads return only requested safe scope', () => {
   assert.deepEqual(readAiCapability(state, { query: 'settings' }), { settings: { showNoteNames: true, aiVoiceEnabled: false, selectedMidiInputId: 'input-1' }, midiInputs: [{ id: 'input-1', name: 'Piano input' }], midiOutputs: [{ id: 'output-1', name: 'Piano output' }], midiStatus: 'connected', midiConnectedName: 'Piano output' });
   assert.equal(JSON.stringify(readAiCapability(state, { query: 'settings' })).includes('secret'), false);
   assert.equal(JSON.stringify(readAiCapability(state, { query: 'song', songId: 'song-1' })).includes('secret'), false);
+});
+
+void test('AI-CONTEXT-010: canonical songs expose the score graph to the coach', () => {
+  const result = normalizeScoreDraft({ title: 'Canonical', sections: [{ id: 'verse', name: 'Verse', notes: [{ id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 }] }] });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const canonicalState: AiCapabilityState = { ...state, songs: [{ id: 'song-1', title: 'Canonical', artist: 'Artist', sections: [], score: result.value }] };
+  const response = readAiCapability(canonicalState, { query: 'song', songId: 'song-1' });
+  assert.deepEqual((response.song as { score: unknown }).score, result.value);
+  assert.equal((response.song as { sections: Array<{ id: string }> }).sections[0]?.id, 'verse');
 });

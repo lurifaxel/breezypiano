@@ -3,6 +3,7 @@ export type AiSong = {
   title: string;
   artist: string;
   sections: unknown[];
+  score?: unknown;
   [key: string]: unknown;
 };
 

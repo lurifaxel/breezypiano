@@ -1,4 +1,6 @@
 import type { AiGuidedResult, AiSong, AiTimingAnalysis } from './ai-context';
+import { projectScoreToSongSections } from './score-song-storage.ts';
+import type { ScoreGraph } from './score-graph.ts';
 
 export type AiSongGroup = { id: string; name: string; songIds: string[] };
 
@@ -77,7 +79,9 @@ export const readAiCapability = (state: AiCapabilityState, request: AiReadReques
   };
   if (request.query === 'song') {
     const song = state.songs.find((candidate) => candidate.id === request.songId);
-    return song ? { song: { id: song.id, title: song.title, artist: song.artist, sections: song.sections, ...(typeof song.bpm === 'number' ? { bpm: song.bpm } : {}), ...(typeof song.transposeOffset === 'number' ? { transposeOffset: song.transposeOffset } : {}) } } : { error: `Song ${request.songId} was not found.` };
+    if (!song) return { error: `Song ${request.songId} was not found.` };
+    const score = song.score as ScoreGraph | undefined;
+    return { song: { id: song.id, title: song.title, artist: song.artist, sections: score ? projectScoreToSongSections(score) : song.sections, ...(score ? { score } : {}), ...(typeof song.bpm === 'number' ? { bpm: song.bpm } : {}), ...(typeof song.transposeOffset === 'number' ? { transposeOffset: song.transposeOffset } : {}) } };
   }
   if (request.query === 'groups') return { groups: state.songGroups.map(({ id, name, songIds }) => ({ id, name, songIds })) };
   if (request.query === 'settings') return { settings: safeSettings(state.settings), midiInputs: state.midiInputs ?? [], midiOutputs: state.midiOutputs ?? [], midiStatus: state.midiStatus ?? 'unsupported', midiConnectedName: state.midiConnectedName ?? null };
