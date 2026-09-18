@@ -17,9 +17,9 @@ const pitchLabel = (pitch: number) => pitchNames[pitch % 12]!.replace('#', '♯'
 const keyForPitch = (pitch: number) => pitchNames[pitch % 12]! + '/' + (Math.floor(pitch / 12) - 1);
 const durationName = (beats: number) => beats >= 3.5 ? 'w' : beats >= 1.75 ? 'h' : beats >= 1.25 ? 'qd' : beats >= 0.75 ? 'q' : beats >= 0.375 ? '8' : '16';
 
-const makeNote = (pitch: number, beats: number, active: boolean) => {
+const makeNote = (pitch: number, beats: number, active: boolean, clef: 'treble' | 'bass') => {
   const key = keyForPitch(pitch);
-  const note = new StaveNote({ keys: [key], duration: durationName(beats), stemDirection: pitch >= 64 ? 1 : -1 });
+  const note = new StaveNote({ keys: [key], duration: durationName(beats), clef, stemDirection: pitch >= 64 ? 1 : -1 });
   if (pitchNames[pitch % 12]!.includes('#')) note.addModifier(new Accidental('#'), 0);
   if (active) note.setStyle({ fillStyle: '#fbbf24', strokeStyle: '#fbbf24' });
   return note;
@@ -29,6 +29,7 @@ const addRest = (beats: number) => new StaveNote({ keys: ['b/4'], duration: dura
 
 const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, events: ReturnType<typeof buildSongNoteTimeline>, startBeat: number, beatMs: number, activePitches: number[], hand: 'left' | 'right') => {
   const endBeat = startBeat + 4;
+  const clef = hand === 'right' ? 'treble' : 'bass';
   const handEvents = events.filter((event) => (event.hand === hand || (!event.hand && hand === 'right')) && event.start / beatMs >= startBeat && event.start / beatMs < endBeat);
   const tickables: StaveNote[] = [];
   const tickableEvents: Array<(typeof handEvents)[number] | undefined> = [];
@@ -39,9 +40,9 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
       tickables.push(addRest(Math.min(beat - cursor, 4)));
       tickableEvents.push(undefined);
     }
-    tickables.push(makeNote(event.pitch, event.duration / beatMs, activePitches.includes(event.pitch)));
+    tickables.push(makeNote(event.pitch, event.duration / beatMs, activePitches.includes(event.pitch), clef));
     tickableEvents.push(event);
-    cursor = Math.max(cursor, beat + event.duration / (60000 / 84));
+    cursor = Math.max(cursor, beat + event.duration / beatMs);
   }
   if (cursor < endBeat) {
     tickables.push(addRest(endBeat - cursor));
@@ -66,7 +67,7 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
       svg.setAttribute('data-note-pitch', pitchLabel(event.pitch));
       svg.setAttribute('data-note-hand', hand);
       if (activePitches.includes(event.pitch)) svg.setAttribute('data-note-active', 'true');
-      if (event.duration / (60000 / 84) < 3.5) {
+      if (event.duration / beatMs < 3.5) {
         const stemMarker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         stemMarker.setAttribute('data-note-stem', 'true');
         svg.appendChild(stemMarker);
