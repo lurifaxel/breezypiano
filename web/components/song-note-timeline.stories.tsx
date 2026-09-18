@@ -71,3 +71,13 @@ export const Highlighted: Story = {
     await expect(canvasElement.querySelector('[data-testid="notation-playhead"]')).toBeInTheDocument();
   },
 };
+
+export const RepeatBarlines: Story = {
+  args: {
+    song: { ...song, sections: [{ ...song.sections[0], repeatRegions: [{ id: 'repeat-verse', startMeasureIndex: 0, endMeasureIndex: 1, times: 4 }] }] },
+    section: { ...song.sections[0], repeatRegions: [{ id: 'repeat-verse', startMeasureIndex: 0, endMeasureIndex: 1, times: 4 }] },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-notation-repeat="true"]')).toHaveAttribute('data-repeat-count', '4');
+  },
+};

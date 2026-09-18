@@ -95,6 +95,7 @@ import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
+import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
 import type { AccountData } from '@/lib/account-persistence';
 
@@ -115,7 +116,7 @@ const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
 type LyricChord = LyricChordPlacement;
-type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricChords?: LyricChord[]; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }> };
+type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricChords?: LyricChord[]; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
 type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; transposeOffset?: number; bpm?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
@@ -266,6 +267,7 @@ const buildScoreForSections = (title: string, artist: string, sections: SongSect
       ?? (chord.midiSequence?.length ? chord.midiSequence : chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((_, noteIndex) => `${prefix}${noteIndex}`);
     return { id: `${section.id}-chord-${chordIndex}`, label: chord.name, noteIds, startTick: chordIndex * SCORE_TICKS_PER_QUARTER * 4, durationTicks: SCORE_TICKS_PER_QUARTER * 4, provenance: 'authored' as const };
   }).filter((annotation) => annotation.noteIds.length)),
+  repeats: sections.flatMap((section) => (section.repeatRegions ?? []).map((repeat) => ({ id: repeat.id, startMeasureId: `${section.id}-measure-${repeat.startMeasureIndex + 1}`, endMeasureId: `${section.id}-measure-${repeat.endMeasureIndex + 1}`, times: repeat.times }))),
 });
 
 const songGuideChords = (song: Song): SongGuideChord[] =>
@@ -2249,7 +2251,7 @@ export function ChordExplorer({
         const chordCount = parseProgression(progression).length;
         const chordGroups = section.chordGroups ? validChordGroups(section.chordGroups, chordCount) : undefined;
         if (section.chordGroups && !chordGroups) return null;
-        return { id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: progression.trim(), noteEvents: section.noteEvents, lyrics: section.lyrics, repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences, ...(chordGroups ? { chordGroups } : {}) };
+        return { id: `section-${crypto.randomUUID()}-${index}`, name: section.name.trim(), progression: progression.trim(), noteEvents: section.noteEvents, lyrics: section.lyrics, repeats: section.repeats ?? 1, chordModes: section.chordModes, midiSequences: section.midiSequences, repeatRegions: section.repeatRegions, ...(chordGroups ? { chordGroups } : {}) };
       }).filter((section): section is NonNullable<typeof section> => section !== null) : [];
       const invalidChordGroupSection = action.sections?.find((section) => section.chordGroups && !validChordGroups(section.chordGroups, parseProgression(section.progression ?? '').length));
       if (invalidChordGroupSection?.chordGroups) {
@@ -2335,6 +2337,15 @@ export function ChordExplorer({
     if (action.type === 'set_section_repeats') {
       if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found`);
       updateSongSection(action.songId, action.sectionId, { repeats: action.repeats });
+      return done();
+    }
+    if (action.type === 'set_repeat_region') {
+      if (!song?.score) return fail(`Song ${action.songId} has no canonical score`);
+      const result = applyScoreCommand(song.score, { type: 'set_repeat_region', repeat: { id: action.repeatId, startMeasureId: action.startMeasureId, endMeasureId: action.endMeasureId, times: action.times } });
+      if (!result.ok) return fail('The requested repeat region was invalid', { errorCount: result.errors.length, firstError: result.errors[0]?.path ?? null });
+      setSongs((current) => current.map((candidate) => candidate.id === action.songId ? { ...candidate, score: result.value, sections: projectScoreToSongSections(result.value) } : candidate));
+      setSelectedSongId(action.songId);
+      setActiveView('songs');
       return done();
     }
     if (action.type === 'set_chord_mode') {
@@ -2802,6 +2813,8 @@ export function ChordExplorer({
     const previewPlaceholderIndex = previewTargetIndex;
     const previewPlaceholderPosition = dragPreview?.position;
     const orderedItems = baseOrderedItems;
+    const compactRepeatRanges = (section.repeatRegions ?? []).filter((repeat) => repeat.startMeasureIndex >= 0 && repeat.endMeasureIndex < chords.length && !chords.slice(repeat.startMeasureIndex, repeat.endMeasureIndex + 1).some((_, index) => groupedIndexes.has(repeat.startMeasureIndex + index)));
+    const compactRepeatByStart = new Map(compactRepeatRanges.map((repeat) => [repeat.startMeasureIndex, repeat]));
     const renderPlaceholder = (position: 'before' | 'after') => reorderPreview
       && previewPlaceholderIndex !== null
       && previewPlaceholderPosition === position
@@ -2869,6 +2882,10 @@ export function ChordExplorer({
         <div className="flex items-center gap-1.5">{chordEditor}</div>
       </div> : mode === 'notes' || mode === 'note-guide' ? <SongNoteTimeline song={song} section={section} playing={mode === 'note-guide' && Boolean(songGuidePlaying[song.id])} guided={mode === 'note-guide'} playedNotes={midiHeldNotes} /> : <div data-chord-lane className="relative mt-2 flex min-h-10 flex-wrap items-center gap-4" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); clearGroupPreviewTimer(); if (updateActiveReorder(event)) return; const sourceIsGrouped = draggedChord ? groupedIndexes.has(draggedChord.index) : false; if (sourceIsGrouped) { updateDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup', position: 'over' }); return; } const sourceIndexes = draggedChord ? [draggedChord.index] : draggedGroupHand ? chordIndexesForHand(chordGroups, draggedGroupHand, chords.length) : []; const liveLaneItems = [...event.currentTarget.querySelectorAll<HTMLElement>(':scope > [data-lane-item]')].map((item) => ({ index: Number(item.dataset.chordIndex), left: item.getBoundingClientRect().left, right: item.getBoundingClientRect().right })); const laneItems = sourceIndexes.length && dragLayoutRef.current.size ? [...dragLayoutRef.current.entries()].filter(([index]) => !sourceIndexes.includes(index)).map(([index, bounds]) => ({ index, left: bounds.left, right: bounds.right })) : liveLaneItems.filter((item) => !sourceIndexes.includes(item.index)); const intent = chordLaneDropIntent(laneItems, event.clientX); if (intent) updateDragPreview({ songId: song.id, sectionId: section.id, index: intent.targetIndex, hand: orderedItems.find((item) => item.index === intent.targetIndex)?.hand ?? null, kind: 'reorder', position: intent.position }); }} onDrop={(event) => { event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (dragPreview?.kind === 'reorder' && draggedChord) reorderChords(song.id, section, dragPreview.index ?? 0, dragPreview.position === 'after' ? 'after' : 'before'); else if (dragPreview?.kind === 'reorder' && draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), dragPreview.index ?? 0); } clearDragPreview(); }}>
         {orderedItems.map((item) => {
+          const repeat = compactRepeatByStart.get(item.index);
+          const hiddenByRepeat = compactRepeatRanges.some((candidate) => item.index > candidate.startMeasureIndex && item.index <= candidate.endMeasureIndex);
+          if (hiddenByRepeat) return null;
+          if (repeat) return <span key={`repeat-${repeat.id}`} data-repeat-region={repeat.id} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/20 bg-amber-300/5 px-2 py-1"><span className="flex flex-wrap gap-1.5">{chords.slice(repeat.startMeasureIndex, repeat.endMeasureIndex + 1).map((chord, index) => renderChordChip(chord, repeat.startMeasureIndex + index))}</span><span className="rounded-md bg-amber-300/15 px-1.5 py-1 font-mono text-xs font-semibold text-amber-100" aria-label={`Repeat pattern ${repeat.times} times`}>×{repeat.times}</span></span>;
           return <Fragment key={`${item.hand ?? 'single'}-${item.index}`}>
             {item.index === previewPlaceholderIndex ? renderPlaceholder('before') : null}
             {item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : renderChordChip(chords[item.index]!, item.index)}

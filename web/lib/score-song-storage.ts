@@ -11,6 +11,7 @@ export type ScoreSongSectionProjection = {
   chordModes: Array<'chord' | 'sequence'>;
   chordGroups: { left: number[]; right: number[] };
   noteEvents: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>;
+  repeatRegions: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
 };
 
 const ticksToBeats = (score: ScoreGraph, ticks: number) => ticks / score.ticksPerQuarter;
@@ -26,6 +27,16 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     if (hands.has('right')) groups.right.push(index);
     return groups;
   }, { left: [] as number[], right: [] as number[] });
+  const repeatRegions = score.repeats.filter((repeat) => {
+    const start = score.measures.find((measure) => measure.id === repeat.startMeasureId);
+    const end = score.measures.find((measure) => measure.id === repeat.endMeasureId);
+    return start?.sectionId === section.id && end?.sectionId === section.id;
+  }).map((repeat) => ({
+    id: repeat.id,
+    startMeasureIndex: score.measures.find((measure) => measure.id === repeat.startMeasureId)?.index ?? 0,
+    endMeasureIndex: score.measures.find((measure) => measure.id === repeat.endMeasureId)?.index ?? 0,
+    times: repeat.times,
+  }));
   return {
     id: section.id,
     name: section.name,
@@ -37,6 +48,7 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     chordModes: midiSequences.map((sequence) => sequence.length > 1 && new Set(sequence.map((note) => note.start)).size > 1 ? 'sequence' : 'chord'),
     chordGroups: section.chordGroups ?? chordGroups,
     noteEvents,
+    repeatRegions,
   };
 });
 

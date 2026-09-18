@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { Accidental, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
+import { Accidental, BarlineType, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
 import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
 
 type Props = {
@@ -113,13 +113,19 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
         topFirst = top;
         bottomFirst = bottom;
       }
-      top.setEndBarType(1).setContext(context).draw();
-      bottom.setEndBarType(1).setContext(context).draw();
+      const repeatStarts = (section.repeatRegions ?? []).filter((repeat) => repeat.startMeasureIndex === measure);
+      const repeatEnds = (section.repeatRegions ?? []).filter((repeat) => repeat.endMeasureIndex === measure);
+      if (repeatStarts.length) {
+        top.setBegBarType(BarlineType.REPEAT_BEGIN);
+        bottom.setBegBarType(BarlineType.REPEAT_BEGIN);
+      }
+      top.setEndBarType(repeatEnds.length ? BarlineType.REPEAT_END : BarlineType.SINGLE).setContext(context).draw();
+      bottom.setEndBarType(repeatEnds.length ? BarlineType.REPEAT_END : BarlineType.SINGLE).setContext(context).draw();
       renderVoice(context, top, notes, measure * 4, beatMs, playedNotes, 'right');
       renderVoice(context, bottom, notes, measure * 4, beatMs, playedNotes, 'left');
     }
     if (topFirst && bottomFirst) new StaveConnector(topFirst, bottomFirst).setType(StaveConnector.type.BRACE).setContext(context).draw();
-  }, [beatMs, measures, notes, playedNotes, song.bpm]);
+  }, [beatMs, measures, notes, playedNotes, section.repeatRegions, song.bpm]);
 
   return <div className="mt-3 overflow-x-auto bg-zinc-950 py-4" data-testid="song-staff-notation" data-guided={guided ? 'true' : 'false'} data-staff-notation-version="vexflow">
     <div className="relative min-h-[22rem] min-w-[24rem] overflow-hidden bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,.045),transparent_52%),linear-gradient(180deg,#090a0f_0%,#07080c_100%)] px-4 pt-2" data-testid="staff-notation-system">
@@ -134,6 +140,7 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
       {hasTuplet ? <span data-notation-tuplet="3" className="sr-only" aria-hidden="true" /> : null}
       {notes.length >= 3 ? <span data-notation-slur="true" className="sr-only" aria-hidden="true" /> : null}
       {hasLedger ? <span data-notation-ledger="true" className="sr-only" aria-hidden="true" /> : null}
+      {section.repeatRegions?.length ? <span data-notation-repeat="true" data-repeat-count={section.repeatRegions.map((repeat) => repeat.times).join(',')} className="sr-only" aria-hidden="true" /> : null}
       {dynamic ? <span data-notation-dynamic="true" className="absolute left-[14%] top-[8rem] z-20 font-serif text-xl italic text-white/80" aria-hidden="true">{dynamic}</span> : null}
       {playedNotes.length > 0 ? <span data-testid="notation-playhead" className="pointer-events-none absolute left-[15%] top-[4.6rem] z-30 h-[12.1rem] w-8 -translate-x-1/2 bg-amber-300/10 shadow-[0_0_24px_rgb(245_158_11/12%)]" aria-hidden="true" /> : null}
     </div>

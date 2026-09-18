@@ -172,6 +172,15 @@ Song view is the editable, playable representation of a song. A section contains
 - Chords and groups do not have speaker controls.
 - Empty chord areas do not show speaker controls.
 
+## Musical repeat regions
+
+- SONG-REPEAT-001: A repeat region references a contiguous measure range and a total play count of at least two without duplicating or deleting written notes.
+- SONG-REPEAT-002: Playback and guided projections expand repeat regions into occurrences that retain source note IDs and occurrence indexes.
+- SONG-REPEAT-003: Section repeats and inner measure-range repeats remain distinct and compose without changing written score data.
+- SONG-REPEAT-004: Chords mode displays an inner repeated pattern compactly with a repeat count while section repeats retain their section-level control.
+- SONG-REPEAT-005: Classical Notes mode renders standard repeat barlines for repeat regions; falling notes and playback expand those regions.
+- SONG-REPEAT-006: An ambiguous AI repeat request asks for clarification; a confirmed repeat edit applies atomically and never deletes duplicate notes or chords.
+
 ## Guided song playback
 
 ## Song display controls
@@ -231,7 +240,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SCORE-010: Valid score graphs compile into performance, notation, falling-note, and chord projections without mutating canonical score data.
 - SONG-SCORE-011: AI song instructions describe compact chord, power-chord, sequence, and note-event drafts as inputs normalized into the validated score graph, including retrying path-specific validation failures.
 - SONG-SCORE-012: Canonical score sections preserve lyrics and chord hand-group metadata, while sequence durations normalize into score ticks and project back to the established playback units.
-- SONG-SCORE-013: The supported MusicXML 4.0 subset imports into a validated score graph and exports without discarding supported note timing or pitch data.
+- SONG-SCORE-013: The supported MusicXML 4.0 subset imports into a validated score graph and exports without discarding supported note timing, pitch, or repeat-barline data.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

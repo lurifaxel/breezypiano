@@ -107,6 +107,7 @@ export type ScoreGraphDraft = {
   chordAnnotations?: ScoreChordAnnotation[];
   relations?: ScoreRelation[];
   tempoMap?: Array<{ startTick: number; bpm: number }>;
+  repeats?: ScoreRepeat[];
 };
 
 export type ScoreValidationError = { path: string; message: string };
@@ -219,8 +220,12 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
   });
   score.repeats.forEach((repeat, index) => {
     register(repeat.id, `repeats[${index}].id`);
-    if (!measureIds.has(repeat.startMeasureId)) errors.push(error(`repeats[${index}].startMeasureId`, 'unknown measure reference'));
-    if (!measureIds.has(repeat.endMeasureId)) errors.push(error(`repeats[${index}].endMeasureId`, 'unknown measure reference'));
+    const startMeasure = score.measures.find((measure) => measure.id === repeat.startMeasureId);
+    const endMeasure = score.measures.find((measure) => measure.id === repeat.endMeasureId);
+    if (!startMeasure) errors.push(error(`repeats[${index}].startMeasureId`, 'unknown measure reference'));
+    if (!endMeasure) errors.push(error(`repeats[${index}].endMeasureId`, 'unknown measure reference'));
+    if (startMeasure && endMeasure && startMeasure.sectionId !== endMeasure.sectionId) errors.push(error(`repeats[${index}]`, 'repeat measures must belong to the same section'));
+    if (startMeasure && endMeasure && startMeasure.index > endMeasure.index) errors.push(error(`repeats[${index}]`, 'repeat start must not follow repeat end'));
     if (!Number.isInteger(repeat.times) || repeat.times < 2) errors.push(error(`repeats[${index}].times`, 'repeat times must be an integer of at least 2'));
   });
   score.dynamics.forEach((dynamic, index) => {
@@ -261,7 +266,7 @@ export const normalizeScoreDraft = (draft: ScoreGraphDraft): NormalizedScoreResu
       note.voiceId = note.voiceId.replace('voice-right', `voice-right-${section.id}`).replace('voice-left', `voice-left-${section.id}`);
     } else errors.push(error(`notes.${note.id}.sectionId`, 'unknown section reference'));
   }
-  const score: ScoreGraph = { schemaVersion: SCORE_SCHEMA_VERSION, ticksPerQuarter: SCORE_TICKS_PER_QUARTER, title: draft.title, artist: draft.artist, sections, measures, staves, voices, notes, rests: draft.rests ?? [], chordAnnotations: draft.chordAnnotations ?? [], relations: draft.relations ?? [], tempoMap: draft.tempoMap ?? [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
+  const score: ScoreGraph = { schemaVersion: SCORE_SCHEMA_VERSION, ticksPerQuarter: SCORE_TICKS_PER_QUARTER, title: draft.title, artist: draft.artist, sections, measures, staves, voices, notes, rests: draft.rests ?? [], chordAnnotations: draft.chordAnnotations ?? [], relations: draft.relations ?? [], tempoMap: draft.tempoMap ?? [{ startTick: 0, bpm: 100 }], repeats: draft.repeats ?? [], dynamics: [] };
   errors.push(...validateScoreGraph(score));
   if (!sectionIds.has(notes[0]?.sectionId ?? '') && notes.length) errors.push(error('notes[0].sectionId', 'unknown section reference'));
   return errors.length ? { ok: false, errors } : { ok: true, value: score };

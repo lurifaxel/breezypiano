@@ -18,12 +18,14 @@ const measureXml = (score: ScoreGraph, measure: ScoreMeasure, number: number) =>
   const rests = score.rests.filter((rest) => rest.sectionId === measure.sectionId && rest.startTick >= measure.startTick && rest.startTick < measure.startTick + measure.durationTicks);
   const content: string[] = [];
   if (number === 1) content.push(`<attributes><divisions>${score.ticksPerQuarter}</divisions><key><fifths>0</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>`);
+  if (score.repeats.some((repeat) => repeat.startMeasureId === measure.id)) content.push('<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>');
   let lastStart = -1;
   for (const note of notes) {
     content.push(noteXml(note, score.ticksPerQuarter, note.startTick === lastStart));
     lastStart = note.startTick;
   }
   for (const rest of rests) content.push(restXml(rest, score.ticksPerQuarter));
+  if (score.repeats.some((repeat) => repeat.endMeasureId === measure.id)) content.push('<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>');
   return `<measure number="${number}">${content.join('')}</measure>`;
 };
 
@@ -52,7 +54,11 @@ export const musicXmlToScore = (xml: string): NormalizedScoreResult => {
   const measures = blocks(xml, 'measure');
   let noteId = 1;
   let restId = 1;
+  const repeatStarts: number[] = [];
+  const repeatEnds: number[] = [];
   measures.forEach((measureXmlText, measureIndex) => {
+    if (measureXmlText.includes('<repeat direction="forward"')) repeatStarts.push(measureIndex);
+    if (measureXmlText.includes('<repeat direction="backward"')) repeatEnds.push(measureIndex);
     const divisions = Number(tag(measureXmlText, 'divisions') ?? 960);
     const cursors = new Map<number, number>();
     let previousStart = -1;
@@ -72,7 +78,11 @@ export const musicXmlToScore = (xml: string): NormalizedScoreResult => {
       if (!noteXmlText.includes('<chord/>')) cursors.set(staff, (cursors.get(staff) ?? 0) + Math.round(duration * 960 / divisions));
     }
   });
-  const result = normalizeScoreDraft({ title, sections: [{ id: 'musicxml', name: 'Imported score', notes }] });
+  const repeats = repeatStarts.map((startMeasureIndex, index) => {
+    const endMeasureIndex = repeatEnds[index];
+    return endMeasureIndex === undefined ? null : { id: `repeat-${index + 1}`, startMeasureId: `musicxml-measure-${startMeasureIndex + 1}`, endMeasureId: `musicxml-measure-${endMeasureIndex + 1}`, times: 2 };
+  }).filter((repeat): repeat is NonNullable<typeof repeat> => Boolean(repeat));
+  const result = normalizeScoreDraft({ title, sections: [{ id: 'musicxml', name: 'Imported score', notes }], repeats });
   if (!result.ok) return result;
   const score = { ...result.value, rests };
   const errors = validateScoreGraph(score);

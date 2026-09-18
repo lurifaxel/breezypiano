@@ -4,6 +4,7 @@ export type ScoreCommand =
   | { type: 'add_note'; note: Omit<ScoreNote, 'pitch'> & { pitch: { midi: number; written?: WrittenPitch } } }
   | { type: 'remove_note'; noteId: string }
   | { type: 'add_chord_annotation'; annotation: ScoreGraph['chordAnnotations'][number] }
+  | { type: 'set_repeat_region'; repeat: ScoreGraph['repeats'][number] }
   | { type: 'set_tempo'; startTick: number; bpm: number };
 
 export type ScoreCommandResult = { ok: true; value: ScoreGraph } | { ok: false; errors: ScoreValidationError[] };
@@ -28,6 +29,11 @@ export const applyScoreCommand = (score: ScoreGraph, command: ScoreCommand): Sco
   }
   if (command.type === 'add_chord_annotation') {
     const next = { ...score, chordAnnotations: [...score.chordAnnotations, command.annotation] };
+    const errors = validateScoreGraph(next);
+    return errors.length ? { ok: false, errors } : { ok: true, value: next };
+  }
+  if (command.type === 'set_repeat_region') {
+    const next = { ...score, repeats: [...score.repeats.filter((repeat) => repeat.id !== command.repeat.id), command.repeat] };
     const errors = validateScoreGraph(next);
     return errors.length ? { ok: false, errors } : { ok: true, value: next };
   }

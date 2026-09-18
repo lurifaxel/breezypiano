@@ -35,6 +35,7 @@ export type NoteTimelineSection = {
   midiSequences?: MidiSequenceNote[][];
   chordModes?: Array<'chord' | 'sequence'>;
   noteEvents?: CanonicalNoteEvent[];
+  repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
 };
 
 export type NoteTimelineSong = {

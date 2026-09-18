@@ -81,7 +81,41 @@ void test('SONG-SCORE-006/010: compiles immutable score projections for every di
   assert.match(musicXml, /<step>C<\/step>/);
   const imported = musicXmlToScore(musicXml);
   assert.equal(imported.ok, true);
-  if (imported.ok) assert.equal(imported.value.notes.length, score.notes.length);
+  if (imported.ok) {
+    assert.equal(imported.value.notes.length, score.notes.length);
+    assert.equal(imported.value.repeats.length, 0);
+  }
+});
+
+void test('SONG-REPEAT-001/002/003: preserves written notes and expands measure repeats into occurrences', () => {
+  const normalized = normalizeScoreDraft({
+    title: 'Repeated pattern',
+    sections: [{ id: 'verse', name: 'Verse', notes: [
+      { id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 },
+      { id: 'n2', pitch: 64, startTick: 960, durationTicks: 960 },
+    ] }],
+    repeats: [{ id: 'repeat-verse', startMeasureId: 'verse-measure-1', endMeasureId: 'verse-measure-1', times: 2 }],
+  });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  assert.equal(normalized.value.notes.length, 2);
+  assert.equal(normalized.value.repeats[0]?.times, 2);
+  assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.repeatRegions, [{ id: 'repeat-verse', startMeasureIndex: 0, endMeasureIndex: 0, times: 2 }]);
+  const performance = compilePerformanceProjection(normalized.value);
+  assert.deepEqual(performance.map((note) => [note.pitch.midi, note.startTick, note.occurrenceId]), [
+    [60, 0, 'n1:1'],
+    [64, 960, 'n2:1'],
+    [60, 3840, 'n1:2'],
+    [64, 4800, 'n2:2'],
+  ]);
+  const musicXml = scoreToMusicXml(normalized.value);
+  assert.match(musicXml, /direction="forward"/);
+  assert.match(musicXml, /direction="backward"/);
+  const imported = musicXmlToScore(musicXml);
+  assert.equal(imported.ok, true);
+  if (imported.ok) assert.equal(imported.value.repeats.length, 1);
+  const applied = applyScoreCommand(normalized.value, { type: 'set_repeat_region', repeat: { id: 'repeat-verse', startMeasureId: 'verse-measure-1', endMeasureId: 'verse-measure-1', times: 2 } });
+  assert.equal(applied.ok, true);
 });
 
 void test('SONG-SCORE-007: authored chord annotations remain the chord projection label', () => {
@@ -104,6 +138,7 @@ void test('SONG-SCORE-009: canonical songs persist the score, not duplicate lega
   assert.equal('sections' in stored[0]!, false);
   assert.equal(projectScoreToSongSections(normalized.value)[0]?.noteEvents[0]?.pitch, 60);
   assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.chordGroups, { left: [], right: [] });
+  assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.repeatRegions, []);
 });
 
 void test('SONG-SCORE-003/005: rejects duplicate IDs and unknown references', () => {

@@ -62,6 +62,11 @@ void test('AI-COACH-014/015: validates explicit left and right chord groups', ()
   assert.equal(validateAiAction({ ...groups, left: ['0'] }), null);
 });
 
+void test('AI-COACH-REPEAT-001: validates a semantic non-destructive repeat action', () => {
+  const action = { type: 'set_repeat_region', songId: 'song-1', repeatId: 'repeat-1', startMeasureId: 'verse-measure-1', endMeasureId: 'verse-measure-2', times: 4 } as const;
+  assert.deepEqual(validateAiAction(action), action);
+});
+
 void test('AI-COACH-010: validates safe device and diagnostics actions', () => {
   const midi = { type: 'set_midi_device', kind: 'input', deviceId: 'piano-in' } as const;
   assert.deepEqual(validateAiAction(midi), midi);

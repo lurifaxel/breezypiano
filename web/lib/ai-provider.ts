@@ -49,6 +49,7 @@ const createSongTool = {
               },
             },
             repeats: { type: 'integer' },
+            repeatRegions: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, startMeasureIndex: { type: 'integer' }, endMeasureIndex: { type: 'integer' }, times: { type: 'integer' } }, required: ['id', 'startMeasureIndex', 'endMeasureIndex', 'times'], additionalProperties: false } },
             lyrics: { type: 'string' },
           },
           required: ['name'],
@@ -77,6 +78,7 @@ export const aiTools = [
   { type: 'function', name: 'pin_chord', description: 'Pin a chord in the chord explorer.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'transpose_song', description: 'Transpose a saved song by semitones.', parameters: { type: 'object', properties: { songId: { type: 'string' }, semitones: { type: 'integer' } }, required: ['songId', 'semitones'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'set_section_repeats', description: 'Set a song section repeat count from one to eight.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, repeats: { type: 'integer' } }, required: ['songId', 'sectionId', 'repeats'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_repeat_region', description: 'Set a non-destructive repeat for a contiguous measure range. Preserve written notes; use this instead of deleting duplicate chords. Read the song first and ask for clarification when the repeat boundaries are ambiguous.', parameters: { type: 'object', properties: { songId: { type: 'string' }, repeatId: { type: 'string' }, startMeasureId: { type: 'string' }, endMeasureId: { type: 'string' }, times: { type: 'integer', minimum: 2, maximum: 8 } }, required: ['songId', 'repeatId', 'startMeasureId', 'endMeasureId', 'times'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'set_chord_mode', description: 'Set a saved chord playback mode.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, chordIndex: { type: 'integer' }, mode: { type: 'string', enum: ['chord', 'sequence'] } }, required: ['songId', 'sectionId', 'chordIndex', 'mode'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'rename_section', description: 'Rename a song section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, name: { type: 'string' } }, required: ['songId', 'sectionId', 'name'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'rename_song_group', description: 'Rename a song group.', parameters: { type: 'object', properties: { groupId: { type: 'string' }, name: { type: 'string' } }, required: ['groupId', 'name'], additionalProperties: false }, strict: true },
@@ -117,6 +119,7 @@ What Breezy Piano can do:
 - Song research: use web search when song information or chords need a source, and cite search results in your reply.
 - Complete song creation: when creating a song, provide complete song content by default. You may use named chords, power chords, sequences, or noteEvents. The app normalizes these compact drafts into one validated score graph used by playback, chords, classical notes, falling notes, and guidance. Use chord progressions for simple harmony and noteEvents for exact arrangements. Include timing and hand assignments when useful. Create only metadata when explicitly requested.
 - Score validation: if a song action is rejected with a path-specific score error, correct the named field and retry. Never discard valid note timing to make a draft smaller.
+- Repetition: preserve written notes and use set_repeat_region for a contiguous repeated measure range. Section repeats and inner measure repeats are distinct. Never delete duplicate chords to compress a repeat. Read the song before choosing boundaries and ask when the repeated range is ambiguous.
 
 What you can do in the app:
 - Use the available app tools to navigate, inspect the current context, play or select chords, pin chords, create and edit songs, adjust song settings, organize songs, and change supported preferences.

@@ -12,6 +12,8 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /complete song content/i);
   assert.match(aiCoachInstructions, /validated score graph/i);
   assert.match(aiCoachInstructions, /path-specific score error/i);
+  assert.match(aiCoachInstructions, /set_repeat_region/i);
+  assert.match(aiCoachInstructions, /Never delete duplicate chords/i);
   assert.match(aiCoachInstructions, /timing/i);
   assert.match(aiCoachInstructions, /show_chord/i);
   assert.match(aiCoachInstructions, /show_sequence/i);
@@ -66,6 +68,13 @@ void test('AI-COACH-010: provider exposes safe settings actions', () => {
     assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
   }
   assert.match(aiCoachInstructions, /export redacted diagnostics/i);
+});
+
+void test('AI-COACH-REPEAT-001: provider exposes the semantic repeat action', () => {
+  const tool = aiTools.find((candidate) => candidate.name === 'set_repeat_region');
+  assert.ok(tool);
+  assert.match(tool?.description ?? '', /non-destructive/i);
+  assert.match(tool?.description ?? '', /deleting duplicate chords/i);
 });
 
 void test('AI-CONTEXT-008/009: local tool follow-ups retain instructions and chat context', async () => {
