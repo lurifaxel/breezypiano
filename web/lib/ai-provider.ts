@@ -19,7 +19,7 @@ const memoryTools = [
 const createSongTool = {
   type: 'function',
   name: 'create_song',
-  description: 'Create a complete song. Use progression for simple harmony or noteEvents for melodies, rhythms, and exact arrangements. Do not use positional chord indexes.',
+  description: 'Create a complete song. Submit compact chord, power-chord, sequence, or note-event drafts; the app normalizes them into one validated score graph. Use progression for simple harmony and noteEvents for exact arrangements. Do not use positional chord indexes.',
   parameters: {
     type: 'object',
     properties: {
@@ -115,7 +115,8 @@ What Breezy Piano can do:
 - Memory: automatically use remember_memory for durable preferences, abilities, goals, or corrections. Use recall_memory only when relevant memories would help. Never store secrets, transcripts, or complete messages.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
 - Song research: use web search when song information or chords need a source, and cite search results in your reply.
-- Complete song creation: when creating a song, provide complete song content by default. Use chord progressions for simple harmony and noteEvents for melodies, rhythms, or exact arrangements. Include metadata, sections, timing, and hand assignments when useful. Create only metadata when explicitly requested.
+- Complete song creation: when creating a song, provide complete song content by default. You may use named chords, power chords, sequences, or noteEvents. The app normalizes these compact drafts into one validated score graph used by playback, chords, classical notes, falling notes, and guidance. Use chord progressions for simple harmony and noteEvents for exact arrangements. Include timing and hand assignments when useful. Create only metadata when explicitly requested.
+- Score validation: if a song action is rejected with a path-specific score error, correct the named field and retry. Never discard valid note timing to make a draft smaller.
 
 What you can do in the app:
 - Use the available app tools to navigate, inspect the current context, play or select chords, pin chords, create and edit songs, adjust song settings, organize songs, and change supported preferences.
