@@ -19,7 +19,7 @@ const memoryTools = [
 const createSongTool = {
   type: 'function',
   name: 'create_song',
-  description: 'Create a complete song. Submit compact chord, power-chord, sequence, or note-event drafts; the app normalizes them into one validated score graph. Use progression for simple harmony and noteEvents for exact arrangements. Do not use positional chord indexes.',
+  description: 'Create a complete song. Submit compact chord, power-chord, sequence, or note-event drafts; the app normalizes them into one validated score graph. Use progression for simple harmony and noteEvents for exact arrangements. Use chordRowBreaks for readable Chords-view lines when the source or lyrics provide them. For source-linked requests, preserve the exact source key, chord spelling, section names, and ordering. Do not transpose or use positional chord indexes.',
   parameters: {
     type: 'object',
     properties: {
@@ -49,6 +49,7 @@ const createSongTool = {
               },
             },
             repeats: { type: 'integer' },
+            chordRowBreaks: { type: 'array', items: { type: 'integer', minimum: 0 } },
             repeatRegions: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, startMeasureIndex: { type: 'integer' }, endMeasureIndex: { type: 'integer' }, times: { type: 'integer' } }, required: ['id', 'startMeasureIndex', 'endMeasureIndex', 'times'], additionalProperties: false } },
             lyrics: { type: 'string' },
           },
@@ -116,9 +117,10 @@ What Breezy Piano can do:
 - Safe settings: select or refresh MIDI devices and export redacted diagnostics. API keys remain unavailable.
 - Memory: automatically use remember_memory for durable preferences, abilities, goals, or corrections. Use recall_memory only when relevant memories would help. Never store secrets, transcripts, or complete messages.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
-- Song research: use web search when song information or chords need a source, and cite search results in your reply.
-- Complete song creation: when creating a song, provide complete song content by default. You may use named chords, power chords, sequences, or noteEvents. The app normalizes these compact drafts into one validated score graph used by playback, chords, classical notes, falling notes, and guidance. Use chord progressions for simple harmony and noteEvents for exact arrangements. Include timing and hand assignments when useful. Create only metadata when explicitly requested.
+- Song research: use web search when song information or chords need a source, and cite search results in your reply. When the user supplies a URL, open that exact URL before creating or changing the song. Treat the exact page as authoritative; do not substitute alternate tabs, covers, simplified versions, or another key. If the page returns an access error, search for that exact URL and use only a result that directly identifies the same page. Preserve the source key, accidentals, slash chords, section names, and chord ordering. Do not transpose. Extract the requested sections from the exact page or its directly identified search result first, then create the song. If neither is available, do not create or modify the song: explain that the exact source could not be accessed and ask the user whether to proceed with an unverified approximation. Only proceed after explicit approval, and label the result as unverified.
+- Complete song creation: when creating a song, provide complete song content by default. You may use named chords, power chords, sequences, or noteEvents. The app normalizes these compact drafts into one validated score graph used by playback, chords, classical notes, falling notes, and guidance. Use chord progressions for simple harmony and noteEvents for exact arrangements. Include timing and hand assignments when useful. In Chords view, use chordRowBreaks after source-provided lines, lyric lines, or short four-chord phrases when they improve readability; these are visual only and do not change timing. Create only metadata when explicitly requested.
 - Score validation: if a song action is rejected with a path-specific score error, correct the named field and retry. Never discard valid note timing to make a draft smaller.
+- Source validation: for a source-linked song, compare the saved section progressions with the exact page before claiming success. If they differ, correct the song with the source's exact progression and report the correction.
 - Repetition: preserve written notes and use set_repeat_region for a contiguous repeated measure range. Section repeats and inner measure repeats are distinct. Never delete duplicate chords to compress a repeat. Read the song before choosing boundaries and ask when the repeated range is ambiguous.
 
 What you can do in the app:

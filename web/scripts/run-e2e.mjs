@@ -22,7 +22,7 @@ export async function runWithConcurrency(items, limit, task) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  const commands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:song-dnd', 'test:e2e:ai-live'].includes(name));
+  const commands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:song-dnd', 'test:e2e:ai-live', 'test:e2e:ai-song-source'].includes(name));
   if (!commands.length) throw new Error('No browser scenarios registered');
   const concurrency = Number(process.env.BREEZYPIANO_E2E_CONCURRENCY || 4);
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('BREEZYPIANO_E2E_CONCURRENCY must be a positive integer');

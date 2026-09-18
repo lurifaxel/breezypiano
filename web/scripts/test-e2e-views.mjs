@@ -88,6 +88,17 @@ try {
   assert.equal(await page.getByTestId('song-note-timeline').count(), 1, 'SONG-VIEW-006: Falling notes renders the falling timeline');
   assert.equal(await visualModes.getByLabel('Show falling notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Falling notes is visibly active');
   await visualModes.getByLabel('Show chords').click();
+  const chordInput = page.getByLabel('Add chord to Verse', { exact: true });
+  await chordInput.fill('Dm');
+  await chordInput.press('Control+Enter');
+  await page.waitForFunction(() => document.querySelectorAll('[data-chord-row-break="true"]').length === 1);
+  assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 1, 'SONG-CHORD-ROW-001: Cmd+Enter commits a chord and starts a new row');
+  await chordInput.press('Control+Enter');
+  await chordInput.fill('G');
+  await chordInput.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('[data-chord-row-break="true"]').length === 1);
+  assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 1, 'SONG-CHORD-ROW-001: Cmd+Enter without a chord keeps the pending new row');
+  await captureResponsive(page, outputDir, 'chord-rows');
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
   const songsContent = page.getByTestId('songs-content');

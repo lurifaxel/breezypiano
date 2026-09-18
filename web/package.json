@@ -35,6 +35,7 @@
     "test:e2e:ai-coach": "node scripts/test-e2e-ai-coach.mjs",
     "test:e2e:ai-context": "node scripts/test-e2e-ai-context.mjs",
     "test:e2e:ai-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/test-ai-live.mjs",
+    "test:e2e:ai-song-source": "node scripts/test-e2e-ai-song-source.mjs",
     "test:e2e:ai-chat-actions": "node scripts/test-e2e-ai-chat-actions.mjs",
     "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",

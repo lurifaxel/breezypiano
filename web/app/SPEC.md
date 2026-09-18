@@ -206,6 +206,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CONTEXT-011: Stateless tool follow-ups explicitly identify replayed local calls as already executed, so the model can continue with text or a genuinely new tool request.
 - AI-E2E-001: An opt-in live OpenAI browser suite uses `OPENAI_API_KEY` from `.env` to verify a real tool follow-up retains context and returns non-generic text; the default E2E suite never runs it.
 - AI-E2E-002: The opt-in live OpenAI browser suite verifies a conversation that writes and recalls a browser-local memory before returning text.
+- AI-E2E-003: The opt-in live OpenAI browser suite verifies that a source-linked song request inspects the supplied tab URL and saves exact Intro, Verse 1, and Chorus 1 chord progressions from the pinned source snapshot.
+- AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
+- AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.
+- AI-COACH-025: When the AI creates chord-based song content, it may provide visual chordRowBreaks after source lines, lyric lines, or short phrases without changing canonical musical timing.
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
 - AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
 - AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.

@@ -44,6 +44,7 @@ export type AiCreatedSongSection = {
   midiSequences?: Array<Array<{ pitch: number; start: number; duration: number }>>;
   lyrics?: string;
   chordGroups?: { left: number[]; right: number[] };
+  chordRowBreaks?: number[];
   repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
 };
 
@@ -101,6 +102,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
     const repeats = candidate.repeats;
     const noteEvents = candidate.noteEvents;
     const repeatRegions = candidate.repeatRegions;
+    const chordRowBreaks = candidate.chordRowBreaks;
     const validNoteEvents = noteEvents === undefined || (Array.isArray(noteEvents) && noteEvents.every((note) => {
       if (!note || typeof note !== 'object') return false;
       const item = note as Record<string, unknown>;
@@ -117,6 +119,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
         return Number.isFinite(item.pitch) && Number.isFinite(item.start) && Number.isFinite(item.duration);
       }))))
       && (candidate.lyrics === undefined || typeof candidate.lyrics === 'string')
+      && (chordRowBreaks === undefined || (Array.isArray(chordRowBreaks) && chordRowBreaks.every((index) => Number.isInteger(index) && (index as number) >= 0)))
       && (candidate.chordGroups === undefined || (() => {
         if (!candidate.chordGroups || typeof candidate.chordGroups !== 'object') return false;
         const groups = candidate.chordGroups as Record<string, unknown>;

@@ -61,7 +61,7 @@ export type ScoreChordAnnotation = {
   provenance: ScoreProvenance;
 };
 export type ScoreRelation = { id: string; type: 'beam' | 'tuplet' | 'tie' | 'slur'; noteIds: string[]; ratio?: [number, number] };
-export type ScoreSection = { id: string; name: string; measureIds: string[]; repeatCount: number; lyrics?: string; chordGroups?: { left: number[]; right: number[] } };
+export type ScoreSection = { id: string; name: string; measureIds: string[]; repeatCount: number; lyrics?: string; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[] };
 export type ScoreRepeat = { id: string; startMeasureId: string; endMeasureId: string; times: number };
 export type ScoreDynamic = { id: string; noteId?: string; measureId?: string; value: 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' };
 
@@ -101,7 +101,7 @@ export type ScoreDraftNote = {
 export type ScoreGraphDraft = {
   title: string;
   artist?: string;
-  sections: Array<{ id: string; name: string; notes?: ScoreDraftNote[]; repeatCount?: number; lyrics?: string; chordGroups?: { left: number[]; right: number[] } }>;
+  sections: Array<{ id: string; name: string; notes?: ScoreDraftNote[]; repeatCount?: number; lyrics?: string; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[] }>;
   notes?: ScoreDraftNote[];
   rests?: ScoreRest[];
   chordAnnotations?: ScoreChordAnnotation[];
@@ -238,7 +238,7 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
 
 export const normalizeScoreDraft = (draft: ScoreGraphDraft): NormalizedScoreResult => {
   const errors: ScoreValidationError[] = [];
-  const sections: ScoreSection[] = draft.sections.map((section) => ({ id: section.id, name: section.name, measureIds: [], repeatCount: Math.max(1, section.repeatCount ?? 1), lyrics: section.lyrics, chordGroups: section.chordGroups }));
+  const sections: ScoreSection[] = draft.sections.map((section) => ({ id: section.id, name: section.name, measureIds: [], repeatCount: Math.max(1, section.repeatCount ?? 1), lyrics: section.lyrics, chordGroups: section.chordGroups, chordRowBreaks: section.chordRowBreaks }));
   const sectionIds = new Set(sections.map((section) => section.id));
   let generatedId = 1;
   const sourceNotes = [...(draft.notes ?? []), ...draft.sections.flatMap((section) => (section.notes ?? []).map((note) => ({ ...note, sectionId: note.sectionId ?? section.id })))]

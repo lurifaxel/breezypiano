@@ -19,6 +19,19 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /show_sequence/i);
 });
 
+void test('AI-COACH-023: source-linked song instructions require exact-source verification', () => {
+  assert.match(aiCoachInstructions, /exact URL/i);
+  assert.match(aiCoachInstructions, /authoritative/i);
+  assert.match(aiCoachInstructions, /do not transpose/i);
+  assert.match(aiCoachInstructions, /compare the saved/i);
+});
+
+void test('AI-COACH-024: inaccessible source pages require permission before approximation', () => {
+  assert.match(aiCoachInstructions, /do not create or modify/i);
+  assert.match(aiCoachInstructions, /ask the user whether to proceed/i);
+  assert.match(aiCoachInstructions, /unverified approximation/i);
+});
+
 void test('AI-PROVIDER-004: uses the valid Luna model ID with medium reasoning', async () => {
   const originalFetch = globalThis.fetch;
   const originalModel = process.env.OPENAI_MODEL;

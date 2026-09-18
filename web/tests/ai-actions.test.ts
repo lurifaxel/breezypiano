@@ -35,6 +35,17 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
   assert.deepEqual(validateAiAction(action), action);
 });
 
+void test('AI-COACH-025: validates optional chord row breaks for AI-created sections', () => {
+  const action = {
+    type: 'create_song',
+    title: 'Readable Song',
+    artist: 'Coach',
+    sections: [{ name: 'Verse', progression: 'C Am F G', chordRowBreaks: [2] }],
+  };
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(validateAiAction({ ...action, sections: [{ ...action.sections[0], chordRowBreaks: ['2'] }] }), null);
+});
+
 void test('AI-COACH-014/015/018: validates note-event song sections without chord indexes', () => {
   const action = {
     type: 'create_song',
