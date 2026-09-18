@@ -36,6 +36,14 @@ void test('SONG-SCORE-001/002/004: normalizes a partial score draft into a versi
   assert.equal(validateScoreGraph(result.value).length, 0);
 });
 
+void test('SONG-SCORE-002: preserves arbitrary rational note duration alongside renderer ticks', () => {
+  const result = normalizeScoreDraft({ title: 'Tuplet', sections: [{ id: 'verse', name: 'Verse', notes: [{ id: 'n1', pitch: 60, startTick: 0, durationRational: { numerator: 1, denominator: 7 } }] }] });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.value.notes[0]?.durationTime, { numerator: 1, denominator: 7 });
+  assert.equal(result.value.notes[0]?.durationTicks, 137);
+});
+
 void test('SONG-SCORE-006/007: applies immutable score commands and protects references', () => {
   const normalized = normalizeScoreDraft({ title: 'Commands', sections: [{ id: 'verse', name: 'Verse' }] });
   assert.equal(normalized.ok, true);

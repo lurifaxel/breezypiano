@@ -9,6 +9,7 @@ export type ScoreClef = 'treble' | 'bass';
 export type ScoreProvenance = 'authored' | 'derived' | 'imported';
 
 export type WrittenPitch = { step: PitchStep; alter: number; octave: number };
+export type ScoreRational = { numerator: number; denominator: number };
 export type ScoreTimeSignature = { beats: number; beatType: number };
 export type ScoreKeySignature = { fifths: number; mode: 'major' | 'minor' };
 export type ScoreEngravingHints = { stemDirection?: 'up' | 'down' | 'auto'; beam?: 'auto' | 'start' | 'continue' | 'end' };
@@ -19,6 +20,8 @@ export type ScoreNote = {
   pitch: { midi: number; written: WrittenPitch };
   startTick: number;
   durationTicks: number;
+  startTime?: ScoreRational;
+  durationTime?: ScoreRational;
   hand?: ScoreHand;
   staffId: string;
   voiceId: string;
@@ -84,8 +87,10 @@ export type ScoreDraftNote = {
   id?: string;
   sectionId?: string;
   pitch: number;
-  startTick: number;
-  durationTicks: number;
+  startTick?: number;
+  durationTicks?: number;
+  startRational?: ScoreRational;
+  durationRational?: ScoreRational;
   hand?: ScoreHand;
   staffId?: string;
   voiceId?: string;
@@ -117,6 +122,12 @@ const writtenPitch = (midi: number): WrittenPitch => ({
 const defaultStaff = (hand?: ScoreHand) => hand === 'left' ? 'staff-left' : 'staff-right';
 const defaultVoice = (hand?: ScoreHand) => hand === 'left' ? 'voice-left' : 'voice-right';
 const error = (path: string, message: string): ScoreValidationError => ({ path, message });
+const rational = (value: ScoreRational): ScoreRational => {
+  const divisor = (a: number, b: number): number => b === 0 ? Math.abs(a) : divisor(b, a % b);
+  const divisorValue = divisor(Math.abs(value.numerator), Math.abs(value.denominator));
+  return { numerator: value.numerator / divisorValue, denominator: value.denominator / divisorValue };
+};
+const rationalTicks = (value: ScoreRational) => Math.round((value.numerator / value.denominator) * SCORE_TICKS_PER_QUARTER);
 
 export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] => {
   const errors: ScoreValidationError[] = [];
@@ -167,6 +178,8 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
     if (!Number.isInteger(note.pitch.midi) || note.pitch.midi < 0 || note.pitch.midi > 127) errors.push(error(`notes[${index}].pitch.midi`, 'MIDI pitch must be an integer from 0 through 127'));
     if (!Number.isInteger(note.startTick) || note.startTick < 0) errors.push(error(`notes[${index}].startTick`, 'start tick must be a non-negative integer'));
     if (!Number.isInteger(note.durationTicks) || note.durationTicks <= 0) errors.push(error(`notes[${index}].durationTicks`, 'duration ticks must be a positive integer'));
+    if (note.startTime && (!Number.isInteger(note.startTime.numerator) || !Number.isInteger(note.startTime.denominator) || note.startTime.denominator <= 0 || note.startTime.numerator < 0)) errors.push(error(`notes[${index}].startTime`, 'start rational must have a non-negative integer numerator and positive denominator'));
+    if (note.durationTime && (!Number.isInteger(note.durationTime.numerator) || !Number.isInteger(note.durationTime.denominator) || note.durationTime.denominator <= 0 || note.durationTime.numerator <= 0)) errors.push(error(`notes[${index}].durationTime`, 'duration rational must have a positive integer numerator and denominator'));
     if (note.dots !== undefined && (!Number.isInteger(note.dots) || note.dots < 0 || note.dots > 3)) errors.push(error(`notes[${index}].dots`, 'dots must be an integer from 0 through 3'));
     if (!sectionIds.has(note.sectionId)) errors.push(error(`notes[${index}].sectionId`, 'unknown section reference'));
     if (!staffIds.has(note.staffId)) errors.push(error(`notes[${index}].staffId`, 'unknown staff reference'));
@@ -228,7 +241,9 @@ export const normalizeScoreDraft = (draft: ScoreGraphDraft): NormalizedScoreResu
   const notes: ScoreNote[] = sourceNotes.map((note) => {
     const hand = note.hand;
     const sectionId = note.sectionId ?? sections[0]?.id ?? '';
-    return { id: note.id!, sectionId, pitch: { midi: note.pitch, written: writtenPitch(note.pitch) }, startTick: note.startTick, durationTicks: note.durationTicks, hand, staffId: note.staffId ?? defaultStaff(hand), voiceId: note.voiceId ?? defaultVoice(hand), attackGroupId: note.attackGroupId, velocity: note.velocity };
+    const startTime = note.startRational ? rational(note.startRational) : undefined;
+    const durationTime = note.durationRational ? rational(note.durationRational) : undefined;
+    return { id: note.id!, sectionId, pitch: { midi: note.pitch, written: writtenPitch(note.pitch) }, startTick: startTime ? rationalTicks(startTime) : note.startTick ?? 0, durationTicks: durationTime ? Math.max(1, rationalTicks(durationTime)) : Math.max(1, note.durationTicks ?? 1), startTime, durationTime, hand, staffId: note.staffId ?? defaultStaff(hand), voiceId: note.voiceId ?? defaultVoice(hand), attackGroupId: note.attackGroupId, velocity: note.velocity };
   });
   sections.forEach((section) => {
     const sectionNotes = notes.filter((note) => note.sectionId === section.id);
