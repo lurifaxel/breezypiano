@@ -89,6 +89,7 @@ void test('SONG-SCORE-009: canonical songs persist the score, not duplicate lega
   const stored = prepareSongsForStorage([{ id: 'song-1', sections: [{ id: 'legacy' }], score: normalized.value }]);
   assert.equal('sections' in stored[0]!, false);
   assert.equal(projectScoreToSongSections(normalized.value)[0]?.noteEvents[0]?.pitch, 60);
+  assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.chordGroups, { left: [], right: [] });
 });
 
 void test('SONG-SCORE-003/005: rejects duplicate IDs and unknown references', () => {

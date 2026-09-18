@@ -8,6 +8,7 @@ export type ScoreSongSectionProjection = {
   chordVoicings: number[][];
   midiSequences: Array<Array<{ pitch: number; start: number; duration: number }>>;
   chordModes: Array<'chord' | 'sequence'>;
+  chordGroups: { left: number[]; right: number[] };
   noteEvents: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>;
 };
 
@@ -18,6 +19,12 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
   const noteEvents = score.notes.filter((note) => note.sectionId === section.id).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: ticksToBeats(score, note.startTick), duration: ticksToBeats(score, note.durationTicks), hand: note.hand ?? 'right' as const, velocity: note.velocity }));
   const chordVoicings = annotations.map((annotation) => annotation.noteIds.map((id) => score.notes.find((note) => note.id === id)?.pitch.midi).filter((pitch): pitch is number => pitch !== undefined));
   const midiSequences = annotations.map((annotation) => annotation.noteIds.map((id) => score.notes.find((note) => note.id === id)).filter((note): note is NonNullable<typeof note> => Boolean(note)).sort((a, b) => a.startTick - b.startTick).map((note) => ({ pitch: note.pitch.midi, start: ticksToBeats(score, note.startTick - annotation.startTick), duration: ticksToBeats(score, note.durationTicks) })));
+  const chordGroups = annotations.reduce((groups, annotation, index) => {
+    const hands = new Set(annotation.noteIds.map((id) => score.notes.find((note) => note.id === id)?.hand));
+    if (hands.has('left')) groups.left.push(index);
+    if (hands.has('right')) groups.right.push(index);
+    return groups;
+  }, { left: [] as number[], right: [] as number[] });
   return {
     id: section.id,
     name: section.name,
@@ -26,6 +33,7 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     chordVoicings,
     midiSequences,
     chordModes: midiSequences.map((sequence) => sequence.length > 1 && new Set(sequence.map((note) => note.start)).size > 1 ? 'sequence' : 'chord'),
+    chordGroups,
     noteEvents,
   };
 });
