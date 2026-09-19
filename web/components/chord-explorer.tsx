@@ -123,7 +123,7 @@ type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
 type ActiveChordInput = { songId: string; sectionId: string; rowStartIndex: number };
 type SelectedSongChord = { songId: string; sectionId: string; chordIndex: number };
-type SongHistory = { present: string | null; past: string[]; undoTarget: string | null };
+type SongHistory = { present: string | null; past: string[]; future: string[]; undoTarget: string | null; redoTarget: string | null };
 type AppView = 'chord-explorer' | 'pinned' | 'songs' | 'songs-create' | 'settings';
 type ProgressionChord = { name: string; repeats?: number; midiNotes?: number[]; midiSequence?: MidiSequenceNote[]; mode: ChordShardMode };
 type SongGuideChord = ProgressionChord & {
@@ -667,6 +667,7 @@ export function ChordExplorer({
   const splitSelectedSongChordRowRef = useRef<() => void>(() => {});
   const removeSelectedSongChordRowRef = useRef<() => boolean>(() => false);
   const undoSongEditRef = useRef<() => void>(() => {});
+  const redoSongEditRef = useRef<() => void>(() => {});
   const editingSongChordLocationRef = useRef<SelectedSongChord | null>(null);
   const persistSongChordEditRef = useRef<(location: SelectedSongChord, name: string, voicing?: number[]) => void>(() => {});
   const focusedMidiChordKeyRef = useRef<string | null>(null);
@@ -1062,7 +1063,8 @@ export function ChordExplorer({
       }
       if (activeViewRef.current === 'songs' && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
-        undoSongEditRef.current();
+        if (event.shiftKey) redoSongEditRef.current();
+        else undoSongEditRef.current();
         return;
       }
       if (!isChordInput && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -1271,7 +1273,7 @@ export function ChordExplorer({
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
-  const songHistoryRef = useRef<SongHistory>({ present: null, past: [], undoTarget: null });
+  const songHistoryRef = useRef<SongHistory>({ present: null, past: [], future: [], undoTarget: null, redoTarget: null });
   const [songGroups, setSongGroups] = useState<SongGroup[]>([]);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
   const [songMenuOpen, setSongMenuOpen] = useState(false);
@@ -1284,6 +1286,7 @@ export function ChordExplorer({
   const [songArtist, setSongArtist] = useState('');
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
   const [pendingChordRowBreakBySection, setPendingChordRowBreakBySection] = useState<Record<string, number | null>>({});
+  const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [songVisualModes, setSongVisualModes] = useState<Record<string, 'chords' | 'notes' | 'falling-notes' | 'keyboards' | 'guide' | 'note-guide'>>({});
   const [songGuideProgress, setSongGuideProgress] = useState<Record<string, number>>({});
@@ -1628,6 +1631,18 @@ export function ChordExplorer({
     try { window.localStorage.setItem(songsKey, JSON.stringify(prepareSongsForStorage(songs))); logAppEvent('storage.updated', { key: songsKey, itemCount: songs.length }); } catch { logAppEvent('storage.update_failed', { key: songsKey }, 'warn'); }
   }, [songs]);
 
+  useLayoutEffect(() => {
+    const pending = chordInputFocusRef.current;
+    if (!pending) return;
+    const input = [...document.querySelectorAll<HTMLInputElement>('[data-chord-input] input')].find((candidate) => {
+      const section = candidate.closest<HTMLElement>('[data-section-id]');
+      return section?.dataset.sectionId === pending.sectionId && candidate.dataset.chordRowStart === String(pending.rowStartIndex);
+    });
+    if (!input) return;
+    input.focus();
+    chordInputFocusRef.current = null;
+  });
+
   useEffect(() => {
     if (!storageHydratedRef.current) return;
     const serialized = JSON.stringify(songs);
@@ -1641,8 +1656,14 @@ export function ChordExplorer({
       history.undoTarget = null;
       return;
     }
+    if (history.redoTarget === serialized) {
+      history.present = serialized;
+      history.redoTarget = null;
+      return;
+    }
     if (history.present === serialized) return;
     history.past = [...history.past, history.present].slice(-50);
+    history.future = [];
     history.present = serialized;
   }, [songs]);
 
@@ -1819,12 +1840,23 @@ export function ChordExplorer({
     const history = songHistoryRef.current;
     const previous = history.past.pop();
     if (!previous) return;
+    if (history.present) history.future.push(history.present);
     history.undoTarget = previous;
     setSongs(JSON.parse(previous) as Song[]);
   };
 
+  const redoSongEdit = () => {
+    const history = songHistoryRef.current;
+    const next = history.future.pop();
+    if (!next) return;
+    if (history.present) history.past.push(history.present);
+    history.redoTarget = next;
+    setSongs(JSON.parse(next) as Song[]);
+  };
+
   useEffect(() => {
     undoSongEditRef.current = undoSongEdit;
+    redoSongEditRef.current = redoSongEdit;
   });
 
   function persistSongChordEdit(location: SelectedSongChord, name: string, voicing?: number[]) {
@@ -1879,7 +1911,7 @@ export function ChordExplorer({
     const song = songs.find((item) => item.id === songId);
     const chords = parseProgression(newChordBySection[`${section.id}:${rowStartIndex}`] ?? '', [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
-    addChordNameToSectionRef.current(songId, section.id, chords.map((chord) => chord.name).join(' '), [], 'chord', false, chordRowEndIndex(section, rowStartIndex, parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).length));
+    addChordNameToSectionRef.current(songId, section.id, chords.map((chord) => chord.name).join(' '), [], 'chord', pendingChordRowBreakBySection[section.id] === rowStartIndex, chordRowEndIndex(section, rowStartIndex, parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).length));
   };
 
   const addSequenceToSection = (songId: string, section: SongSection, rowStartIndex = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).length) => {
@@ -1895,11 +1927,12 @@ export function ChordExplorer({
     const insertAtIndex = chordRowEndIndex(section, rowStartIndex, currentChords.length);
     const nextChords = [...currentChords.slice(0, insertAtIndex), { name, midiSequence: sequence, mode: 'sequence' as const }, ...currentChords.slice(insertAtIndex)];
     const insertedBreaks = (section.chordRowBreaks ?? []).map((index) => index >= insertAtIndex ? index + 1 : index);
+    const rowBreaks = pendingChordRowBreakBySection[section.id] === rowStartIndex ? insertChordRowBreak(insertedBreaks, insertAtIndex) : insertedBreaks;
     updateSongSection(songId, section.id, {
       progression: serializeProgression(nextChords),
       midiSequences: [...(section.midiSequences ?? []).slice(0, insertAtIndex), sequence, ...(section.midiSequences ?? []).slice(insertAtIndex)],
       chordModes: [...(section.chordModes ?? []).slice(0, insertAtIndex), 'sequence', ...(section.chordModes ?? []).slice(insertAtIndex)],
-      chordRowBreaks: insertedBreaks,
+      chordRowBreaks: rowBreaks,
     });
     setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: '' }));
     setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: null }));
@@ -1930,12 +1963,13 @@ export function ChordExplorer({
     const insertionIndex = Math.min(insertAtIndex ?? currentChords.length, currentChords.length);
     const nextChords = [...currentChords.slice(0, insertionIndex), ...chords, ...currentChords.slice(insertionIndex)];
     const insertedBreaks = (section.chordRowBreaks ?? []).map((index) => index >= insertionIndex ? index + chords.length : index);
+    const rowBreaks = _rowBreakAfter ? insertChordRowBreak(insertedBreaks, insertionIndex) : insertedBreaks;
     updateSongSection(songId, sectionId, {
       progression: serializeProgression(nextChords),
       chordVoicings: [...(section.chordVoicings ?? []).slice(0, insertionIndex), ...chords.map((chord) => chord.midiNotes ?? []), ...(section.chordVoicings ?? []).slice(insertionIndex)],
       midiSequences: [...(section.midiSequences ?? []).slice(0, insertionIndex), ...chords.map((chord, index) => index === 0 && capturedSequence.length ? capturedSequence : chord.midiSequence ?? chordShardSequence(chord.midiNotes ?? [], 'chord')), ...(section.midiSequences ?? []).slice(insertionIndex)],
       chordModes: [...(section.chordModes ?? []).slice(0, insertionIndex), ...chords.map(() => mode), ...(section.chordModes ?? []).slice(insertionIndex)],
-      chordRowBreaks: insertedBreaks,
+      chordRowBreaks: rowBreaks,
     });
     setNewChordBySection((current) => ({ ...current, [sectionId]: '', ...(insertAtIndex === undefined ? {} : { [`${sectionId}:${insertAtIndex}`]: '' }) }));
     setPendingChordRowBreakBySection((current) => ({ ...current, [sectionId]: null }));
@@ -1954,18 +1988,12 @@ export function ChordExplorer({
       if (chords.length) {
         event.preventDefault();
         const pendingRowStart = pendingChordRowBreakBySection[section.id];
-        const inputStartsLowerRow = rowStartIndex > 0 && (section.chordRowBreaks?.includes(rowStartIndex) || pendingRowStart === rowStartIndex);
-        const selectedStartsLowerRow = selectedSongChordLocation?.songId === songId
-          && selectedSongChordLocation.sectionId === section.id
-          && section.chordRowBreaks?.includes(selectedSongChordLocation.chordIndex);
-        if (inputStartsLowerRow || selectedStartsLowerRow) {
-          const breakIndex = inputStartsLowerRow ? rowStartIndex : selectedSongChordLocation!.chordIndex;
-          if (pendingRowStart === breakIndex) setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: null }));
-          else updateSongSection(songId, section.id, { chordRowBreaks: removeChordRowBreak(section.chordRowBreaks ?? [], breakIndex) });
+        if (pendingRowStart === rowStartIndex && rowStartIndex === chords.length) {
+          setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: null }));
           return;
         }
         setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: null }));
-        removeChordFromSection(songId, section, chords.length - 1);
+        removeChordFromSection(songId, section, chordRowEndIndex(section, rowStartIndex, chords.length) - 1);
       }
       return;
     }
@@ -1975,6 +2003,7 @@ export function ChordExplorer({
     if (!currentChord.trim() && !hasSequence) {
       const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
       const rowEndIndex = chordRowEndIndex(section, rowStartIndex, chords.length);
+      chordInputFocusRef.current = { sectionId: section.id, rowStartIndex: rowEndIndex };
       if (rowEndIndex === chords.length) setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: rowEndIndex }));
       else if (!(section.chordRowBreaks ?? []).includes(rowEndIndex)) updateSongSection(songId, section.id, { chordRowBreaks: insertChordRowBreak(section.chordRowBreaks ?? [], rowEndIndex) });
       return;
@@ -2737,7 +2766,7 @@ export function ChordExplorer({
       const inputCompletion = getChordCompletion(inputValue);
       return <div data-chord-input className={`relative w-24 ${chords.length ? 'opacity-0 group-hover/chord-row:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{inputValue}{inputCompletion?.slice(inputValue.trim().length)}</span>
-        <Input aria-label={`Add chord to ${section.name || 'section'} line ${rowIndex + 1}`} placeholder="Add chord" value={inputValue} onChange={(event) => setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: event.target.value }))} onFocus={() => focusChordInput(song.id, section.id, rowStartIndex)} onBlur={() => blurChordInput(song.id, section, rowStartIndex)} onKeyDown={(event) => handleSongChordInputKeyDown(event, song.id, section, rowStartIndex)} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${inputCompletion ? 'text-transparent caret-foreground' : ''}`} />
+        <Input data-chord-row-start={rowStartIndex} aria-label={`Add chord to ${section.name || 'section'} line ${rowIndex + 1}`} placeholder="Add chord" value={inputValue} onChange={(event) => setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: event.target.value }))} onFocus={() => focusChordInput(song.id, section.id, rowStartIndex)} onBlur={() => blurChordInput(song.id, section, rowStartIndex)} onKeyDown={(event) => handleSongChordInputKeyDown(event, song.id, section, rowStartIndex)} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${inputCompletion ? 'text-transparent caret-foreground' : ''}`} />
       </div>;
     };
     const repeatEditor = <span className="relative ml-auto block min-w-[3.5rem]">

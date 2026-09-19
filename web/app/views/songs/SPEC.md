@@ -32,15 +32,16 @@ Song view is the editable, playable representation of a song. A section contains
 - The user can select an autocomplete suggestion.
 - Pressing Enter creates a chord from the selected chord.
 - Pressing Command/Ctrl-Enter creates a sequence from the selected chord.
-- SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line; this is the only way to create a new line.
+- SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line, focuses that line's Add chord input, and is the only way to create a new line.
 - SONG-CHORD-ROW-002: Chord row breaks persist as visual layout metadata and do not change playback, timing, repeats, Notes view, or Falling notes view.
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
 - SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
 - SONG-CHORD-ROW-008: An Add chord input is visible only while hovering its chord line; inputs for other lines remain hidden.
-- SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that line.
-- SONG-CHORD-ROW-006: Pressing Backspace on the first chord or empty Add chord input of a lower line removes that line break and brings the line's chords into the preceding line.
+- SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that line without removing the line break.
+- SONG-CHORD-ROW-006: Pressing Backspace on the first chord of a lower line removes that line break and brings the line's chords into the preceding line.
 - SONG-CHORD-ROW-007: Reordering a chord across a row break preserves each shard's display mode and does not convert chord-mode shards into sequences.
 - SONG-UNDO-001: Command/Ctrl-Z undoes the latest song edit, including chord additions, removals, reorders, groups, and row breaks.
+- SONG-UNDO-002: Command/Ctrl-Shift-Z redoes the latest undone song edit.
 - Chord and sequence creation use the same input and autocomplete behavior.
 - SONG-ADD-004: When Add chord parses a captured MIDI entry, its preview shows every recorded tone in played order.
 - SONG-ADD-005: The captured-entry preview shows simultaneous tones together and exposes each tone's relative start and duration.
