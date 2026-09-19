@@ -1971,7 +1971,7 @@ export function ChordExplorer({
       chordModes: [...(section.chordModes ?? []).slice(0, insertionIndex), ...chords.map(() => mode), ...(section.chordModes ?? []).slice(insertionIndex)],
       chordRowBreaks: rowBreaks,
     });
-    setNewChordBySection((current) => ({ ...current, [sectionId]: '', ...(insertAtIndex === undefined ? {} : { [`${sectionId}:${insertAtIndex}`]: '' }) }));
+    setNewChordBySection((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== sectionId && !key.startsWith(`${sectionId}:`))));
     setPendingChordRowBreakBySection((current) => ({ ...current, [sectionId]: null }));
   };
 

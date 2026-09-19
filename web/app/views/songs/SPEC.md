@@ -37,6 +37,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
 - SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
 - SONG-CHORD-ROW-008: An Add chord input is visible only while hovering its chord line; inputs for other lines remain hidden.
+- SONG-CHORD-ROW-010: Adding a chord clears the Add chord input used for that insertion.
 - SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that line without removing the line break.
 - SONG-CHORD-ROW-006: Pressing Backspace on the first chord of a lower line removes that line break and brings the line's chords into the preceding line.
 - SONG-CHORD-ROW-007: Reordering a chord across a row break preserves each shard's display mode and does not convert chord-mode shards into sequences.

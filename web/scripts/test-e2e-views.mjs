@@ -111,6 +111,10 @@ try {
   }
   if (classicNotesEnabled || fallingNotesEnabled) await visualModes.getByLabel('Show chords').click();
   const firstChordInput = page.getByLabel('Add chord to Verse line 1', { exact: true });
+  await firstChordInput.fill('F');
+  await firstChordInput.press('Enter');
+  await page.waitForFunction(() => document.querySelector('[data-chord-index="2"]') !== null);
+  assert.equal(await firstChordInput.inputValue(), '', 'SONG-CHORD-ROW-010: adding a chord clears the active line input');
   await firstChordInput.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('[data-chord-row-break="true"]').length === 1);
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Add chord to Verse line 2', 'SONG-CHORD-ROW-001: new line input receives focus');
@@ -126,8 +130,9 @@ try {
   assert.equal(await chordRows.nth(1).locator('[data-chord-input]').evaluate((element) => getComputedStyle(element).opacity), '0', 'SONG-CHORD-ROW-008: other row input stays hidden');
   await page.getByLabel('Add chord to Verse line 2', { exact: true }).fill('Am');
   await page.getByLabel('Add chord to Verse line 2', { exact: true }).press('Enter');
-  await page.waitForFunction(() => document.querySelector('[data-chord-index="2"]') !== null);
-  assert.equal(await page.locator('[data-chord-row]').nth(1).locator('[data-chord-index="2"]').count(), 1, 'SONG-CHORD-ROW-009: first chord entered on a new line stays on that line');
+  await page.waitForFunction(() => document.querySelector('[data-chord-index="3"]') !== null);
+  assert.equal(await page.locator('[data-chord-row]').nth(1).locator('[data-chord-index="3"]').count(), 1, 'SONG-CHORD-ROW-009: first chord entered on a new line stays on that line');
+  assert.equal(await page.getByLabel('Add chord to Verse line 2', { exact: true }).inputValue(), '', 'SONG-CHORD-ROW-010: adding a chord clears that line input');
   await page.getByLabel('Add chord to Verse line 2', { exact: true }).press('Backspace');
   assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 0, 'SONG-CHORD-ROW-006: Backspace in an empty lower-line input removes the line break');
   assert.equal(await page.getByLabel(/Add chord to Verse line/).count(), 1, 'SONG-CHORD-ROW-006: removing the break removes the empty lower-line input');
