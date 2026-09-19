@@ -152,6 +152,14 @@ try {
   });
   await page.reload();
   await page.getByLabel('Add chord to Verse line 1', { exact: true }).waitFor();
+  await page.locator('[data-section-id="lyrics-section"] [data-chord-index="1"] button[aria-label="Remove G"]').click();
+  assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 1, 'SONG-CHORD-ROW-011: removing the first lower-line chord keeps the line break');
+  assert.equal(await page.locator('[data-section-id="lyrics-section"] [data-chord-index="1"]').count(), 1, 'SONG-CHORD-ROW-011: the remaining lower-line chord stays on that line');
+  await page.evaluate(() => {
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G Dm', lyrics: 'Hello world', chordRowBreaks: [1] }] }]));
+  });
+  await page.reload();
+  await page.getByLabel('Add chord to Verse line 1', { exact: true }).waitFor();
   const lowerRowChord = page.locator('[data-section-id="lyrics-section"] [data-chord-index="1"] button').first();
   await lowerRowChord.click();
   await page.keyboard.press('Backspace');

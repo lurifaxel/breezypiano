@@ -2043,6 +2043,10 @@ export function ChordExplorer({
   const removeChordFromSection = (songId: string, section: SongSection, chordIndex: number) => {
     const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const groups = section.chordGroups ?? emptyChordHandGroups();
+    const chordRowBreaks = (section.chordRowBreaks ?? []).flatMap((index) => {
+      if (index === chordIndex) return chordIndex + 1 < chords.length ? [chordIndex] : [];
+      return [index > chordIndex ? index - 1 : index];
+    });
     const shiftedGroups = {
       left: groups.left.filter((index) => index !== chordIndex).map((index) => index > chordIndex ? index - 1 : index),
       right: groups.right.filter((index) => index !== chordIndex).map((index) => index > chordIndex ? index - 1 : index),
@@ -2052,7 +2056,7 @@ export function ChordExplorer({
       chordVoicings: section.chordVoicings?.filter((_, index) => index !== chordIndex),
       midiSequences: section.midiSequences?.filter((_, index) => index !== chordIndex),
       chordModes: section.chordModes?.filter((_, index) => index !== chordIndex),
-      chordRowBreaks: removeChordRowBreak(section.chordRowBreaks ?? [], chordIndex),
+      chordRowBreaks,
       chordGroups: shiftedGroups,
     });
   };
