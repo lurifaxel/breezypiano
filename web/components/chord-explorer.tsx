@@ -2967,10 +2967,6 @@ export function ChordExplorer({
       </div>
       {collapsed ? null : <>
       <div className="mt-3 pt-1">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Lyrics</p>
-          <p className="text-xs text-muted-foreground">Click or drag a chord into the text</p>
-        </div>
         <div
           data-testid="lyrics-editor"
           aria-label={`${section.name || 'Section'} lyrics`}
@@ -2994,7 +2990,7 @@ export function ChordExplorer({
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => placeLyricsChord(song, section, event)}
           className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
-          data-placeholder="Write lyrics here"
+          data-placeholder="Lyrics"
         >
           {lyricPlacements.length ? [<span key="lyrics-before-first">{lyricText.slice(0, lyricPlacements[0]!.index)}</span>, ...lyricPlacements.map((placement, index) => {
             const nextIndex = lyricPlacements[index + 1]?.index ?? lyricText.length;

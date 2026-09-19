@@ -147,6 +147,7 @@ try {
   assert.ok(songsContentBounds && songCardBounds && Math.abs(songsContentBounds.x + songsContentBounds.width - songsContentPaddingRight - (songCardBounds.x + songCardBounds.width)) <= 2, `SONG-LAYOUT-001: selected song leaves an empty desktop column (${JSON.stringify({ songsContentBounds, songsContentPaddingRight, songCardBounds })})`);
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
   assert.equal(await songSection.getByText('Lyrics', { exact: true }).count(), 0, 'PIA-9-LYRICS-009: lyrics has no separate header');
+  assert.equal(await songSection.getByText('Click or drag a chord into the text', { exact: true }).count(), 0, 'PIA-9-LYRICS-009: lyrics has no helper row');
   assert.equal(await lyrics.getAttribute('data-placeholder'), 'Lyrics', 'PIA-9-LYRICS-009: lyrics uses the short empty-state placeholder');
   const initialLyricsHeight = await lyrics.evaluate((element) => element.getBoundingClientRect().height);
   assert.ok(initialLyricsHeight < 80, `PIA-9-LYRICS-008: lyrics default to one line (${initialLyricsHeight}px)`);
