@@ -79,15 +79,31 @@ try {
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   await page.getByTestId('songs-content').waitFor();
   const visualModes = page.getByLabel('Song visual mode');
-  assert.equal(await visualModes.getByRole('button').count(), 3, 'SONG-VIEW-001: Songs exposes three display controls');
-  assert.equal(await visualModes.getByLabel('Show chords').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002/003: Chords is active by default');
-  await visualModes.getByLabel('Show classical notes').click();
-  assert.equal(await page.getByTestId('song-staff-notation').count(), 1, 'SONG-VIEW-005: Notes renders classical notation');
-  assert.equal(await visualModes.getByLabel('Show classical notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Notes is visibly active');
-  await visualModes.getByLabel('Show falling notes').click();
-  assert.equal(await page.getByTestId('song-note-timeline').count(), 1, 'SONG-VIEW-006: Falling notes renders the falling timeline');
-  assert.equal(await visualModes.getByLabel('Show falling notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Falling notes is visibly active');
-  await visualModes.getByLabel('Show chords').click();
+  const classicNotesEnabled = process.env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES !== '0';
+  const fallingNotesEnabled = process.env.NEXT_PUBLIC_ENABLE_FALLING_NOTES !== '0';
+  if (!classicNotesEnabled && !fallingNotesEnabled) {
+    assert.equal(await visualModes.count(), 0, 'SONG-VIEW-014: display-mode toggle is hidden when both notes modes are disabled');
+  } else {
+    const expectedModeCount = 1 + Number(classicNotesEnabled) + Number(fallingNotesEnabled);
+    assert.equal(await visualModes.getByRole('button').count(), expectedModeCount, 'SONG-VIEW-001/013: Songs exposes only enabled display controls');
+    assert.equal(await visualModes.getByLabel('Show chords').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002/003: Chords is active by default');
+    if (classicNotesEnabled) {
+      await visualModes.getByLabel('Show classical notes').click();
+      assert.equal(await page.getByTestId('song-staff-notation').count(), 1, 'SONG-VIEW-005: Notes renders classical notation');
+      assert.equal(await visualModes.getByLabel('Show classical notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Notes is visibly active');
+    } else {
+      assert.equal(await visualModes.getByLabel('Show classical notes').count(), 0, 'SONG-VIEW-013: Notes is hidden when disabled');
+    }
+    if (fallingNotesEnabled) {
+      await visualModes.getByLabel('Show falling notes').click();
+      assert.equal(await page.getByTestId('song-note-timeline').count(), 1, 'SONG-VIEW-006: Falling notes renders the falling timeline');
+      assert.equal(await visualModes.getByLabel('Show falling notes').getAttribute('aria-pressed'), 'true', 'SONG-VIEW-002: Falling notes is visibly active');
+    } else {
+      assert.equal(await visualModes.getByLabel('Show falling notes').count(), 0, 'SONG-VIEW-013: Falling notes is hidden when disabled');
+    }
+    await visualModes.getByLabel('Show chords').click();
+  }
+  if (classicNotesEnabled || fallingNotesEnabled) await visualModes.getByLabel('Show chords').click();
   const chordInput = page.getByLabel('Add chord to Verse', { exact: true });
   await chordInput.fill('Dm');
   await chordInput.press('Control+Enter');
@@ -130,6 +146,8 @@ try {
   const songsContentPaddingRight = await songsContent.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight));
   assert.ok(songsContentBounds && songCardBounds && Math.abs(songsContentBounds.x + songsContentBounds.width - songsContentPaddingRight - (songCardBounds.x + songCardBounds.width)) <= 2, `SONG-LAYOUT-001: selected song leaves an empty desktop column (${JSON.stringify({ songsContentBounds, songsContentPaddingRight, songCardBounds })})`);
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
+  assert.equal(await songSection.getByText('Lyrics', { exact: true }).count(), 0, 'PIA-9-LYRICS-009: lyrics has no separate header');
+  assert.equal(await lyrics.getAttribute('data-placeholder'), 'Lyrics', 'PIA-9-LYRICS-009: lyrics uses the short empty-state placeholder');
   const initialLyricsHeight = await lyrics.evaluate((element) => element.getBoundingClientRect().height);
   assert.ok(initialLyricsHeight < 80, `PIA-9-LYRICS-008: lyrics default to one line (${initialLyricsHeight}px)`);
   await lyrics.fill('Long lyric '.repeat(120));

@@ -148,6 +148,8 @@ export async function startHarnessServer(logPath) {
   ], {
     env: createHarnessDevServerEnv({
       BREEZYPIANO_HARNESS_ID: runId,
+      NEXT_PUBLIC_ENABLE_CLASSIC_NOTES: process.env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES ?? '1',
+      NEXT_PUBLIC_ENABLE_FALLING_NOTES: process.env.NEXT_PUBLIC_ENABLE_FALLING_NOTES ?? '1',
       ...(process.env.BREEZYPIANO_STATE_DIR ? { BREEZYPIANO_STATE_DIR: process.env.BREEZYPIANO_STATE_DIR } : {}),
     }),
     url: baseUrl + '/__breezypiano_harness', expectedHeader: runId, logPath,
@@ -194,7 +196,12 @@ export async function startBrowser(scenario, { camera = false } = {}) {
   registerCleanup(cleanup);
   try {
     const runId = process.env.BREEZYPIANO_HARNESS_ID || randomUUID();
-    const env = { NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0', BREEZYPIANO_HARNESS_ID: runId };
+    const env = {
+      NEXT_PUBLIC_ENABLE_LIVE_CAMERA: camera ? '1' : '0',
+      NEXT_PUBLIC_ENABLE_CLASSIC_NOTES: process.env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES ?? '1',
+      NEXT_PUBLIC_ENABLE_FALLING_NOTES: process.env.NEXT_PUBLIC_ENABLE_FALLING_NOTES ?? '1',
+      BREEZYPIANO_HARNESS_ID: runId,
+    };
     let visionUrl;
     if (camera) {
       const visionPort = await availablePort();

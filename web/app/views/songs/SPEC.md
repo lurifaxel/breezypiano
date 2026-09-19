@@ -22,6 +22,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-006: Removing a placed lyric chord removes only its lyric placement, not its chord shard.
 - PIA-9-LYRICS-007: The lyric editor presents chord labels above their associated lyric text in one editable surface.
 - PIA-9-LYRICS-008: The lyric editor defaults to one line and expands naturally when lyrics wrap or contain additional lines.
+- PIA-9-LYRICS-009: The lyrics editor has no separate header and shows `Lyrics` as its empty-state placeholder.
 
 ## Creation
 
@@ -219,6 +220,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-010: Song playback and sequence playback highlight their sounding notes on the global bottom keyboard.
 - SONG-VIEW-011: The global bottom keyboard remains visible in every display mode.
 - SONG-VIEW-012: The Songs view remains usable when no chord is selected.
+- SONG-VIEW-013: Classical Notes and Falling notes are independently controlled by build-time feature flags, and disabled modes are not rendered or selectable.
+- SONG-VIEW-014: When both optional notes-view flags are disabled, the Songs view hides the display-mode toggle while Chords remains the active presentation.
 
 ## Chord projection
 
