@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent } from '../lib/song-groups.ts';
+import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent } from '../lib/song-groups.ts';
 
 void test('assigns a chord to one hand and removes it from the other', () => {
   const groups = assignChordHand({ left: [0], right: [1] }, 1, 'left');
@@ -15,12 +15,16 @@ void test('returns only valid indexes for a hand group', () => {
   assert.deepEqual(chordIndexesForHand({ ...emptyChordHandGroups(), left: [-1, 0, 4, 9] }, 'left', 5), [0, 4]);
 });
 
+void test('SONG-GROUP-001: normalizes legacy groups to two distinct chords', () => {
+  assert.deepEqual(normalizeChordHandGroups({ left: [0, 1, 2], right: [2, 3, 4] }, 5), { left: [0, 1], right: [3, 4] });
+});
+
 void test('moves a chord between groups at the dropped position', () => {
-  assert.deepEqual(moveChordToHand({ left: [0, 2], right: [1, 3] }, 2, 'right', 1), { left: [0], right: [1, 2, 3] });
+  assert.deepEqual(moveChordToHand({ left: [0, 2], right: [1, 3] }, 2, 'right', 1), { left: [0], right: [1, 2] });
 });
 
 void test('reorders a chord inside its group', () => {
-  assert.deepEqual(reorderChordInHand({ left: [0, 1, 2], right: [] }, 'left', 0, 2), { left: [1, 2, 0], right: [] });
+  assert.deepEqual(reorderChordInHand({ left: [0, 1, 2], right: [] }, 'left', 0, 2), { left: [1, 0], right: [] });
 });
 
 void test('creates an implicit group when one chord is dropped on another', () => {

@@ -124,6 +124,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
         if (!candidate.chordGroups || typeof candidate.chordGroups !== 'object') return false;
         const groups = candidate.chordGroups as Record<string, unknown>;
         return Array.isArray(groups.left) && Array.isArray(groups.right)
+          && groups.left.length <= 2 && groups.right.length <= 2
           && groups.left.every((index: unknown) => Number.isInteger(index))
           && groups.right.every((index: unknown) => Number.isInteger(index));
       })())

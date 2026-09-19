@@ -731,7 +731,7 @@ try {
   if (await page.getByTestId('right-hand-group').count() !== 0) {
     throw new Error('Moving a chord between groups left a one-chord group visible');
   }
-  if (normalize(await page.getByTestId('left-hand-group').innerText()) !== 'C F Am') {
+  if (normalize(await page.getByTestId('left-hand-group').innerText()) !== 'C F') {
     throw new Error('Moving a chord between groups produced the wrong target order');
   }
   await page.screenshot({ path: `${outputDir}/song-dnd-06-between-groups.png`, fullPage: true });

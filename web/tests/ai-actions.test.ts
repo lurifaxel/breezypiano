@@ -35,6 +35,17 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
   assert.deepEqual(validateAiAction(action), action);
 });
 
+void test('SONG-GROUP-001: rejects AI chord groups larger than two chords', () => {
+  const action = {
+    type: 'create_song',
+    title: 'Grouped Song',
+    artist: 'Coach',
+    sections: [{ name: 'Verse', progression: 'C Am F G', chordGroups: { left: [0, 1, 2], right: [] } }],
+  };
+
+  assert.equal(validateAiAction(action), null);
+});
+
 void test('AI-COACH-025: validates optional chord row breaks for AI-created sections', () => {
   const action = {
     type: 'create_song',

@@ -2396,6 +2396,7 @@ export function ChordExplorer({
       const indexes = [...groups.left, ...groups.right];
       return indexes.every((index) => Number.isInteger(index) && index >= 0 && index < chordCount)
         && new Set(indexes).size === indexes.length
+        && groups.left.length <= 2 && groups.right.length <= 2
         && (groups.left.length === 0 || groups.left.length >= 2)
         && (groups.right.length === 0 || groups.right.length >= 2)
         ? groups

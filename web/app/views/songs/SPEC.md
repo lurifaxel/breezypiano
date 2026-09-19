@@ -133,7 +133,8 @@ Song view is the editable, playable representation of a song. A section contains
 - A section may contain zero, one, or two implicit chord groups.
 - The first group is the left-hand group and the second group is the right-hand group; this is positional meaning only.
 - Do not render `L`, `R`, `left`, or `right` labels in the chord UI.
-- A group is visually indicated by one subtle teal box around two or more chords.
+- A group is visually indicated by one subtle teal box around exactly two chords.
+- SONG-GROUP-001: Each chord group contains at most two distinct chords; invalid legacy data is normalized before display.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 

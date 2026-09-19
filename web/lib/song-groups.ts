@@ -45,24 +45,39 @@ export type ChordHandGroups = {
 
 export const emptyChordHandGroups = (): ChordHandGroups => ({ left: [], right: [] });
 
+export const normalizeChordHandGroups = (
+  groups: ChordHandGroups,
+  chordCount = Number.POSITIVE_INFINITY,
+): ChordHandGroups => {
+  const used = new Set<number>();
+  const normalizeHand = (hand: ChordHand) => (groups[hand] ?? [])
+    .filter((index) => Number.isInteger(index) && index >= 0 && index < chordCount && !used.has(index))
+    .filter((index) => {
+      if (used.has(index)) return false;
+      used.add(index);
+      return true;
+    })
+    .slice(0, 2);
+  return { left: normalizeHand('left'), right: normalizeHand('right') };
+};
+
 export const assignChordHand = (
   groups: ChordHandGroups,
   chordIndex: number,
   hand: ChordHand | null,
-): ChordHandGroups => ({
-  left: hand === 'left'
-    ? [...groups.left.filter((index) => index !== chordIndex), chordIndex]
-    : groups.left.filter((index) => index !== chordIndex),
-  right: hand === 'right'
-    ? [...groups.right.filter((index) => index !== chordIndex), chordIndex]
-    : groups.right.filter((index) => index !== chordIndex),
-});
+): ChordHandGroups => {
+  const normalized = normalizeChordHandGroups(groups);
+  return {
+    left: hand === 'left' ? [...normalized.left.filter((index) => index !== chordIndex), chordIndex].slice(-2) : normalized.left.filter((index) => index !== chordIndex),
+    right: hand === 'right' ? [...normalized.right.filter((index) => index !== chordIndex), chordIndex].slice(-2) : normalized.right.filter((index) => index !== chordIndex),
+  };
+};
 
 export const chordIndexesForHand = (
   groups: ChordHandGroups,
   hand: ChordHand,
   chordCount: number,
-) => (groups[hand] ?? []).filter((index) => index >= 0 && index < chordCount);
+) => normalizeChordHandGroups(groups, chordCount)[hand];
 
 export const moveChordToHand = (
   groups: ChordHandGroups,
@@ -70,12 +85,14 @@ export const moveChordToHand = (
   targetHand: ChordHand,
   targetPosition = (groups[targetHand] ?? []).length,
 ): ChordHandGroups => {
+  const normalized = normalizeChordHandGroups(groups);
   const withoutChord = {
-    left: groups.left.filter((index) => index !== chordIndex),
-    right: groups.right.filter((index) => index !== chordIndex),
+    left: normalized.left.filter((index) => index !== chordIndex),
+    right: normalized.right.filter((index) => index !== chordIndex),
   };
   const target = [...withoutChord[targetHand]];
   target.splice(Math.max(0, Math.min(targetPosition, target.length)), 0, chordIndex);
+  target.splice(2);
   return { ...withoutChord, [targetHand]: target };
 };
 
@@ -85,7 +102,7 @@ export const reorderChordInHand = (
   fromPosition: number,
   toPosition: number,
 ): ChordHandGroups => {
-  const next = [...groups[hand]];
+  const next = [...normalizeChordHandGroups(groups)[hand]];
   const [moved] = next.splice(fromPosition, 1);
   if (moved === undefined) return groups;
   next.splice(Math.max(0, Math.min(toPosition, next.length)), 0, moved);
@@ -97,11 +114,13 @@ export const groupChordPair = (
   firstIndex: number,
   secondIndex: number,
 ): ChordHandGroups => {
-  const hand: ChordHand = groups.left.length === 0 ? 'left' : groups.right.length === 0 ? 'right' : 'left';
+  const normalized = normalizeChordHandGroups(groups);
+  const hand: ChordHand = normalized.left.length === 0 ? 'left' : normalized.right.length === 0 ? 'right' : 'left';
   const pair = [firstIndex, secondIndex].sort((a, b) => a - b);
   return {
-    ...groups,
-    [hand]: [...groups[hand].filter((index) => index !== firstIndex && index !== secondIndex), ...pair],
+    left: normalized.left.filter((index) => !pair.includes(index) && index !== (hand === 'left' ? normalized.left[0] : -1)),
+    right: normalized.right.filter((index) => !pair.includes(index) && index !== (hand === 'right' ? normalized.right[0] : -1)),
+    [hand]: pair,
   };
 };
 
@@ -111,8 +130,8 @@ export const removeChordFromGroups = (groups: ChordHandGroups, chordIndex: numbe
 });
 
 export const swapChordGroups = (groups: ChordHandGroups): ChordHandGroups => ({
-  left: [...groups.right],
-  right: [...groups.left],
+  left: [...normalizeChordHandGroups(groups).right],
+  right: [...normalizeChordHandGroups(groups).left],
 });
 
 export const reorderChordItems = (
@@ -122,8 +141,9 @@ export const reorderChordItems = (
   targetIndex: number,
   position: 'before' | 'after' | 'auto' = 'auto',
 ) => {
-  const left = groups.left.filter((index) => index >= 0 && index < chordCount);
-  const right = groups.right.filter((index) => index >= 0 && index < chordCount);
+  const normalized = normalizeChordHandGroups(groups, chordCount);
+  const left = normalized.left;
+  const right = normalized.right;
   const grouped = new Map<number, number[]>();
   for (const indexes of [left, right]) if (indexes.length >= 2) for (const index of indexes) grouped.set(index, indexes);
   const items: number[][] = [];

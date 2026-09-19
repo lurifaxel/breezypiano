@@ -1,4 +1,5 @@
 import type { ScoreGraph } from './score-graph.ts';
+import { normalizeChordHandGroups } from './song-groups.ts';
 
 export type ScoreSongSectionProjection = {
   id: string;
@@ -47,7 +48,7 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     chordVoicings,
     midiSequences,
     chordModes: midiSequences.map((sequence) => sequence.length > 1 && new Set(sequence.map((note) => note.start)).size > 1 ? 'sequence' : 'chord'),
-    chordGroups: section.chordGroups ?? chordGroups,
+    chordGroups: normalizeChordHandGroups(section.chordGroups ?? chordGroups, annotations.length),
     chordRowBreaks: section.chordRowBreaks ?? [],
     noteEvents,
     repeatRegions,
