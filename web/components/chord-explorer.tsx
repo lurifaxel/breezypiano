@@ -1343,7 +1343,7 @@ export function ChordExplorer({
       && dragPreview.index !== null
       && dragPreview.index > sourceIndex;
     const nextRects = new Map<string, { left: number; right: number; top: number }>();
-    document.querySelectorAll<HTMLElement>('[data-chord-lane] [data-lane-item]').forEach((item) => {
+    document.querySelectorAll<HTMLElement>('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').forEach((item) => {
       const sectionId = item.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
       const chordIndex = item.dataset.chordIndex;
       if (!sectionId || chordIndex === undefined) return;
@@ -2822,7 +2822,7 @@ export function ChordExplorer({
       event.dataTransfer.setData('text/plain', label);
       const lane = event.currentTarget.closest<HTMLElement>('[data-chord-lane]');
       dragLayoutRef.current = new Map(
-        [...(lane?.querySelectorAll<HTMLElement>('[data-lane-item]') ?? [])]
+        [...(lane?.querySelectorAll<HTMLElement>('[data-lane-item]:not([data-lane-item] [data-lane-item])') ?? [])]
           .map((item) => [Number(item.dataset.chordIndex), item.getBoundingClientRect()] as const)
           .filter(([index]) => Number.isInteger(index))
           .map(([index, bounds]) => [index, { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom }] as const),
@@ -2870,9 +2870,9 @@ export function ChordExplorer({
         // Unmoved chords retain their normal grouping target.
         if (original && current && Math.abs(original.left - current.left) < 1) return false;
       }
-      const lane = event.currentTarget.closest<HTMLElement>('[data-chord-lane]');
       // These rectangles describe settled slots, excluding animation transforms.
-      const items = [...(lane?.querySelectorAll<HTMLElement>('[data-lane-item]') ?? [])]
+      const row = event.currentTarget.closest<HTMLElement>('[data-chord-row]');
+      const items = [...(row?.querySelectorAll<HTMLElement>('[data-lane-item]:not([data-lane-item] [data-lane-item])') ?? [])]
         .filter((item) => Number(item.dataset.chordIndex) !== draggedChord.index)
         .map((item) => {
           const index = Number(item.dataset.chordIndex);

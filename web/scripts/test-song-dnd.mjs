@@ -18,6 +18,16 @@ try {
   if (includeCore) {
   await seedSongPage(page);
   await verifyReverseDrag(page, section);
+  await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
+  const multiLineRows = section.locator('[data-chord-row]');
+  const topLineSource = multiLineRows.nth(0).locator('[data-lane-item]').nth(1);
+  const topLineTarget = multiLineRows.nth(0).locator('[data-lane-item]').nth(0);
+  await topLineSource.dragTo(topLineTarget, { targetPosition: { x: 2, y: 10 } });
+  const topLineOrder = await multiLineRows.nth(0).locator('[data-lane-item] button').allTextContents();
+  const bottomLineOrder = await multiLineRows.nth(1).locator('[data-lane-item] button').allTextContents();
+  if (topLineOrder.map(normalize).filter(Boolean).join(' ') !== 'Am C' || bottomLineOrder.map(normalize).filter(Boolean).join(' ') !== 'F G') {
+    throw new Error(`SONG-DND-017: unexpected row orders ${topLineOrder.join('|')} / ${bottomLineOrder.join('|')}`);
+  }
   await seedSongPage(page);
   const singleChords = section.locator('span[draggable="true"]');
   const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
@@ -133,7 +143,7 @@ try {
   if (laneWidthBeforePreview === undefined || laneWidthAfterPreview === undefined || Math.abs(laneWidthAfterPreview - laneWidthBeforePreview) > 0.5) {
     throw new Error('The chord lane changed width during reorder preview');
   }
-  const livePreviewOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const livePreviewOrder = await section.locator('[data-chord-lane]').locator('[data-lane-item]:not([data-lane-item] [data-lane-item])').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (livePreviewOrder !== 'C Am|F') {
     throw new Error(`Reorder preview did not collapse the source slot: ${livePreviewOrder}`);
   }
@@ -153,7 +163,7 @@ try {
       }));
     }, reorderTargetBounds);
   }
-  const stablePreviewOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const stablePreviewOrder = await section.locator('[data-chord-lane]').locator('[data-lane-item]:not([data-lane-item] [data-lane-item])').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (stablePreviewOrder !== 'C Am|F') {
     throw new Error(`Reorder preview oscillated while the pointer stayed on one side: ${stablePreviewOrder}`);
   }
@@ -193,7 +203,7 @@ try {
   if (!leftToRightPlaceholder || !shiftedG || shiftedG.x >= leftToRightPlaceholder.x) {
     throw new Error('Left-to-right reorder did not move the passed chord into the dragged chord slot');
   }
-  const leftToRightOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const leftToRightOrder = await section.locator('[data-chord-lane]').locator('[data-lane-item]:not([data-lane-item] [data-lane-item])').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (leftToRightOrder !== 'C|Am|G') {
     throw new Error(`Left-to-right reorder preview produced the wrong order: ${leftToRightOrder}`);
   }
@@ -429,7 +439,7 @@ try {
     await transfer.dispose();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByText('Drag Test', { exact: true }).waitFor();
-    const order = await section.locator('[data-chord-lane] > [data-lane-item]').allTextContents();
+    const order = await section.locator('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').allTextContents();
     if (order.map(normalize).join(' ') !== 'Am C F') throw new Error('SONG-DND-010: stable preview did not persist as Am C F');
   }
   await makeGif(
@@ -663,7 +673,7 @@ try {
   const movedGBounds = await movedG.boundingBox();
   if (!movedGBounds) throw new Error('Left-to-right drop target has no layout bounds');
   await movedF.dragTo(movedG, { targetPosition: { x: movedGBounds.width - 2, y: movedGBounds.height / 2 } });
-  const leftToRightDropOrder = await section.locator('[data-chord-lane]').locator(':scope > [data-lane-item]').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+  const leftToRightDropOrder = await section.locator('[data-chord-lane]').locator('[data-lane-item]:not([data-lane-item] [data-lane-item])').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (leftToRightDropOrder !== 'C Am|G|F') {
     throw new Error(`Left-to-right drop produced the wrong order: ${leftToRightDropOrder}`);
   }
@@ -937,7 +947,7 @@ async function verifyReverseDrag(page, section) {
     await transfer.dispose();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByText('Drag Test', { exact: true }).waitFor();
-    const order = await section.locator('[data-chord-lane] > [data-lane-item]').allTextContents();
+    const order = await section.locator('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').allTextContents();
     if (order.map(normalize).join(' ') !== 'C Am F') throw new Error('SONG-DND-011: return order did not persist');
     const groupingTransfer = await page.evaluateHandle(() => new DataTransfer());
     await source.dispatchEvent('dragstart', { dataTransfer: groupingTransfer });
