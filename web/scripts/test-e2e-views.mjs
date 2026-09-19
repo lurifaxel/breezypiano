@@ -78,6 +78,12 @@ try {
   await page.reload();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   await page.getByTestId('songs-content').waitFor();
+  const songCard = page.getByTestId('song-card');
+  const songHeader = page.locator('header').first();
+  assert.equal(await songCard.getByLabel('Lyrics song song name', { exact: true }).count(), 0, 'SONG-LAYOUT-003: selected song card does not duplicate the title field');
+  assert.equal(await songCard.getByLabel('Lyrics song artist name', { exact: true }).count(), 0, 'SONG-LAYOUT-003: selected song card does not duplicate the artist field');
+  assert.equal(await songHeader.getByLabel('Lyrics song song name', { exact: true }).inputValue(), 'Lyrics song', 'SONG-LAYOUT-003: selected song title moves into the page header');
+  assert.equal(await songHeader.getByLabel('Lyrics song artist name', { exact: true }).inputValue(), 'Test', 'SONG-LAYOUT-003: selected song artist moves into the page header');
   const visualModes = page.getByLabel('Song visual mode');
   const classicNotesEnabled = process.env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES !== '0';
   const fallingNotesEnabled = process.env.NEXT_PUBLIC_ENABLE_FALLING_NOTES !== '0';
@@ -137,7 +143,6 @@ try {
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
   const songsContent = page.getByTestId('songs-content');
-  const songCard = page.getByTestId('song-card');
   const songSection = page.locator('[data-section-id="lyrics-section"]');
   assert.equal(await songSection.evaluate((element) => getComputedStyle(element).borderWidth), '0px', 'SONG-LAYOUT-002: section content has no enclosing border');
   assert.equal(await lyrics.evaluate((element) => getComputedStyle(element).borderWidth), '0px', 'SONG-LAYOUT-002: lyrics surface has no enclosing border');

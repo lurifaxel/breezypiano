@@ -3065,8 +3065,9 @@ export function ChordExplorer({
     </div>;
   };
 
-  const pageHeading = activeView === 'chord-explorer' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings';
-  const pageSubheading = activeView === 'chord-explorer' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
+  const selectedSongForHeader = activeView === 'songs' && selectedSongId ? songs.find((song) => song.id === selectedSongId) : null;
+  const pageHeading = selectedSongForHeader?.title ?? (activeView === 'chord-explorer' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings');
+  const pageSubheading = selectedSongForHeader ? `By ${selectedSongForHeader.artist}` : activeView === 'chord-explorer' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
   const accountData: AccountData = {
     pinnedChords,
     songs,
@@ -3126,7 +3127,7 @@ export function ChordExplorer({
             <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
               {activeView === 'settings' ? <Button variant="ghost" size="icon-sm" onClick={() => setActiveView('chord-explorer')} aria-label="Back to app" title="Back to app"><ArrowLeft /></Button> : null}
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
-              <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>
+              <div>{selectedSongForHeader ? <><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></> : <><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></>}</div>
               {activeView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => deleteSong(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>
           </header>
@@ -3159,10 +3160,6 @@ export function ChordExplorer({
                   return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0 flex-1">
-                          <Input aria-label={`${song.title} song name`} value={song.title} onChange={(event) => updateSong(song.id, { title: event.target.value })} className="h-9 border-transparent bg-transparent px-0 text-xl font-semibold focus-visible:border-white/10 focus-visible:px-2" />
-                          <div className="flex items-center text-sm text-muted-foreground"><span>By </span><Input aria-label={`${song.title} artist name`} value={song.artist} onChange={(event) => updateSong(song.id, { artist: event.target.value })} className="h-7 flex-1 border-transparent bg-transparent px-1 text-sm text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div>
-                        </div>
                         <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
                           <span aria-live="polite" className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {transposeDisplay.pitchClass}{transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}</span>
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset - 1 })}><Minus /></Button>

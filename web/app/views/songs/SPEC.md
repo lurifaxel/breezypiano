@@ -59,6 +59,7 @@ Song view is the editable, playable representation of a song. A section contains
 - A chord represents notes played together.
 - SONG-LAYOUT-001: On desktop, the selected song content fills the available middle pane width without reserving an empty secondary column.
 - SONG-LAYOUT-002: The selected song's main card is the only enclosing Songs-view panel; sections, lyrics, and display surfaces inside it use spacing instead of box borders.
+- SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.
 - SONG-CHORD-REMOVE-001: Each chord remove control is attached to its top-right corner and overlaps the chord by about one quarter of the control's width and height.
 
 ## Transposition
