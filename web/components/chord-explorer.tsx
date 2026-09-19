@@ -1897,7 +1897,7 @@ export function ChordExplorer({
   const loadSongChord = (chord: string, location: SelectedSongChord) => {
     const song = songs.find((item) => item.id === location.songId);
     const section = song?.sections.find((item) => item.id === location.sectionId);
-    const storedChord = section && song ? parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0)[location.chordIndex] : null;
+    const storedChord = section && song ? parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0, section.chordModes)[location.chordIndex] : null;
     if (storedChord?.midiSequence?.length) {
       const notes = [...new Set(storedChord.midiSequence.map((note) => note.pitch))];
       selectedKeysRef.current = notes;
@@ -1936,7 +1936,7 @@ export function ChordExplorer({
       midiCaptureFinalizeTimerRef.current = null;
     }
     const name = sequenceName(sequence);
-    const nextChords = [...parseProgression(section.progression, section.chordVoicings, section.midiSequences), { name, midiSequence: sequence, mode: 'sequence' as const }];
+    const nextChords = [...parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes), { name, midiSequence: sequence, mode: 'sequence' as const }];
     updateSongSection(songId, section.id, {
       progression: serializeProgression(nextChords),
       midiSequences: [...(section.midiSequences ?? []), sequence],
@@ -1990,7 +1990,7 @@ export function ChordExplorer({
       return;
     }
     if (event.key === 'Backspace' && !currentChord.trim()) {
-      const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+      const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
       if (chords.length) {
         event.preventDefault();
         const selectedStartsLowerRow = selectedSongChordLocation?.songId === songId
@@ -2041,7 +2041,7 @@ export function ChordExplorer({
   };
 
   const removeChordFromSection = (songId: string, section: SongSection, chordIndex: number) => {
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const groups = section.chordGroups ?? emptyChordHandGroups();
     const shiftedGroups = {
       left: groups.left.filter((index) => index !== chordIndex).map((index) => index > chordIndex ? index - 1 : index),
@@ -2095,7 +2095,7 @@ export function ChordExplorer({
   };
 
   const reorderSectionItems = (songId: string, section: SongSection, sourceIndex: number, targetIndex: number) => {
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const result = reorderChordItems(section.chordGroups ?? emptyChordHandGroups(), chords.length, sourceIndex, targetIndex);
     updateSongSection(songId, section.id, {
       progression: serializeProgression(result.order.map((index) => chords[index]!)),
@@ -2111,7 +2111,7 @@ export function ChordExplorer({
 
   const reorderChords = (songId: string, section: SongSection, targetIndex: number, position: 'before' | 'after' = 'before') => {
     if (!draggedChord || draggedChord.songId !== songId || draggedChord.sectionId !== section.id || draggedChord.index === targetIndex) return;
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const result = reorderChordItems(section.chordGroups ?? emptyChordHandGroups(), chords.length, draggedChord.index, targetIndex, position);
     const reorderedChords = result.order.map((index) => chords[index]!);
     updateSongSection(songId, section.id, {
@@ -2192,7 +2192,7 @@ export function ChordExplorer({
     const song = selected ? songs.find((candidate) => candidate.id === selected.songId) : undefined;
     const section = song?.sections.find((candidate) => candidate.id === selected?.sectionId);
     if (!selected || !song || !section) return;
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences);
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const nextIndex = selected.chordIndex + 1;
     if (nextIndex >= chords.length) {
       setPendingChordRowBreakBySection((current) => ({ ...current, [section.id]: true }));
@@ -2254,7 +2254,7 @@ export function ChordExplorer({
     const playbackId = sectionPlaybackRef.current + 1;
     sectionPlaybackRef.current = playbackId;
     const song = songs.find((item) => item.sections.some((candidate) => candidate.id === section.id));
-    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, song?.transposeOffset ?? 0);
+    const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, song?.transposeOffset ?? 0, section.chordModes);
     for (const [index, chord] of chords.entries()) {
       if (sectionPlaybackRef.current !== playbackId) return;
       setSongSectionPlayback((current) => ({

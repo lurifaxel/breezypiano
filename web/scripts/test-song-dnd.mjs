@@ -281,6 +281,20 @@ try {
   await oscillationTransfer.dispose();
   console.log('  ✓ left-to-right preview replaces competing sibling animations');
 
+  await seedSongPage(page, undefined, 'C Am F', {
+    chordRowBreaks: [1],
+    chordModes: ['chord', 'chord', 'chord'],
+    midiSequences: [[{ pitch: 60, start: 0, duration: 400 }], [{ pitch: 69, start: 0, duration: 400 }], [{ pitch: 65, start: 0, duration: 400 }]],
+  });
+  const lowerRowChord = section.locator('[data-chord-index="1"]');
+  const upperRowChord = section.locator('[data-chord-index="0"]');
+  const upperRowBounds = await upperRowChord.boundingBox();
+  if (!upperRowBounds) throw new Error('SONG-CHORD-ROW-007: upper row chord has no bounds');
+  await lowerRowChord.dragTo(upperRowChord, { targetPosition: { x: 2, y: upperRowBounds.height / 2 } });
+  const reorderedRowText = await section.locator('[data-chord-lane]').innerText();
+  if (reorderedRowText.includes('*')) throw new Error('SONG-CHORD-ROW-007: reordering a lower-row chord converted chord shards into sequences');
+  console.log('  ✓ SONG-CHORD-ROW-007: lower-row reorder preserves chord display modes');
+
   await seedSongPage(page, undefined, 'C Am F');
   const threeChordTransfer = await page.evaluateHandle(() => new DataTransfer());
   const threeChordSource = section.locator('span[draggable="true"]').filter({ hasText: /^C$/ });
@@ -767,18 +781,18 @@ function normalize(value) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-async function seedSongPage(page, chordGroups, progression = 'C Am F G') {
+async function seedSongPage(page, chordGroups, progression = 'C Am F G', sectionMetadata = {}) {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
-  await page.evaluate(({ groups, progression: seededProgression }) => {
+  await page.evaluate(({ groups, progression: seededProgression, sectionMetadata }) => {
     localStorage.setItem('breezypiano-songs', JSON.stringify([{
       id: 'dnd-song', title: 'Drag Test', artist: 'BreezyPiano',
-      sections: [{ id: 'dnd-section', name: 'Verse', progression: seededProgression, repeats: 1, ...(groups ? { chordGroups: groups } : {}) }],
+      sections: [{ id: 'dnd-section', name: 'Verse', progression: seededProgression, repeats: 1, ...sectionMetadata, ...(groups ? { chordGroups: groups } : {}) }],
     }]));
     sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
     sessionStorage.removeItem('breezypiano-scroll-position');
-  }, { groups: chordGroups, progression });
+  }, { groups: chordGroups, progression, sectionMetadata });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
