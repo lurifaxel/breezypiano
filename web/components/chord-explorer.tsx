@@ -2797,7 +2797,11 @@ export function ChordExplorer({
         data-placeholder="Lyrics"
       >{lineText}</div>;
     };
-    const previewFor = (index: number, hand: ChordHand | null = null) => chordDropPreview(chordGroups, chords.length, draggedChord?.index ?? null, draggedGroupHand, index, hand);
+    const chordRowIndex = (index: number) => rowStarts.findLastIndex((rowStart) => rowStart <= index);
+    const previewFor = (index: number, hand: ChordHand | null = null) => {
+      const preview = chordDropPreview(chordGroups, chords.length, draggedChord?.index ?? null, draggedGroupHand, index, hand);
+      return preview === 'group' && draggedChord && chordRowIndex(draggedChord.index) !== chordRowIndex(index) ? 'reorder' : preview;
+    };
     const clearGroupPreviewTimer = () => {
       if (groupPreviewTimerRef.current) {
         clearTimeout(groupPreviewTimerRef.current.timer);
