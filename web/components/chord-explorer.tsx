@@ -682,6 +682,7 @@ export function ChordExplorer({
   const activeViewRef = useRef<AppView>('chord-explorer');
   const [selectedSongChordLocation, setSelectedSongChordLocation] = useState<SelectedSongChord | null>(null);
   const splitSelectedSongChordRowRef = useRef<() => void>(() => {});
+  const removeSelectedSongChordRowRef = useRef<() => boolean>(() => false);
   const undoSongEditRef = useRef<() => void>(() => {});
   const editingSongChordLocationRef = useRef<SelectedSongChord | null>(null);
   const persistSongChordEditRef = useRef<(location: SelectedSongChord, name: string, voicing?: number[]) => void>(() => {});
@@ -1069,11 +1070,11 @@ export function ChordExplorer({
         return;
       }
       const target = event.target;
+      const isChordInput = target instanceof HTMLInputElement && target.getAttribute('aria-label')?.startsWith('Add chord to ');
       if (
         target instanceof HTMLElement &&
         target.matches('input, textarea, select, [contenteditable="true"]')
       ) {
-        const isChordInput = target instanceof HTMLInputElement && target.getAttribute('aria-label')?.startsWith('Add chord to ');
         if (!isChordInput) return;
       }
       if (activeViewRef.current === 'songs' && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
@@ -1084,6 +1085,10 @@ export function ChordExplorer({
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         splitSelectedSongChordRowRef.current();
+        return;
+      }
+      if (activeViewRef.current === 'songs' && !isChordInput && event.key === 'Backspace' && removeSelectedSongChordRowRef.current()) {
+        event.preventDefault();
         return;
       }
       if (event.key.toLowerCase() === 'i') {
@@ -2202,8 +2207,18 @@ export function ChordExplorer({
     selectSongChord(chords[nextIndex]!.name, { songId: song.id, sectionId: section.id, chordIndex: nextIndex });
   };
 
+  const removeSelectedSongChordRow = () => {
+    const selected = selectedSongChordLocation;
+    const song = selected ? songs.find((candidate) => candidate.id === selected.songId) : undefined;
+    const section = song?.sections.find((candidate) => candidate.id === selected?.sectionId);
+    if (!selected || !song || !section || !section.chordRowBreaks?.includes(selected.chordIndex)) return false;
+    updateSongSection(song.id, section.id, { chordRowBreaks: removeChordRowBreak(section.chordRowBreaks, selected.chordIndex) });
+    return true;
+  };
+
   useEffect(() => {
     splitSelectedSongChordRowRef.current = splitSelectedSongChordRow;
+    removeSelectedSongChordRowRef.current = removeSelectedSongChordRow;
   });
 
   const handleSongChordBlur = (event: ReactFocusEvent<HTMLDivElement>) => {

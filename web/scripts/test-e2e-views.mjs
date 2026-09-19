@@ -111,7 +111,7 @@ try {
   await page.reload();
   const lowerRowChord = page.locator('[data-section-id="lyrics-section"] [data-chord-index="1"] button').first();
   await lowerRowChord.click();
-  await page.getByLabel('Add chord to Verse', { exact: true }).press('Backspace');
+  await page.keyboard.press('Backspace');
   assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 0, 'SONG-CHORD-ROW-006: Backspace on the first chord of a lower row removes only the row break');
   assert.equal(await page.locator('[data-section-id="lyrics-section"] [data-lane-item]').count(), 3, 'SONG-CHORD-ROW-006: Backspace on a row start keeps the chord');
   await page.keyboard.press('Control+z');
