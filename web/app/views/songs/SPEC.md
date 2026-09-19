@@ -14,14 +14,10 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Lyrics
 
-- PIA-9-LYRICS-001: Every song section provides its own editable lyrics field above its chord shards.
-- PIA-9-LYRICS-002: Chord shards can be dragged into a section's lyrics field, placing a chord label above the text at the text cursor.
-- PIA-9-LYRICS-003: Placed chord labels persist with their section and highlight with the primary color during section playback.
-- PIA-9-LYRICS-004: Editing lyric text keeps placed chord labels anchored to the surrounding text.
-- PIA-9-LYRICS-005: A chord can be inserted at the last lyric cursor position by clicking its chord shard.
-- PIA-9-LYRICS-006: Removing a placed lyric chord removes only its lyric placement, not its chord shard.
-- PIA-9-LYRICS-007: The lyric editor presents chord labels above their associated lyric text in one editable surface.
-- PIA-9-LYRICS-008: The lyric editor defaults to one line and expands naturally when lyrics wrap or contain additional lines.
+- PIA-9-LYRICS-001: Every chord line in a song section provides one editable lyrics field for that line.
+- PIA-9-LYRICS-004: Editing a lyrics field changes only that line's lyrics text.
+- PIA-9-LYRICS-007: Lyrics fields contain lyrics text only; clicking or dragging a chord never inserts chord labels into lyrics.
+- PIA-9-LYRICS-008: Each lyrics field defaults to one line and expands naturally when its lyrics wrap.
 - PIA-9-LYRICS-009: The lyrics editor has no separate helper row and shows `Lyrics` as its empty-state placeholder.
 - PIA-9-LYRICS-010: Sequential typing in the lyrics editor preserves the typed character order.
 
@@ -36,12 +32,12 @@ Song view is the editable, playable representation of a song. A section contains
 - The user can select an autocomplete suggestion.
 - Pressing Enter creates a chord from the selected chord.
 - Pressing Command/Ctrl-Enter creates a sequence from the selected chord.
-- SONG-CHORD-ROW-001: In Chords view, Command/Ctrl-Enter commits the typed chord and starts the next chord on a new visual row; with no typed chord or recent MIDI sequence, it only starts a new row.
+- SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line; this is the only way to create a new line.
 - SONG-CHORD-ROW-002: Chord row breaks persist as visual layout metadata and do not change playback, timing, repeats, Notes view, or Falling notes view.
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
-- SONG-CHORD-ROW-004: With a chord selected, Command/Ctrl-Enter inserts a row break before following chords and selects the next chord when one exists.
-- SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that section.
-- SONG-CHORD-ROW-006: Pressing Backspace while a selected chord starts a lower row removes that row break and keeps the chord, whether focus is on the chord or an empty Add chord input.
+- SONG-CHORD-ROW-004: Each chord line has its own Add chord input.
+- SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that line.
+- SONG-CHORD-ROW-006: Pressing Backspace on the first chord or empty Add chord input of a lower line removes that line break and brings the line's chords into the preceding line.
 - SONG-CHORD-ROW-007: Reordering a chord across a row break preserves each shard's display mode and does not convert chord-mode shards into sequences.
 - SONG-UNDO-001: Command/Ctrl-Z undoes the latest song edit, including chord additions, removals, reorders, groups, and row breaks.
 - Chord and sequence creation use the same input and autocomplete behavior.
