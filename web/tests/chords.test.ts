@@ -68,6 +68,8 @@ void test('SONG-CHORD-ROW-003: row breaks follow unaffected chords and stay at t
   assert.deepEqual(removeChordRowBreak([1, 3, 4], 1), [2, 3]);
   assert.deepEqual(reorderChordRowBreaks([1, 3], [1, 2, 0, 3], 0), [0, 3]);
   assert.deepEqual(reorderChordRowBreaks([1, 3], [1, 0, 2, 3], 1), [1, 3]);
+  assert.deepEqual(reorderChordRowBreaks([2], [0, 1, 3, 2], 2), [2], 'SONG-DND-018: moving the first chord within the lower row keeps its break');
+  assert.deepEqual(reorderChordRowBreaks([1, 2], [0, 1, 3, 2], 3), [1, 2], 'SONG-DND-018: moving another chord within the bottom row keeps every break');
 });
 
 void test('only highlights held notes that belong to the target chord', () => {

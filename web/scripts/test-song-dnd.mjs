@@ -28,6 +28,12 @@ try {
   if (topLineOrder.map(normalize).filter(Boolean).join(' ') !== 'Am C' || bottomLineOrder.map(normalize).filter(Boolean).join(' ') !== 'F G') {
     throw new Error(`SONG-DND-017: unexpected row orders ${topLineOrder.join('|')} / ${bottomLineOrder.join('|')}`);
   }
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const bottomRow = section.locator('[data-chord-row]').nth(2);
+  await bottomRow.locator('[data-lane-item]').nth(1).dragTo(bottomRow.locator('[data-lane-item]').nth(0), { targetPosition: { x: 2, y: 10 } });
+  const rowOrders = await section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll(':scope > div [data-lane-item]')].map((item) => item.querySelector('button')?.textContent?.trim()).filter(Boolean).join(' ')));
+  if (rowOrders.join('|') !== 'C Am|F G|Em Dm') throw new Error(`SONG-DND-018: bottom-row reorder changed row ownership: ${rowOrders.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-bottom-row-reordered.png`, fullPage: true });
   await seedSongPage(page);
   const singleChords = section.locator('span[draggable="true"]');
   const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
