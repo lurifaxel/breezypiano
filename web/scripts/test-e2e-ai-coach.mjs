@@ -35,6 +35,10 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }] }] }) });
       return;
     }
+    if (requestText.includes('How do I play an E11')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ visuals: [{ type: 'chord', chord: 'E11' }] }) });
+      return;
+    }
     let action;
     if (requestText.includes('make a song')) {
       action = { type: 'create_song', title: 'AI Song', artist: 'Coach', sections: [{ name: 'Verse', progression: 'C Am F G', lyrics: 'Created by the coach', chordGroups: { left: [0, 1], right: [2, 3] }, repeats: 1, chordModes: ['chord', 'chord', 'chord', 'chord'], midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]] }] };
@@ -177,6 +181,11 @@ try {
   assert.equal(await playingExamples.getByLabel('Play C').count(), 1, 'AI-CHAT-053: chat shows a reusable chord visual');
   assert.equal(await playingExamples.getByLabel('Replay Warmup').count(), 1, 'AI-CHAT-054: sequence visual can be replayed');
   assert.equal(await playingExamples.getByLabel('AI sequence keyboard').count(), 1, 'AI-CHAT-053: sequence visual reuses the piano keyboard');
+  await composer.fill('How do I play an E11?');
+  await composer.press('Enter');
+  const e11Examples = page.getByLabel('AI playing examples').last();
+  await e11Examples.getByRole('button', { name: 'Play E11' }).waitFor();
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-075: visual-only chord response is not shown as empty');
   await captureResponsive(page, outputDir, 'ai-coach-expanded');
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   const inlineEditor = page.getByLabel('Edit message input');

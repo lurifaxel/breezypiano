@@ -661,7 +661,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const action = validateAiAction(payload.action);
         setMessages((current) => action && !answer
           ? current.filter((message) => message.id !== assistantId)
-          : current.map((message) => message.id === assistantId ? { ...message, content: answer || 'The AI returned no text. Please try again.', citations: payload.citations, visuals } : message));
+          : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : 'The AI returned no text. Please try again.'), citations: payload.citations, visuals } : message));
         if (action) {
           if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
           else {
@@ -881,7 +881,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
-        : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || 'The AI returned no text. Please try again.', citations, visuals: finalVisuals } : message));
+        : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : 'The AI returned no text. Please try again.'), citations, visuals: finalVisuals } : message));
       logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
     } catch (caught) {
       const error = caught as Error;
