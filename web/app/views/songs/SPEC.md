@@ -38,6 +38,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
 - SONG-CHORD-ROW-004: With a chord selected, Command/Ctrl-Enter inserts a row break before following chords and selects the next chord when one exists.
 - SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that section.
+- SONG-CHORD-ROW-006: Pressing Backspace in an empty Add chord input while the selected chord starts a lower row removes that row break and keeps the chord.
+- SONG-UNDO-001: Command/Ctrl-Z undoes the latest song edit, including chord additions, removals, reorders, groups, and row breaks.
 - Chord and sequence creation use the same input and autocomplete behavior.
 - SONG-ADD-004: When Add chord parses a captured MIDI entry, its preview shows every recorded tone in played order.
 - SONG-ADD-005: The captured-entry preview shows simultaneous tones together and exposes each tone's relative start and duration.

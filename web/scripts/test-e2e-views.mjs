@@ -101,8 +101,22 @@ try {
   await page.getByRole('button', { name: 'C', exact: true }).last().click();
   await page.keyboard.press('Control+Enter');
   assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), 'G', 'SONG-CHORD-ROW-004: the next chord is selected after splitting the row');
+  await page.getByRole('button', { name: 'Dm', exact: true }).last().click();
   await chordInput.press('Backspace');
   assert.equal(await page.locator('[data-section-id="lyrics-section"] [data-lane-item]').count(), 3, 'SONG-CHORD-ROW-005: Backspace in an empty chord input removes the previous chord');
+  await page.evaluate(() => {
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G Dm', lyrics: 'Hello world', chordRowBreaks: [1] }] }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
+  });
+  await page.reload();
+  const lowerRowChord = page.locator('[data-section-id="lyrics-section"] [data-chord-index="1"] button').first();
+  await lowerRowChord.click();
+  await page.getByLabel('Add chord to Verse', { exact: true }).press('Backspace');
+  assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 0, 'SONG-CHORD-ROW-006: Backspace on the first chord of a lower row removes only the row break');
+  assert.equal(await page.locator('[data-section-id="lyrics-section"] [data-lane-item]').count(), 3, 'SONG-CHORD-ROW-006: Backspace on a row start keeps the chord');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => document.querySelectorAll('[data-chord-row-break="true"]').length === 1);
+  assert.equal(await page.locator('[data-section-id="lyrics-section"] [data-lane-item]').count(), 3, 'SONG-UNDO-001: undo restores the removed row break without restoring or removing a chord');
   await captureResponsive(page, outputDir, 'chord-rows');
   const lyrics = page.getByTestId('lyrics-editor');
   await lyrics.waitFor();
