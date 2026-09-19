@@ -14,7 +14,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Lyrics
 
-- PIA-9-LYRICS-001: Every chord line in a song section provides one editable lyrics field for that line.
+- PIA-9-LYRICS-001: Every chord line in a song section has one editable lyrics field directly above that line.
 - PIA-9-LYRICS-004: Editing a lyrics field changes only that line's lyrics text.
 - PIA-9-LYRICS-007: Lyrics fields contain lyrics text only; clicking or dragging a chord never inserts chord labels into lyrics.
 - PIA-9-LYRICS-008: Each lyrics field defaults to one line and expands naturally when its lyrics wrap.
@@ -35,7 +35,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line; this is the only way to create a new line.
 - SONG-CHORD-ROW-002: Chord row breaks persist as visual layout metadata and do not change playback, timing, repeats, Notes view, or Falling notes view.
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
-- SONG-CHORD-ROW-004: Each chord line has its own Add chord input.
+- SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
+- SONG-CHORD-ROW-008: An Add chord input is visible only while hovering its chord line; inputs for other lines remain hidden.
 - SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that line.
 - SONG-CHORD-ROW-006: Pressing Backspace on the first chord or empty Add chord input of a lower line removes that line break and brings the line's chords into the preceding line.
 - SONG-CHORD-ROW-007: Reordering a chord across a row break preserves each shard's display mode and does not convert chord-mode shards into sequences.

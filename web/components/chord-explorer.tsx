@@ -1340,7 +1340,7 @@ export function ChordExplorer({
       && dragPreview.index !== null
       && dragPreview.index > sourceIndex;
     const nextRects = new Map<string, { left: number; right: number; top: number }>();
-    document.querySelectorAll<HTMLElement>('[data-chord-lane] > [data-lane-item]').forEach((item) => {
+    document.querySelectorAll<HTMLElement>('[data-chord-lane] [data-lane-item]').forEach((item) => {
       const sectionId = item.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
       const chordIndex = item.dataset.chordIndex;
       if (!sectionId || chordIndex === undefined) return;
@@ -2735,7 +2735,7 @@ export function ChordExplorer({
     const renderChordInput = (rowStartIndex: number, rowIndex: number) => {
       const inputValue = newChordBySection[`${section.id}:${rowStartIndex}`] ?? '';
       const inputCompletion = getChordCompletion(inputValue);
-      return <div className={`relative w-24 ${chords.length ? 'opacity-100 lg:opacity-0 lg:group-hover/section:opacity-100 lg:focus-within:opacity-100' : 'opacity-100'}`}>
+      return <div data-chord-input className={`relative w-24 ${chords.length ? 'opacity-0 group-hover/chord-row:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{inputValue}{inputCompletion?.slice(inputValue.trim().length)}</span>
         <Input aria-label={`Add chord to ${section.name || 'section'} line ${rowIndex + 1}`} placeholder="Add chord" value={inputValue} onChange={(event) => setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: event.target.value }))} onFocus={() => focusChordInput(song.id, section.id, rowStartIndex)} onBlur={() => blurChordInput(song.id, section, rowStartIndex)} onKeyDown={(event) => handleSongChordInputKeyDown(event, song.id, section, rowStartIndex)} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${inputCompletion ? 'text-transparent caret-foreground' : ''}`} />
       </div>;
@@ -2839,7 +2839,7 @@ export function ChordExplorer({
       }
       const lane = event.currentTarget.closest<HTMLElement>('[data-chord-lane]');
       // These rectangles describe settled slots, excluding animation transforms.
-      const items = [...(lane?.querySelectorAll<HTMLElement>(':scope > [data-lane-item]') ?? [])]
+      const items = [...(lane?.querySelectorAll<HTMLElement>('[data-lane-item]') ?? [])]
         .filter((item) => Number(item.dataset.chordIndex) !== draggedChord.index)
         .map((item) => {
           const index = Number(item.dataset.chordIndex);
@@ -2955,9 +2955,6 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      <div className="mt-3 pt-1">
-        <div className="space-y-2">{Array.from({ length: rowCount }, (_, lineIndex) => renderLyricsEditor(lineIndex))}</div>
-      </div>
       {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} guided={Boolean(songGuidePlaying[song.id])} playedNotes={midiHeldNotes} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
@@ -2971,25 +2968,31 @@ export function ChordExplorer({
           </div>;
         })}
         <div className="flex items-center gap-1.5">{renderChordInput(0, 0)}{repeatEditor}</div>
-      </div> : mode === 'notes' || mode === 'note-guide' ? <SongNoteTimeline song={song} section={section} playing={mode === 'note-guide' && Boolean(songGuidePlaying[song.id])} guided={mode === 'note-guide'} playedNotes={midiHeldNotes} /> : <div data-chord-lane className="relative mt-2 flex min-h-10 flex-wrap items-center gap-4" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); clearGroupPreviewTimer(); if (updateActiveReorder(event)) return; const sourceIsGrouped = draggedChord ? groupedIndexes.has(draggedChord.index) : false; if (sourceIsGrouped) { updateDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup', position: 'over' }); return; } const sourceIndexes = draggedChord ? [draggedChord.index] : draggedGroupHand ? chordIndexesForHand(chordGroups, draggedGroupHand, chords.length) : []; const liveLaneItems = [...event.currentTarget.querySelectorAll<HTMLElement>(':scope > [data-lane-item]')].map((item) => ({ index: Number(item.dataset.chordIndex), left: item.getBoundingClientRect().left, right: item.getBoundingClientRect().right })); const laneItems = sourceIndexes.length && dragLayoutRef.current.size ? [...dragLayoutRef.current.entries()].filter(([index]) => !sourceIndexes.includes(index)).map(([index, bounds]) => ({ index, left: bounds.left, right: bounds.right })) : liveLaneItems.filter((item) => !sourceIndexes.includes(item.index)); const intent = chordLaneDropIntent(laneItems, event.clientX); if (intent) updateDragPreview({ songId: song.id, sectionId: section.id, index: intent.targetIndex, hand: orderedItems.find((item) => item.index === intent.targetIndex)?.hand ?? null, kind: 'reorder', position: intent.position }); }} onDrop={(event) => { event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (dragPreview?.kind === 'reorder' && draggedChord) reorderChords(song.id, section, dragPreview.index ?? 0, dragPreview.position === 'after' ? 'after' : 'before'); else if (dragPreview?.kind === 'reorder' && draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), dragPreview.index ?? 0); } clearDragPreview(); }}>
-        {orderedItems.map((item, orderedIndex) => {
-          const repeat = compactRepeatByStart.get(item.index);
-          const hiddenByRepeat = compactRepeatRanges.some((candidate) => item.index > candidate.startMeasureIndex && item.index <= candidate.endMeasureIndex);
-          if (hiddenByRepeat) return null;
-          const nextItem = orderedItems[orderedIndex + 1];
-          const endsRow = !nextItem || (section.chordRowBreaks ?? []).includes(nextItem.index);
-          const rowIndex = rowStarts.findLastIndex((start) => start <= item.index);
-          const rowStartIndex = rowStarts[rowIndex] ?? 0;
-          if (repeat) return <Fragment key={`repeat-${repeat.id}`}><span data-repeat-region={repeat.id} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/20 bg-amber-300/5 px-2 py-1"><span className="flex flex-wrap gap-1.5">{chords.slice(repeat.startMeasureIndex, repeat.endMeasureIndex + 1).map((chord, index) => renderChordChip(chord, repeat.startMeasureIndex + index))}</span><span className="rounded-md bg-amber-300/15 px-1.5 py-1 font-mono text-xs font-semibold text-amber-100" aria-label={`Repeat pattern ${repeat.times} times`}>×{repeat.times}</span></span>{endsRow ? <><span className="basis-full h-0" aria-hidden="true" /><div className="flex basis-full items-center gap-1.5">{renderChordInput(rowStartIndex, rowIndex)}{rowIndex === rowStarts.length - 1 ? repeatEditor : null}</div></> : null}</Fragment>;
-          return <Fragment key={`${item.hand ?? 'single'}-${item.index}`}>
-            {section.chordRowBreaks?.includes(item.index) ? <span data-chord-row-break="true" className="basis-full h-0" aria-hidden="true" /> : null}
-            {item.index === previewPlaceholderIndex ? renderPlaceholder('before') : null}
-            {item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : renderChordChip(chords[item.index]!, item.index)}
-            {item.index === previewPlaceholderIndex ? renderPlaceholder('after') : null}
-            {endsRow ? <><span className="basis-full h-0" aria-hidden="true" /><div className="flex basis-full items-center gap-1.5">{renderChordInput(rowStartIndex, rowIndex)}{rowIndex === rowStarts.length - 1 ? repeatEditor : null}</div></> : null}
-          </Fragment>;
+      </div> : mode === 'notes' || mode === 'note-guide' ? <SongNoteTimeline song={song} section={section} playing={mode === 'note-guide' && Boolean(songGuidePlaying[song.id])} guided={mode === 'note-guide'} playedNotes={midiHeldNotes} /> : <div data-chord-lane className="relative mt-2 space-y-2" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); clearGroupPreviewTimer(); if (updateActiveReorder(event)) return; const sourceIsGrouped = draggedChord ? groupedIndexes.has(draggedChord.index) : false; if (sourceIsGrouped) { updateDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup', position: 'over' }); return; } const sourceIndexes = draggedChord ? [draggedChord.index] : draggedGroupHand ? chordIndexesForHand(chordGroups, draggedGroupHand, chords.length) : []; const liveLaneItems = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-lane-item]')].map((item) => ({ index: Number(item.dataset.chordIndex), left: item.getBoundingClientRect().left, right: item.getBoundingClientRect().right })); const laneItems = sourceIndexes.length && dragLayoutRef.current.size ? [...dragMotionRectsRef.current.entries()].filter(([key]) => key.startsWith(`${section.id}:`) && !sourceIndexes.includes(Number(key.split(':').at(-1)))).map(([key, bounds]) => ({ index: Number(key.split(':').at(-1)), left: bounds.left, right: bounds.right })) : liveLaneItems.filter((item) => !sourceIndexes.includes(item.index)); const intent = chordLaneDropIntent(laneItems, event.clientX); if (intent) updateDragPreview({ songId: song.id, sectionId: section.id, index: intent.targetIndex, hand: orderedItems.find((item) => item.index === intent.targetIndex)?.hand ?? null, kind: 'reorder', position: intent.position }); }} onDrop={(event) => { event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (dragPreview?.kind === 'reorder' && draggedChord) reorderChords(song.id, section, dragPreview.index ?? 0, dragPreview.position === 'after' ? 'after' : 'before'); else if (dragPreview?.kind === 'reorder' && draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), dragPreview.index ?? 0); } clearDragPreview(); }}>
+        {Array.from({ length: rowCount }, (_, rowIndex) => {
+          const rowStartIndex = rowStarts[rowIndex] ?? pendingRowStart ?? chords.length;
+          const rowEndIndex = rowStarts[rowIndex + 1] ?? chords.length;
+          const rowItems = rowIndex < rowStarts.length ? orderedItems.filter((item) => item.index >= rowStartIndex && item.index < rowEndIndex) : [];
+          return <div key={`chord-row-${rowIndex}`} data-chord-row className="group/chord-row space-y-1">
+            {rowIndex > 0 ? <span data-chord-row-break="true" className="block h-0" aria-hidden="true" /> : null}
+            {renderLyricsEditor(rowIndex)}
+            <div className="flex min-h-10 flex-wrap items-center gap-4">
+              {rowItems.map((item) => {
+                const repeat = compactRepeatByStart.get(item.index);
+                const hiddenByRepeat = compactRepeatRanges.some((candidate) => item.index > candidate.startMeasureIndex && item.index <= candidate.endMeasureIndex);
+                if (hiddenByRepeat) return null;
+                if (repeat) return <span key={`repeat-${repeat.id}`} data-repeat-region={repeat.id} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/20 bg-amber-300/5 px-2 py-1"><span className="flex flex-wrap gap-1.5">{chords.slice(repeat.startMeasureIndex, repeat.endMeasureIndex + 1).map((chord, index) => renderChordChip(chord, repeat.startMeasureIndex + index))}</span><span className="rounded-md bg-amber-300/15 px-1.5 py-1 font-mono text-xs font-semibold text-amber-100" aria-label={`Repeat pattern ${repeat.times} times`}>×{repeat.times}</span></span>;
+                return <Fragment key={`${item.hand ?? 'single'}-${item.index}`}>
+                  {item.index === previewPlaceholderIndex ? renderPlaceholder('before') : null}
+                  {item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : renderChordChip(chords[item.index]!, item.index)}
+                  {item.index === previewPlaceholderIndex ? renderPlaceholder('after') : null}
+                </Fragment>;
+              })}
+              {renderChordInput(rowStartIndex, rowIndex)}
+              {rowIndex === rowStarts.length - 1 ? repeatEditor : null}
+            </div>
+          </div>;
         })}
-        {pendingRowStart !== null && pendingRowStart !== undefined ? <><span data-chord-row-break="true" className="basis-full h-0" aria-hidden="true" /><div className="flex basis-full items-center gap-1.5">{renderChordInput(pendingRowStart, rowStarts.length)}{repeatEditor}</div></> : null}
       </div>}
       </>}
     </div>;

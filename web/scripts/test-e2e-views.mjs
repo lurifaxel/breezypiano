@@ -115,6 +115,13 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('[data-chord-row-break="true"]').length === 1);
   assert.equal(await page.getByLabel(/Add chord to Verse line/).count(), 2, 'SONG-CHORD-ROW-001/004: empty Enter creates a new line with its own input');
   assert.equal(await page.getByTestId('lyrics-editor').count(), 2, 'PIA-9-LYRICS-001: each chord line has one lyrics field');
+  const chordRows = page.locator('[data-chord-row]');
+  assert.equal(await chordRows.count(), 2, 'PIA-9-LYRICS-001/SONG-CHORD-ROW-004: each visual chord line is one row');
+  assert.equal(await page.locator('[data-chord-row] [data-testid="lyrics-editor"]').count(), 2, 'PIA-9-LYRICS-001: lyrics fields sit inside their chord rows');
+  assert.equal(await page.locator('[data-chord-row] [data-chord-input]').count(), 2, 'SONG-CHORD-ROW-004: each chord row contains its input');
+  await chordRows.first().hover();
+  assert.equal(await chordRows.first().locator('[data-chord-input]').evaluate((element) => getComputedStyle(element).opacity), '1', 'SONG-CHORD-ROW-008: hovered row shows its input');
+  assert.equal(await chordRows.nth(1).locator('[data-chord-input]').evaluate((element) => getComputedStyle(element).opacity), '0', 'SONG-CHORD-ROW-008: other row input stays hidden');
   await page.getByLabel('Add chord to Verse line 2', { exact: true }).press('Backspace');
   assert.equal(await page.locator('[data-chord-row-break="true"]').count(), 0, 'SONG-CHORD-ROW-006: Backspace in an empty lower-line input removes the line break');
   assert.equal(await page.getByLabel(/Add chord to Verse line/).count(), 1, 'SONG-CHORD-ROW-006: removing the break removes the empty lower-line input');
@@ -125,6 +132,7 @@ try {
   await page.reload();
   await page.getByLabel('Add chord to Verse line 1', { exact: true }).waitFor();
   assert.equal(await page.getByLabel(/Add chord to Verse line/).count(), 2, 'SONG-CHORD-ROW-004: persisted chord lines each have an Add chord input');
+  assert.equal(await page.locator('[data-chord-row] [data-testid="lyrics-editor"]').count(), 2, 'PIA-9-LYRICS-001: persisted chord lines each have a lyrics field');
   const lowerRowChord = page.locator('[data-section-id="lyrics-section"] [data-chord-index="1"] button').first();
   await lowerRowChord.click();
   await page.keyboard.press('Backspace');
