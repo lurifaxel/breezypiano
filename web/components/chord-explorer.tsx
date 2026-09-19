@@ -1829,7 +1829,7 @@ export function ChordExplorer({
   const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection>) => {
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
-      const sections = song.sections.map((section) => section.id === sectionId ? { ...section, ...update } : section);
+      const sections = song.sections.map((section) => section.id === sectionId ? { ...section, ...update, ...(update.progression === undefined ? {} : { noteEvents: undefined }) } : section);
       if (!song.score) return { ...song, sections };
       const scoreResult = buildScoreForSections(song.title, song.artist, sections);
       return scoreResult.ok ? { ...song, sections, score: scoreResult.value } : { ...song, sections };
@@ -2106,7 +2106,7 @@ export function ChordExplorer({
       chordVoicings: result.order.map((index) => chords[index]?.midiNotes ?? []),
       midiSequences: result.order.map((index) => chords[index]?.midiSequence ?? []),
       chordModes: result.order.map((index) => chords[index]?.mode ?? 'chord'),
-      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord?.index ?? sourceIndex),
+      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord?.index ?? sourceIndex, targetIndex),
       chordGroups: result.groups,
     });
     setDraggedChord(null);
@@ -2123,7 +2123,7 @@ export function ChordExplorer({
       chordVoicings: reorderedChords.map((chord) => chord.midiNotes ?? []),
       midiSequences: reorderedChords.map((chord) => chord.midiSequence ?? []),
       chordModes: reorderedChords.map((chord) => chord.mode),
-      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord.index),
+      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord.index, targetIndex),
       chordGroups: result.groups,
     });
     setDraggedChord(null);

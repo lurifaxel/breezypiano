@@ -34,7 +34,7 @@ Song view is the editable, playable representation of a song. A section contains
 - Pressing Command/Ctrl-Enter creates a sequence from the selected chord.
 - SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line, focuses that line's Add chord input, and is the only way to create a new line.
 - SONG-CHORD-ROW-002: Chord row breaks persist as visual layout metadata and do not change playback, timing, repeats, Notes view, or Falling notes view.
-- SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
+- SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering preserves every chord's row except the chord explicitly moved across rows.
 - SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
 - SONG-CHORD-ROW-008: An Add chord input is visible only while hovering its chord line; inputs for other lines remain hidden.
 - SONG-CHORD-ROW-010: Adding a chord clears the Add chord input used for that insertion.
@@ -171,6 +171,9 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-020] Dropping a chord onto its row's Add chord input moves it to that row's end without editing or focusing the input.
 - [SONG-DND-021] Reordering within one chord row does not temporarily move chords in another row.
 - [SONG-DND-022] Reordering a chord right-to-left keeps it in its original row unless the pointer targets another row.
+- [SONG-DND-023] Chords added to a multi-line canonical song persist after browser reload.
+- [SONG-DND-024] Moving the first chord to its row's end keeps other rows stable and shifts only intervening chords.
+- [SONG-DND-025] Dropping a row's last chord before the next row's first chord moves only the dragged chord across the row break.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

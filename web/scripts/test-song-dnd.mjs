@@ -830,6 +830,47 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G', section
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
 
+async function seedCanonicalSongPage(page, progression, chordRowBreaks) {
+  const labels = progression.split(/\s+/).filter(Boolean);
+  const notes = labels.flatMap((_, chordIndex) => [0, 1, 2].map((noteIndex) => ({
+    id: `dnd-section-note-${chordIndex}-${noteIndex}`,
+    sectionId: 'dnd-section',
+    pitch: { midi: 60 + noteIndex * 4, written: { step: noteIndex === 0 ? 'C' : noteIndex === 1 ? 'E' : 'G', alter: 0, octave: 4 } },
+    startTick: chordIndex * 3840,
+    durationTicks: 3840,
+    hand: 'right',
+    staffId: 'staff-right-dnd-section',
+    voiceId: 'voice-right-dnd-section',
+  })));
+  const score = {
+    schemaVersion: 1,
+    ticksPerQuarter: 960,
+    title: 'Drag Test',
+    artist: 'BreezyPiano',
+    sections: [{ id: 'dnd-section', name: 'Verse', measureIds: labels.map((_, index) => `dnd-section-measure-${index + 1}`), repeatCount: 1, chordRowBreaks, chordGroups: { left: [], right: [] } }],
+    measures: labels.map((_, index) => ({ id: `dnd-section-measure-${index + 1}`, sectionId: 'dnd-section', index, startTick: index * 3840, durationTicks: 3840, timeSignature: { beats: 4, beatType: 4 }, keySignature: { fifths: 0, mode: 'major' } })),
+    staves: [{ id: 'staff-right-dnd-section', sectionId: 'dnd-section', clef: 'treble', voiceIds: ['voice-right-dnd-section'] }],
+    voices: [{ id: 'voice-right-dnd-section', staffId: 'staff-right-dnd-section', order: 0 }],
+    notes,
+    rests: [],
+    chordAnnotations: labels.map((label, chordIndex) => ({ id: `dnd-section-chord-${chordIndex}`, label, noteIds: [0, 1, 2].map((noteIndex) => `dnd-section-note-${chordIndex}-${noteIndex}`), startTick: chordIndex * 3840, durationTicks: 3840, provenance: 'authored' })),
+    relations: [],
+    tempoMap: [{ startTick: 0, bpm: 100 }],
+    repeats: [],
+    dynamics: [],
+  };
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.evaluate((canonicalScore) => {
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'dnd-song', title: 'Drag Test', artist: 'BreezyPiano', score: canonicalScore }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
+    sessionStorage.removeItem('breezypiano-scroll-position');
+  }, score);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+}
+
 async function writeReport(directory, checks) {
   if (shard !== 'all' || process.env.BREEZYPIANO_E2E_PROOF !== '1') return;
   const stages = [
@@ -906,6 +947,66 @@ async function makeGif(paths, gifPath) {
 async function verifyMultilineReordering(page, section) {
   const failures = [];
 
+  await seedCanonicalSongPage(page, 'C Am F G', [2]);
+  const canonicalRows = section.locator('[data-chord-row]');
+  const canonicalRowsBefore = await chordRowOrders(section);
+  const secondRowInput = canonicalRows.nth(1).getByRole('textbox', { name: 'Add chord to Verse line 2' });
+  await secondRowInput.fill('Dm');
+  await secondRowInput.press('Enter');
+  const canonicalRowsAfter = await chordRowOrders(section);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.score?.chordAnnotations?.length === 5, undefined, { timeout: 3000 }).catch(() => {});
+  const storedCanonicalLabels = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.score?.chordAnnotations?.map((annotation) => annotation.label));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+  const canonicalReloadRows = await chordRowOrders(section);
+  if (canonicalReloadRows.join('|') !== 'C Am|F G Dm') failures.push(`SONG-DND-023: canonical rows ${canonicalRowsBefore.join('|')} -> ${canonicalRowsAfter.join('|')} -> ${canonicalReloadRows.join('|')}; stored=${storedCanonicalLabels?.join(' ')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-canonical-persisted.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [3, 5] });
+  const stableRows = section.locator('[data-chord-row]');
+  const stableSource = stableRows.nth(0).locator('[data-lane-item]').nth(0);
+  const stableTarget = stableRows.nth(0).locator('[data-lane-item]').nth(2);
+  const stableTargetBounds = await stableTarget.boundingBox();
+  if (!stableTargetBounds) throw new Error('SONG-DND-024: same-row target has no layout bounds');
+  const stableTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const lowerRowsBefore = await chordRowBounds(stableRows);
+  await stableSource.dispatchEvent('dragstart', { dataTransfer: stableTransfer });
+  for (let sample = 0; sample < 3; sample += 1) {
+    await stableTarget.dispatchEvent('dragover', {
+      dataTransfer: stableTransfer,
+      clientX: stableTargetBounds.x + stableTargetBounds.width - 1,
+      clientY: stableTargetBounds.y + stableTargetBounds.height / 2,
+    });
+    await page.waitForTimeout(75);
+  }
+  const lowerRowsDuring = await chordRowBounds(stableRows);
+  const stablePlaceholderRow = await section.locator('[data-drag-placeholder]').evaluate((placeholder) =>
+    [...placeholder.closest('[data-chord-lane]').querySelectorAll('[data-chord-row]')].indexOf(placeholder.closest('[data-chord-row]')),
+  ).catch(() => -1);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-same-row-preview.png`, fullPage: true });
+  await stableTarget.dispatchEvent('drop', {
+    dataTransfer: stableTransfer,
+    clientX: stableTargetBounds.x + stableTargetBounds.width - 1,
+    clientY: stableTargetBounds.y + stableTargetBounds.height / 2,
+  });
+  await stableTransfer.dispose();
+  const stableDropRows = await chordRowOrders(section);
+  if (stablePlaceholderRow !== 0 || lowerRowsBefore.slice(1).join('|') !== lowerRowsDuring.slice(1).join('|') || stableDropRows.join('|') !== 'Am F C|G Dm|Em') {
+    failures.push(`SONG-DND-024: preview row=${stablePlaceholderRow}, bounds=${lowerRowsBefore.join('|')} -> ${lowerRowsDuring.join('|')}, drop=${stableDropRows.join('|')}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-first-to-row-end.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
+  const boundaryRows = section.locator('[data-chord-row]');
+  const boundarySource = boundaryRows.nth(0).locator('[data-lane-item]').nth(1);
+  const boundaryTarget = boundaryRows.nth(1).locator('[data-lane-item]').nth(0);
+  const boundaryTargetBounds = await boundaryTarget.boundingBox();
+  if (!boundaryTargetBounds) throw new Error('SONG-DND-025: next-row target has no layout bounds');
+  await boundarySource.dragTo(boundaryTarget, { targetPosition: { x: 1, y: boundaryTargetBounds.height / 2 } });
+  const boundaryDropRows = await chordRowOrders(section);
+  if (boundaryDropRows.join('|') !== 'C|Am F G') failures.push(`SONG-DND-025: boundary drop produced ${boundaryDropRows.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-boundary-cross-row.png`, fullPage: true });
+
   await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
   const firstRow = section.locator('[data-chord-row]').nth(0);
   const firstRowInput = firstRow.getByRole('textbox', { name: 'Add chord to Verse line 1' });
@@ -970,7 +1071,7 @@ async function verifyMultilineReordering(page, section) {
   if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-right-to-left-row.png`, fullPage: true });
 
   if (failures.length) throw new Error(failures.join('\n'));
-  console.log('  ✓ SONG-DND-020/021/022: multiline row targets stay stable and reorder correctly');
+  console.log('  ✓ SONG-DND-020 through SONG-DND-025: multiline persistence and row targets remain correct');
 }
 
 function chordRowOrders(section) {
