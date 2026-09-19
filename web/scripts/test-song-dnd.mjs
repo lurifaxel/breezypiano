@@ -8,13 +8,15 @@ const harness = await startBrowser('song-dnd');
 const { browser, baseUrl, outputDir } = harness;
 const shardArgument = process.argv.indexOf('--shard');
 const shard = shardArgument >= 0 ? process.argv[shardArgument + 1] : 'all';
-if (!['all', 'core', 'regressions'].includes(shard)) throw new Error('Unknown DND shard: ' + shard);
-const includeCore = shard !== 'regressions';
-const includeRegressions = shard !== 'core';
+if (!['all', 'core', 'multiline', 'regressions'].includes(shard)) throw new Error('Unknown DND shard: ' + shard);
+const includeCore = shard !== 'regressions' && shard !== 'multiline';
+const includeMultiline = shard !== 'regressions';
+const includeRegressions = shard !== 'core' && shard !== 'multiline';
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const section = page.locator('[data-section-id="dnd-section"]');
+  if (includeMultiline) await verifyMultilineReordering(page, section);
   if (includeCore) {
   await seedSongPage(page);
   await verifyReverseDrag(page, section);
@@ -899,6 +901,96 @@ async function makeGif(paths, gifPath) {
   await writeFile(gifPath, encoder.out.getData());
   const hash = createHash('sha256').update(await readFile(gifPath)).digest('hex');
   if (!hash) throw new Error('GIF hash was empty');
+}
+
+async function verifyMultilineReordering(page, section) {
+  const failures = [];
+
+  await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
+  const firstRow = section.locator('[data-chord-row]').nth(0);
+  const firstRowInput = firstRow.getByRole('textbox', { name: 'Add chord to Verse line 1' });
+  await firstRow.locator('[data-lane-item]').nth(0).dragTo(firstRowInput);
+  const inputDropRows = await chordRowOrders(section);
+  const inputDropValue = await firstRowInput.inputValue();
+  const inputFocused = await firstRowInput.evaluate((input) => input === document.activeElement);
+  if (inputDropRows.join('|') !== 'Am C|F G' || inputDropValue || inputFocused) {
+    failures.push(`SONG-DND-020: input drop produced rows=${inputDropRows.join('|')}, value=${inputDropValue}, focused=${inputFocused}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-row-end-drop.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const rows = section.locator('[data-chord-row]');
+  const source = rows.nth(0).locator('[data-lane-item]').nth(0);
+  const sourceTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const otherRowsBefore = await chordRowBounds(rows);
+  await source.dispatchEvent('dragstart', { dataTransfer: sourceTransfer });
+  const topInput = rows.nth(0).getByRole('textbox', { name: 'Add chord to Verse line 1' });
+  const topInputBounds = await topInput.boundingBox();
+  if (!topInputBounds) throw new Error('SONG-DND-021: top-row input has no layout bounds');
+  await topInput.dispatchEvent('dragover', {
+    dataTransfer: sourceTransfer,
+    clientX: topInputBounds.x + topInputBounds.width / 2,
+    clientY: topInputBounds.y + topInputBounds.height / 2,
+  });
+  await page.waitForTimeout(75);
+  const otherRowsDuring = await chordRowBounds(rows);
+  const placeholderRow = await section.locator('[data-drag-placeholder]').evaluate((placeholder) =>
+    [...placeholder.closest('[data-chord-lane]').querySelectorAll('[data-chord-row]')].indexOf(placeholder.closest('[data-chord-row]')),
+  ).catch(() => -1);
+  if (placeholderRow !== 0 || otherRowsBefore.slice(1).join('|') !== otherRowsDuring.slice(1).join('|')) {
+    failures.push(`SONG-DND-021: top-row drag moved other rows or targeted row ${placeholderRow}: ${otherRowsBefore.join('|')} -> ${otherRowsDuring.join('|')}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-multiline-preview.png`, fullPage: true });
+  await source.dispatchEvent('dragend', { dataTransfer: sourceTransfer });
+  await sourceTransfer.dispose();
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const bottomRow = section.locator('[data-chord-row]').nth(2);
+  const reverseSource = bottomRow.locator('[data-lane-item]').nth(1);
+  const reverseTarget = bottomRow.locator('[data-lane-item]').nth(0);
+  const reverseTargetBounds = await reverseTarget.boundingBox();
+  if (!reverseTargetBounds) throw new Error('SONG-DND-022: lower-row target has no layout bounds');
+  const reverseTransfer = await page.evaluateHandle(() => new DataTransfer());
+  await reverseSource.dispatchEvent('dragstart', { dataTransfer: reverseTransfer });
+  const bottomRowLane = bottomRow.locator(':scope > div').nth(1);
+  await bottomRowLane.dispatchEvent('dragover', {
+    dataTransfer: reverseTransfer,
+    clientX: reverseTargetBounds.x + 1,
+    clientY: reverseTargetBounds.y + reverseTargetBounds.height / 2,
+  });
+  await page.waitForTimeout(75);
+  await bottomRowLane.dispatchEvent('drop', {
+    dataTransfer: reverseTransfer,
+    clientX: reverseTargetBounds.x + 1,
+    clientY: reverseTargetBounds.y + reverseTargetBounds.height / 2,
+  });
+  await reverseTransfer.dispose();
+  const reverseRows = await chordRowOrders(section);
+  if (reverseRows.join('|') !== 'C Am|F G|Em Dm') failures.push(`SONG-DND-022: right-to-left drop produced ${reverseRows.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-right-to-left-row.png`, fullPage: true });
+
+  if (failures.length) throw new Error(failures.join('\n'));
+  console.log('  ✓ SONG-DND-020/021/022: multiline row targets stay stable and reorder correctly');
+}
+
+function chordRowOrders(section) {
+  return section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) =>
+    [...row.querySelectorAll(':scope > div [data-lane-item]')]
+      .map((item) => item.querySelector('button')?.textContent?.trim())
+      .filter(Boolean)
+      .join(' '),
+  ));
+}
+
+function chordRowBounds(rows) {
+  return rows.evaluateAll((elements) => elements.map((row) =>
+    [...row.querySelectorAll(':scope > div [data-lane-item]')]
+      .map((item) => {
+        const bounds = item.getBoundingClientRect();
+        return `${item.getAttribute('data-chord-index')}:${Math.round(bounds.x)},${Math.round(bounds.y)}`;
+      })
+      .join(';'),
+  ));
 }
 
 async function verifyReverseDrag(page, section) {
