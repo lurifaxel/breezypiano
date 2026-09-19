@@ -20,9 +20,39 @@ export async function runWithConcurrency(items, limit, task) {
   return results;
 }
 
+export function selectScenarioCommands(commands, requestedScenarios) {
+  if (!requestedScenarios.length) return commands;
+  const available = new Map(commands.map((command) => [command.slice('test:e2e:'.length), command]));
+  const selected = [];
+  for (const scenario of requestedScenarios.flatMap((value) => value.split(',')).map((value) => value.trim()).filter(Boolean)) {
+    const command = available.get(scenario);
+    if (!command) throw new Error(`Unknown E2E scenario: ${scenario}. Available scenarios: ${[...available.keys()].join(', ')}`);
+    if (!selected.includes(command)) selected.push(command);
+  }
+  return commands.filter((command) => selected.includes(command));
+}
+
+function requestedScenarios(args) {
+  const requested = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === '--scenario') {
+      const value = args[++index];
+      if (!value || value.startsWith('--')) throw new Error('--scenario requires a scenario name');
+      requested.push(value);
+    } else if (argument.startsWith('--scenario=')) {
+      requested.push(argument.slice('--scenario='.length));
+    } else {
+      throw new Error(`Unknown E2E runner argument: ${argument}`);
+    }
+  }
+  return requested;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  const commands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:song-dnd', 'test:e2e:ai-live', 'test:e2e:ai-song-source'].includes(name));
+  const allCommands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:song-dnd', 'test:e2e:ai-live', 'test:e2e:ai-song-source'].includes(name));
+  const commands = selectScenarioCommands(allCommands, requestedScenarios(process.argv.slice(2)));
   if (!commands.length) throw new Error('No browser scenarios registered');
   const concurrency = Number(process.env.BREEZYPIANO_E2E_CONCURRENCY || 4);
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('BREEZYPIANO_E2E_CONCURRENCY must be a positive integer');

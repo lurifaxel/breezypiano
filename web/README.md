@@ -46,6 +46,22 @@ is an alias. It runs harness/spec checks, unit tests, type-aware lint, a build,
 every registered browser flow, and explorer screenshots once. The browser runner discovers
 all `test:e2e:<feature>` commands and reports every failing scenario before exiting nonzero.
 
+For UI-only work, use the shortest relevant loop first:
+
+```sh
+npm run verify:quick
+npm run test:e2e -- --scenario views
+```
+
+The E2E runner accepts one or more scenario names. It keeps the full suite unchanged:
+
+```sh
+npm run test:e2e -- --scenario views,landing
+npm run test:e2e -- --scenario views --scenario sidebar
+```
+
+Run `npm run verify` before handing off or pushing a release-sensitive change.
+
 ## Storybook pilot
 
 The pilot covers Button and PianoKeyboard states.

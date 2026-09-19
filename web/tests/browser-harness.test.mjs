@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { availablePort, createHarnessDevServerEnv, managedService } from '../scripts/browser-harness.mjs';
-import { runWithConcurrency } from '../scripts/run-e2e.mjs';
+import { runWithConcurrency, selectScenarioCommands } from '../scripts/run-e2e.mjs';
 
 void test('E2E runner limits concurrent scenarios', async () => {
   let active = 0;
@@ -18,6 +18,20 @@ void test('E2E runner limits concurrent scenarios', async () => {
   });
   assert.deepEqual(results, ['a', 'b', 'c', 'd']);
   assert.equal(maximum, 2);
+});
+
+void test('E2E runner selects only requested scenarios', () => {
+  const commands = [
+    'test:e2e:views',
+    'test:e2e:landing',
+    'test:e2e:sidebar',
+  ];
+  assert.deepEqual(selectScenarioCommands(commands, ['views']), ['test:e2e:views']);
+  assert.deepEqual(selectScenarioCommands(commands, ['views', 'sidebar']), [
+    'test:e2e:views',
+    'test:e2e:sidebar',
+  ]);
+  assert.throws(() => selectScenarioCommands(commands, ['missing']), /Unknown E2E scenario: missing/);
 });
 
 void test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
