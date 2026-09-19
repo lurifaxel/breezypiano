@@ -149,6 +149,10 @@ try {
   assert.equal(await songSection.getByText('Lyrics', { exact: true }).count(), 0, 'PIA-9-LYRICS-009: lyrics has no separate header');
   assert.equal(await songSection.getByText('Click or drag a chord into the text', { exact: true }).count(), 0, 'PIA-9-LYRICS-009: lyrics has no helper row');
   assert.equal(await lyrics.getAttribute('data-placeholder'), 'Lyrics', 'PIA-9-LYRICS-009: lyrics uses the short empty-state placeholder');
+  await lyrics.fill('');
+  await lyrics.click();
+  await lyrics.pressSequentially('abc');
+  assert.equal(await lyrics.textContent(), 'abc', 'PIA-9-LYRICS-010: sequential lyric typing preserves character order');
   const initialLyricsHeight = await lyrics.evaluate((element) => element.getBoundingClientRect().height);
   assert.ok(initialLyricsHeight < 80, `PIA-9-LYRICS-008: lyrics default to one line (${initialLyricsHeight}px)`);
   await lyrics.fill('Long lyric '.repeat(120));

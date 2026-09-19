@@ -155,6 +155,25 @@ const lyricCursorIndex = (root: HTMLElement) => {
   return clone.textContent?.length ?? 0;
 };
 
+const setLyricCursorIndex = (root: HTMLElement, index: number) => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let remaining = index;
+  let node: Node | null = null;
+  while ((node = walker.nextNode())) {
+    if (node.parentElement?.closest('[data-lyric-chord]')) continue;
+    const length = node.textContent?.length ?? 0;
+    if (remaining <= length) break;
+    remaining -= length;
+  }
+  if (!node) return;
+  const range = document.createRange();
+  range.setStart(node, remaining);
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+};
+
 type SongSectionNameInputProps = {
   ariaLabel: string;
   value: string;
@@ -1338,6 +1357,7 @@ export function ChordExplorer({
   const microphoneAboveThresholdRef = useRef(false);
   const computerHeldNotesRef = useRef(new Map<string, number>());
   const lyricSelectionRef = useRef<{ songId: string; sectionId: string; index: number } | null>(null);
+  const lyricCursorRestoreRef = useRef<{ songId: string; sectionId: string; index: number } | null>(null);
 
   useEffect(() => () => {
     if (groupPreviewTimerRef.current) {
@@ -1350,6 +1370,16 @@ export function ChordExplorer({
     if (microphoneTimerRef.current !== null) window.clearInterval(microphoneTimerRef.current);
     microphoneStreamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
+
+  useLayoutEffect(() => {
+    const pending = lyricCursorRestoreRef.current;
+    if (!pending) return;
+    const editor = [...document.querySelectorAll<HTMLElement>('[data-testid="lyrics-editor"]')]
+      .find((candidate) => candidate.dataset.lyricSongId === pending.songId && candidate.dataset.lyricSectionId === pending.sectionId);
+    if (!editor) return;
+    setLyricCursorIndex(editor, pending.index);
+    lyricCursorRestoreRef.current = null;
+  });
 
   useLayoutEffect(() => {
     const sourceIndex = draggedChord?.index;
@@ -2969,6 +2999,8 @@ export function ChordExplorer({
       <div className="mt-3 pt-1">
         <div
           data-testid="lyrics-editor"
+          data-lyric-song-id={song.id}
+          data-lyric-section-id={section.id}
           aria-label={`${section.name || 'Section'} lyrics`}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
           role="textbox"
@@ -2979,11 +3011,13 @@ export function ChordExplorer({
           onInput={(event) => {
             const editor = event.currentTarget;
             const nextLyrics = lyricEditorText(editor);
+            const nextCursorIndex = lyricCursorIndex(editor);
+            lyricCursorRestoreRef.current = { songId: song.id, sectionId: section.id, index: nextCursorIndex };
             updateSongSection(song.id, section.id, {
               lyrics: nextLyrics,
               lyricChords: adjustLyricChordPlacements(section.lyrics ?? '', nextLyrics, section.lyricChords ?? []),
             });
-            lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(editor) };
+            lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: nextCursorIndex };
           }}
           onSelect={(event) => { lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(event.currentTarget) }; }}
           onKeyUp={(event) => { lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(event.currentTarget) }; }}
