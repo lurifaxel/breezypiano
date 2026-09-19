@@ -174,6 +174,8 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-023] Chords added to a multi-line canonical song persist after browser reload.
 - [SONG-DND-024] Moving the first chord to its row's end keeps other rows stable and shifts only intervening chords.
 - [SONG-DND-025] Dropping a row's last chord before the next row's first chord moves only the dragged chord across the row break.
+- [SONG-DND-026] Dropping before the first chord of a lower row places only the dragged chord in that row.
+- [SONG-DND-027] Dropping onto a grouped chord in another row reorders across rows without changing group membership.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

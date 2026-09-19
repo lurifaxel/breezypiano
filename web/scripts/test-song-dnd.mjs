@@ -1007,6 +1007,31 @@ async function verifyMultilineReordering(page, section) {
   if (boundaryDropRows.join('|') !== 'C|Am F G') failures.push(`SONG-DND-025: boundary drop produced ${boundaryDropRows.join('|')}`);
   if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-boundary-cross-row.png`, fullPage: true });
 
+  await seedSongPage(page, { left: [], right: [] }, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const beforeRows = section.locator('[data-chord-row]');
+  const beforeSource = beforeRows.nth(0).locator('[data-lane-item]').nth(0);
+  const beforeTarget = beforeRows.nth(2).locator('[data-lane-item]').nth(0);
+  const beforeTargetBounds = await beforeTarget.boundingBox();
+  if (!beforeTargetBounds) throw new Error('SONG-DND-026: lower-row before target has no layout bounds');
+  await beforeSource.dragTo(beforeTarget, { targetPosition: { x: 1, y: beforeTargetBounds.height / 2 } });
+  const beforeDropRows = await chordRowOrders(section);
+  if (beforeDropRows.join('|') !== 'Am|F G|C Dm Em') failures.push(`SONG-DND-026: before drop produced ${beforeDropRows.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-before-lower-row.png`, fullPage: true });
+
+  await seedSongPage(page, { left: [], right: [4, 5] }, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const groupedRows = section.locator('[data-chord-row]');
+  const groupedSource = groupedRows.nth(0).locator('[data-lane-item]').nth(0);
+  const groupedTarget = groupedRows.nth(2).getByTestId('right-hand-group').locator('[data-lane-item]').nth(0);
+  const groupedTargetBounds = await groupedTarget.boundingBox();
+  if (!groupedTargetBounds) throw new Error('SONG-DND-027: grouped lower-row target has no layout bounds');
+  await groupedSource.dragTo(groupedTarget, { targetPosition: { x: 1, y: groupedTargetBounds.height / 2 } });
+  const groupedDropRows = await chordRowOrders(section);
+  const groupedChordText = await section.getByTestId('right-hand-group').innerText();
+  if (groupedDropRows.join('|') !== 'Am|F G|C Dm Em' || normalize(groupedChordText) !== 'Dm Em') {
+    failures.push(`SONG-DND-027: grouped drop produced rows=${groupedDropRows.join('|')}, group=${groupedChordText}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-grouped-cross-row.png`, fullPage: true });
+
   await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
   const firstRow = section.locator('[data-chord-row]').nth(0);
   const firstRowInput = firstRow.getByRole('textbox', { name: 'Add chord to Verse line 1' });
@@ -1071,13 +1096,13 @@ async function verifyMultilineReordering(page, section) {
   if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-right-to-left-row.png`, fullPage: true });
 
   if (failures.length) throw new Error(failures.join('\n'));
-  console.log('  ✓ SONG-DND-020 through SONG-DND-025: multiline persistence and row targets remain correct');
+  console.log('  ✓ SONG-DND-020 through SONG-DND-027: multiline persistence and row targets remain correct');
 }
 
 function chordRowOrders(section) {
   return section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) =>
-    [...row.querySelectorAll(':scope > div [data-lane-item]')]
-      .map((item) => item.querySelector('button')?.textContent?.trim())
+    [...row.querySelectorAll(':scope > div [data-lane-item]:not([data-lane-item] [data-lane-item])')]
+      .map((item) => [...item.querySelectorAll('button')].map((button) => button.textContent?.trim()).filter(Boolean).join(' '))
       .filter(Boolean)
       .join(' '),
   ));
