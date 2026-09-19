@@ -105,6 +105,10 @@ function worktreeStackIsRunning(worktreePath) {
 export async function allocateWorktreePorts(worktreePath) {
   const absolutePath = resolve(worktreePath);
   const reservation = reservationOwner(worktreePath);
+  if (!isEphemeral()) {
+    const saved = await readFile(supabaseMetadataPath(worktreePath), 'utf8').then(JSON.parse).catch(() => null);
+    if (saved?.ports && await worktreeStackIsRunning(worktreePath)) return saved.ports;
+  }
   const preferred = createWorktreePorts(absolutePath).SHADOW_PORT;
   await mkdir(portLockRoot, { recursive: true });
   for (let offset = 0; offset < 1053; offset += 1) {
@@ -143,6 +147,14 @@ export function supabaseInstanceDirectory(worktreePath) {
   return resolve(worktreePath, '.supabase', 'worktrees', createSupabaseProjectId(worktreePath));
 }
 
+export function supabaseMetadataPath(worktreePath) {
+  return resolve(supabaseInstanceDirectory(worktreePath), 'instance.json');
+}
+
+export function createSupabaseStatusReport({ projectId, instance, ports, running, configured }) {
+  return { projectId, instance, ports, running, health: running ? 'healthy' : 'stopped', configured };
+}
+
 export function parseSupabaseEnv(output) {
   const aliases = {
     API_URL: 'NEXT_PUBLIC_SUPABASE_URL',
@@ -166,11 +178,13 @@ export function supabaseStatusArgs(workdir) {
 
 async function ensureInstance(worktreePath) {
   const instance = supabaseInstanceDirectory(worktreePath);
+  const projectId = createSupabaseProjectId(worktreePath);
   const instanceSupabaseRoot = resolve(instance, 'supabase');
   const ports = await allocateWorktreePorts(worktreePath);
   await mkdir(instanceSupabaseRoot, { recursive: true });
   const source = await readFile(resolve(supabaseRoot, 'config.toml'), 'utf8');
-  await writeFile(resolve(instanceSupabaseRoot, 'config.toml'), createWorktreeConfig(source, createSupabaseProjectId(worktreePath), ports));
+  await writeFile(resolve(instanceSupabaseRoot, 'config.toml'), createWorktreeConfig(source, projectId, ports));
+  await writeFile(supabaseMetadataPath(worktreePath), JSON.stringify({ projectId, instance, ports, mode: isEphemeral() ? 'ephemeral' : 'persistent' }, null, 2) + '\n', { mode: 0o600 });
   for (const name of ['migrations', 'seed.sql']) {
     const target = resolve(instanceSupabaseRoot, name);
     try { await symlink(resolve(supabaseRoot, name), target); }
@@ -246,6 +260,26 @@ async function migrations() {
 async function main() {
   const command = process.argv[2];
   const worktreePath = repoRoot;
+  if (command === 'status') {
+    const instance = supabaseInstanceDirectory(worktreePath);
+    const projectId = createSupabaseProjectId(worktreePath);
+    const saved = await readFile(supabaseMetadataPath(worktreePath), 'utf8').then(JSON.parse).catch(() => null);
+    const ports = saved?.ports ?? createWorktreePorts(worktreePath);
+    let running = false;
+    let values = {};
+    try {
+      values = parseSupabaseEnv(runSupabase(supabaseStatusArgs(instance), { capture: true }));
+      running = true;
+    } catch {
+      // A stopped or unavailable stack is represented in the JSON report.
+    }
+    const localEnv = await readLocalEnv(worktreePath);
+    const configured = running && ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']
+      .every((name) => localEnv[name] === values[name]);
+    console.log(JSON.stringify(createSupabaseStatusReport({ projectId, instance, ports, running, configured }), null, 2));
+    if (!running) process.exitCode = 1;
+    return;
+  }
   if (command === 'stop') {
     const instance = supabaseInstanceDirectory(worktreePath);
     let stopped = false;
@@ -289,7 +323,7 @@ async function main() {
     console.log(Object.entries(context.values).map(([name, value]) => `${name}=${JSON.stringify(value)}`).join('\n'));
     return;
   }
-  throw new Error('Usage: node scripts/supabase-local.mjs <start|stop|reset|check|env>');
+  throw new Error('Usage: node scripts/supabase-local.mjs <start|stop|reset|check|status|env>');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

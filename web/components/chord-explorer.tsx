@@ -3115,10 +3115,6 @@ export function ChordExplorer({
   const pageHeading = selectedSongForHeader?.title ?? (activeView === 'chord-explorer' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings');
   const pageSubheading = selectedSongForHeader ? `By ${selectedSongForHeader.artist}` : activeView === 'chord-explorer' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
   const accountData = useMemo<AccountData>(() => ({
-||||||| base
-  const pageHeading = activeView === 'chord-explorer' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings';
-  const pageSubheading = activeView === 'chord-explorer' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Keyboard shortcuts and preferences';
-  const accountData = useMemo<AccountData>(() => ({
     pinnedChords,
     songs,
     songGroups,

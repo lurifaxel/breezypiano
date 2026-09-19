@@ -120,8 +120,18 @@ npm run supabase:check
 ```
 
 The harness derives a unique project identity and port block from the worktree path.
-It writes local URL and key values to the ignored `web/.env.local` file.
+It records the instance identity and writes local URL and key values to the ignored
+`web/.env.local` file.
 The service-role key remains server-side and is never passed to browser contexts.
+
+Inspect the active worktree stack with:
+
+```sh
+npm run supabase:status
+```
+
+Use this command instead of plain `supabase status`, which reads the tracked template
+configuration rather than the generated worktree instance.
 
 Reset the isolated database before backend tests or after migration changes:
 

@@ -89,10 +89,15 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-010: Local Supabase starts only the database, API, Auth, Storage, and SMTP services required by the app.
 - HARNESS-SUPABASE-011: Full verification uses an isolated temporary Supabase stack and always stops it before finishing.
 - HARNESS-SUPABASE-012: Developers can stop one worktree's Supabase stack without affecting another worktree.
+- HARNESS-SUPABASE-013: Normal local Supabase commands use one deterministic instance per worktree, independent of verification run IDs.
+- HARNESS-SUPABASE-014: Local Supabase commands target the same recorded instance for a worktree.
+- HARNESS-SUPABASE-015: `npm run supabase:status` reports the active project identity, instance path, ports, health, and environment match without exposing secrets.
+- HARNESS-SUPABASE-016: Verification uses a temporary instance and does not replace the persistent local development instance or its environment.
 
 Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from
-`supabase status -o env`. Do not stop or reset another worktree's Supabase project.
+the generated worktree instance. Use `npm run supabase:status` to inspect it.
+Do not stop or reset another worktree's Supabase project.
 
 Production migrations deploy through GitHub Actions after `verify` succeeds on `main`.
 The protected `production` environment requires `SUPABASE_ACCESS_TOKEN`,

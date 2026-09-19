@@ -54,6 +54,7 @@ void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and
   assert.match(scripts.verify, /verify\.mjs/);
   assert.doesNotMatch(scripts.verify, /playwright|screenshot|eval:ai/);
   assert.equal(scripts['supabase:check'], 'node ../scripts/supabase-local.mjs check');
+  assert.equal(scripts['supabase:status'], 'node ../scripts/supabase-local.mjs status');
   assert.equal(scripts['supabase:stop'], 'node ../scripts/supabase-local.mjs stop');
   assert.equal(scripts['test:integration:supabase'], 'node scripts/test-supabase.mjs');
   const verify = await read('scripts/verify.mjs');
@@ -128,6 +129,15 @@ void test('HARNESS-SUPABASE-011/012: verification isolates and cleans up its loc
   assert.match(localHarness, /--no-backup/);
   assert.match(verify, /BREEZYPIANO_SUPABASE_RUN_ID/);
   assert.match(verify, /supabase:stop/);
+});
+
+void test('HARNESS-SUPABASE-013/014/015/016: local status uses recorded identity and verification stays ephemeral', async () => {
+  const localHarness = await read('../scripts/supabase-local.mjs');
+  const verify = await read('scripts/verify.mjs');
+  assert.match(localHarness, /instance\.json/);
+  assert.match(localHarness, /command === 'status'/);
+  assert.match(localHarness, /createSupabaseStatusReport/);
+  assert.match(verify, /BREEZYPIANO_SUPABASE_RUN_ID/);
 });
 
 void test('registered product specs contain acceptance statements and verification guidance', async () => {

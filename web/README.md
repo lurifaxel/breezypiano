@@ -33,10 +33,12 @@ From `web/`, use the harness commands for the isolated Supabase project assigned
 npm run supabase:start
 npm run supabase:reset
 npm run supabase:check
+npm run supabase:status
 npm run test:integration:supabase
 ```
 
 The start command creates `web/.env.local` from local Supabase status values.
+The status command reports the generated worktree instance without exposing keys.
 The reset command applies every migration and the deterministic seed.
 The integration test verifies Auth sessions, account-data RLS, and AI credit exhaustion.
 These commands fail when Docker, the Supabase CLI, or required local credentials are unavailable.

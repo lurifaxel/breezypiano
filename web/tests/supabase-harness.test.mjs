@@ -7,6 +7,8 @@ import {
   mergeLocalEnv,
   mergeLocalEnvText,
   parseSupabaseEnv,
+  createSupabaseStatusReport,
+  supabaseMetadataPath,
   supabaseStatusArgs,
 } from '../../scripts/supabase-local.mjs';
 
@@ -77,4 +79,27 @@ void test('HARNESS-SUPABASE-006: status requests the explicit environment contra
     '--override-name', 'api.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY',
     '--override-name', 'auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY',
   ]);
+});
+
+void test('HARNESS-SUPABASE-014: the worktree records one instance for local commands', () => {
+  assert.match(supabaseMetadataPath('/worktrees/alpha'), /\/\.supabase\/worktrees\/breezypiano-worktree-[a-z0-9]+\/instance\.json$/);
+});
+
+void test('HARNESS-SUPABASE-015: status reports health without exposing keys', () => {
+  const report = createSupabaseStatusReport({
+    projectId: 'breezypiano-worktree-alpha',
+    instance: '/worktrees/alpha/.supabase/worktrees/breezy',
+    ports: { API_PORT: 55001, DB_PORT: 55002 },
+    running: true,
+    configured: true,
+  });
+  assert.deepEqual(report, {
+    projectId: 'breezypiano-worktree-alpha',
+    instance: '/worktrees/alpha/.supabase/worktrees/breezy',
+    ports: { API_PORT: 55001, DB_PORT: 55002 },
+    running: true,
+    health: 'healthy',
+    configured: true,
+  });
+  assert.doesNotMatch(JSON.stringify(report), /ANON_KEY|SERVICE_ROLE|eyJ/);
 });
