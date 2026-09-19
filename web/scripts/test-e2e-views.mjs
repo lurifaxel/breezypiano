@@ -130,6 +130,11 @@ try {
   const songsContentPaddingRight = await songsContent.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight));
   assert.ok(songsContentBounds && songCardBounds && Math.abs(songsContentBounds.x + songsContentBounds.width - songsContentPaddingRight - (songCardBounds.x + songCardBounds.width)) <= 2, `SONG-LAYOUT-001: selected song leaves an empty desktop column (${JSON.stringify({ songsContentBounds, songsContentPaddingRight, songCardBounds })})`);
   assert.equal(await lyrics.getAttribute('aria-label'), 'Verse lyrics', 'PIA-9-LYRICS-007: lyric editor has an accessible section label');
+  const initialLyricsHeight = await lyrics.evaluate((element) => element.getBoundingClientRect().height);
+  assert.ok(initialLyricsHeight < 80, `PIA-9-LYRICS-008: lyrics default to one line (${initialLyricsHeight}px)`);
+  await lyrics.fill('Long lyric '.repeat(120));
+  const expandedLyricsHeight = await lyrics.evaluate((element) => element.getBoundingClientRect().height);
+  assert.ok(expandedLyricsHeight > initialLyricsHeight + 16, `PIA-9-LYRICS-008: lyrics expand for multiple lines (${initialLyricsHeight}px -> ${expandedLyricsHeight}px)`);
   await captureResponsive(page, outputDir, 'songs-clean');
   await lyrics.fill('Hello world');
   await lyrics.press('Home');

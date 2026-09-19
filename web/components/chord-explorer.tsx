@@ -2992,7 +2992,7 @@ export function ChordExplorer({
           onKeyUp={(event) => { lyricSelectionRef.current = { songId: song.id, sectionId: section.id, index: lyricCursorIndex(event.currentTarget) }; }}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => placeLyricsChord(song, section, event)}
-          className="min-h-28 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
+          className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
           data-placeholder="Write lyrics here"
         >
           {lyricPlacements.length ? [<span key="lyrics-before-first">{lyricText.slice(0, lyricPlacements[0]!.index)}</span>, ...lyricPlacements.map((placement, index) => {
