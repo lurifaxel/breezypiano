@@ -20,6 +20,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-008: Each lyrics field defaults to one line and expands naturally when its lyrics wrap.
 - PIA-9-LYRICS-009: The lyrics editor has no separate helper row and shows `Lyrics` as its empty-state placeholder.
 - PIA-9-LYRICS-010: Sequential typing in the lyrics editor preserves the typed character order.
+- PIA-9-LYRICS-011: Pressing Enter in a lyrics field preserves the newline in the saved lyrics text.
 
 ## Creation
 

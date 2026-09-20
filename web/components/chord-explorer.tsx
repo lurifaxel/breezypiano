@@ -135,7 +135,7 @@ type SongGuideChord = ProgressionChord & {
   chordRepeat: number;
 };
 
-const lyricEditorText = (root: HTMLElement) => root.textContent ?? '';
+const lyricEditorText = (root: HTMLElement) => (root.innerText ?? root.textContent ?? '').replace(/\r\n/g, '\n');
 
 type SongSectionNameInputProps = {
   ariaLabel: string;
