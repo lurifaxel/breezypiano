@@ -775,7 +775,7 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G', section
     sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
     sessionStorage.removeItem('breezypiano-scroll-position');
   }, { groups: chordGroups, progression, sectionMetadata });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.location.reload());
   await page.waitForLoadState('networkidle');
   await closeAiCoach(page);
   await page.getByText('Drag Test', { exact: true }).waitFor();
