@@ -107,6 +107,7 @@ try {
   failNextRequest = true;
   await composer.press('Enter');
   await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();
+  assert.equal(await page.getByText('The AI request failed.', { exact: true }).count() >= 2, true, 'AI-CHAT-090: request errors remain visible in the transcript alongside the alert');
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-084: failed requests restore the text draft');
   assert.equal(await page.getByText('pasted.png', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
   await page.getByRole('button', { name: 'Remove pasted.png' }).click();
@@ -120,6 +121,7 @@ try {
   await composer.press('Enter');
   await page.waitForTimeout(200);
   assert.equal(requests.length, 7, 'AI-CHAT-081: request continues after a missing historical blob');
+  assert.equal(requests.at(-1).messages.some((message) => message.role === 'assistant' && message.content === 'The AI request failed.'), true, 'AI-CHAT-090: request errors are sent as follow-up context');
   assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   await captureResponsive(page, outputDir, 'ai-chat-images');
 } finally {

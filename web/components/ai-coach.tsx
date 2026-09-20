@@ -712,13 +712,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setBusy(true);
     abortRef.current = new AbortController();
     const currentApiKey = apiKey || readStoredApiKey();
+    let assistantId = '';
     let requestMessages: Awaited<ReturnType<typeof toProviderMessages>>;
     try {
       requestMessages = await toProviderMessages(nextMessages);
     } catch (requestError) {
+      const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
+      setMessages([...nextMessages, { id: crypto.randomUUID(), role: 'assistant', content: errorMessage }]);
       setDraft(content);
       setDraftAttachments(attachments);
-      setError(requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.');
+      setError(errorMessage);
       setBusy(false);
       abortRef.current = null;
       return;
@@ -732,7 +735,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const startedAt = currentTime();
     let phase = 'request';
     let requestCompleted = false;
-    let assistantId = '';
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
     logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
@@ -1017,6 +1019,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           logAppEvent('ai.response.completed', { requestId, textChars: errorMessage.length, contentFilter: true });
           requestCompleted = true;
         } else {
+          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: errorMessage } : message));
           setError(error.message || 'The AI request failed.');
           setDraft(content);
           setDraftAttachments(attachments);
