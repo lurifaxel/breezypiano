@@ -33,12 +33,20 @@ export const getAiResponseText = (event: AiStreamEvent, currentAnswer = ''): str
   return response?.output?.flatMap((item) => item.content ?? []).find((item) => item.type === 'output_text')?.text ?? '';
 };
 
-export const describeAiStreamFailure = (failure: AiStreamFailure) => {
+type AiErrorOptions = { managed?: boolean };
+
+export const describeAiStreamFailure = (failure: AiStreamFailure, options: AiErrorOptions = {}) => {
+  if (options.managed) return 'Breezy Piano managed AI access is temporarily unavailable. Please try again or contact support.';
   if (failure.code === 'insufficient_quota') return 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.';
   if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
   if (failure.code === 'model_not_found') return 'The configured AI model is unavailable for this key. Replace the key or contact support.';
   if (failure.code === 'rate_limit_exceeded') return 'OpenAI is temporarily rate-limiting requests. Wait a moment, then try again.';
   return 'OpenAI could not complete this request. Please try again.';
+};
+
+export const describeAiHttpError = (status: number, body: string, options: AiErrorOptions = {}) => {
+  const failure = describeAiHttpFailure(status, body);
+  return describeAiStreamFailure({ ...failure, status: String(failure.status) }, options);
 };
 
 export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
@@ -50,6 +58,41 @@ export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null
   if (typeof error?.type === 'string') failure.type = error.type;
   if (typeof response?.status === 'string') failure.status = response.status;
   return failure;
+};
+
+const sanitizeAiStreamEvent = (event: AiStreamEvent): AiStreamEvent => {
+  const failure = getAiStreamFailure(event);
+  if (!failure) return event;
+  if (event.type === 'error') return { type: 'error', error: failure };
+  return { type: 'response.failed', response: { status: failure.status ?? 'failed', error: { code: failure.code, type: failure.type } } };
+};
+
+export const sanitizeAiStream = (body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => {
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = '';
+  const sanitizeFrame = (frame: string) => {
+    const data = frame.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n').trim();
+    if (!data || data === '[DONE]') return `${frame}\n\n`;
+    try {
+      const event = JSON.parse(data) as AiStreamEvent;
+      return `data: ${JSON.stringify(sanitizeAiStreamEvent(event))}\n\n`;
+    } catch {
+      return `${frame}\n\n`;
+    }
+  };
+  const transform = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      buffer += decoder.decode(chunk, { stream: true });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? '';
+      for (const frame of frames) controller.enqueue(encoder.encode(sanitizeFrame(frame)));
+    },
+    flush(controller) {
+      if (buffer.trim()) controller.enqueue(encoder.encode(sanitizeFrame(buffer)));
+    },
+  });
+  return body.pipeThrough(transform);
 };
 
 export const consumeSseBuffer = (buffer: string, flush = false): { events: AiStreamEvent[]; remainder: string; parseErrors: number } => {

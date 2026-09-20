@@ -1,5 +1,6 @@
 type SpeechRequest = { apiKey?: string; text?: string };
 import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
+import { describeAiHttpError } from '../../../../lib/ai-stream.ts';
 
 export async function POST(request: Request) {
   let body: SpeechRequest;
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
-    return Response.json({ error: detail || 'The speech provider rejected the request.' }, { status: upstream.status || 502 });
+    return Response.json({ error: describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed }) }, { status: upstream.status || 502 });
   }
 
   return new Response(upstream.body, {

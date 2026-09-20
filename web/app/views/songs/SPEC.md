@@ -4,6 +4,14 @@
 
 Song view is the editable, playable representation of a song. A section contains canonical timed note events, optional chord labels, and one section-level playback control.
 
+- SONG-SPOTIFY-001: A song may persist one validated Spotify track URL independently of its guide playback data.
+- SONG-SPOTIFY-002: A song with a Spotify track URL shows an enabled Spotify and external-link action.
+- SONG-SPOTIFY-003: A song without a Spotify track URL shows the same action in a muted state and opens an in-app URL prompt when clicked.
+- SONG-SPOTIFY-004: Saving a Spotify URL normalizes it to the canonical `https://open.spotify.com/track/<id>` form and persists it after reload.
+- SONG-SPOTIFY-005: Activating a linked Spotify action opens the track URL in a separate browser context without starting or synchronizing Breezy Piano guide playback.
+- SONG-SPOTIFY-008: [PENDING, manual] Paid connected users can start the linked track through Spotify playback control without changing Breezy Piano guide playback. The current PR provides the API foundation; UI wiring is deferred.
+- SONG-SPOTIFY-009: [PENDING, manual] Paid connected users can pause, rewind five seconds, and advance five seconds through Spotify playback control. The current PR provides the API foundation; UI wiring is deferred.
+
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.
 - SONG-MUSIC-002: Note-event timing is stored in beats; playback derives seconds from the song BPM.
 - SONG-MUSIC-003: Note events preserve velocity when supplied, while velocity may remain unset during editing.

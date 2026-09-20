@@ -102,6 +102,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
+- AI-PROVIDER-010: OpenAI route failures return concise actionable messages and never expose raw provider error details.
 - AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
@@ -214,6 +215,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
 - AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
 - AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.
+- AI-COACH-026: Informational questions do not trigger app mutations; the AI answers first and may offer to perform the action afterward.
+- AI-COACH-027: The AI performs a proposed non-destructive mutation only after the user explicitly confirms or requests it.
+- AI-COACH-028: The AI responds in the language used by the user's latest prompt unless the user explicitly requests another language.
 - AI-SAFETY-001: Destructive actions require explicit confirmation.
 - AI-SAFETY-002: Destructive actions include deleting songs, sections, chords, groups, and saved practice results.
 - AI-GUIDE-001: Guided practice persists session results, including target, played notes, match status, timing, and completion.
@@ -229,6 +233,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-059: Completed AI responses never leave an empty assistant bubble between the user message and the response.
 - AI-CHAT-060: Successful AI song creation uses a concise, natural confirmation sentence.
 - AI-CHAT-061: User messages align to the right side of the AI chat while assistant messages align to the left.
+- AI-CHAT-076: Successful post-action messages are warm, concise, and omit internal identifiers and mechanical action summaries.
+- AI-CHAT-077: Generated post-action confirmations use the language of the latest user prompt and readable labels for preferences.
 - AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
 - AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
 - AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.
@@ -245,6 +251,11 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-REALTIME-007: If microphone setup or the real-time session handshake stalls, the coach shows a retryable error and releases pending media resources.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
+- AI-SPOTIFY-001: [PENDING, manual] When B.B. creates a song, it searches for a matching Spotify track when title and artist are present and saves a clear match. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.
+- AI-SPOTIFY-002: [PENDING, manual] When B.B. is asked to find an existing song's Spotify track, it may save a clear match through a non-destructive song action. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.
+- AI-SPOTIFY-003: [PENDING, manual] When Spotify search returns multiple plausible matches, B.B. presents the results and asks the user to choose before saving one. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.
+- SONG-SPOTIFY-006: A linked song offers a best-effort Spotify app launch through its track URI and a separate web-player fallback through its canonical HTTPS URL.
+- SONG-SPOTIFY-007: The Spotify app action uses `spotify:track:<id>`, while the web-player action uses `https://open.spotify.com/track/<id>`.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.
 - AI-CHAT-049: Escape cancels an inline edit and restores the original user message bubble.
 - AI-CHAT-050: A valid AI creation action does not display the empty-response notice.

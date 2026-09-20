@@ -1,8 +1,11 @@
+import { normalizeSpotifyTrackUrl } from './spotify.ts';
+
 export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
 
 export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
-  | { type: 'create_song'; title: string; artist: string; sections?: AiCreatedSongSection[] }
+  | { type: 'create_song'; title: string; artist: string; spotifyTrackUrl?: string; sections?: AiCreatedSongSection[] }
+  | { type: 'set_song_spotify'; songId: string; spotifyTrackUrl: string }
   | { type: 'rename_song'; songId: string; title?: string; artist?: string }
   | { type: 'add_section'; songId: string; name: string; progression?: string; lyrics?: string }
   | { type: 'set_section_lyrics'; songId: string; sectionId: string; lyrics: string }
@@ -52,12 +55,16 @@ const destructiveActions = new Set<AiAction['type']>([
   'delete_song', 'delete_section', 'delete_chord', 'delete_song_group', 'delete_guided_result',
 ]);
 
+const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'select_chord', 'play_chord']);
+
 export const isDestructiveAiAction = (action: AiAction) => destructiveActions.has(action.type);
+export const requiresAiConfirmation = (action: AiAction) => !immediatelySafeActions.has(action.type);
 
 export const describeAiAction = (action: AiAction) => {
   switch (action.type) {
     case 'navigate': return `Open ${action.view}${action.songId ? ` for song ${action.songId}` : ''}`;
     case 'create_song': return `Create song “${action.title}” by ${action.artist}`;
+    case 'set_song_spotify': return `Set Spotify track for song ${action.songId}`;
     case 'rename_song': return `Update song ${action.songId}`;
     case 'add_section': return `Add section “${action.name}” to song ${action.songId}`;
     case 'set_section_lyrics': return `Set lyrics for section ${action.sectionId}`;
@@ -96,7 +103,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return null;
   const action = value as Record<string, unknown>;
   if (action.type === 'navigate' && typeof action.view === 'string') return value as AiAction;
-  if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string' && (action.sections === undefined || (Array.isArray(action.sections) && action.sections.every((section) => {
+  if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string' && (action.spotifyTrackUrl === undefined || normalizeSpotifyTrackUrl(action.spotifyTrackUrl) !== null) && (action.sections === undefined || (Array.isArray(action.sections) && action.sections.every((section) => {
     if (!section || typeof section !== 'object') return false;
     const candidate = section as Record<string, unknown>;
     const repeats = candidate.repeats;
@@ -136,6 +143,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
           && Number.isInteger(item.times) && (item.times as number) >= 2 && (item.times as number) <= 8;
       })));
   })))) return value as AiAction;
+  if (action.type === 'set_song_spotify' && typeof action.songId === 'string' && normalizeSpotifyTrackUrl(action.spotifyTrackUrl) !== null) return value as AiAction;
   if (action.type === 'rename_song' && typeof action.songId === 'string' && (typeof action.title === 'string' || typeof action.artist === 'string')) return value as AiAction;
   if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string' && (action.progression === undefined || typeof action.progression === 'string') && (action.lyrics === undefined || typeof action.lyrics === 'string')) return value as AiAction;
   if (action.type === 'set_section_lyrics' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.lyrics === 'string') return value as AiAction;

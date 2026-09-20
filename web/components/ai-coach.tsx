@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
+import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -56,12 +56,6 @@ const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }
     try { return validateAiVisual({ type: call.name === 'show_chord' ? 'chord' : 'sequence', ...JSON.parse(call.arguments) }); } catch { return null; }
   })
   .filter((visual): visual is AiVisual => Boolean(visual));
-
-const describeActionResult = (action: AiAction, result: AiActionResult) => {
-  if (!result.ok) return `I could not complete that: ${result.error}`;
-  if (action.type === 'create_song') return `I created ${result.summary.replace(/^Create song /, '')}.`;
-  return `Done: ${result.summary}.`;
-};
 
 type CollectedAiResponse = {
   answer: string;
@@ -122,6 +116,33 @@ const collectAiResponse = async (response: Response): Promise<CollectedAiRespons
   const parsed = consumeSseBuffer(buffer, true);
   consume(parsed.events);
   return { answer, citations, responseId, calls: [...calls.entries()].map(([callId, call]) => ({ ...call, callId })) };
+};
+
+const requestAiActionReply = async (input: {
+  apiKey: string;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  context: unknown;
+  action: AiAction;
+  result: AiActionResult;
+  signal?: AbortSignal;
+}) => {
+  const callId = crypto.randomUUID();
+  const response = await fetch('/api/ai', {
+    method: 'POST',
+    headers: await authHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({
+      apiKey: input.apiKey,
+      messages: input.messages,
+      context: input.context,
+      toolOutputs: [
+        { type: 'function_call', call_id: callId, name: input.action.type, arguments: JSON.stringify(input.action) },
+        { type: 'function_call_output', call_id: callId, output: JSON.stringify(input.result) },
+      ],
+    }),
+    signal: input.signal,
+  });
+  if (!response.ok) return '';
+  return (await collectAiResponse(response)).answer;
 };
 
 const readStoredApiKey = () => {
@@ -211,7 +232,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [listening, setListening] = useState(false);
   const [realtimeListening, setRealtimeListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
-  const [pendingActionContext, setPendingActionContext] = useState<{ requestId?: string; responseId?: string }>({});
+  const [pendingActionContext, setPendingActionContext] = useState<{
+    requestId?: string;
+    responseId?: string;
+    apiKey?: string;
+    messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  }>({});
   const [autoSendPending, setAutoSendPending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -663,10 +689,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : 'The AI returned no text. Please try again.'), citations: payload.citations, visuals } : message));
         if (action) {
-          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
+          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages }); }
           else {
-            const result = onAction(action, { requestId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
+            onAction(action, { requestId });
           }
         }
         return;
@@ -872,10 +897,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       if (action) {
         if (action) {
-          if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId }); }
+          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages }); }
           else {
-            const result = onAction(action, { requestId, responseId: streamStats.responseId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
+            onAction(action, { requestId, responseId: streamStats.responseId });
           }
         }
       }
@@ -912,9 +936,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const acceptAction = () => {
     if (!pendingAction) return;
     const result = onAction(pendingAction, pendingActionContext);
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(pendingAction, result) }]);
+    const action = pendingAction;
+    const actionContext = pendingActionContext;
     setPendingAction(null);
     setPendingActionContext({});
+    void requestAiActionReply({ apiKey: actionContext.apiKey ?? apiKey, messages: actionContext.messages ?? [], context, action, result, signal: abortRef.current?.signal }).then((reply) => {
+      setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: reply || (result.ok ? 'The change was applied.' : result.error) }]);
+    });
   };
 
   const startEdit = (message: ChatMessage) => {

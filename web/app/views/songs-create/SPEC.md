@@ -2,6 +2,7 @@
 
 - CREATE-1: Saving a song requires a nonblank title and artist.
 - CREATE-2: Saving opens the song, and its title and artist persist after reload.
+- CREATE-SPOTIFY-001: A song created by B.B. may include a validated Spotify track URL that persists with the song.
 
 ## Verification
 

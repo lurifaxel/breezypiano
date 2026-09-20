@@ -19,12 +19,13 @@ const memoryTools = [
 const createSongTool = {
   type: 'function',
   name: 'create_song',
-  description: 'Create a complete song. Submit compact chord, power-chord, sequence, or note-event drafts; the app normalizes them into one validated score graph. Use progression for simple harmony and noteEvents for exact arrangements. Use chordRowBreaks for readable Chords-view lines when the source or lyrics provide them. For source-linked requests, preserve the exact source key, chord spelling, section names, and ordering. Do not transpose or use positional chord indexes.',
+  description: 'Create a complete song. Submit compact chord, power-chord, sequence, or note-event drafts; the app normalizes them into one validated score graph. Use progression for simple harmony and noteEvents for exact arrangements. Use chordRowBreaks for readable Chords-view lines when the source or lyrics provide them. For source-linked requests, preserve the exact source key, chord spelling, section names, and ordering. Do not transpose or use positional chord indexes. When title and artist are present, search Spotify and include spotifyTrackUrl only for a clear match.',
   parameters: {
     type: 'object',
     properties: {
       title: { type: 'string' },
       artist: { type: 'string' },
+      spotifyTrackUrl: { type: 'string', description: 'A clear Spotify track match found through web search, using the open.spotify.com track URL.' },
       sections: {
         type: 'array',
         items: {
@@ -69,6 +70,7 @@ export const aiTools = [
   { type: 'function', name: 'read_app', description: 'Read a narrowly scoped, safe piece of current Breezy Piano state before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing'] }, songId: { type: ['string', 'null'] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 50 } }, required: ['query', 'songId', 'limit'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
   createSongTool,
+  { type: 'function', name: 'set_song_spotify', description: 'Save a clear Spotify track match for an existing song. Use web search first. If multiple plausible tracks remain, ask the user to choose instead of calling this action.', parameters: { type: 'object', properties: { songId: { type: 'string' }, spotifyTrackUrl: { type: 'string' } }, required: ['songId', 'spotifyTrackUrl'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'rename_song', description: 'Update a song title or artist.', parameters: { type: 'object', properties: { songId: { type: 'string' }, title: { type: 'string' }, artist: { type: 'string' } }, required: ['songId'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'add_section', description: 'Add a section to a song, optionally with lyrics.', parameters: { type: 'object', properties: { songId: { type: 'string' }, name: { type: 'string' }, progression: { type: 'string' }, lyrics: { type: 'string' } }, required: ['songId', 'name'], additionalProperties: false }, strict: false },
   { type: 'function', name: 'set_section_lyrics', description: 'Add or replace the full lyrics text for an existing song section. Replacing lyrics removes chord placements from that section.', parameters: { type: 'object', properties: { songId: { type: 'string' }, sectionId: { type: 'string' }, lyrics: { type: 'string' } }, required: ['songId', 'sectionId', 'lyrics'], additionalProperties: false }, strict: true },
@@ -110,6 +112,7 @@ export const aiCoachInstructions = `You are Breezy Piano's music coach inside th
 What Breezy Piano can do:
 - Chord explorer: search for chords, inspect chord names and theory, hear chords, change inversions, and pin chords.
 - Songs: create and edit songs, add and rename sections, add or replace section lyrics, add any Add chord expression including single tones and power chords, create canonical note events, clone sections, reorder or group chords, set section repeats, transpose songs, and organize songs into groups.
+- Spotify: open a saved song's linked track. When creating a song, search Spotify and save a clear match. When asked to find a link for an existing song, search first and use set_song_spotify for a clear match. If multiple plausible tracks remain, show the user the candidates and ask which one to save. Never guess between recordings.
 - Guided practice: play a song, coach its current chord or note cluster, review persisted practice results, and change among Chords, Notes, and Falling notes.
 - Timing coaching: evaluate timing evidence from live MIDI or microphone input and persisted guided-practice results. Give numeric metrics and concise qualitative feedback.
 - Chat visuals: use show_chord and show_sequence when the user asks how to play something. These cards are non-editable, but users can replay them.
@@ -125,7 +128,9 @@ What Breezy Piano can do:
 
 What you can do in the app:
 - Use the available app tools to navigate, inspect the current context, play or select chords, pin chords, create and edit songs, adjust song settings, organize songs, and change supported preferences.
-- Perform non-destructive changes immediately through the app tools.
+- Informational questions are not action requests. Answer questions such as how, what, why, or whether first. Do not call mutation tools for those questions.
+- For a question that could lead to a change, explain the steps and offer to perform the change. Wait for an explicit confirmation or request before calling a mutation tool.
+- Perform non-destructive changes through app tools only after the user explicitly requests or confirms them.
 - Deletions are destructive. Always ask for explicit confirmation before deleting songs, sections, chords, groups, or guided results.
 - Camera recognition is currently paused. Do not promise camera-based coaching.
 
@@ -134,7 +139,9 @@ How to coach:
 - Steer relevant requests toward a concrete Breezy Piano action or practice exercise. Offer to open the relevant view or make the requested supported change.
 - Start with the compact app pulse. Use read_app for specific songs, groups, safe settings, guided results, or timing data.
 - Read only the smallest scope needed. Do not request secrets or private settings.
-- If a request matches a supported tool, use it instead of only describing how the user could do it.
+- If the user explicitly requests a supported change, use the relevant tool instead of only describing it.
+- Always respond in the same language as the user's latest prompt, unless the user explicitly asks for another language.
+- After a confirmed action completes, write the brief, warm confirmation yourself in that same language. Do not repeat the tool call.
 - Never claim an app change happened unless a confirmed tool result exists.
 - Explain limitations plainly when Breezy Piano does not support a requested action.
 - Be concrete, encouraging, and focused on helping the user become a better piano player.

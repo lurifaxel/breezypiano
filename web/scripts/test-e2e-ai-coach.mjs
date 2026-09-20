@@ -13,6 +13,18 @@ try {
     if (requestCount === 0) assert.equal(body.context.activeView, 'chord-explorer', 'AI-CONTEXT-001: current view is sent');
     requestCount += 1;
     const requestText = body.messages.at(-1)?.content ?? '';
+    if (body.toolOutputs?.length) {
+      const actionName = body.toolOutputs.find((item) => item.type === 'function_call')?.name;
+      const confirmations = {
+        create_song: 'I created “AI Song” by Coach.',
+        set_chord_groups: 'I updated the chord groups.',
+        add_chord: 'I added the requested chords.',
+        set_section_lyrics: 'I updated the section lyrics.',
+        delete_song: 'I deleted the song.',
+      };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: confirmations[actionName] ?? 'I completed that change.' }) });
+      return;
+    }
     if (requestText.includes('thinking animation')) {
       await new Promise((resolve) => setTimeout(resolve, 1200));
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Thinking test complete.' }) });
@@ -233,6 +245,8 @@ try {
   assert.notEqual(await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width), '410px', 'AI-CHAT-038: desktop pane resizes');
   await composer.fill('Please make a song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'AI Song'));
   assert.equal(await page.getByText('I created “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-CHAT-060: song creation uses a natural confirmation');
   assert.equal(await page.locator('[aria-label="AI coach"] .mr-4:empty').evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).display !== 'none').length), 0, 'AI-CHAT-059: completed responses do not leave visible empty assistant bubbles');
@@ -244,11 +258,15 @@ try {
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
   await composer.fill('Please edit chord groups');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score?.sections[0]?.chordGroups?.left?.join(',') === '1,2');
   const groupedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.deepEqual(groupedSong.score.sections[0].chordGroups, { left: [1, 2], right: [0, 3] }, 'AI-COACH-014: AI edits both hand chord groups');
   await composer.fill('Please add a tone and power chord');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score?.chordAnnotations?.some((annotation) => annotation.label.toLowerCase() === 'c4') === true);
   const addedExpressions = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score);
   assert.deepEqual(addedExpressions.chordAnnotations.slice(-2).map((annotation) => annotation.label.toLowerCase()), ['c4', 'c5'], 'AI-COACH-016/SONG-ADD-011: AI adds a scientific tone and power chord');
@@ -256,6 +274,8 @@ try {
   await page.locator('[data-chord-lane]').getByRole('button', { name: 'C5', exact: true }).waitFor();
   await composer.fill('Please add lyrics to this section');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
+  await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song')?.score?.sections[0]?.lyrics === 'Edited by the coach');
   const editedSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.equal(editedSong.score.sections[0].lyrics, 'Edited by the coach', 'AI-COACH-013: replacing lyrics updates canonical section metadata');
