@@ -29,8 +29,8 @@
 - SETTINGS-24: Settings asks whether to import browser data after a successful sign-in when importable data exists.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.
 - SETTINGS-26: Email account access is labelled Continue with email and explains that first use creates an account.
-- SETTINGS-27: Paid connected users can view and disconnect their Spotify connection from Settings.
-- SETTINGS-28: Settings preserves the originating app location when returning from Spotify connection flows.
+- SETTINGS-27: [PENDING, manual] Paid connected users can view and disconnect their Spotify connection from Settings. The current PR provides OAuth helpers; Settings wiring is deferred.
+- SETTINGS-28: [PENDING, manual] Settings preserves the originating app location when returning from Spotify connection flows. The current PR provides OAuth helpers; return-state wiring is deferred.
 
 ## Verification
 

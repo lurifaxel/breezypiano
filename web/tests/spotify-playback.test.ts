@@ -10,7 +10,7 @@ const response = (body: unknown, status = 200) => new Response(status === 204 ? 
 const urlOf = (input: RequestInfo | URL) => typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
 const bodyOf = (body: BodyInit | null | undefined) => typeof body === 'string' ? body : body == null ? '' : '[body]';
 
-void test('SONG-SPOTIFY-008: starts the exact linked track on the selected device', async () => {
+void test('SPOTIFY-API-001: starts the exact linked track on the selected device', async () => {
   let request: { url: string; method?: string; body?: string; authorization?: string } | undefined;
   const client = createSpotifyPlaybackClient('access-token', async (input, init) => {
     request = { url: urlOf(input), method: init?.method, body: bodyOf(init?.body), authorization: new Headers(init?.headers).get('authorization') ?? undefined };
@@ -27,7 +27,7 @@ void test('SONG-SPOTIFY-008: starts the exact linked track on the selected devic
   });
 });
 
-void test('SONG-SPOTIFY-009: sends pause and five-second seek commands', async () => {
+void test('SPOTIFY-API-002: sends pause and five-second seek commands', async () => {
   const requests: string[] = [];
   const client = createSpotifyPlaybackClient('access-token', async (input, init) => {
     requests.push(`${init?.method ?? 'GET'} ${urlOf(input)} ${bodyOf(init?.body)}`);
@@ -43,7 +43,7 @@ void test('SONG-SPOTIFY-009: sends pause and five-second seek commands', async (
   ]);
 });
 
-void test('SONG-SPOTIFY-010: reads devices and current playback state', async () => {
+void test('SPOTIFY-API-003: reads devices and current playback state', async () => {
   const requests: string[] = [];
   const client = createSpotifyPlaybackClient('access-token', async (input, init) => {
     requests.push(`${init?.method ?? 'GET'} ${urlOf(input)}`);
@@ -58,7 +58,7 @@ void test('SONG-SPOTIFY-010: reads devices and current playback state', async ()
   ]);
 });
 
-void test('SONG-SPOTIFY-011: maps playback API failures to actionable errors', async () => {
+void test('SPOTIFY-API-004: maps playback API failures to actionable errors', async () => {
   const client = createSpotifyPlaybackClient('access-token', async () => response({ error: { status: 403, message: 'Premium required' } }, 403));
   await assert.rejects(() => client.pause('device-1'), { code: 'premium_required', status: 403 });
 });
