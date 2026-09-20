@@ -35,6 +35,11 @@ try {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
       return;
     }
+    if (Array.isArray(requestText) && requestText.some((part) => part.type === 'input_image') && requestText.some((part) => part.type === 'input_text' && part.text === 'Blocked image text')) {
+      const event = { type: 'response.incomplete', response: { status: 'incomplete', incomplete_details: { reason: 'content_filter' } } };
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n` });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I can read the chord chart.' }) });
   });
   await page.addInitScript(() => {
@@ -73,6 +78,13 @@ try {
   await page.getByText('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.', { exact: true }).waitFor();
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-087: image failures do not show the generic empty-response message');
 
+  await page.locator('input[type="file"]').setInputFiles({ name: 'blocked.png', mimeType: 'image/png', buffer: image });
+  await page.getByText('blocked.png', { exact: true }).first().waitFor();
+  await composer.fill('Blocked image text');
+  await composer.press('Enter');
+  await page.getByText('I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.', { exact: true }).count(), 1, 'AI-CHAT-089: content-filtered image requests explain the chord-only recovery');
+
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   await page.getByText('chords.png', { exact: true }).first().waitFor();
   await page.locator('img[alt="chords.png"]').first().waitFor();
@@ -107,7 +119,7 @@ try {
   await composer.fill('Send without the old image');
   await composer.press('Enter');
   await page.waitForTimeout(200);
-  assert.equal(requests.length, 6, 'AI-CHAT-081: request continues after a missing historical blob');
+  assert.equal(requests.length, 7, 'AI-CHAT-081: request continues after a missing historical blob');
   assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   await captureResponsive(page, outputDir, 'ai-chat-images');
 } finally {

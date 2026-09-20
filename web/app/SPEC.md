@@ -98,6 +98,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-003: Provider-specific code is isolated behind a switchable provider adapter.
 - AI-PROVIDER-004: The initial model configuration uses the valid `gpt-5.6-luna` model with medium reasoning effort when supported by the configured provider.
 - AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
+- AI-CHAT-089: If image text triggers provider filtering, the chat explains that it cannot reproduce the text and suggests creating the song from chords only.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
@@ -122,6 +123,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-085: The coach treats image-based chord reading as vision input, identifies uncertainty, and asks for confirmation before creating materially different song content.
 - AI-CHAT-086: When the user asks to create a song from an attached chord image, the coach creates the song and shows a creation confirmation.
 - AI-CHAT-087: When an image request produces no usable answer, the coach explains that the image could not be processed and suggests a clearer image or more specific request.
+- AI-CHAT-088: Image-based song creation preserves visible chords and section structure without reproducing image lyrics unless the user explicitly asks for lyrics.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
 - AI-VOICE-002: Clicking the microphone starts recording; clicking Stop transcribes into the editable draft without sending the message.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.

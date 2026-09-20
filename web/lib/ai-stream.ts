@@ -41,6 +41,8 @@ export const describeAiStreamFailure = (failure: AiStreamFailure, options: AiErr
   if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
   if (failure.code === 'model_not_found') return 'The configured AI model is unavailable for this key. Replace the key or contact support.';
   if (failure.code === 'rate_limit_exceeded') return 'OpenAI is temporarily rate-limiting requests. Wait a moment, then try again.';
+  if (failure.code === 'content_filter') return 'I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.';
+  if (failure.type === 'incomplete') return 'The AI stopped before it finished. Try sending the request again with a shorter instruction.';
   return 'OpenAI could not complete this request. Please try again.';
 };
 
@@ -54,6 +56,10 @@ export const describeAiHttpError = (status: number, body: string, options: AiErr
 };
 
 export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
+  if (event.type === 'response.incomplete') {
+    const response = event.response as { incomplete_details?: { reason?: unknown } } | undefined;
+    return { type: 'incomplete', code: typeof response?.incomplete_details?.reason === 'string' ? response.incomplete_details.reason : undefined };
+  }
   if (event.type !== 'error' && event.type !== 'response.failed') return null;
   const response = event.response as { status?: unknown; error?: unknown } | undefined;
   const error = (event.error ?? response?.error) as { code?: unknown; type?: unknown } | undefined;

@@ -40,6 +40,11 @@ void test('AI-COACH-023: source-linked song instructions require exact-source ve
   assert.match(aiCoachInstructions, /compare the saved/i);
 });
 
+void test('AI-CHAT-088: image song requests preserve chords without reproducing lyrics by default', () => {
+  assert.match(aiCoachInstructions, /Do not transcribe or reproduce lyrics from an image/i);
+  assert.match(aiCoachInstructions, /chords and section structure only by default/i);
+});
+
 void test('AI-COACH-024: inaccessible source pages require permission before approximation', () => {
   assert.match(aiCoachInstructions, /do not create or modify/i);
   assert.match(aiCoachInstructions, /ask the user whether to proceed/i);
