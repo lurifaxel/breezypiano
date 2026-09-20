@@ -6,6 +6,7 @@ export type ScoreSongSectionProjection = {
   name: string;
   progression: string;
   lyrics?: string;
+  lyricsByRow?: string[];
   repeats: number;
   chordVoicings: number[][];
   midiSequences: Array<Array<{ pitch: number; start: number; duration: number }>>;
@@ -45,6 +46,7 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     progression: annotations.map((annotation) => `${annotation.label}${annotation.noteIds.length > 1 ? '' : '*'}`).join(' '),
     repeats: section.repeatCount,
     lyrics: section.lyrics,
+    lyricsByRow: section.lyricsByRow,
     chordVoicings,
     midiSequences,
     chordModes: midiSequences.map((sequence) => sequence.length > 1 && new Set(sequence.map((note) => note.start)).size > 1 ? 'sequence' : 'chord'),

@@ -208,6 +208,26 @@ try {
   assert.equal(await lyrics.innerText(), 'Hello world\nSecond line', 'PIA-9-LYRICS-007: clicking a chord does not alter lyric text');
   assert.equal(await page.locator('[data-lyric-chord]').count(), 0, 'PIA-9-LYRICS-007: clicking a chord does not create a lyric chord label');
   await captureResponsive(page, outputDir, 'lyrics');
+
+  await page.evaluate(() => {
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{
+      id: 'lyrics-row-isolation-song', title: 'Lyrics row isolation', artist: 'Test',
+      sections: [{ id: 'lyrics-row-isolation-section', name: 'Verse', progression: 'C G', chordRowBreaks: [1], lyrics: 'First row\nSecond row' }],
+    }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-row-isolation-song' }));
+  });
+  await page.reload();
+  const isolatedSection = page.locator('[data-section-id="lyrics-row-isolation-section"]');
+  const isolatedEditors = isolatedSection.getByTestId('lyrics-editor');
+  await isolatedEditors.nth(1).waitFor();
+  await isolatedEditors.nth(0).fill('First row\nFirst row continued');
+  await isolatedEditors.nth(0).blur();
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.id === 'lyrics-row-isolation-song')?.sections?.[0]?.lyrics === 'First row\nFirst row continued\nSecond row');
+  assert.equal(await isolatedSection.getByTestId('lyrics-editor').count(), 2, 'PIA-9-LYRICS-013: one multiline field does not create another lyrics box');
+  assert.equal(await isolatedSection.getByTestId('lyrics-editor').nth(0).innerText(), 'First row\nFirst row continued', 'PIA-9-LYRICS-013: edited multiline field keeps its newline');
+  assert.equal(await isolatedSection.getByTestId('lyrics-editor').nth(1).innerText(), 'Second row', 'PIA-9-LYRICS-013: adjacent lyrics field keeps its text');
+  await page.screenshot({ path: `${outputDir}/lyrics-row-isolation.png`, fullPage: true });
+
   await captureResponsive(page, outputDir, 'settings');
 
   await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();
