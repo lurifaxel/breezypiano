@@ -234,6 +234,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-060: Successful AI song creation uses a concise, natural confirmation sentence.
 - AI-CHAT-061: User messages align to the right side of the AI chat while assistant messages align to the left.
 - AI-CHAT-076: Successful post-action messages are warm, concise, and omit internal identifiers and mechanical action summaries.
+- AI-CHAT-077: Generated post-action confirmations use the language of the latest user prompt and readable labels for preferences.
 - AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
 - AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
 - AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.

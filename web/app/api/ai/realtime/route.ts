@@ -1,5 +1,6 @@
 type RealtimeRequest = { apiKey?: string; sdp?: string; context?: unknown };
 import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
+import { describeAiHttpError } from '../../../../lib/ai-stream.ts';
 
 export async function POST(request: Request) {
   let body: RealtimeRequest;
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
     return Response.json(
-      { error: detail || 'The real-time voice provider rejected the request.' },
+      { error: describeAiHttpError(upstream.status || 502, detail) },
       { status: upstream.status || 502 },
     );
   }

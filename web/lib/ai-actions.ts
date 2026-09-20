@@ -100,7 +100,7 @@ type ConfirmationLanguage = 'en' | 'sv' | 'es';
 
 const preferenceLabels: Record<AiPreferenceName, Record<ConfirmationLanguage, string>> = {
   showNoteNames: { en: 'Show note names', sv: 'Visa notnamn', es: 'Mostrar los nombres de las notas' },
-  playMidiSounds: { en: 'Play app sound for MIDI', sv: 'Spela appljud för MIDI', es: 'Reproducir ljud från appen för MIDI' },
+  playMidiSounds: { en: 'Play app sound for MIDI', sv: 'Spela appljud för MIDI', es: 'Reproducir sonido de la app para MIDI' },
   playSpeakerThroughMidi: { en: 'Prefer connected MIDI piano for playback', sv: 'Föredra anslutet MIDI-piano för uppspelning', es: 'Preferir el piano MIDI conectado para la reproducción' },
   lenientMidiMatching: { en: 'Lenient MIDI chord matching', sv: 'Tillåtande MIDI-ackordmatchning', es: 'Coincidencia flexible de acordes MIDI' },
   verboseGuideLogging: { en: 'Verbose guide logs', sv: 'Utförliga guideloggar', es: 'Registros detallados de la guía' },

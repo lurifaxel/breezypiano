@@ -27,6 +27,7 @@ void test('AI-CHAT-077: action confirmations match the latest prompt language an
   assert.equal(describeAiActionResult({ type: 'create_song', title: 'Låt', artist: 'Artist' }, { ok: true, summary: 'unused' }, 'Kan du skapa låten?'), 'Jag skapade “Låt” av Artist.');
   assert.equal(describeAiActionResult({ type: 'set_preference', name: 'showNoteNames', value: true }, { ok: true, summary: 'unused' }, '¿Puedes mostrar los nombres de las notas?'), 'Activé mostrar los nombres de las notas.');
   assert.equal(describeAiActionResult({ type: 'set_preference', name: 'playSpeakerThroughMidi', value: false }, { ok: true, summary: 'unused' }), 'I turned Prefer connected MIDI piano for playback off.');
+  assert.equal(describeAiActionResult({ type: 'set_preference', name: 'playMidiSounds', value: true }, { ok: true, summary: 'unused' }, '¿Puedes activar el sonido MIDI?'), 'Activé reproducir sonido de la app para MIDI.');
   assert.equal(describeAiActionResult({ type: 'transpose_song', songId: 'song-1', semitones: 2 }, { ok: true, summary: 'unused' }, 'Kan du transponera låten?'), 'Jag transponerade låten med 2 halvtoner.');
   assert.equal(describeAiActionResult({ type: 'set_song_spotify', songId: 'song-1', spotifyTrackUrl: 'https://open.spotify.com/track/abc' }, { ok: true, summary: 'unused' }, '¿Puedes buscarla en Spotify?'), 'Vinculé la canción con Spotify.');
   assert.equal(describeAiActionResult({ type: 'refresh_midi' }, { ok: true, summary: 'unused' }, 'Kan du uppdatera MIDI?'), 'Jag gjorde ändringen.');

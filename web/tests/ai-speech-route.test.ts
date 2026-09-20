@@ -27,3 +27,21 @@ void test('AI-VOICE-008: OpenAI speech uses double speed by default', async () =
   }
   assert.equal(requestBody?.speed, 2);
 });
+
+void test('AI-PROVIDER-010: speech route hides raw provider errors', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: 'invalid_api_key', message: 'secret provider detail' } }), { status: 401 });
+  try {
+    const response = await POST(new Request('http://localhost/api/ai/speech', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ apiKey: 'test-key', text: 'Hello.' }),
+    }));
+    const payload = await response.json() as { error: string };
+    assert.equal(response.status, 401);
+    assert.equal(payload.error, 'Your OpenAI key was rejected. Replace it in Settings, then try again.');
+    assert.doesNotMatch(payload.error, /secret provider detail/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
