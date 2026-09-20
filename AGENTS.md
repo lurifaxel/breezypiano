@@ -21,6 +21,10 @@ Keep generated evidence and large assets out of Git. Commit coherent changes and
 After merging to `main`, check the Vercel deployment until it is ready. Inspect deployment
 logs and run a production smoke check for changed behavior. Fix failures on a task branch.
 
+## Status reporting
+
+Every status report includes the current directory and the active git branch or worktree.
+
 ## Specifications
 
 Keep short, atomic statements of user-visible behavior in each view's SPEC.md.
