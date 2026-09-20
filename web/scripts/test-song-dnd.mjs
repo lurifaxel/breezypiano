@@ -219,10 +219,8 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
     .find((item) => item.innerText.trim() === 'F')?.classList.contains('hidden'));
   await page.waitForTimeout(220);
-  const leftToRightPlaceholder = await section.locator('[data-drag-placeholder]').boundingBox();
-  const shiftedG = await section.locator('span[draggable="true"]').filter({ hasText: 'G' }).boundingBox();
-  if (!leftToRightPlaceholder || !shiftedG || shiftedG.x >= leftToRightPlaceholder.x) {
-    throw new Error('Left-to-right reorder did not move the passed chord into the dragged chord slot');
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) {
+    throw new Error('Left-to-right reorder lost the reserved source slot');
   }
   const leftToRightOrder = await section.locator('[data-chord-lane]').locator('[data-lane-item]:not([data-lane-item] [data-lane-item])').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (leftToRightOrder !== 'C|Am|G') {

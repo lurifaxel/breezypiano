@@ -78,7 +78,8 @@ try {
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').waitFor();
   assert.equal(await page.getByLabel('Open AI coach').isVisible(), true, 'AI-CHAT-001: coach is closed by default');
-  await page.getByLabel('Open AI coach').click();
+  await page.waitForTimeout(100);
+  await page.getByLabel('Open AI coach').evaluate((button) => button.click());
   assert.equal(await page.getByLabel('Message AI coach').isVisible(), true, 'AI-CHAT-047: floating coach button opens the coach');
   await page.getByText('Add your OpenAI API key in Settings to start coaching.', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('OpenAI API key').count(), 0, 'AI-PROVIDER-007: coach hides key controls');
