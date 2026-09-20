@@ -732,6 +732,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const startedAt = currentTime();
     let phase = 'request';
     let requestCompleted = false;
+    let assistantId = '';
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
     logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
@@ -757,7 +758,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const readCalls = new Map<string, { name: 'read_app'; arguments: string }>();
       const memoryCalls = new Map<string, { name: 'remember_memory' | 'recall_memory'; arguments: string }>();
       const callIdAliases = new Map<string, string>();
-      const assistantId = crypto.randomUUID();
+      assistantId = crypto.randomUUID();
       const streamStats = { bytes: 0, eventCount: 0, textDeltaCount: 0, done: false, eventTypes: {} as Record<string, number>, responseId: undefined as string | undefined };
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
       logAppEvent('ai.response.placeholder_created', { requestId, assistantId });
@@ -805,7 +806,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const failure = getAiStreamFailure(event);
           if (failure) {
             logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-            throw new Error(describeAiStreamFailure(failure));
+            const error = new Error(describeAiStreamFailure(failure)) as Error & { code?: string };
+            error.code = failure.code;
+            throw error;
           }
           const delta = typeof event.delta === 'string' ? event.delta : '';
           const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
@@ -862,7 +865,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const failure = getAiStreamFailure(event);
         if (failure) {
           logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-          throw new Error(describeAiStreamFailure(failure));
+          const error = new Error(describeAiStreamFailure(failure)) as Error & { code?: string };
+          error.code = failure.code;
+          throw error;
         }
         const response = event.response as { id?: string; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> } | undefined;
         if (response?.id) streamStats.responseId = response.id;
@@ -1005,22 +1010,30 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const error = caught as Error;
       if (error.name !== 'AbortError') {
         logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
-        setError(error.message || 'The AI request failed.');
-        setDraft(content);
-        setDraftAttachments(attachments);
-        const errorName = error.name || 'Error';
-        const errorStack = error.stack;
-        Sentry.withScope((scope) => {
-          scope.setTag('feature', 'ai-coach');
-          scope.setTag('phase', phase);
-          scope.setContext('ai_request', {
-            request_id: requestId,
+        const errorCode = (error as Error & { code?: string }).code;
+        const errorMessage = error.message;
+        if (errorCode === 'content_filter') {
+          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: errorMessage } : message));
+          logAppEvent('ai.response.completed', { requestId, textChars: errorMessage.length, contentFilter: true });
+          requestCompleted = true;
+        } else {
+          setError(error.message || 'The AI request failed.');
+          setDraft(content);
+          setDraftAttachments(attachments);
+          const errorName = error.name || 'Error';
+          const errorStack = error.stack;
+          Sentry.withScope((scope) => {
+            scope.setTag('feature', 'ai-coach');
+            scope.setTag('phase', phase);
+            scope.setContext('ai_request', {
+              request_id: requestId,
+            });
+            const safeError = new Error(errorName);
+            safeError.stack = errorStack;
+            Sentry.captureException(safeError);
           });
-          const safeError = new Error(errorName);
-          safeError.stack = errorStack;
-          Sentry.captureException(safeError);
-        });
-            logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
+          logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
+        }
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
       if (requestCompleted && editingId) {

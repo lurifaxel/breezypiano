@@ -83,7 +83,7 @@ try {
   await composer.fill('Blocked image text');
   await composer.press('Enter');
   await page.getByText('I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.', { exact: true }).waitFor();
-  assert.equal(await page.getByText('I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.', { exact: true }).count(), 1, 'AI-CHAT-089: content-filtered image requests explain the chord-only recovery');
+  assert.equal(await page.getByRole('alert').filter({ hasText: 'I could not complete that image request' }).count(), 0, 'AI-CHAT-089: content-filtered image requests do not use the global error alert');
 
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   await page.getByText('chords.png', { exact: true }).first().waitFor();
