@@ -33,7 +33,7 @@ try {
   await send(0x90, 79, 850);
   await send(0x80, 72, 1000);
   await send(0x80, 79, 1100);
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').includes('C5') === true, undefined, { timeout: 5000 });
   const powerChordCount = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'C5').length ?? 0);
   const singleToneCount = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'c5').length ?? 0);
   if (powerChordCount !== 1 || singleToneCount !== 0) throw new Error(`SONG-ADD-009/010: delayed two-note capture parsed incorrectly (power=${powerChordCount}, tone=${singleToneCount}); state=${await page.evaluate(() => localStorage.getItem('breezypiano-songs'))}`);

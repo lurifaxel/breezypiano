@@ -441,6 +441,11 @@ try {
           bubbles: true, cancelable: true, clientX: x, clientY: y,
         }));
       }, point);
+      await page.waitForFunction(({ expectedX }) => {
+        const item = document.querySelector('[data-section-id="dnd-section"] [data-chord-index="1"]');
+        const bounds = item?.getBoundingClientRect();
+        return bounds !== undefined && Math.abs(bounds.x - expectedX) <= 1;
+      }, { expectedX: sourceBounds.x });
       await page.waitForTimeout(220);
       if (viewport.width === 1440 && [0, 1, 7].includes(sample)) {
         await captureGifFrame(page, outputDir, `midpoint-${sample}`, `Stationary pointer: update ${sample + 1}, Am stays in the first slot`);

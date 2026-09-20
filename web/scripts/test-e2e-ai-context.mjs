@@ -80,7 +80,7 @@ try {
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').click();
-  await page.getByRole('button', { name: 'Rename chat New AI chat' }).waitFor();
+  await page.getByRole('button', { name: /^Rename chat / }).first().waitFor();
   const composer = page.getByLabel('Message AI coach');
   await composer.fill('What songs do I have?');
   await composer.press('Enter');
