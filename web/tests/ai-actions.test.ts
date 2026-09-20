@@ -31,6 +31,7 @@ void test('AI-CHAT-077: action confirmations match the latest prompt language an
   assert.equal(describeAiActionResult({ type: 'transpose_song', songId: 'song-1', semitones: 2 }, { ok: true, summary: 'unused' }, 'Kan du transponera låten?'), 'Jag transponerade låten med 2 halvtoner.');
   assert.equal(describeAiActionResult({ type: 'set_song_spotify', songId: 'song-1', spotifyTrackUrl: 'https://open.spotify.com/track/abc' }, { ok: true, summary: 'unused' }, '¿Puedes buscarla en Spotify?'), 'Vinculé la canción con Spotify.');
   assert.equal(describeAiActionResult({ type: 'refresh_midi' }, { ok: true, summary: 'unused' }, 'Kan du uppdatera MIDI?'), 'Jag gjorde ändringen.');
+  assert.equal(describeAiActionResult({ type: 'create_song', title: 'Chanson', artist: 'Artiste' }, { ok: true, summary: 'unused' }, 'Peux-tu créer cette chanson ?'), 'J’ai créé « Chanson » d’Artiste.');
 });
 
 void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {

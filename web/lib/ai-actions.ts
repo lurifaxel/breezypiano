@@ -96,23 +96,24 @@ export const describeAiAction = (action: AiAction) => {
   }
 };
 
-type ConfirmationLanguage = 'en' | 'sv' | 'es';
+type ConfirmationLanguage = 'en' | 'sv' | 'es' | 'fr';
 
 const preferenceLabels: Record<AiPreferenceName, Record<ConfirmationLanguage, string>> = {
-  showNoteNames: { en: 'Show note names', sv: 'Visa notnamn', es: 'Mostrar los nombres de las notas' },
-  playMidiSounds: { en: 'Play app sound for MIDI', sv: 'Spela appljud för MIDI', es: 'Reproducir sonido de la app para MIDI' },
-  playSpeakerThroughMidi: { en: 'Prefer connected MIDI piano for playback', sv: 'Föredra anslutet MIDI-piano för uppspelning', es: 'Preferir el piano MIDI conectado para la reproducción' },
-  lenientMidiMatching: { en: 'Lenient MIDI chord matching', sv: 'Tillåtande MIDI-ackordmatchning', es: 'Coincidencia flexible de acordes MIDI' },
-  verboseGuideLogging: { en: 'Verbose guide logs', sv: 'Utförliga guideloggar', es: 'Registros detallados de la guía' },
-  aiVoiceEnabled: { en: 'AI voice', sv: 'AI-röst', es: 'Voz de IA' },
-  aiTranscriptionEnabled: { en: 'OpenAI transcription', sv: 'OpenAI-transkribering', es: 'Transcripción de OpenAI' },
-  sidebarCollapsed: { en: 'Collapsed sidebar', sv: 'Hopfällt sidofält', es: 'Barra lateral contraída' },
+  showNoteNames: { en: 'Show note names', sv: 'Visa notnamn', es: 'Mostrar los nombres de las notas', fr: 'Afficher les noms des notes' },
+  playMidiSounds: { en: 'Play app sound for MIDI', sv: 'Spela appljud för MIDI', es: 'Reproducir sonido de la app para MIDI', fr: 'Lire le son de l’application pour le MIDI' },
+  playSpeakerThroughMidi: { en: 'Prefer connected MIDI piano for playback', sv: 'Föredra anslutet MIDI-piano för uppspelning', es: 'Preferir el piano MIDI conectado para la reproducción', fr: 'Préférer le piano MIDI connecté pour la lecture' },
+  lenientMidiMatching: { en: 'Lenient MIDI chord matching', sv: 'Tillåtande MIDI-ackordmatchning', es: 'Coincidencia flexible de acordes MIDI', fr: 'Correspondance souple des accords MIDI' },
+  verboseGuideLogging: { en: 'Verbose guide logs', sv: 'Utförliga guideloggar', es: 'Registros detallados de la guía', fr: 'Journaux détaillés du guide' },
+  aiVoiceEnabled: { en: 'AI voice', sv: 'AI-röst', es: 'Voz de IA', fr: 'Voix IA' },
+  aiTranscriptionEnabled: { en: 'OpenAI transcription', sv: 'OpenAI-transkribering', es: 'Transcripción de OpenAI', fr: 'Transcription OpenAI' },
+  sidebarCollapsed: { en: 'Collapsed sidebar', sv: 'Hopfällt sidofält', es: 'Barra lateral contraída', fr: 'Barre latérale réduite' },
 };
 
 const confirmationLanguage = (prompt?: string): ConfirmationLanguage => {
   const normalized = prompt?.toLocaleLowerCase() ?? '';
   if (/\b(kan|skapa|låten|sång|visa|jag|och|för|inte)\b/u.test(normalized)) return 'sv';
   if (/\b(puedes|crear|canción|muestra|nombres|para|quiero|los|las)\b/u.test(normalized)) return 'es';
+  if (/\b(peux|peut|créer|chanson|montre|pour|avec|les|une|cette)\b/u.test(normalized)) return 'fr';
   return 'en';
 };
 
@@ -149,6 +150,22 @@ export const describeAiActionResult = (action: AiAction, result: { ok: true; sum
       case 'rename_song': return 'Actualicé los detalles de la canción.';
       case 'set_preference': return `${action.value ? 'Activé' : 'Desactivé'} ${preferenceLabels[action.name].es.charAt(0).toLocaleLowerCase() + preferenceLabels[action.name].es.slice(1)}.`;
       default: return 'He hecho ese cambio.';
+    }
+  }
+  if (language === 'fr') {
+    switch (action.type) {
+      case 'create_song': return `J’ai créé « ${action.title} » d’${action.artist}.`;
+      case 'transpose_song': return `J’ai transposé la chanson de ${action.semitones} demi-tons.`;
+      case 'set_song_bpm': return `J’ai réglé la chanson sur ${action.bpm} BPM.`;
+      case 'set_song_spotify': return 'J’ai lié la chanson à Spotify.';
+      case 'navigate': return `J’ai ouvert ${action.view}.`;
+      case 'play_chord': return `J’ai joué ${action.chord}.`;
+      case 'select_chord': return `J’ai sélectionné ${action.chord}.`;
+      case 'pin_chord': return `J’ai épinglé ${action.chord}.`;
+      case 'add_section': return `J’ai ajouté la section ${action.name}.`;
+      case 'rename_song': return 'J’ai mis à jour les détails de la chanson.';
+      case 'set_preference': return `J’ai ${action.value ? 'activé' : 'désactivé'} ce réglage.`;
+      default: return 'J’ai effectué cette modification.';
     }
   }
   switch (action.type) {

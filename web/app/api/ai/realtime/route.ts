@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
     return Response.json(
-      { error: describeAiHttpError(upstream.status || 502, detail) },
+      { error: describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed }) },
       { status: upstream.status || 502 },
     );
   }

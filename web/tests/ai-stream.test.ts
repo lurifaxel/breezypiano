@@ -42,6 +42,7 @@ void test('AI-CHAT-014/LOG-014: context follow-up errors expose safe HTTP/provid
   });
   assert.deepEqual(describeAiHttpFailure(502, 'not json'), { status: 502 });
   assert.equal(describeAiHttpError(401, '{"error":{"code":"invalid_api_key","message":"private detail"}}'), 'Your OpenAI key was rejected. Replace it in Settings, then try again.');
+  assert.equal(describeAiHttpError(401, '{"error":{"code":"invalid_api_key"}}', { managed: true }), 'Breezy Piano managed AI access is temporarily unavailable. Please try again or contact support.');
 });
 
 void test('AI-CHAT-024: completed Responses API events expose assistant text', () => {

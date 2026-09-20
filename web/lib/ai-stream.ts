@@ -33,7 +33,10 @@ export const getAiResponseText = (event: AiStreamEvent, currentAnswer = ''): str
   return response?.output?.flatMap((item) => item.content ?? []).find((item) => item.type === 'output_text')?.text ?? '';
 };
 
-export const describeAiStreamFailure = (failure: AiStreamFailure) => {
+type AiErrorOptions = { managed?: boolean };
+
+export const describeAiStreamFailure = (failure: AiStreamFailure, options: AiErrorOptions = {}) => {
+  if (options.managed) return 'Breezy Piano managed AI access is temporarily unavailable. Please try again or contact support.';
   if (failure.code === 'insufficient_quota') return 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.';
   if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
   if (failure.code === 'model_not_found') return 'The configured AI model is unavailable for this key. Replace the key or contact support.';
@@ -41,9 +44,9 @@ export const describeAiStreamFailure = (failure: AiStreamFailure) => {
   return 'OpenAI could not complete this request. Please try again.';
 };
 
-export const describeAiHttpError = (status: number, body: string) => {
+export const describeAiHttpError = (status: number, body: string, options: AiErrorOptions = {}) => {
   const failure = describeAiHttpFailure(status, body);
-  return describeAiStreamFailure({ ...failure, status: String(failure.status) });
+  return describeAiStreamFailure({ ...failure, status: String(failure.status) }, options);
 };
 
 export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
