@@ -16,3 +16,9 @@ export const normalizeSpotifyTrackUrl = (value: unknown): string | null => {
     return null;
   }
 };
+
+export const spotifyTrackUri = (value: unknown): string | null => {
+  const normalized = normalizeSpotifyTrackUrl(value);
+  const trackId = normalized?.match(/\/track\/([^/]+)$/)?.[1];
+  return trackId ? `spotify:track:${trackId}` : null;
+};

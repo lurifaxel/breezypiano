@@ -31,16 +31,17 @@ try {
   await page.getByLabel('Spotify track URL').fill(trackUrl);
   await page.getByRole('button', { name: 'Save link', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.spotifyTrackUrl === 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC');
-  assert.match(await spotifyButton.getAttribute('class') ?? '', /text-\[#1ed760\]/, 'SONG-SPOTIFY-002: linked Spotify URL uses colored icon styling');
-
+  const appButton = page.getByTestId('spotify-app-track-spotify-song');
+  assert.match(await appButton.getAttribute('class') ?? '', /text-\[#1ed760\]/, 'SONG-SPOTIFY-002: linked Spotify URL uses colored icon styling');
+  assert.equal(await appButton.getAttribute('data-spotify-uri'), 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-006: linked action targets the Spotify desktop URI');
   const popupPromise = page.waitForEvent('popup');
-  await spotifyButton.click();
+  await page.getByTestId('spotify-web-track-spotify-song').click();
   const popup = await popupPromise;
   assert.equal(popup.url(), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-005: linked action opens the canonical Spotify track');
   await popup.close();
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  assert.equal(await page.getByTestId('spotify-track-spotify-song').getAttribute('title'), 'Open in Spotify', 'SONG-SPOTIFY-004: Spotify URL persists after reload');
+  assert.equal(await page.getByTestId('spotify-app-track-spotify-song').getAttribute('title'), 'Open in Spotify app', 'SONG-SPOTIFY-004: Spotify URL persists after reload');
   await captureResponsive(page, outputDir, 'spotify');
   console.log('PASS: SONG-SPOTIFY-002/003/004/005');
 } finally {
