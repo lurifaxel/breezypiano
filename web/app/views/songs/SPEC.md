@@ -21,6 +21,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-009: The lyrics editor has no separate helper row and shows `Lyrics` as its empty-state placeholder.
 - PIA-9-LYRICS-010: Sequential typing in the lyrics editor preserves the typed character order.
 - PIA-9-LYRICS-011: Pressing Enter in a lyrics field preserves the newline in the saved lyrics text.
+- PIA-9-LYRICS-013: Adding a newline to one lyrics field does not create, remove, or change another chord line's lyrics field.
 - PIA-9-LYRICS-012: Blurring multiple lyrics fields preserves every field's latest text.
 
 ## Creation

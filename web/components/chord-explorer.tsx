@@ -117,7 +117,7 @@ const guidedResultsKey = 'breezypiano-guided-results';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
-type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
+type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricsByRow?: string[]; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
 type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; transposeOffset?: number; bpm?: number };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
@@ -225,6 +225,7 @@ const buildScoreForSections = (title: string, artist: string, sections: SongSect
     name: section.name,
     repeatCount: section.repeats,
     lyrics: section.lyrics,
+    lyricsByRow: section.lyricsByRow,
     chordGroups: section.chordGroups,
     chordRowBreaks: section.chordRowBreaks,
     notes: section.noteEvents?.map((note) => ({
@@ -2423,7 +2424,7 @@ export function ChordExplorer({
     }
     if (action.type === 'set_section_lyrics') {
       if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found in song ${action.songId}`);
-      updateSongSection(action.songId, action.sectionId, { lyrics: action.lyrics, lyricChords: [] });
+      updateSongSection(action.songId, action.sectionId, { lyrics: action.lyrics, lyricsByRow: undefined, lyricChords: [] });
       setSelectedSongId(action.songId);
       setActiveView('songs');
       return done();
@@ -2760,11 +2761,12 @@ export function ChordExplorer({
       ? projectNoteEventsToChordLabels(buildSongNoteTimeline({ ...song, sections: [section] })).join(' ')
       : '';
     const chords = parseProgression(section.progression || projectedProgression, section.chordVoicings, section.midiSequences, transposeOffset, section.chordModes);
-    const lyricText = section.lyrics ?? '';
     const rowStarts = [0, ...(section.chordRowBreaks ?? []).filter((index) => index > 0 && index < chords.length)].filter((index, indexPosition, values) => values.indexOf(index) === indexPosition).sort((a, b) => a - b);
     const pendingRowStart = pendingChordRowBreakBySection[section.id];
     const rowCount = Math.max(1, rowStarts.length + (pendingRowStart !== null && pendingRowStart !== undefined ? 1 : 0));
-    const lyricLines = lyricText.split('\n');
+    const lyricLines = section.lyricsByRow
+      ? Array.from({ length: rowCount }, (_, index) => section.lyricsByRow?.[index] ?? '')
+      : rowCount === 1 ? [section.lyrics ?? ''] : (section.lyrics ?? '').split('\n');
     const chordGroups = section.chordGroups ?? emptyChordHandGroups();
     const collapsed = collapsedSections[section.id];
     const rawMode: string = resolveSongViewMode(songVisualModes[song.id], songViewFeatures);
@@ -2795,9 +2797,9 @@ export function ChordExplorer({
         onBlur={(event) => {
           const nextLine = lyricEditorText(event.currentTarget);
           updateSongSection(song.id, section.id, (currentSection) => {
-            const nextLyrics = (currentSection.lyrics ?? '').split('\n');
+            const nextLyrics = [...(currentSection.lyricsByRow ?? (rowCount === 1 ? [currentSection.lyrics ?? ''] : (currentSection.lyrics ?? '').split('\n')))];
             nextLyrics[lineIndex] = nextLine;
-            return { lyrics: nextLyrics.join('\n') };
+            return { lyrics: nextLyrics.join('\n'), lyricsByRow: nextLyrics };
           });
         }}
         className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
