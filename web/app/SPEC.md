@@ -251,9 +251,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-REALTIME-007: If microphone setup or the real-time session handshake stalls, the coach shows a retryable error and releases pending media resources.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
-- AI-SPOTIFY-001: When B.B. creates a song, it searches for a matching Spotify track when title and artist are present and saves a clear match.
-- AI-SPOTIFY-002: When B.B. is asked to find an existing song's Spotify track, it may save a clear match through a non-destructive song action.
-- AI-SPOTIFY-003: When Spotify search returns multiple plausible matches, B.B. presents the results and asks the user to choose before saving one.
+- AI-SPOTIFY-001: [PENDING, manual] When B.B. creates a song, it searches for a matching Spotify track when title and artist are present and saves a clear match. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.
+- AI-SPOTIFY-002: [PENDING, manual] When B.B. is asked to find an existing song's Spotify track, it may save a clear match through a non-destructive song action. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.
+- AI-SPOTIFY-003: [PENDING, manual] When Spotify search returns multiple plausible matches, B.B. presents the results and asks the user to choose before saving one. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.
 - SONG-SPOTIFY-006: A linked song offers a best-effort Spotify app launch through its track URI and a separate web-player fallback through its canonical HTTPS URL.
 - SONG-SPOTIFY-007: The Spotify app action uses `spotify:track:<id>`, while the web-player action uses `https://open.spotify.com/track/<id>`.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.
