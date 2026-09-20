@@ -22,6 +22,7 @@ import {
   ChevronDown,
   CircleAlert,
   Copy,
+  ExternalLink,
   GripVertical,
   Library,
   Mic,
@@ -54,6 +55,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   chordInversions,
@@ -97,6 +99,7 @@ import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
+import { normalizeSpotifyTrackUrl } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
 import type { AccountData } from '@/lib/account-persistence';
@@ -118,7 +121,7 @@ const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricsByRow?: string[]; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
-type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; transposeOffset?: number; bpm?: number };
+type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; transposeOffset?: number; bpm?: number; spotifyTrackUrl?: string };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
 type ActiveChordInput = { songId: string; sectionId: string; rowStartIndex: number };
@@ -134,6 +137,8 @@ type SongGuideChord = ProgressionChord & {
   sectionRepeat: number;
   chordRepeat: number;
 };
+
+const SpotifyIcon = ({ className }: { className?: string }) => <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M7 9.5c3.2-1 7.2-.7 10.2.7M7.7 12.4c2.6-.7 5.8-.5 8.2.6M8.5 15.2c1.8-.4 4-.2 5.7.5" stroke="rgb(24 24 27)" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 
 const lyricEditorText = (root: HTMLElement) => (root.innerText ?? root.textContent ?? '').replace(/\r\n/g, '\n');
 
@@ -1285,6 +1290,9 @@ export function ChordExplorer({
   const groupLongPressTimerRef = useRef<number | null>(null);
   const [songTitle, setSongTitle] = useState('');
   const [songArtist, setSongArtist] = useState('');
+  const [spotifyPromptSongId, setSpotifyPromptSongId] = useState<string | null>(null);
+  const [spotifyUrlDraft, setSpotifyUrlDraft] = useState('');
+  const [spotifyUrlError, setSpotifyUrlError] = useState<string | null>(null);
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
   const [pendingChordRowBreakBySection, setPendingChordRowBreakBySection] = useState<Record<string, number | null>>({});
   const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
@@ -1750,6 +1758,29 @@ export function ChordExplorer({
       const scoreResult = buildScoreForSections(next.title, next.artist, next.sections);
       return scoreResult.ok ? { ...next, score: scoreResult.value } : next;
     }));
+  };
+
+  const openSpotifyTrack = (song: Song) => {
+    if (song.spotifyTrackUrl) {
+      window.open(song.spotifyTrackUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setSpotifyPromptSongId(song.id);
+    setSpotifyUrlDraft('');
+    setSpotifyUrlError(null);
+  };
+
+  const saveSpotifyTrack = () => {
+    if (!spotifyPromptSongId) return;
+    const normalized = normalizeSpotifyTrackUrl(spotifyUrlDraft);
+    if (!normalized) {
+      setSpotifyUrlError('Enter a Spotify track URL or spotify:track URI.');
+      return;
+    }
+    updateSong(spotifyPromptSongId, { spotifyTrackUrl: normalized });
+    setSpotifyPromptSongId(null);
+    setSpotifyUrlDraft('');
+    setSpotifyUrlError(null);
   };
 
   const toggleMicrophoneTiming = async (songId: string) => {
@@ -2402,8 +2433,17 @@ export function ChordExplorer({
       }
       const scoreResult = buildScoreForSections(action.title.trim(), action.artist.trim(), sections);
       if (!scoreResult.ok) return fail('The requested score graph was invalid', { errorCount: scoreResult.errors.length });
-      setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections, score: scoreResult.value }]);
+      setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections, score: scoreResult.value, ...(action.spotifyTrackUrl ? { spotifyTrackUrl: normalizeSpotifyTrackUrl(action.spotifyTrackUrl) ?? undefined } : {}) }]);
       setSelectedSongId(songId);
+      setActiveView('songs');
+      return done();
+    }
+    if (action.type === 'set_song_spotify') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      const spotifyTrackUrl = normalizeSpotifyTrackUrl(action.spotifyTrackUrl);
+      if (!spotifyTrackUrl) return fail('The Spotify track URL was invalid');
+      updateSong(action.songId, { spotifyTrackUrl });
+      setSelectedSongId(action.songId);
       setActiveView('songs');
       return done();
     }
@@ -3150,6 +3190,7 @@ export function ChordExplorer({
                           <label htmlFor={`song-bpm-${song.id}`} className="whitespace-nowrap">BPM</label>
                           <Input id={`song-bpm-${song.id}`} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={normalizeSongBpm(song.bpm)} onChange={(event) => updateSong(song.id, { bpm: normalizeSongBpm(Number(event.target.value)) })} className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
                           <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
+                          <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-track-${song.id}`} aria-label={`${song.spotifyTrackUrl ? 'Open' : 'Add'} ${song.title} in Spotify`} title={song.spotifyTrackUrl ? 'Open in Spotify' : 'Add Spotify link'} className={song.spotifyTrackUrl ? 'text-[#1ed760] hover:text-[#1ed760]' : 'text-muted-foreground/60'} onClick={() => openSpotifyTrack(song)}><SpotifyIcon className="size-4" /><ExternalLink className="size-3" /></Button>
                         </div>
                         {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
                           {enabledSongViewModes(songViewFeatures).map((viewMode) => viewMode === 'chords' ? <Button key={viewMode} type="button" variant={mode === 'chords' ? 'default' : 'outline'} size="sm" aria-label="Show chords" aria-pressed={mode === 'chords'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }))}>Chords</Button> : viewMode === 'notes' ? <Button key={viewMode} type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show classical notes" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'notes' }))}>Notes</Button> : <Button key={viewMode} type="button" variant={mode === 'falling-notes' ? 'default' : 'outline'} size="sm" aria-label="Show falling notes" aria-pressed={mode === 'falling-notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'falling-notes' }))}>Falling</Button>)}
@@ -3471,6 +3512,19 @@ export function ChordExplorer({
           </Alert>
         </div>
       ) : null}
+      <Dialog open={Boolean(spotifyPromptSongId)} onOpenChange={(open) => { if (!open) setSpotifyPromptSongId(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Spotify track</DialogTitle>
+            <DialogDescription>Paste a Spotify track URL, or ask B.B. to find it for you.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(event) => { event.preventDefault(); saveSpotifyTrack(); }} className="space-y-3">
+            <Input aria-label="Spotify track URL" placeholder="https://open.spotify.com/track/..." value={spotifyUrlDraft} onChange={(event) => { setSpotifyUrlDraft(event.target.value); setSpotifyUrlError(null); }} />
+            {spotifyUrlError ? <p role="alert" className="text-sm text-red-300">{spotifyUrlError}</p> : null}
+            <DialogFooter><Button type="submit" className="bg-amber-400 text-zinc-950 hover:bg-amber-300">Save link</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <AiCoach
         apiKey={openAiKey}
         aiVoiceEnabled={aiVoiceEnabled}

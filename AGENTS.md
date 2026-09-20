@@ -15,6 +15,7 @@ For implementation tasks, use `.codex/skills/spec-driven-tdd/SKILL.md`.
 It owns the generic specification review, TDD loop, verification, and completion gate.
 
 Use a task branch from current `main`. If asked to use worktrees, set one up immediately.
+Creating and setting up a new task worktree is always authorized and encouraged; do not ask for approval.
 Keep generated evidence and large assets out of Git. Commit coherent changes and open a PR.
 
 After merging to `main`, check the Vercel deployment until it is ready. Inspect deployment

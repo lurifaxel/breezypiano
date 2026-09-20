@@ -245,6 +245,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-REALTIME-007: If microphone setup or the real-time session handshake stalls, the coach shows a retryable error and releases pending media resources.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
+- AI-SPOTIFY-001: When B.B. creates a song, it searches for a matching Spotify track when title and artist are present and saves a clear match.
+- AI-SPOTIFY-002: When B.B. is asked to find an existing song's Spotify track, it may save a clear match through a non-destructive song action.
+- AI-SPOTIFY-003: When Spotify search returns multiple plausible matches, B.B. presents the results and asks the user to choose before saving one.
 - AI-CHAT-048: An inline message editor wraps the user's text without reserving unrelated empty space below it.
 - AI-CHAT-049: Escape cancels an inline edit and restores the original user message bubble.
 - AI-CHAT-050: A valid AI creation action does not display the empty-response notice.
