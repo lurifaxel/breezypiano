@@ -20,7 +20,9 @@ try {
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').waitFor();
   await page.getByLabel('Open AI coach').click();
-  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  const coach = page.getByRole('complementary', { name: 'AI coach' });
+  await coach.waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-label="AI coach"]')?.getAttribute('data-chat-hydrated') === 'true');
   await page.getByText('Practice C', { exact: true }).waitFor();
   const renameButton = page.getByRole('button', { name: 'Rename chat Practice C' });
   await renameButton.click();
