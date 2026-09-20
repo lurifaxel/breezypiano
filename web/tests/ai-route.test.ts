@@ -57,3 +57,23 @@ void test('AI-PROVIDER-010: managed chat failures do not ask users to replace a 
   assert.equal(body.error, 'Breezy Piano managed AI access is temporarily unavailable. Please try again or contact support.');
   assert.doesNotMatch(JSON.stringify(body), /private-key-detail|replace.*key/i);
 });
+
+void test('AI-PROVIDER-010: chat route sanitizes provider failures inside successful streams', async (t) => {
+  process.env.OPENAI_API_KEY = 'configured-test-key';
+  t.after(() => delete process.env.OPENAI_API_KEY);
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(new Response(
+    'data: {"type":"error","error":{"code":"invalid_api_key","message":"private-key-detail"}}\n\n',
+    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+  )));
+
+  const response = await POST(new Request('http://localhost/api/ai', {
+    method: 'POST',
+    body: JSON.stringify({ messages: [{ role: 'user', content: 'Hello' }] }),
+    headers: { 'content-type': 'application/json' },
+  }));
+
+  const body = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(body, /invalid_api_key/);
+  assert.doesNotMatch(body, /private-key-detail/);
+});

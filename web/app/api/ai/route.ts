@@ -12,7 +12,7 @@ type AiRequest = {
 };
 import { createAiStream, type AiFunctionCall, type AiFunctionCallOutput } from '../../../lib/ai-provider.ts';
 import { resolveAiAccess } from '../../../lib/server-ai-access.ts';
-import { describeAiHttpError } from '../../../lib/ai-stream.ts';
+import { describeAiHttpError, sanitizeAiStream } from '../../../lib/ai-stream.ts';
 
 export async function POST(request: Request) {
   let body: AiRequest;
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     return Response.json({ error: describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed }) }, { status: upstream.status || 502 });
   }
 
-  return new Response(upstream.body, {
+  return new Response(sanitizeAiStream(upstream.body), {
     status: 200,
     headers: {
       'content-type': 'text/event-stream; charset=utf-8',

@@ -28,6 +28,7 @@ void test('AI-COACH-026/027: provider separates advice from explicitly requested
 
 void test('AI-COACH-028: provider matches the latest user prompt language', () => {
   assert.match(aiCoachInstructions, /same language.*latest prompt/i);
+  assert.match(aiCoachInstructions, /confirmed action completes.*same language/i);
 });
 
 void test('AI-COACH-023: source-linked song instructions require exact-source verification', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '../lib/ai-stream.ts';
+import { consumeSseBuffer, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);
@@ -50,4 +50,16 @@ void test('AI-CHAT-024: completed Responses API events expose assistant text', (
   assert.equal(getAiResponseText({ type: 'response.completed', response: { output: [{ content: [{ type: 'function_call', text: 'not assistant text' }] }] } }), '');
   assert.equal(getAiResponseText({ type: 'response.output_text.done', text: 'Done.' }), 'Done.');
   assert.equal(getAiResponseText({ type: 'response.completed' }, 'Already streamed.'), 'Already streamed.');
+});
+
+void test('AI-PROVIDER-010: streamed provider failures are sanitized before reaching the browser', async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"type":"error","error":{"code":"invalid_api_key","message":"private detail"}}\n\n'));
+      controller.close();
+    },
+  });
+  const body = await new Response(sanitizeAiStream(stream)).text();
+  assert.match(body, /invalid_api_key/);
+  assert.doesNotMatch(body, /private detail/);
 });

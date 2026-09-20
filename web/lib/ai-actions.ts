@@ -55,7 +55,10 @@ const destructiveActions = new Set<AiAction['type']>([
   'delete_song', 'delete_section', 'delete_chord', 'delete_song_group', 'delete_guided_result',
 ]);
 
+const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'select_chord', 'play_chord']);
+
 export const isDestructiveAiAction = (action: AiAction) => destructiveActions.has(action.type);
+export const requiresAiConfirmation = (action: AiAction) => !immediatelySafeActions.has(action.type);
 
 export const describeAiAction = (action: AiAction) => {
   switch (action.type) {
@@ -93,96 +96,6 @@ export const describeAiAction = (action: AiAction) => {
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from section ${action.sectionId}`;
     case 'delete_song_group': return `Delete song group ${action.groupId}`;
     case 'delete_guided_result': return `Delete guided result ${action.resultId}`;
-  }
-};
-
-type ConfirmationLanguage = 'en' | 'sv' | 'es' | 'fr';
-
-const preferenceLabels: Record<AiPreferenceName, Record<ConfirmationLanguage, string>> = {
-  showNoteNames: { en: 'Show note names', sv: 'Visa notnamn', es: 'Mostrar los nombres de las notas', fr: 'Afficher les noms des notes' },
-  playMidiSounds: { en: 'Play app sound for MIDI', sv: 'Spela appljud för MIDI', es: 'Reproducir sonido de la app para MIDI', fr: 'Lire le son de l’application pour le MIDI' },
-  playSpeakerThroughMidi: { en: 'Prefer connected MIDI piano for playback', sv: 'Föredra anslutet MIDI-piano för uppspelning', es: 'Preferir el piano MIDI conectado para la reproducción', fr: 'Préférer le piano MIDI connecté pour la lecture' },
-  lenientMidiMatching: { en: 'Lenient MIDI chord matching', sv: 'Tillåtande MIDI-ackordmatchning', es: 'Coincidencia flexible de acordes MIDI', fr: 'Correspondance souple des accords MIDI' },
-  verboseGuideLogging: { en: 'Verbose guide logs', sv: 'Utförliga guideloggar', es: 'Registros detallados de la guía', fr: 'Journaux détaillés du guide' },
-  aiVoiceEnabled: { en: 'AI voice', sv: 'AI-röst', es: 'Voz de IA', fr: 'Voix IA' },
-  aiTranscriptionEnabled: { en: 'OpenAI transcription', sv: 'OpenAI-transkribering', es: 'Transcripción de OpenAI', fr: 'Transcription OpenAI' },
-  sidebarCollapsed: { en: 'Collapsed sidebar', sv: 'Hopfällt sidofält', es: 'Barra lateral contraída', fr: 'Barre latérale réduite' },
-};
-
-const confirmationLanguage = (prompt?: string): ConfirmationLanguage => {
-  const normalized = prompt?.toLocaleLowerCase() ?? '';
-  if (/\b(kan|skapa|låten|sång|visa|jag|och|för|inte)\b/u.test(normalized)) return 'sv';
-  if (/\b(puedes|crear|canción|muestra|nombres|para|quiero|los|las)\b/u.test(normalized)) return 'es';
-  if (/\b(peux|peut|créer|chanson|montre|pour|avec|les|une|cette)\b/u.test(normalized)) return 'fr';
-  return 'en';
-};
-
-export const describeAiActionResult = (action: AiAction, result: { ok: true; summary: string } | { ok: false; error: string }, latestPrompt?: string) => {
-  const language = confirmationLanguage(latestPrompt);
-  if (!result.ok) return language === 'sv' ? `Jag kunde inte slutföra det: ${result.error}` : language === 'es' ? `No pude completar eso: ${result.error}` : `I couldn’t complete that: ${result.error}`;
-  if (language === 'sv') {
-    switch (action.type) {
-      case 'create_song': return `Jag skapade “${action.title}” av ${action.artist}.`;
-      case 'transpose_song': return `Jag transponerade låten med ${action.semitones} halvtoner.`;
-      case 'set_song_bpm': return `Jag ställde in låten på ${action.bpm} BPM.`;
-      case 'set_song_spotify': return 'Jag länkade låten till Spotify.';
-      case 'navigate': return `Jag öppnade ${action.view}.`;
-      case 'play_chord': return `Jag spelade ${action.chord}.`;
-      case 'select_chord': return `Jag valde ${action.chord}.`;
-      case 'pin_chord': return `Jag fäste ${action.chord}.`;
-      case 'add_section': return `Jag lade till sektionen ${action.name}.`;
-      case 'rename_song': return 'Jag uppdaterade låtens detaljer.';
-      case 'set_preference': return `Jag ${action.value ? 'aktiverade' : 'inaktiverade'} ${preferenceLabels[action.name].sv.charAt(0).toLocaleLowerCase() + preferenceLabels[action.name].sv.slice(1)}.`;
-      default: return 'Jag gjorde ändringen.';
-    }
-  }
-  if (language === 'es') {
-    switch (action.type) {
-      case 'create_song': return `Creé “${action.title}” de ${action.artist}.`;
-      case 'transpose_song': return `Transpuse la canción ${action.semitones} semitonos.`;
-      case 'set_song_bpm': return `Establecí la canción a ${action.bpm} BPM.`;
-      case 'set_song_spotify': return 'Vinculé la canción con Spotify.';
-      case 'navigate': return `Abrí ${action.view}.`;
-      case 'play_chord': return `Toqué ${action.chord}.`;
-      case 'select_chord': return `Seleccioné ${action.chord}.`;
-      case 'pin_chord': return `Fijé ${action.chord}.`;
-      case 'add_section': return `Añadí la sección ${action.name}.`;
-      case 'rename_song': return 'Actualicé los detalles de la canción.';
-      case 'set_preference': return `${action.value ? 'Activé' : 'Desactivé'} ${preferenceLabels[action.name].es.charAt(0).toLocaleLowerCase() + preferenceLabels[action.name].es.slice(1)}.`;
-      default: return 'He hecho ese cambio.';
-    }
-  }
-  if (language === 'fr') {
-    switch (action.type) {
-      case 'create_song': return `J’ai créé « ${action.title} » d’${action.artist}.`;
-      case 'transpose_song': return `J’ai transposé la chanson de ${action.semitones} demi-tons.`;
-      case 'set_song_bpm': return `J’ai réglé la chanson sur ${action.bpm} BPM.`;
-      case 'set_song_spotify': return 'J’ai lié la chanson à Spotify.';
-      case 'navigate': return `J’ai ouvert ${action.view}.`;
-      case 'play_chord': return `J’ai joué ${action.chord}.`;
-      case 'select_chord': return `J’ai sélectionné ${action.chord}.`;
-      case 'pin_chord': return `J’ai épinglé ${action.chord}.`;
-      case 'add_section': return `J’ai ajouté la section ${action.name}.`;
-      case 'rename_song': return 'J’ai mis à jour les détails de la chanson.';
-      case 'set_preference': return `J’ai ${action.value ? 'activé' : 'désactivé'} ce réglage.`;
-      default: return 'J’ai effectué cette modification.';
-    }
-  }
-  switch (action.type) {
-    case 'create_song': return `I created “${action.title}” by ${action.artist}.`;
-    case 'transpose_song': return `I’ve transposed the song by ${action.semitones} semitones.`;
-    case 'set_song_bpm': return `I’ve set the song to ${action.bpm} BPM.`;
-    case 'set_song_spotify': return 'I’ve linked the song to Spotify.';
-    case 'navigate': return `I opened ${action.view}.`;
-    case 'play_chord': return `I played ${action.chord}.`;
-    case 'select_chord': return `I selected ${action.chord}.`;
-    case 'pin_chord': return `I pinned ${action.chord}.`;
-    case 'add_section': return `I added the ${action.name} section.`;
-    case 'rename_song': return 'I updated the song details.';
-    case 'set_preference': {
-      return `I turned ${preferenceLabels[action.name].en} ${action.value ? 'on' : 'off'}.`;
-    }
-    default: return 'I’ve made that change.';
   }
 };
 

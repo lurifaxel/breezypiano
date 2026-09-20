@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeAiAction, describeAiActionResult, isDestructiveAiAction, validateAiAction } from '../lib/ai-actions.ts';
+import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction } from '../lib/ai-actions.ts';
 
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
   const deletion = { type: 'delete_song', songId: 'song-1' } as const;
   assert.equal(isDestructiveAiAction(edit), false);
+  assert.equal(requiresAiConfirmation(edit), true);
+  assert.equal(requiresAiConfirmation({ type: 'play_chord', chord: 'C' }), false);
   assert.equal(isDestructiveAiAction(deletion), true);
   assert.match(describeAiAction(deletion), /Delete song song-1/);
   assert.deepEqual(validateAiAction(edit), edit);
@@ -15,23 +17,6 @@ void test('AI-SAFETY-005: rejects incomplete or unknown actions', () => {
   assert.equal(validateAiAction({ type: 'delete_song' }), null);
   assert.equal(validateAiAction({ type: 'launch_rocket' }), null);
   assert.equal(validateAiAction({ type: 'edit_song_chord', songId: 's', sectionId: 'x', chordIndex: '0', chord: 'C' }), null);
-});
-
-void test('AI-CHAT-076: successful action messages are friendly and hide internal IDs', () => {
-  assert.equal(describeAiActionResult({ type: 'transpose_song', songId: 'song-1789844858695', semitones: 7 }, { ok: true, summary: 'unused' }), 'I\u2019ve transposed the song by 7 semitones.');
-  assert.equal(describeAiActionResult({ type: 'set_song_bpm', songId: 'song-1', bpm: 96 }, { ok: true, summary: 'unused' }), 'I\u2019ve set the song to 96 BPM.');
-  assert.equal(describeAiActionResult({ type: 'set_song_spotify', songId: 'song-1', spotifyTrackUrl: 'https://open.spotify.com/track/abc' }, { ok: true, summary: 'unused' }), 'I\u2019ve linked the song to Spotify.');
-});
-
-void test('AI-CHAT-077: action confirmations match the latest prompt language and use friendly preference labels', () => {
-  assert.equal(describeAiActionResult({ type: 'create_song', title: 'Låt', artist: 'Artist' }, { ok: true, summary: 'unused' }, 'Kan du skapa låten?'), 'Jag skapade “Låt” av Artist.');
-  assert.equal(describeAiActionResult({ type: 'set_preference', name: 'showNoteNames', value: true }, { ok: true, summary: 'unused' }, '¿Puedes mostrar los nombres de las notas?'), 'Activé mostrar los nombres de las notas.');
-  assert.equal(describeAiActionResult({ type: 'set_preference', name: 'playSpeakerThroughMidi', value: false }, { ok: true, summary: 'unused' }), 'I turned Prefer connected MIDI piano for playback off.');
-  assert.equal(describeAiActionResult({ type: 'set_preference', name: 'playMidiSounds', value: true }, { ok: true, summary: 'unused' }, '¿Puedes activar el sonido MIDI?'), 'Activé reproducir sonido de la app para MIDI.');
-  assert.equal(describeAiActionResult({ type: 'transpose_song', songId: 'song-1', semitones: 2 }, { ok: true, summary: 'unused' }, 'Kan du transponera låten?'), 'Jag transponerade låten med 2 halvtoner.');
-  assert.equal(describeAiActionResult({ type: 'set_song_spotify', songId: 'song-1', spotifyTrackUrl: 'https://open.spotify.com/track/abc' }, { ok: true, summary: 'unused' }, '¿Puedes buscarla en Spotify?'), 'Vinculé la canción con Spotify.');
-  assert.equal(describeAiActionResult({ type: 'refresh_midi' }, { ok: true, summary: 'unused' }, 'Kan du uppdatera MIDI?'), 'Jag gjorde ändringen.');
-  assert.equal(describeAiActionResult({ type: 'create_song', title: 'Chanson', artist: 'Artiste' }, { ok: true, summary: 'unused' }, 'Peux-tu créer cette chanson ?'), 'J’ai créé « Chanson » d’Artiste.');
 });
 
 void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {
