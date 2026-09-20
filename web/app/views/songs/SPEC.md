@@ -20,6 +20,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-008: Each lyrics field defaults to one line and expands naturally when its lyrics wrap.
 - PIA-9-LYRICS-009: The lyrics editor has no separate helper row and shows `Lyrics` as its empty-state placeholder.
 - PIA-9-LYRICS-010: Sequential typing in the lyrics editor preserves the typed character order.
+- PIA-9-LYRICS-011: Pressing Enter in a lyrics field preserves the newline in the saved lyrics text.
 
 ## Creation
 
@@ -34,7 +35,7 @@ Song view is the editable, playable representation of a song. A section contains
 - Pressing Command/Ctrl-Enter creates a sequence from the selected chord.
 - SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line, focuses that line's Add chord input, and is the only way to create a new line.
 - SONG-CHORD-ROW-002: Chord row breaks persist as visual layout metadata and do not change playback, timing, repeats, Notes view, or Falling notes view.
-- SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering other chords keeps their row breaks with them, while reordering a chord carrying a break leaves that break at its original row boundary.
+- SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering preserves every chord's row except the chord explicitly moved across rows.
 - SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
 - SONG-CHORD-ROW-008: An Add chord input is visible only while hovering its chord line; inputs for other lines remain hidden.
 - SONG-CHORD-ROW-010: Adding a chord clears the Add chord input used for that insertion.
@@ -167,6 +168,15 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-016] After the first chord passes a later chord, that passed chord stays in its settled slot while the pointer travels toward the next chord.
 - [SONG-DND-017] Reordering a chord within a multi-line row does not move it across the row break or target another row.
 - [SONG-DND-018] Reordering the first chord within any lower row preserves that row's line break.
+- [SONG-DND-019] Dropping a chord onto a chord in another row reorders it there instead of creating a group across row boundaries.
+- [SONG-DND-020] Dropping a chord onto its row's Add chord input moves it to that row's end without editing or focusing the input.
+- [SONG-DND-021] Reordering within one chord row does not temporarily move chords in another row.
+- [SONG-DND-022] Reordering a chord right-to-left keeps it in its original row unless the pointer targets another row.
+- [SONG-DND-023] Chords added to a multi-line canonical song persist after browser reload.
+- [SONG-DND-024] Moving the first chord to its row's end keeps other rows stable and shifts only intervening chords.
+- [SONG-DND-025] Dropping a row's last chord before the next row's first chord moves only the dragged chord across the row break.
+- [SONG-DND-026] Dropping before the first chord of a lower row places only the dragged chord in that row.
+- [SONG-DND-027] Dropping onto a grouped chord in another row reorders across rows without changing group membership.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

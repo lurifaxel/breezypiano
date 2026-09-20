@@ -197,8 +197,15 @@ try {
   assert.ok(expandedLyricsHeight > initialLyricsHeight + 16, `PIA-9-LYRICS-008: lyrics expand for multiple lines (${initialLyricsHeight}px -> ${expandedLyricsHeight}px)`);
   await captureResponsive(page, outputDir, 'songs-clean');
   await lyrics.fill('Hello world');
+  await lyrics.press('End');
+  await lyrics.press('Enter');
+  await lyrics.pressSequentially('Second line');
+  await lyrics.blur();
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.id === 'lyrics-song')?.sections?.[0]?.lyrics === 'Hello world\nSecond line');
+  assert.equal(await page.locator('[data-testid="lyrics-editor"]').count(), 1, 'PIA-9-LYRICS-011: multiline lyrics stay in the same lyrics field');
+  assert.equal(await lyrics.innerText(), 'Hello world\nSecond line', 'PIA-9-LYRICS-011: pressing Enter preserves the lyric newline');
   await page.getByRole('button', { name: 'C', exact: true }).last().click();
-  assert.equal(await lyrics.textContent(), 'Hello world', 'PIA-9-LYRICS-007: clicking a chord does not alter lyric text');
+  assert.equal(await lyrics.innerText(), 'Hello world\nSecond line', 'PIA-9-LYRICS-007: clicking a chord does not alter lyric text');
   assert.equal(await page.locator('[data-lyric-chord]').count(), 0, 'PIA-9-LYRICS-007: clicking a chord does not create a lyric chord label');
   await captureResponsive(page, outputDir, 'lyrics');
   await captureResponsive(page, outputDir, 'settings');

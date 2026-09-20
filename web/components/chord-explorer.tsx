@@ -135,7 +135,7 @@ type SongGuideChord = ProgressionChord & {
   chordRepeat: number;
 };
 
-const lyricEditorText = (root: HTMLElement) => root.textContent ?? '';
+const lyricEditorText = (root: HTMLElement) => (root.innerText ?? root.textContent ?? '').replace(/\r\n/g, '\n');
 
 type SongSectionNameInputProps = {
   ariaLabel: string;
@@ -1829,7 +1829,7 @@ export function ChordExplorer({
   const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection>) => {
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
-      const sections = song.sections.map((section) => section.id === sectionId ? { ...section, ...update } : section);
+      const sections = song.sections.map((section) => section.id === sectionId ? { ...section, ...update, ...(update.progression === undefined ? {} : { noteEvents: undefined }) } : section);
       if (!song.score) return { ...song, sections };
       const scoreResult = buildScoreForSections(song.title, song.artist, sections);
       return scoreResult.ok ? { ...song, sections, score: scoreResult.value } : { ...song, sections };
@@ -2106,7 +2106,7 @@ export function ChordExplorer({
       chordVoicings: result.order.map((index) => chords[index]?.midiNotes ?? []),
       midiSequences: result.order.map((index) => chords[index]?.midiSequence ?? []),
       chordModes: result.order.map((index) => chords[index]?.mode ?? 'chord'),
-      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord?.index ?? sourceIndex),
+      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord?.index ?? sourceIndex, targetIndex),
       chordGroups: result.groups,
     });
     setDraggedChord(null);
@@ -2123,7 +2123,7 @@ export function ChordExplorer({
       chordVoicings: reorderedChords.map((chord) => chord.midiNotes ?? []),
       midiSequences: reorderedChords.map((chord) => chord.midiSequence ?? []),
       chordModes: reorderedChords.map((chord) => chord.mode),
-      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord.index),
+      chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord.index, targetIndex),
       chordGroups: result.groups,
     });
     setDraggedChord(null);
@@ -2797,7 +2797,11 @@ export function ChordExplorer({
         data-placeholder="Lyrics"
       >{lineText}</div>;
     };
-    const previewFor = (index: number, hand: ChordHand | null = null) => chordDropPreview(chordGroups, chords.length, draggedChord?.index ?? null, draggedGroupHand, index, hand);
+    const chordRowIndex = (index: number) => rowStarts.findLastIndex((rowStart) => rowStart <= index);
+    const previewFor = (index: number, hand: ChordHand | null = null) => {
+      const preview = chordDropPreview(chordGroups, chords.length, draggedChord?.index ?? null, draggedGroupHand, index, hand);
+      return draggedChord && chordRowIndex(draggedChord.index) !== chordRowIndex(index) && (preview === 'group' || preview === 'move') ? 'reorder' : preview;
+    };
     const clearGroupPreviewTimer = () => {
       if (groupPreviewTimerRef.current) {
         clearTimeout(groupPreviewTimerRef.current.timer);
@@ -2932,6 +2936,7 @@ export function ChordExplorer({
         const isPendingGroup = groupPreviewTimerRef.current?.targetKey === targetKey;
         clearGroupPreviewTimer();
         if (groupHand && (section.chordGroups?.[groupHand] ?? []).includes(draggedChord?.index ?? -1)) reorderGroupedChord(song.id, section, groupHand, index);
+        else if (groupHand && draggedChord && dragPreview?.kind === 'reorder') reorderChords(song.id, section, dragPreview.index ?? index, dragPreview.position === 'after' ? 'after' : 'before');
         else if (groupHand) moveDraggedChordToGroup(song.id, section, groupHand, index);
         else if (draggedGroupHand) {
           const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length);
@@ -2949,7 +2954,7 @@ export function ChordExplorer({
       const indexes = chordIndexesForHand(chordGroups, hand, chords.length);
       if (indexes.length < 2) return null;
       const preview = dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.hand === hand ? dragPreview.kind : null;
-      return <span draggable data-lane-item data-chord-index={Math.min(...indexes)} onDragStart={(event) => { startChordDrag(event, indexes.map((index) => chords[index]?.name).join(' ')); setDraggedGroupHand(hand); setDraggedChord(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} className={`relative inline-flex items-center gap-2 rounded-md border px-4 py-4 ${accent} ${draggedGroupHand === hand && preview === 'reorder' ? 'hidden' : ''}`} data-testid={`${hand}-hand-group`} data-drag-preview={preview ?? undefined} title={`${label} chord group`} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); clearGroupPreviewTimer(); const kind = previewFor(Math.min(...indexes), hand); updateDragPreview({ songId: song.id, sectionId: section.id, index: Math.min(...indexes), hand, kind, position: 'over' }); }} onDrop={(event) => { event.stopPropagation(); if (draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), Math.min(...indexes)); } else moveDraggedChordToGroup(song.id, section, hand); clearDragPreview(); }}><span className="flex flex-wrap gap-1.5">{indexes.map((index) => renderChordChip(chords[index]!, index, hand))}</span></span>;
+      return <span draggable data-lane-item data-chord-index={Math.min(...indexes)} onDragStart={(event) => { startChordDrag(event, indexes.map((index) => chords[index]?.name).join(' ')); setDraggedGroupHand(hand); setDraggedChord(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} className={`relative inline-flex items-center gap-2 rounded-md border px-4 py-4 ${accent} ${draggedGroupHand === hand && preview === 'reorder' ? 'hidden' : ''}`} data-testid={`${hand}-hand-group`} data-drag-preview={preview ?? undefined} title={`${label} chord group`} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); clearGroupPreviewTimer(); const kind = previewFor(Math.min(...indexes), hand); updateDragPreview({ songId: song.id, sectionId: section.id, index: Math.min(...indexes), hand, kind, position: 'over' }); }} onDrop={(event) => { event.stopPropagation(); if (draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), Math.min(...indexes)); } else if (draggedChord && dragPreview?.kind === 'reorder') reorderChords(song.id, section, dragPreview.index ?? Math.min(...indexes), dragPreview.position === 'after' ? 'after' : 'before'); else moveDraggedChordToGroup(song.id, section, hand); clearDragPreview(); }}><span className="flex flex-wrap gap-1.5">{indexes.map((index) => renderChordChip(chords[index]!, index, hand))}</span></span>;
     };
     const leftGroupIndexes = chordIndexesForHand(chordGroups, 'left', chords.length);
     const rightGroupIndexes = chordIndexesForHand(chordGroups, 'right', chords.length);
@@ -3001,7 +3006,7 @@ export function ChordExplorer({
           </div>;
         })}
         <div className="flex items-center gap-1.5">{renderChordInput(0, 0)}{repeatEditor}</div>
-      </div> : mode === 'notes' || mode === 'note-guide' ? <SongNoteTimeline song={song} section={section} playing={mode === 'note-guide' && Boolean(songGuidePlaying[song.id])} guided={mode === 'note-guide'} playedNotes={midiHeldNotes} /> : <div data-chord-lane className="relative mt-2 space-y-2" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); clearGroupPreviewTimer(); if (updateActiveReorder(event)) return; const sourceIsGrouped = draggedChord ? groupedIndexes.has(draggedChord.index) : false; if (sourceIsGrouped) { updateDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup', position: 'over' }); return; } const sourceIndexes = draggedChord ? [draggedChord.index] : draggedGroupHand ? chordIndexesForHand(chordGroups, draggedGroupHand, chords.length) : []; const liveLaneItems = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-lane-item]')].map((item) => ({ index: Number(item.dataset.chordIndex), left: item.getBoundingClientRect().left, right: item.getBoundingClientRect().right })); const laneItems = sourceIndexes.length && dragLayoutRef.current.size ? [...dragMotionRectsRef.current.entries()].filter(([key]) => key.startsWith(`${section.id}:`) && !sourceIndexes.includes(Number(key.split(':').at(-1)))).map(([key, bounds]) => ({ index: Number(key.split(':').at(-1)), left: bounds.left, right: bounds.right })) : liveLaneItems.filter((item) => !sourceIndexes.includes(item.index)); const intent = chordLaneDropIntent(laneItems, event.clientX); if (intent) updateDragPreview({ songId: song.id, sectionId: section.id, index: intent.targetIndex, hand: orderedItems.find((item) => item.index === intent.targetIndex)?.hand ?? null, kind: 'reorder', position: intent.position }); }} onDrop={(event) => { event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (dragPreview?.kind === 'reorder' && draggedChord) reorderChords(song.id, section, dragPreview.index ?? 0, dragPreview.position === 'after' ? 'after' : 'before'); else if (dragPreview?.kind === 'reorder' && draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), dragPreview.index ?? 0); } clearDragPreview(); }}>
+      </div> : mode === 'notes' || mode === 'note-guide' ? <SongNoteTimeline song={song} section={section} playing={mode === 'note-guide' && Boolean(songGuidePlaying[song.id])} guided={mode === 'note-guide'} playedNotes={midiHeldNotes} /> : <div data-chord-lane className="relative mt-2 space-y-2" data-drag-preview={dragPreview?.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === null ? dragPreview.kind ?? undefined : undefined} onDragOver={(event) => { event.preventDefault(); clearGroupPreviewTimer(); if (updateActiveReorder(event)) return; const sourceIsGrouped = draggedChord ? groupedIndexes.has(draggedChord.index) : false; if (sourceIsGrouped) { updateDragPreview({ songId: song.id, sectionId: section.id, index: null, hand: null, kind: 'ungroup', position: 'over' }); return; } const sourceIndexes = draggedChord ? [draggedChord.index] : draggedGroupHand ? chordIndexesForHand(chordGroups, draggedGroupHand, chords.length) : []; const row = (event.target as HTMLElement).closest<HTMLElement>('[data-chord-row]'); const liveLaneItems = [...(row ?? event.currentTarget).querySelectorAll<HTMLElement>('[data-lane-item]:not([data-lane-item] [data-lane-item])')].map((item) => ({ index: Number(item.dataset.chordIndex), left: item.getBoundingClientRect().left, right: item.getBoundingClientRect().right })); const rowIndexes = new Set(liveLaneItems.map((item) => item.index)); const laneItems = sourceIndexes.length && dragLayoutRef.current.size ? [...dragMotionRectsRef.current.entries()].filter(([key]) => key.startsWith(`${section.id}:`) && rowIndexes.has(Number(key.split(':').at(-1))) && !sourceIndexes.includes(Number(key.split(':').at(-1)))).map(([key, bounds]) => ({ index: Number(key.split(':').at(-1)), left: bounds.left, right: bounds.right })) : liveLaneItems.filter((item) => !sourceIndexes.includes(item.index)); const intent = chordLaneDropIntent(laneItems, event.clientX); if (intent) updateDragPreview({ songId: song.id, sectionId: section.id, index: intent.targetIndex, hand: orderedItems.find((item) => item.index === intent.targetIndex)?.hand ?? null, kind: 'reorder', position: intent.position }); }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (draggedChord && groupedIndexes.has(draggedChord.index)) ungroupDraggedChord(song.id, section); else if (dragPreview?.kind === 'reorder' && draggedChord) reorderChords(song.id, section, dragPreview.index ?? 0, dragPreview.position === 'after' ? 'after' : 'before'); else if (dragPreview?.kind === 'reorder' && draggedGroupHand) { const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length); reorderSectionItems(song.id, section, Math.min(...sourceIndexes), dragPreview.index ?? 0); } clearDragPreview(); }}>
         {Array.from({ length: rowCount }, (_, rowIndex) => {
           const rowStartIndex = rowStarts[rowIndex] ?? pendingRowStart ?? chords.length;
           const rowEndIndex = rowStarts[rowIndex + 1] ?? chords.length;

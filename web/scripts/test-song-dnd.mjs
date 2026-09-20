@@ -8,13 +8,15 @@ const harness = await startBrowser('song-dnd');
 const { browser, baseUrl, outputDir } = harness;
 const shardArgument = process.argv.indexOf('--shard');
 const shard = shardArgument >= 0 ? process.argv[shardArgument + 1] : 'all';
-if (!['all', 'core', 'regressions'].includes(shard)) throw new Error('Unknown DND shard: ' + shard);
-const includeCore = shard !== 'regressions';
-const includeRegressions = shard !== 'core';
+if (!['all', 'core', 'multiline', 'regressions'].includes(shard)) throw new Error('Unknown DND shard: ' + shard);
+const includeCore = shard !== 'regressions' && shard !== 'multiline';
+const includeMultiline = shard !== 'regressions';
+const includeRegressions = shard !== 'core' && shard !== 'multiline';
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const section = page.locator('[data-section-id="dnd-section"]');
+  if (includeMultiline) await verifyMultilineReordering(page, section);
   if (includeCore) {
   await seedSongPage(page);
   await verifyReverseDrag(page, section);
@@ -34,6 +36,19 @@ try {
   const rowOrders = await section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll(':scope > div [data-lane-item]')].map((item) => item.querySelector('button')?.textContent?.trim()).filter(Boolean).join(' ')));
   if (rowOrders.join('|') !== 'C Am|F G|Em Dm') throw new Error(`SONG-DND-018: bottom-row reorder changed row ownership: ${rowOrders.join('|')}`);
   if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-bottom-row-reordered.png`, fullPage: true });
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const crossRowSource = section.locator('[data-chord-row]').nth(0).locator('[data-lane-item]').nth(0);
+  const crossRowTarget = section.locator('[data-chord-row]').nth(2).locator('[data-lane-item]').nth(0);
+  const crossRowTargetBounds = await crossRowTarget.boundingBox();
+  if (!crossRowTargetBounds) throw new Error('SONG-DND-019: cross-row target has no layout bounds');
+  await crossRowSource.dragTo(crossRowTarget, { targetPosition: { x: crossRowTargetBounds.width * 0.52, y: crossRowTargetBounds.height / 2 } });
+  const crossRowOrders = await section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll(':scope > div [data-lane-item]')].map((item) => item.querySelector('button')?.textContent?.trim()).filter(Boolean).join(' ')));
+  if (crossRowOrders.join('|') !== 'Am|F G|Dm C Em') throw new Error(`SONG-DND-019: cross-row chord drop failed: ${crossRowOrders.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-cross-row-reordered.png`, fullPage: true });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+  const persistedCrossRowOrders = await section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll(':scope > div [data-lane-item]')].map((item) => item.querySelector('button')?.textContent?.trim()).filter(Boolean).join(' ')));
+  if (persistedCrossRowOrders.join('|') !== 'Am|F G|Dm C Em') throw new Error(`SONG-DND-019: cross-row reorder did not persist: ${persistedCrossRowOrders.join('|')}`);
   await seedSongPage(page);
   const singleChords = section.locator('span[draggable="true"]');
   const repeatControl = section.getByRole('combobox', { name: 'Repeat section Verse' });
@@ -815,6 +830,47 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G', section
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
 
+async function seedCanonicalSongPage(page, progression, chordRowBreaks) {
+  const labels = progression.split(/\s+/).filter(Boolean);
+  const notes = labels.flatMap((_, chordIndex) => [0, 1, 2].map((noteIndex) => ({
+    id: `dnd-section-note-${chordIndex}-${noteIndex}`,
+    sectionId: 'dnd-section',
+    pitch: { midi: 60 + noteIndex * 4, written: { step: noteIndex === 0 ? 'C' : noteIndex === 1 ? 'E' : 'G', alter: 0, octave: 4 } },
+    startTick: chordIndex * 3840,
+    durationTicks: 3840,
+    hand: 'right',
+    staffId: 'staff-right-dnd-section',
+    voiceId: 'voice-right-dnd-section',
+  })));
+  const score = {
+    schemaVersion: 1,
+    ticksPerQuarter: 960,
+    title: 'Drag Test',
+    artist: 'BreezyPiano',
+    sections: [{ id: 'dnd-section', name: 'Verse', measureIds: labels.map((_, index) => `dnd-section-measure-${index + 1}`), repeatCount: 1, chordRowBreaks, chordGroups: { left: [], right: [] } }],
+    measures: labels.map((_, index) => ({ id: `dnd-section-measure-${index + 1}`, sectionId: 'dnd-section', index, startTick: index * 3840, durationTicks: 3840, timeSignature: { beats: 4, beatType: 4 }, keySignature: { fifths: 0, mode: 'major' } })),
+    staves: [{ id: 'staff-right-dnd-section', sectionId: 'dnd-section', clef: 'treble', voiceIds: ['voice-right-dnd-section'] }],
+    voices: [{ id: 'voice-right-dnd-section', staffId: 'staff-right-dnd-section', order: 0 }],
+    notes,
+    rests: [],
+    chordAnnotations: labels.map((label, chordIndex) => ({ id: `dnd-section-chord-${chordIndex}`, label, noteIds: [0, 1, 2].map((noteIndex) => `dnd-section-note-${chordIndex}-${noteIndex}`), startTick: chordIndex * 3840, durationTicks: 3840, provenance: 'authored' })),
+    relations: [],
+    tempoMap: [{ startTick: 0, bpm: 100 }],
+    repeats: [],
+    dynamics: [],
+  };
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.evaluate((canonicalScore) => {
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'dnd-song', title: 'Drag Test', artist: 'BreezyPiano', score: canonicalScore }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
+    sessionStorage.removeItem('breezypiano-scroll-position');
+  }, score);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await closeAiCoach(page);
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+}
+
 async function writeReport(directory, checks) {
   if (shard !== 'all' || process.env.BREEZYPIANO_E2E_PROOF !== '1') return;
   const stages = [
@@ -886,6 +942,181 @@ async function makeGif(paths, gifPath) {
   await writeFile(gifPath, encoder.out.getData());
   const hash = createHash('sha256').update(await readFile(gifPath)).digest('hex');
   if (!hash) throw new Error('GIF hash was empty');
+}
+
+async function verifyMultilineReordering(page, section) {
+  const failures = [];
+
+  await seedCanonicalSongPage(page, 'C Am F G', [2]);
+  const canonicalRows = section.locator('[data-chord-row]');
+  const canonicalRowsBefore = await chordRowOrders(section);
+  const secondRowInput = canonicalRows.nth(1).getByRole('textbox', { name: 'Add chord to Verse line 2' });
+  await secondRowInput.fill('Dm');
+  await secondRowInput.press('Enter');
+  const canonicalRowsAfter = await chordRowOrders(section);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.score?.chordAnnotations?.length === 5, undefined, { timeout: 3000 }).catch(() => {});
+  const storedCanonicalLabels = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.score?.chordAnnotations?.map((annotation) => annotation.label));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Drag Test', { exact: true }).waitFor();
+  const canonicalReloadRows = await chordRowOrders(section);
+  if (canonicalReloadRows.join('|') !== 'C Am|F G Dm') failures.push(`SONG-DND-023: canonical rows ${canonicalRowsBefore.join('|')} -> ${canonicalRowsAfter.join('|')} -> ${canonicalReloadRows.join('|')}; stored=${storedCanonicalLabels?.join(' ')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-canonical-persisted.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [3, 5] });
+  const stableRows = section.locator('[data-chord-row]');
+  const stableSource = stableRows.nth(0).locator('[data-lane-item]').nth(0);
+  const stableTarget = stableRows.nth(0).locator('[data-lane-item]').nth(2);
+  const stableTargetBounds = await stableTarget.boundingBox();
+  if (!stableTargetBounds) throw new Error('SONG-DND-024: same-row target has no layout bounds');
+  const stableTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const lowerRowsBefore = await chordRowBounds(stableRows);
+  await stableSource.dispatchEvent('dragstart', { dataTransfer: stableTransfer });
+  for (let sample = 0; sample < 3; sample += 1) {
+    await stableTarget.dispatchEvent('dragover', {
+      dataTransfer: stableTransfer,
+      clientX: stableTargetBounds.x + stableTargetBounds.width - 1,
+      clientY: stableTargetBounds.y + stableTargetBounds.height / 2,
+    });
+    await page.waitForTimeout(75);
+  }
+  const lowerRowsDuring = await chordRowBounds(stableRows);
+  const stablePlaceholderRow = await section.locator('[data-drag-placeholder]').evaluate((placeholder) =>
+    [...placeholder.closest('[data-chord-lane]').querySelectorAll('[data-chord-row]')].indexOf(placeholder.closest('[data-chord-row]')),
+  ).catch(() => -1);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-same-row-preview.png`, fullPage: true });
+  await stableTarget.dispatchEvent('drop', {
+    dataTransfer: stableTransfer,
+    clientX: stableTargetBounds.x + stableTargetBounds.width - 1,
+    clientY: stableTargetBounds.y + stableTargetBounds.height / 2,
+  });
+  await stableTransfer.dispose();
+  const stableDropRows = await chordRowOrders(section);
+  if (stablePlaceholderRow !== 0 || lowerRowsBefore.slice(1).join('|') !== lowerRowsDuring.slice(1).join('|') || stableDropRows.join('|') !== 'Am F C|G Dm|Em') {
+    failures.push(`SONG-DND-024: preview row=${stablePlaceholderRow}, bounds=${lowerRowsBefore.join('|')} -> ${lowerRowsDuring.join('|')}, drop=${stableDropRows.join('|')}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-first-to-row-end.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
+  const boundaryRows = section.locator('[data-chord-row]');
+  const boundarySource = boundaryRows.nth(0).locator('[data-lane-item]').nth(1);
+  const boundaryTarget = boundaryRows.nth(1).locator('[data-lane-item]').nth(0);
+  const boundaryTargetBounds = await boundaryTarget.boundingBox();
+  if (!boundaryTargetBounds) throw new Error('SONG-DND-025: next-row target has no layout bounds');
+  await boundarySource.dragTo(boundaryTarget, { targetPosition: { x: 1, y: boundaryTargetBounds.height / 2 } });
+  const boundaryDropRows = await chordRowOrders(section);
+  if (boundaryDropRows.join('|') !== 'C|Am F G') failures.push(`SONG-DND-025: boundary drop produced ${boundaryDropRows.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-boundary-cross-row.png`, fullPage: true });
+
+  await seedSongPage(page, { left: [], right: [] }, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const beforeRows = section.locator('[data-chord-row]');
+  const beforeSource = beforeRows.nth(0).locator('[data-lane-item]').nth(0);
+  const beforeTarget = beforeRows.nth(2).locator('[data-lane-item]').nth(0);
+  const beforeTargetBounds = await beforeTarget.boundingBox();
+  if (!beforeTargetBounds) throw new Error('SONG-DND-026: lower-row before target has no layout bounds');
+  await beforeSource.dragTo(beforeTarget, { targetPosition: { x: 1, y: beforeTargetBounds.height / 2 } });
+  const beforeDropRows = await chordRowOrders(section);
+  if (beforeDropRows.join('|') !== 'Am|F G|C Dm Em') failures.push(`SONG-DND-026: before drop produced ${beforeDropRows.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-before-lower-row.png`, fullPage: true });
+
+  await seedSongPage(page, { left: [], right: [4, 5] }, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const groupedRows = section.locator('[data-chord-row]');
+  const groupedSource = groupedRows.nth(0).locator('[data-lane-item]').nth(0);
+  const groupedTarget = groupedRows.nth(2).getByTestId('right-hand-group').locator('[data-lane-item]').nth(0);
+  const groupedTargetBounds = await groupedTarget.boundingBox();
+  if (!groupedTargetBounds) throw new Error('SONG-DND-027: grouped lower-row target has no layout bounds');
+  await groupedSource.dragTo(groupedTarget, { targetPosition: { x: 1, y: groupedTargetBounds.height / 2 } });
+  const groupedDropRows = await chordRowOrders(section);
+  const groupedChordText = await section.getByTestId('right-hand-group').innerText();
+  if (groupedDropRows.join('|') !== 'Am|F G|C Dm Em' || normalize(groupedChordText) !== 'Dm Em') {
+    failures.push(`SONG-DND-027: grouped drop produced rows=${groupedDropRows.join('|')}, group=${groupedChordText}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-grouped-cross-row.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G', { chordRowBreaks: [2] });
+  const firstRow = section.locator('[data-chord-row]').nth(0);
+  const firstRowInput = firstRow.getByRole('textbox', { name: 'Add chord to Verse line 1' });
+  await firstRow.locator('[data-lane-item]').nth(0).dragTo(firstRowInput);
+  const inputDropRows = await chordRowOrders(section);
+  const inputDropValue = await firstRowInput.inputValue();
+  const inputFocused = await firstRowInput.evaluate((input) => input === document.activeElement);
+  if (inputDropRows.join('|') !== 'Am C|F G' || inputDropValue || inputFocused) {
+    failures.push(`SONG-DND-020: input drop produced rows=${inputDropRows.join('|')}, value=${inputDropValue}, focused=${inputFocused}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-row-end-drop.png`, fullPage: true });
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const rows = section.locator('[data-chord-row]');
+  const source = rows.nth(0).locator('[data-lane-item]').nth(0);
+  const sourceTransfer = await page.evaluateHandle(() => new DataTransfer());
+  const otherRowsBefore = await chordRowBounds(rows);
+  await source.dispatchEvent('dragstart', { dataTransfer: sourceTransfer });
+  const topInput = rows.nth(0).getByRole('textbox', { name: 'Add chord to Verse line 1' });
+  const topInputBounds = await topInput.boundingBox();
+  if (!topInputBounds) throw new Error('SONG-DND-021: top-row input has no layout bounds');
+  await topInput.dispatchEvent('dragover', {
+    dataTransfer: sourceTransfer,
+    clientX: topInputBounds.x + topInputBounds.width / 2,
+    clientY: topInputBounds.y + topInputBounds.height / 2,
+  });
+  await page.waitForTimeout(75);
+  const otherRowsDuring = await chordRowBounds(rows);
+  const placeholderRow = await section.locator('[data-drag-placeholder]').evaluate((placeholder) =>
+    [...placeholder.closest('[data-chord-lane]').querySelectorAll('[data-chord-row]')].indexOf(placeholder.closest('[data-chord-row]')),
+  ).catch(() => -1);
+  if (placeholderRow !== 0 || otherRowsBefore.slice(1).join('|') !== otherRowsDuring.slice(1).join('|')) {
+    failures.push(`SONG-DND-021: top-row drag moved other rows or targeted row ${placeholderRow}: ${otherRowsBefore.join('|')} -> ${otherRowsDuring.join('|')}`);
+  }
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-multiline-preview.png`, fullPage: true });
+  await source.dispatchEvent('dragend', { dataTransfer: sourceTransfer });
+  await sourceTransfer.dispose();
+
+  await seedSongPage(page, undefined, 'C Am F G Dm Em', { chordRowBreaks: [2, 4] });
+  const bottomRow = section.locator('[data-chord-row]').nth(2);
+  const reverseSource = bottomRow.locator('[data-lane-item]').nth(1);
+  const reverseTarget = bottomRow.locator('[data-lane-item]').nth(0);
+  const reverseTargetBounds = await reverseTarget.boundingBox();
+  if (!reverseTargetBounds) throw new Error('SONG-DND-022: lower-row target has no layout bounds');
+  const reverseTransfer = await page.evaluateHandle(() => new DataTransfer());
+  await reverseSource.dispatchEvent('dragstart', { dataTransfer: reverseTransfer });
+  const bottomRowLane = bottomRow.locator(':scope > div').nth(1);
+  await bottomRowLane.dispatchEvent('dragover', {
+    dataTransfer: reverseTransfer,
+    clientX: reverseTargetBounds.x + 1,
+    clientY: reverseTargetBounds.y + reverseTargetBounds.height / 2,
+  });
+  await page.waitForTimeout(75);
+  await bottomRowLane.dispatchEvent('drop', {
+    dataTransfer: reverseTransfer,
+    clientX: reverseTargetBounds.x + 1,
+    clientY: reverseTargetBounds.y + reverseTargetBounds.height / 2,
+  });
+  await reverseTransfer.dispose();
+  const reverseRows = await chordRowOrders(section);
+  if (reverseRows.join('|') !== 'C Am|F G|Em Dm') failures.push(`SONG-DND-022: right-to-left drop produced ${reverseRows.join('|')}`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/song-dnd-right-to-left-row.png`, fullPage: true });
+
+  if (failures.length) throw new Error(failures.join('\n'));
+  console.log('  ✓ SONG-DND-020 through SONG-DND-027: multiline persistence and row targets remain correct');
+}
+
+function chordRowOrders(section) {
+  return section.locator('[data-chord-row]').evaluateAll((rows) => rows.map((row) =>
+    [...row.querySelectorAll(':scope > div [data-lane-item]:not([data-lane-item] [data-lane-item])')]
+      .map((item) => [...item.querySelectorAll('button')].map((button) => button.textContent?.trim()).filter(Boolean).join(' '))
+      .filter(Boolean)
+      .join(' '),
+  ));
+}
+
+function chordRowBounds(rows) {
+  return rows.evaluateAll((elements) => elements.map((row) =>
+    [...row.querySelectorAll(':scope > div [data-lane-item]')]
+      .map((item) => {
+        const bounds = item.getBoundingClientRect();
+        return `${item.getAttribute('data-chord-index')}:${Math.round(bounds.x)},${Math.round(bounds.y)}`;
+      })
+      .join(';'),
+  ));
 }
 
 async function verifyReverseDrag(page, section) {
