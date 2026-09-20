@@ -1,9 +1,12 @@
+import type { ChatAttachment } from './ai-attachments';
+
 export type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   citations?: Array<{ url: string; title?: string }>;
   visuals?: import('./ai-visuals').AiVisual[];
+  attachments?: ChatAttachment[];
 };
 
 export type ChatConversation = {
@@ -14,11 +17,11 @@ export type ChatConversation = {
   updatedAt: number;
 };
 
-export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string) => {
+export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string, attachments?: ChatAttachment[]) => {
   const index = messages.findIndex((message) => message.id === messageId);
   if (index < 0 || messages[index]?.role !== 'user') return messages;
   const { citations: _citations, ...editedMessage } = messages[index];
-  return [...messages.slice(0, index), { ...editedMessage, content }];
+  return [...messages.slice(0, index), { ...editedMessage, content, ...(attachments ? { attachments } : {}) }];
 };
 
 export const removeChat = (chats: ChatConversation[], chatId: string) => {

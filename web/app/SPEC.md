@@ -110,6 +110,16 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-CHAT-076: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
+- AI-CHAT-077: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
+- AI-CHAT-078: Selected images remain in the composer until submission and expose individual previews and removal controls.
+- AI-CHAT-079: User messages display constrained image thumbnails above their text, with accessible alternative text and preview behavior.
+- AI-CHAT-080: Inline editing starts with the original text and images and permits adding, removing, and replacing images before resubmission.
+- AI-CHAT-081: Chat image attachments persist in browser-local IndexedDB while chat messages persist only attachment metadata in browser storage.
+- AI-CHAT-082: AI requests send attached image data through the existing server-side route, including image inputs in tool follow-ups and title generation.
+- AI-CHAT-083: Image-only first messages receive generated chat names when naming succeeds and retain the temporary name when naming fails.
+- AI-CHAT-084: When image processing is unavailable or fails, the chat preserves the draft and attachments and shows a retryable request error.
+- AI-CHAT-085: The coach treats image-based chord reading as vision input, identifies uncertainty, and asks for confirmation before creating materially different song content.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
 - AI-VOICE-002: Clicking the microphone starts recording; clicking Stop transcribes into the editable draft without sending the message.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.

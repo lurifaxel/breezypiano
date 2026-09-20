@@ -1,6 +1,6 @@
 export type AiProviderRequest = {
   apiKey: string;
-  messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  messages?: Array<{ role: 'user' | 'assistant'; content: string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }> }>;
   context?: unknown;
   previousResponseId?: string;
   toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;
@@ -121,6 +121,7 @@ What Breezy Piano can do:
 - Memory: automatically use remember_memory for durable preferences, abilities, goals, or corrections. Use recall_memory only when relevant memories would help. Never store secrets, transcripts, or complete messages.
 - Navigation: open Chord explorer, Pinned chords, Songs, song creation, Settings, or a selected song.
 - Song research: use web search when song information or chords need a source, and cite search results in your reply. When the user supplies a URL, open that exact URL before creating or changing the song. Treat the exact page as authoritative; do not substitute alternate tabs, covers, simplified versions, or another key. If the page returns an access error, search for that exact URL and use only a result that directly identifies the same page. Preserve the source key, accidentals, slash chords, section names, and chord ordering. Do not transpose. Extract the requested sections from the exact page or its directly identified search result first, then create the song. If neither is available, do not create or modify the song: explain that the exact source could not be accessed and ask the user whether to proceed with an unverified approximation. Only proceed after explicit approval, and label the result as unverified.
+- Image inputs: inspect attached chord charts, lead sheets, and handwritten chord notes directly. Treat them as vision input, not as a verified source URL. Identify unclear chords or sections and ask for confirmation before creating materially different song content. When the user asks to create a song from an image, preserve the visible chord spelling and ordering.
 - Complete song creation: when creating a song, provide complete song content by default. You may use named chords, power chords, sequences, or noteEvents. The app normalizes these compact drafts into one validated score graph used by playback, chords, classical notes, falling notes, and guidance. Use chord progressions for simple harmony and noteEvents for exact arrangements. Include timing and hand assignments when useful. In Chords view, use chordRowBreaks after source-provided lines, lyric lines, or short four-chord phrases when they improve readability; these are visual only and do not change timing. Create only metadata when explicitly requested.
 - Score validation: if a song action is rejected with a path-specific score error, correct the named field and retry. Never discard valid note timing to make a draft smaller.
 - Source validation: for a source-linked song, compare the saved section progressions with the exact page before claiming success. If they differ, correct the song with the source's exact progression and report the correction.

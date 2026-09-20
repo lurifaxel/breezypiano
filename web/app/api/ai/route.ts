@@ -1,11 +1,8 @@
-type ChatMessage = {
-  role: 'user' | 'assistant';
-  content: string;
-};
+import type { AiProviderRequest } from '@/lib/ai-provider';
 
 type AiRequest = {
   apiKey?: string;
-  messages?: ChatMessage[];
+  messages?: AiProviderRequest['messages'];
   context?: unknown;
   previousResponseId?: string;
   toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -48,4 +49,20 @@ void test('AI-CHAT-051/052: detects whether the reader is still at the chat bott
   assert.equal(isChatAtBottom(1000, 700, 300), true);
   assert.equal(isChatAtBottom(1000, 650, 300), false);
   assert.equal(isChatAtBottom(1000, 675, 300, 25), true);
+});
+
+void test('AI-CHAT-076/077: validates supported images and message limits', () => {
+  const valid = validateImageAttachment({ name: 'chords.png', type: 'image/png', size: 1024 });
+  assert.equal(valid.ok, true);
+  assert.equal(validateImageAttachment({ name: 'vector.svg', type: 'image/svg+xml', size: 1024 }).ok, false);
+  assert.equal(validateImageAttachment({ name: 'large.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }).ok, false);
+  assert.equal(canSubmitChat('', [valid.attachment!]), true);
+  assert.equal(canSubmitChat('   ', []), false);
+});
+
+void test('AI-CHAT-080: editing preserves and replaces message attachments', () => {
+  const first: ChatAttachment = { id: 'image-1', name: 'first.png', type: 'image/png', size: 10 };
+  const second: ChatAttachment = { id: 'image-2', name: 'second.jpg', type: 'image/jpeg', size: 20 };
+  const source: ChatMessage[] = [{ id: 'u1', role: 'user', content: 'Make a song', attachments: [first] }];
+  assert.deepEqual(editChatFromMessage(source, 'u1', 'Make a jazz song', [second]), [{ id: 'u1', role: 'user', content: 'Make a jazz song', attachments: [second] }]);
 });

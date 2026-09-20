@@ -15,6 +15,8 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /set_repeat_region/i);
   assert.match(aiCoachInstructions, /Never delete duplicate chords/i);
   assert.match(aiCoachInstructions, /timing/i);
+  assert.match(aiCoachInstructions, /attached chord charts/i);
+  assert.match(aiCoachInstructions, /ask for confirmation/i);
   assert.match(aiCoachInstructions, /show_chord/i);
   assert.match(aiCoachInstructions, /show_sequence/i);
 });
@@ -133,4 +135,28 @@ void test('AI-CONTEXT-008/009: local tool follow-ups retain instructions and cha
     { type: 'function_call', call_id: 'call-1', name: 'read_app', arguments: '{"query":"app"}' },
     { type: 'function_call_output', call_id: 'call-1', output: '{"view":"chord-explorer"}' },
   ]);
+});
+
+void test('AI-CHAT-082: provider sends image inputs with user messages', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestBody: Record<string, unknown> = {};
+  globalThis.fetch = async (_input, init) => {
+    if (typeof init?.body !== 'string') throw new Error('Expected JSON request body.');
+    requestBody = JSON.parse(init.body) as Record<string, unknown>;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    await createOpenAiStream({
+      apiKey: 'test-key',
+      messages: [{ role: 'user', content: [{ type: 'input_text', text: 'Create a song from this' }, { type: 'input_image', image_url: 'data:image/png;base64,abc' }] }],
+      context: {},
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  const input = requestBody.input as Array<{ role?: string; content?: unknown }>;
+  assert.deepEqual(input.at(-1), {
+    role: 'user',
+    content: [{ type: 'input_text', text: 'Create a song from this' }, { type: 'input_image', image_url: 'data:image/png;base64,abc' }],
+  });
 });
