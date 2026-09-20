@@ -20,6 +20,14 @@ export type ChatConversation = {
   updatedAt: number;
 };
 
+export const getUnreferencedAttachmentIds = (ids: string[], chats: ChatConversation[]) => {
+  const referenced = new Set(chats.flatMap((chat) => chat.messages.flatMap((message) => message.attachments?.map(({ id }) => id) ?? [])));
+  return ids.filter((id) => !referenced.has(id));
+};
+
+export const isAttachmentUploadCurrent = (origin: { chatId: string | null; editingMessageId: string | null }, current: { chatId: string | null; editingMessageId: string | null }) =>
+  origin.chatId === current.chatId && origin.editingMessageId === current.editingMessageId;
+
 export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string, attachments?: ChatAttachment[]) => {
   const index = messages.findIndex((message) => message.id === messageId);
   if (index < 0 || messages[index]?.role !== 'user') return messages;

@@ -24,6 +24,8 @@ export const validateImageAttachment = (file: Pick<File, 'name' | 'type' | 'size
 
 export const canSubmitChat = (content: string, attachments: ChatAttachment[]) => Boolean(content.trim() || attachments.length);
 
+export const canAcceptAttachment = (currentCount: number, pendingCount: number) => currentCount + pendingCount < MAX_CHAT_ATTACHMENTS;
+
 const openDatabase = () => new Promise<IDBDatabase>((resolve, reject) => {
   const request = indexedDB.open(databaseName, 1);
   request.onupgradeneeded = () => request.result.createObjectStore(storeName);

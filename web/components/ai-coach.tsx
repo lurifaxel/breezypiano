@@ -7,7 +7,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { editChatFromMessage, hideChatMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
@@ -22,7 +22,7 @@ import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
-import { blobToDataUrl, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
+import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 
 type Citation = { url: string; title?: string };
 
@@ -296,6 +296,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const failedUserIdRef = useRef<string | null>(null);
   const editingDraftRef = useRef<{ content: string; attachments: ChatAttachment[] } | null>(null);
   const discardedEditAttachmentIdsRef = useRef<string[]>([]);
+  const attachmentContextRef = useRef<{ chatId: string | null; editingMessageId: string | null }>({ chatId: null, editingMessageId: null });
   const removedAttachmentIdsRef = useRef<string[]>([]);
   const inlineEditInputRef = useRef<HTMLTextAreaElement>(null);
   const chatNameInputRef = useRef<HTMLInputElement>(null);
@@ -322,6 +323,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const allMessages = activeChat?.messages ?? [];
   const messages = allMessages.filter((message) => !message.hidden);
+
+  useEffect(() => {
+    attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId };
+  }, [activeChat?.id, editingMessageId]);
+
+  const discardDraftAttachments = (ids: string[]) => {
+    void deleteChatAttachments(getUnreferencedAttachmentIds(ids, chats));
+  };
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -456,11 +465,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setSwitcherOpen(false);
     setEditingMessageId(null);
     setError(null);
-    void deleteChatAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
+    discardDraftAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
     draftAttachmentIdsRef.current.clear();
     draftAttachmentsRef.current = [];
     setDraftAttachments([]);
     editingDraftRef.current = null;
+    failedUserIdRef.current = null;
+    attachmentContextRef.current = { chatId: chat.id, editingMessageId: null };
     logAppEvent('ai.chat.reset');
   };
 
@@ -470,6 +481,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     draftNewAttachmentIdsRef.current.clear();
     removedAttachmentIdsRef.current = [];
     setEditingMessageId(null);
+    attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: null };
     const pendingComposer = editingDraftRef.current;
     editingDraftRef.current = null;
     draftAttachmentsRef.current = pendingComposer?.attachments ?? [];
@@ -515,14 +527,23 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const addAttachmentFiles = async (files: File[]) => {
     setAttachmentError(null);
     const next: ChatAttachment[] = [];
+    const origin = attachmentContextRef.current;
     for (const file of files) {
-      const result = validateImageAttachment(file, draftAttachmentsRef.current.length + pendingAttachmentUploadsRef.current);
+      if (!canAcceptAttachment(draftAttachmentsRef.current.length, pendingAttachmentUploadsRef.current)) {
+        setAttachmentError('You can attach up to four images per message.');
+        continue;
+      }
+      const result = validateImageAttachment(file);
       if (!result.ok) { setAttachmentError(result.error); continue; }
       pendingAttachmentUploadsRef.current += 1;
       setPendingAttachmentUploads((current) => current + 1);
       try {
         await storeChatAttachment(result.attachment, file);
-        if (editingMessageId) draftNewAttachmentIdsRef.current.add(result.attachment.id);
+        if (!isAttachmentUploadCurrent(origin, attachmentContextRef.current)) {
+          await deleteChatAttachments([result.attachment.id]);
+          continue;
+        }
+        if (origin.editingMessageId) draftNewAttachmentIdsRef.current.add(result.attachment.id);
         else draftAttachmentIdsRef.current.add(result.attachment.id);
         next.push(result.attachment);
       } catch {
@@ -745,6 +766,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     failedUserIdRef.current = null;
     setMessages(nextMessages);
     setEditingMessageId(null);
+    attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: null };
     setDraft('');
     draftAttachmentsRef.current = [];
     draftAttachmentIdsRef.current.clear();
@@ -1122,6 +1144,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     draftNewAttachmentIdsRef.current.clear();
     removedAttachmentIdsRef.current = [];
     setEditingMessageId(message.id);
+    attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: message.id };
     setDraft(message.content);
     draftAttachmentsRef.current = message.attachments ?? [];
     draftAttachmentIdsRef.current = new Set();
@@ -1133,7 +1156,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const selectChat = (chatId: string) => {
-    void deleteChatAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
+    discardDraftAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
     draftAttachmentIdsRef.current.clear();
     draftAttachmentsRef.current = [];
     setActiveChatId(chatId);
@@ -1142,6 +1165,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setDraft('');
     setDraftAttachments([]);
     editingDraftRef.current = null;
+    failedUserIdRef.current = null;
+    attachmentContextRef.current = { chatId: chatId, editingMessageId: null };
     setError(null);
   };
 

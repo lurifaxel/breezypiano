@@ -104,6 +104,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-092: AI replies match the language of the latest user message.
 - AI-CHAT-093: Image-only provider messages omit empty text parts and contain only available image inputs.
 - AI-CHAT-094: A request rejects the aggregate raw image payload before it can exceed the server request limit.
+- AI-CHAT-095: Attachment count validation includes files accepted earlier in the same asynchronous batch.
+- AI-CHAT-096: Pending attachment writes cannot mutate another chat, and cleanup preserves blobs referenced by stored messages.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, hideChatMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
-import { canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -70,4 +70,17 @@ void test('AI-CHAT-080: editing preserves and replaces message attachments', () 
 void test('AI-CHAT-091: hiding an error preserves it in stored chat messages', () => {
   const source: ChatMessage[] = [{ id: 'a1', role: 'assistant', content: 'Request failed.', isError: true }];
   assert.deepEqual(hideChatMessage(source, 'a1'), [{ ...source[0], hidden: true }]);
+});
+
+void test('AI-CHAT-095: attachment limits include files already accepted in the current batch', () => {
+  assert.equal(canAcceptAttachment(3, 0), true);
+  assert.equal(canAcceptAttachment(3, 1), false);
+  assert.equal(canAcceptAttachment(0, 4), false);
+});
+
+void test('AI-CHAT-096: upload cleanup protects referenced and current-chat blobs', () => {
+  const referenced = [{ id: 'chat-1', name: 'One', messages: [{ id: 'u1', role: 'user' as const, content: 'failed', attachments: [{ id: 'kept', name: 'kept.png', type: 'image/png', size: 1 }] }], createdAt: 1, updatedAt: 1 }];
+  assert.deepEqual(getUnreferencedAttachmentIds(['kept', 'draft'], referenced), ['draft']);
+  assert.equal(isAttachmentUploadCurrent({ chatId: 'chat-1', editingMessageId: null }, { chatId: 'chat-1', editingMessageId: null }), true);
+  assert.equal(isAttachmentUploadCurrent({ chatId: 'chat-1', editingMessageId: null }, { chatId: 'chat-2', editingMessageId: null }), false);
 });
