@@ -200,6 +200,8 @@ try {
   const leftToRightTransfer = await page.evaluateHandle(() => new DataTransfer());
   const leftToRightSource = section.locator('span[draggable="true"]').filter({ hasText: 'F' });
   const leftToRightTarget = section.locator('span[draggable="true"]').filter({ hasText: 'G' });
+  const leftToRightSourceBounds = await leftToRightSource.boundingBox();
+  if (!leftToRightSourceBounds) throw new Error('Left-to-right source has no layout bounds');
   await leftToRightSource.dispatchEvent('dragstart', { dataTransfer: leftToRightTransfer });
   const leftToRightTargetBounds = await leftToRightTarget.boundingBox();
   if (!leftToRightTargetBounds) throw new Error('Left-to-right target has no layout bounds');
@@ -221,6 +223,11 @@ try {
   await page.waitForTimeout(220);
   if (await section.locator('[data-drag-placeholder]').count() !== 1) {
     throw new Error('Left-to-right reorder lost the reserved source slot');
+  }
+  const leftToRightPlaceholderBounds = await section.locator('[data-drag-placeholder]').boundingBox();
+  const leftToRightPassedBounds = await section.locator('span[draggable="true"]').filter({ hasText: 'G' }).boundingBox();
+  if (!leftToRightPlaceholderBounds || !leftToRightPassedBounds || Math.abs(leftToRightPassedBounds.x - leftToRightSourceBounds.x) > 2) {
+    throw new Error(`Left-to-right reorder did not move the passed chord into the dragged chord slot: source=${leftToRightSourceBounds.x} passed=${leftToRightPassedBounds?.x}`);
   }
   const leftToRightOrder = await section.locator('[data-chord-lane]').locator('[data-lane-item]:not([data-lane-item] [data-lane-item])').evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== 'none').map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join('|'));
   if (leftToRightOrder !== 'C|Am|G') {
@@ -773,8 +780,11 @@ async function seedSongPage(page, chordGroups, progression = 'C Am F G', section
     sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'dnd-song' }));
     sessionStorage.removeItem('breezypiano-scroll-position');
   }, { groups: chordGroups, progression, sectionMetadata });
-  await page.evaluate(() => window.location.reload());
-  await page.waitForLoadState('networkidle');
+  const reloadNavigation = page.waitForNavigation({ waitUntil: 'networkidle' });
+  await page.evaluate(() => window.location.reload()).catch((error) => {
+    if (!error.message.includes('Execution context was destroyed')) throw error;
+  });
+  await reloadNavigation;
   await closeAiCoach(page);
   await page.getByText('Drag Test', { exact: true }).waitFor();
 }
