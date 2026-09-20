@@ -100,6 +100,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
 - AI-CHAT-089: If image text triggers provider filtering, the assistant posts a regular chat message explaining that it cannot reproduce the text and suggesting creation from chords only.
 - AI-CHAT-090: Chat request errors remain visible as assistant messages and are included in the next AI request's conversation context.
+- AI-CHAT-091: Users can hide an error message permanently from the visible chat while its stored transcript remains available to future AI requests.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.

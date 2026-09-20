@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, hideChatMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -65,4 +65,9 @@ void test('AI-CHAT-080: editing preserves and replaces message attachments', () 
   const second: ChatAttachment = { id: 'image-2', name: 'second.jpg', type: 'image/jpeg', size: 20 };
   const source: ChatMessage[] = [{ id: 'u1', role: 'user', content: 'Make a song', attachments: [first] }];
   assert.deepEqual(editChatFromMessage(source, 'u1', 'Make a jazz song', [second]), [{ id: 'u1', role: 'user', content: 'Make a jazz song', attachments: [second] }]);
+});
+
+void test('AI-CHAT-091: hiding an error preserves it in stored chat messages', () => {
+  const source: ChatMessage[] = [{ id: 'a1', role: 'assistant', content: 'Request failed.', isError: true }];
+  assert.deepEqual(hideChatMessage(source, 'a1'), [{ ...source[0], hidden: true }]);
 });

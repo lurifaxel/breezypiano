@@ -108,6 +108,8 @@ try {
   await composer.press('Enter');
   await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();
   assert.equal(await page.getByText('The AI request failed.', { exact: true }).count() >= 2, true, 'AI-CHAT-090: request errors remain visible in the transcript alongside the alert');
+  await page.getByRole('button', { name: 'Delete error message' }).last().click();
+  assert.equal(await page.getByText('The AI request failed.', { exact: true }).count(), 0, 'AI-CHAT-091: deleting an error hides it from the visible chat and alert');
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-084: failed requests restore the text draft');
   assert.equal(await page.getByText('pasted.png', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
   await page.getByRole('button', { name: 'Remove pasted.png' }).click();

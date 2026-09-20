@@ -7,6 +7,8 @@ export type ChatMessage = {
   citations?: Array<{ url: string; title?: string }>;
   visuals?: import('./ai-visuals').AiVisual[];
   attachments?: ChatAttachment[];
+  isError?: boolean;
+  hidden?: boolean;
 };
 
 export type ChatConversation = {
@@ -23,6 +25,8 @@ export const editChatFromMessage = (messages: ChatMessage[], messageId: string, 
   const { citations: _citations, ...editedMessage } = messages[index];
   return [...messages.slice(0, index), { ...editedMessage, content, ...(attachments ? { attachments } : {}) }];
 };
+
+export const hideChatMessage = (messages: ChatMessage[], messageId: string) => messages.map((message) => message.id === messageId ? { ...message, hidden: true } : message);
 
 export const removeChat = (chats: ChatConversation[], chatId: string) => {
   const remaining = chats.filter((chat) => chat.id !== chatId);
