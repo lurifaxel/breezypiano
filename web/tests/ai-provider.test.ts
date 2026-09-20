@@ -19,6 +19,13 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /show_sequence/i);
 });
 
+void test('AI-COACH-026/027: provider separates advice from explicitly requested mutations', () => {
+  assert.match(aiCoachInstructions, /informational questions/i);
+  assert.match(aiCoachInstructions, /do not.*mutation|do not.*action/i);
+  assert.match(aiCoachInstructions, /explicit(ly)? confirm|explicit(ly)? request/i);
+  assert.match(aiCoachInstructions, /offer to perform|propose/i);
+});
+
 void test('AI-COACH-023: source-linked song instructions require exact-source verification', () => {
   assert.match(aiCoachInstructions, /exact URL/i);
   assert.match(aiCoachInstructions, /authoritative/i);

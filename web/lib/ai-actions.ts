@@ -96,6 +96,24 @@ export const describeAiAction = (action: AiAction) => {
   }
 };
 
+export const describeAiActionResult = (action: AiAction, result: { ok: true; summary: string } | { ok: false; error: string }) => {
+  if (!result.ok) return `I couldn’t complete that: ${result.error}`;
+  switch (action.type) {
+    case 'create_song': return `I created “${action.title}” by ${action.artist}.`;
+    case 'transpose_song': return `I’ve transposed the song by ${action.semitones} semitones.`;
+    case 'set_song_bpm': return `I’ve set the song to ${action.bpm} BPM.`;
+    case 'set_song_spotify': return 'I’ve linked the song to Spotify.';
+    case 'navigate': return `I opened ${action.view}.`;
+    case 'play_chord': return `I played ${action.chord}.`;
+    case 'select_chord': return `I selected ${action.chord}.`;
+    case 'pin_chord': return `I pinned ${action.chord}.`;
+    case 'add_section': return `I added the ${action.name} section.`;
+    case 'rename_song': return 'I updated the song details.';
+    case 'set_preference': return `I turned ${action.name} ${action.value ? 'on' : 'off'}.`;
+    default: return 'I’ve made that change.';
+  }
+};
+
 export const validateAiAction = (value: unknown): AiAction | null => {
   if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return null;
   const action = value as Record<string, unknown>;

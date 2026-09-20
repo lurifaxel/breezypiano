@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { ChevronsUpDown, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { describeAiAction, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
+import { describeAiAction, describeAiActionResult, isDestructiveAiAction, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -56,12 +56,6 @@ const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }
     try { return validateAiVisual({ type: call.name === 'show_chord' ? 'chord' : 'sequence', ...JSON.parse(call.arguments) }); } catch { return null; }
   })
   .filter((visual): visual is AiVisual => Boolean(visual));
-
-const describeActionResult = (action: AiAction, result: AiActionResult) => {
-  if (!result.ok) return `I could not complete that: ${result.error}`;
-  if (action.type === 'create_song') return `I created ${result.summary.replace(/^Create song /, '')}.`;
-  return `Done: ${result.summary}.`;
-};
 
 type CollectedAiResponse = {
   answer: string;
@@ -666,7 +660,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
           else {
             const result = onAction(action, { requestId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(action, result) }]);
           }
         }
         return;
@@ -875,7 +869,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId }); }
           else {
             const result = onAction(action, { requestId, responseId: streamStats.responseId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(action, result) }]);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(action, result) }]);
           }
         }
       }
@@ -912,7 +906,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const acceptAction = () => {
     if (!pendingAction) return;
     const result = onAction(pendingAction, pendingActionContext);
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeActionResult(pendingAction, result) }]);
+    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(pendingAction, result) }]);
     setPendingAction(null);
     setPendingActionContext({});
   };

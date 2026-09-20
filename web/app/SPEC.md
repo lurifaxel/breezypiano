@@ -214,6 +214,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-003: Non-destructive actions apply immediately through the app’s existing commands.
 - AI-COACH-004: The AI receives an accurate summary of the app’s user-facing capabilities and steers relevant requests toward those capabilities.
 - AI-COACH-005: The AI explains when it can navigate, inspect, create, edit, play, search, or coach through the app, and never promises unsupported app behavior.
+- AI-COACH-026: Informational questions do not trigger app mutations; the AI answers first and may offer to perform the action afterward.
+- AI-COACH-027: The AI performs a proposed non-destructive mutation only after the user explicitly confirms or requests it.
 - AI-SAFETY-001: Destructive actions require explicit confirmation.
 - AI-SAFETY-002: Destructive actions include deleting songs, sections, chords, groups, and saved practice results.
 - AI-GUIDE-001: Guided practice persists session results, including target, played notes, match status, timing, and completion.
@@ -229,6 +231,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-059: Completed AI responses never leave an empty assistant bubble between the user message and the response.
 - AI-CHAT-060: Successful AI song creation uses a concise, natural confirmation sentence.
 - AI-CHAT-061: User messages align to the right side of the AI chat while assistant messages align to the left.
+- AI-CHAT-075: Successful post-action messages are warm, concise, and omit internal identifiers and mechanical action summaries.
 - AI-VOICE-001: Settings provides an AI voice toggle that is off by default and persists after reload.
 - AI-VOICE-002: When AI voice is enabled, streamed assistant responses begin speaking at completed sentence boundaries.
 - AI-VOICE-003: Enabled AI voice uses the OpenAI speech API through a server-side application route when an API key is available.

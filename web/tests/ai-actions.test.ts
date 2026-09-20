@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeAiAction, isDestructiveAiAction, validateAiAction } from '../lib/ai-actions.ts';
+import { describeAiAction, describeAiActionResult, isDestructiveAiAction, validateAiAction } from '../lib/ai-actions.ts';
 
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
@@ -15,6 +15,12 @@ void test('AI-SAFETY-005: rejects incomplete or unknown actions', () => {
   assert.equal(validateAiAction({ type: 'delete_song' }), null);
   assert.equal(validateAiAction({ type: 'launch_rocket' }), null);
   assert.equal(validateAiAction({ type: 'edit_song_chord', songId: 's', sectionId: 'x', chordIndex: '0', chord: 'C' }), null);
+});
+
+void test('AI-CHAT-075: successful action messages are friendly and hide internal IDs', () => {
+  assert.equal(describeAiActionResult({ type: 'transpose_song', songId: 'song-1789844858695', semitones: 7 }, { ok: true, summary: 'unused' }), 'I\u2019ve transposed the song by 7 semitones.');
+  assert.equal(describeAiActionResult({ type: 'set_song_bpm', songId: 'song-1', bpm: 96 }, { ok: true, summary: 'unused' }), 'I\u2019ve set the song to 96 BPM.');
+  assert.equal(describeAiActionResult({ type: 'set_song_spotify', songId: 'song-1', spotifyTrackUrl: 'https://open.spotify.com/track/abc' }, { ok: true, summary: 'unused' }), 'I\u2019ve linked the song to Spotify.');
 });
 
 void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {
