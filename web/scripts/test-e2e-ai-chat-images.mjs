@@ -15,6 +15,22 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: 'The AI request failed.' }) });
       return;
     }
+    const requestText = body.messages?.at(-1)?.content;
+    if (Array.isArray(requestText) && requestText.some((part) => part.type === 'input_image') && requestText.some((part) => part.type === 'input_text' && part.text === 'Skapa sången i bilden')) {
+      const action = {
+        type: 'create_song',
+        title: 'Himlen Är Oskyldigt Blå',
+        artist: 'Ted Gärdestad',
+        sections: [{ name: 'Vers', progression: 'C G Am F' }],
+      };
+      const events = [
+        { type: 'response.output_item.added', item: { type: 'function_call', name: 'create_song', call_id: 'call-image-song' } },
+        { type: 'response.function_call_arguments.done', call_id: 'call-image-song', arguments: JSON.stringify(action) },
+        { type: 'response.completed', response: { id: 'response-image-song' } },
+      ];
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n` });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I can read the chord chart.' }) });
   });
   await page.addInitScript(() => {
@@ -38,6 +54,14 @@ try {
   assert.match(message.content[1].image_url, /^data:image\/png;base64,/, 'AI-CHAT-082: image bytes reach the provider request');
   await page.locator('img[alt="chords.png"]').first().waitFor();
   assert.equal(await page.locator('img[alt="chords.png"]').count() >= 1, true, 'AI-CHAT-079: sent messages render image thumbnails');
+
+  await page.locator('input[type="file"]').setInputFiles({ name: 'song-chords.png', mimeType: 'image/png', buffer: image });
+  await page.getByText('song-chords.png', { exact: true }).first().waitFor();
+  await composer.fill('Skapa sången i bilden');
+  await composer.press('Enter');
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'Himlen Är Oskyldigt Blå'));
+  assert.equal(await page.getByText('I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad.', { exact: true }).count(), 1, 'AI-CHAT-086: image chord request creates a song');
+
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   await page.getByText('chords.png', { exact: true }).first().waitFor();
   await page.locator('img[alt="chords.png"]').first().waitFor();
@@ -52,17 +76,17 @@ try {
   await composer.fill('Pasted chord chart');
   await composer.evaluate((element, bytes) => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File([new Uint8Array(bytes)], 'pasted.webp', { type: 'image/webp' }));
+    transfer.items.add(new File([new Uint8Array(bytes)], 'pasted.png', { type: 'image/png' }));
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }));
   }, [...image]);
-  await page.getByText('pasted.webp', { exact: true }).first().waitFor();
+  await page.getByText('pasted.png', { exact: true }).first().waitFor();
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-076: image paste preserves the text draft');
   failNextRequest = true;
   await composer.press('Enter');
   await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-084: failed requests restore the text draft');
-  assert.equal(await page.getByText('pasted.webp', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
-  await page.getByRole('button', { name: 'Remove pasted.webp' }).click();
+  assert.equal(await page.getByText('pasted.png', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
+  await page.getByRole('button', { name: 'Remove pasted.png' }).click();
   const attachmentIds = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-ai-chat') ?? '{}').chats.flatMap((chat) => chat.messages).flatMap((message) => message.attachments?.map((attachment) => attachment.id) ?? []));
   await page.evaluate((ids) => new Promise((resolve, reject) => {
     const request = indexedDB.open('breezypiano-ai-attachments', 1);
@@ -72,7 +96,7 @@ try {
   await composer.fill('Send without the old image');
   await composer.press('Enter');
   await page.waitForTimeout(200);
-  assert.equal(requests.length, 4, 'AI-CHAT-081: request continues after a missing historical blob');
+  assert.equal(requests.length, 5, 'AI-CHAT-081: request continues after a missing historical blob');
   assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   await captureResponsive(page, outputDir, 'ai-chat-images');
 } finally {

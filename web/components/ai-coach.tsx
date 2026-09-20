@@ -835,6 +835,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             else if (callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: visualCalls.get(callId)!.arguments + delta });
             else actionArguments += delta;
           }
+          if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string') {
+            const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
+            const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
+            if (!readCalls.has(callId ?? '') && !memoryCalls.has(callId ?? '') && !visualCalls.has(callId ?? '')) actionArguments = event.arguments;
+          }
           if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
           if (type === 'response.output_text.delta' && delta) {
             streamStats.textDeltaCount += 1;
@@ -874,6 +879,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
+        if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && !readCalls.has(callId ?? '') && !memoryCalls.has(callId ?? '') && !visualCalls.has(callId ?? '')) actionArguments = event.arguments;
       }
       const visuals = parseVisualCalls(visualCalls);
       queueSpeech('', true);

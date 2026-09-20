@@ -120,6 +120,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-083: Image-only first messages receive generated chat names when naming succeeds and retain the temporary name when naming fails.
 - AI-CHAT-084: When image processing is unavailable or fails, the chat preserves the draft and attachments and shows a retryable request error.
 - AI-CHAT-085: The coach treats image-based chord reading as vision input, identifies uncertainty, and asks for confirmation before creating materially different song content.
+- AI-CHAT-086: When the user asks to create a song from an attached chord image, the coach creates the song and shows a creation confirmation.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
 - AI-VOICE-002: Clicking the microphone starts recording; clicking Stop transcribes into the editable draft without sending the message.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
