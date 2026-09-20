@@ -119,8 +119,40 @@ const confirmationLanguage = (prompt?: string): ConfirmationLanguage => {
 export const describeAiActionResult = (action: AiAction, result: { ok: true; summary: string } | { ok: false; error: string }, latestPrompt?: string) => {
   const language = confirmationLanguage(latestPrompt);
   if (!result.ok) return language === 'sv' ? `Jag kunde inte slutföra det: ${result.error}` : language === 'es' ? `No pude completar eso: ${result.error}` : `I couldn’t complete that: ${result.error}`;
+  if (language === 'sv') {
+    switch (action.type) {
+      case 'create_song': return `Jag skapade “${action.title}” av ${action.artist}.`;
+      case 'transpose_song': return `Jag transponerade låten med ${action.semitones} halvtoner.`;
+      case 'set_song_bpm': return `Jag ställde in låten på ${action.bpm} BPM.`;
+      case 'set_song_spotify': return 'Jag länkade låten till Spotify.';
+      case 'navigate': return `Jag öppnade ${action.view}.`;
+      case 'play_chord': return `Jag spelade ${action.chord}.`;
+      case 'select_chord': return `Jag valde ${action.chord}.`;
+      case 'pin_chord': return `Jag fäste ${action.chord}.`;
+      case 'add_section': return `Jag lade till sektionen ${action.name}.`;
+      case 'rename_song': return 'Jag uppdaterade låtens detaljer.';
+      case 'set_preference': return `Jag ${action.value ? 'aktiverade' : 'inaktiverade'} ${preferenceLabels[action.name].sv.charAt(0).toLocaleLowerCase() + preferenceLabels[action.name].sv.slice(1)}.`;
+      default: return 'Jag gjorde ändringen.';
+    }
+  }
+  if (language === 'es') {
+    switch (action.type) {
+      case 'create_song': return `Creé “${action.title}” de ${action.artist}.`;
+      case 'transpose_song': return `Transpuse la canción ${action.semitones} semitonos.`;
+      case 'set_song_bpm': return `Establecí la canción a ${action.bpm} BPM.`;
+      case 'set_song_spotify': return 'Vinculé la canción con Spotify.';
+      case 'navigate': return `Abrí ${action.view}.`;
+      case 'play_chord': return `Toqué ${action.chord}.`;
+      case 'select_chord': return `Seleccioné ${action.chord}.`;
+      case 'pin_chord': return `Fijé ${action.chord}.`;
+      case 'add_section': return `Añadí la sección ${action.name}.`;
+      case 'rename_song': return 'Actualicé los detalles de la canción.';
+      case 'set_preference': return `${action.value ? 'Activé' : 'Desactivé'} ${preferenceLabels[action.name].es.charAt(0).toLocaleLowerCase() + preferenceLabels[action.name].es.slice(1)}.`;
+      default: return 'He hecho ese cambio.';
+    }
+  }
   switch (action.type) {
-    case 'create_song': return language === 'sv' ? `Jag skapade “${action.title}” av ${action.artist}.` : language === 'es' ? `Creé “${action.title}” de ${action.artist}.` : `I created “${action.title}” by ${action.artist}.`;
+    case 'create_song': return `I created “${action.title}” by ${action.artist}.`;
     case 'transpose_song': return `I’ve transposed the song by ${action.semitones} semitones.`;
     case 'set_song_bpm': return `I’ve set the song to ${action.bpm} BPM.`;
     case 'set_song_spotify': return 'I’ve linked the song to Spotify.';
@@ -131,9 +163,7 @@ export const describeAiActionResult = (action: AiAction, result: { ok: true; sum
     case 'add_section': return `I added the ${action.name} section.`;
     case 'rename_song': return 'I updated the song details.';
     case 'set_preference': {
-      const label = preferenceLabels[action.name][language];
-      const sentenceLabel = language === 'en' ? label : label.charAt(0).toLocaleLowerCase() + label.slice(1);
-      return language === 'sv' ? `Jag ${action.value ? 'aktiverade' : 'inaktiverade'} ${sentenceLabel}.` : language === 'es' ? `${action.value ? 'Activé' : 'Desactivé'} ${sentenceLabel}.` : `I turned ${sentenceLabel} ${action.value ? 'on' : 'off'}.`;
+      return `I turned ${preferenceLabels[action.name].en} ${action.value ? 'on' : 'off'}.`;
     }
     default: return 'I’ve made that change.';
   }

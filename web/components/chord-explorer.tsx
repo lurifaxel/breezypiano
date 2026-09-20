@@ -99,7 +99,7 @@ import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
-import { normalizeSpotifyTrackUrl } from '@/lib/spotify';
+import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
 import type { AccountData } from '@/lib/account-persistence';
@@ -1771,7 +1771,8 @@ export function ChordExplorer({
   };
 
   const openSpotifyApp = (song: Song) => {
-    if (song.spotifyTrackUrl) window.open(song.spotifyTrackUrl, '_blank', 'noopener,noreferrer');
+    const uri = spotifyTrackUri(song.spotifyTrackUrl);
+    if (uri) window.open(uri, '_blank', 'noopener,noreferrer');
   };
 
   const saveSpotifyTrack = () => {

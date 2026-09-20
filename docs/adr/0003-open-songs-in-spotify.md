@@ -20,9 +20,8 @@ not by Breezy Piano.
 
 Store the canonical `https://open.spotify.com/track/<id>` URL.
 
-Use that HTTPS URL for the desktop-first Spotify action. Spotify can route the
-URL to its installed client, while browsers retain a usable web-player path.
-Keep a separate web-player action using the same canonical URL.
+Use `spotify:track:<id>` for the best-effort desktop-app action. Use the
+canonical HTTPS URL for the separate web-player action.
 
 Label this behavior as opening Spotify. Do not promise exact playback or queue
 synchronization. Keep the song link available for users without Spotify app
@@ -32,8 +31,8 @@ routing or authenticated playback control.
 
 - Use `spotify:track:<id>` as the primary target: rejected because desktop
   clients can open the right content while starting the next queue item.
-- Use only the HTTPS URL: rejected because users need an explicit web-player
-  fallback and a clear desktop-first action.
+- Use only the HTTPS URL: rejected because it cannot distinguish the desktop
+  action from the web-player fallback.
 - Use undocumented URI suffixes to force playback: rejected because Spotify
   does not document them and client behavior is inconsistent.
 - Build a native desktop companion: rejected because it adds distribution,
@@ -47,4 +46,3 @@ Users can still open linked songs on free Breezy Piano accounts.
 Exact playback remains a separate authenticated capability covered by ADR 0004.
 Deep-link behavior must be tested as best-effort client routing, not as a
 guarantee of playback state.
-

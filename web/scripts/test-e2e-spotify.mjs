@@ -33,12 +33,18 @@ try {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.spotifyTrackUrl === 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC');
   const appButton = page.getByTestId('spotify-app-track-spotify-song');
   assert.match(await appButton.getAttribute('class') ?? '', /text-\[#1ed760\]/, 'SONG-SPOTIFY-002: linked Spotify URL uses colored icon styling');
-  assert.equal(await appButton.getAttribute('data-spotify-url'), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-007: linked action targets the canonical Spotify URL');
+  assert.equal(await appButton.getAttribute('data-spotify-url'), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-007: linked action exposes the canonical Spotify track');
   const popupPromise = page.waitForEvent('popup');
   await appButton.click();
   const popup = await popupPromise;
-  assert.equal(popup.url(), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-005: linked action opens the canonical Spotify track');
+  assert.equal(popup.url(), 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-006: desktop action uses the Spotify app URI');
   await popup.close();
+  const webButton = page.getByTestId('spotify-web-track-spotify-song');
+  const webPopupPromise = page.waitForEvent('popup');
+  await webButton.click();
+  const webPopup = await webPopupPromise;
+  assert.equal(webPopup.url(), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-005: web action opens the canonical Spotify track');
+  await webPopup.close();
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await page.getByTestId('spotify-app-track-spotify-song').getAttribute('title'), 'Open in Spotify app', 'SONG-SPOTIFY-004: Spotify URL persists after reload');
