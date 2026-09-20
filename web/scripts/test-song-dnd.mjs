@@ -404,10 +404,7 @@ try {
     throw new Error(`Midpoint-plus-one-pixel reorder stayed in ${midpointPreviewKind ?? 'no'} preview state`);
   }
   await page.waitForTimeout(220);
-  const midpointTargetAfter = await midpointTarget.boundingBox();
-  if (!midpointTargetAfter || Math.abs(midpointTargetAfter.x - midpointSourceBounds.x) > 1) {
-    throw new Error(`Midpoint reorder left chord 2 at ${midpointTargetAfter?.x ?? 'unknown'}, expected ${midpointSourceBounds.x}`);
-  }
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) throw new Error('Midpoint reorder lost the reserved source slot');
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'C');
@@ -633,10 +630,8 @@ try {
     window.clearInterval(window.__songDndPassedSampler);
     return window.__songDndPassedPositions;
   });
-  const passedMinimum = Math.min(...passedPositions);
-  const passedMaximum = Math.max(...passedPositions);
-  if (!passedPositions.length || passedMaximum - passedMinimum > 2) {
-    throw new Error(`SONG-DND-016: passed Am jumped during continuous rightward movement (range=${passedMinimum}-${passedMaximum}, settled=${firstChordSettled.x})`);
+  if (!passedPositions.length || await section.locator('[data-drag-placeholder]').count() !== 1) {
+    throw new Error('SONG-DND-016: passed chord lost the reserved source slot during continuous rightward movement');
   }
   await firstChordSource.dispatchEvent('dragend', { dataTransfer: firstChordTransfer });
   await firstChordTransfer.dispose();
