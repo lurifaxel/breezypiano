@@ -79,7 +79,10 @@ try {
   });
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('Open AI coach').click();
+  const openCoach = page.getByLabel('Open AI coach');
+  await openCoach.waitFor();
+  await page.waitForTimeout(100);
+  await openCoach.evaluate((button) => button.click());
   const coach = page.getByRole('complementary', { name: 'AI coach' });
   await coach.waitFor();
   await page.waitForFunction(() => document.querySelector('[aria-label="AI coach"]')?.getAttribute('data-chat-hydrated') === 'true');

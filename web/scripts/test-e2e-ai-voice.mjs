@@ -38,6 +38,9 @@ try {
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').click();
+  const coach = page.getByRole('complementary', { name: 'AI coach' });
+  await coach.waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-label="AI coach"]')?.getAttribute('data-chat-hydrated') === 'true');
   const composer = page.getByLabel('Message AI coach');
   await composer.fill('Please explain:');
   await page.getByLabel('Transcribe voice', { exact: true }).click();

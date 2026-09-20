@@ -30,6 +30,8 @@ jobs:
       - name: Install pinned browser
         run: npx --no-install playwright-core install --with-deps chromium
       - name: Verify
+        env:
+          BREEZYPIANO_E2E_CONCURRENCY: 1
         run: npm run verify
       - name: Upload verification evidence
         if: always()
