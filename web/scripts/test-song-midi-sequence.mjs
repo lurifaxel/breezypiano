@@ -43,7 +43,7 @@ try {
   await send(0x80, 60, 400);
   await send(0x80, 64, 460);
   await send(0x80, 67, 520);
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression === 'C5 C', undefined, { timeout: 5000 });
   const midiChordCount = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.progression?.split(' ').filter((name) => name === 'C').length ?? 0);
   if (midiChordCount !== 1) throw new Error(`MIDI chord entry did not add C while the input was focused (count=${midiChordCount}); state=${await page.evaluate(() => localStorage.getItem('breezypiano-songs'))}`);
   const capturedChordSequence = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') || '[]')[0]?.sections[0]?.midiSequences?.[1]);

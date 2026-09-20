@@ -80,7 +80,9 @@ try {
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').click();
-  await page.getByRole('button', { name: /^Rename chat / }).first().waitFor();
+  const coach = page.getByRole('complementary', { name: 'AI coach' });
+  await page.waitForFunction(() => document.querySelector('[aria-label="AI coach"]')?.getAttribute('data-chat-hydrated') === 'true');
+  await coach.getByRole('button', { name: /^Rename chat / }).first().waitFor();
   const composer = page.getByLabel('Message AI coach');
   await composer.fill('What songs do I have?');
   await composer.press('Enter');
