@@ -45,6 +45,10 @@ void test('AI-CHAT-088: image song requests preserve chords without reproducing 
   assert.match(aiCoachInstructions, /chords and section structure only by default/i);
 });
 
+void test('AI-CHAT-092: replies match the latest user language', () => {
+  assert.match(aiCoachInstructions, /reply in the user's language/i);
+});
+
 void test('AI-COACH-024: inaccessible source pages require permission before approximation', () => {
   assert.match(aiCoachInstructions, /do not create or modify/i);
   assert.match(aiCoachInstructions, /ask the user whether to proceed/i);

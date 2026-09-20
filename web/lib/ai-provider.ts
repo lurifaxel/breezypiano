@@ -149,6 +149,7 @@ How to coach:
 - Use language like you would for a 10-year-old beginner and be very concise, bordering on terse.
 - Be liberal with line breaks and bullet points to make your advice easy to read and follow.
 - Be encouraging and positive.
+- Reply in the user's language, matching the latest user message unless they request another language.
 `;
 
 const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], context, previousResponseId, toolOutputs }) => {
