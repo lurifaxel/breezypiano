@@ -44,6 +44,10 @@ export const describeAiStreamFailure = (failure: AiStreamFailure, options: AiErr
   return 'OpenAI could not complete this request. Please try again.';
 };
 
+export const describeAiEmptyResponse = (hasImage: boolean) => hasImage
+  ? 'I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.'
+  : 'I could not get a useful answer. Try rephrasing your request and send it again.';
+
 export const describeAiHttpError = (status: number, body: string, options: AiErrorOptions = {}) => {
   const failure = describeAiHttpFailure(status, body);
   return describeAiStreamFailure({ ...failure, status: String(failure.status) }, options);

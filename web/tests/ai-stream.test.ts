@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
+import { consumeSseBuffer, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);
@@ -62,4 +62,10 @@ void test('AI-PROVIDER-010: streamed provider failures are sanitized before reac
   const body = await new Response(sanitizeAiStream(stream)).text();
   assert.match(body, /invalid_api_key/);
   assert.doesNotMatch(body, /private detail/);
+});
+
+void test('AI-CHAT-087: empty responses explain image recovery', () => {
+  assert.match(describeAiEmptyResponse(true), /clearer image/i);
+  assert.match(describeAiEmptyResponse(true), /exactly what you want/i);
+  assert.match(describeAiEmptyResponse(false), /rephrasing/i);
 });

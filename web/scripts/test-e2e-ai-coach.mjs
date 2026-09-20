@@ -200,7 +200,7 @@ try {
   await composer.press('Enter');
   const e11Examples = page.getByLabel('AI playing examples').last();
   await e11Examples.getByRole('button', { name: 'Play E11' }).waitFor();
-  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-075: visual-only chord response is not shown as empty');
+  assert.equal(await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count(), 0, 'AI-CHAT-075: visual-only chord response is not shown as empty');
   await captureResponsive(page, outputDir, 'ai-coach-expanded');
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   const inlineEditor = page.getByLabel('Edit message input');
@@ -255,7 +255,7 @@ try {
   assert.equal(createdSong.score.sections[0].lyrics, 'Created by the coach', 'AI-COACH-012: AI-created song preserves section lyrics');
   assert.deepEqual(createdSong.score.sections[0].chordGroups, { left: [0, 1], right: [2, 3] }, 'AI-COACH-015: AI-created song preserves hand chord groups');
   assert.equal(createdSong.score.notes.find((note) => note.pitch.midi === 60).durationTicks, 640, 'AI-COACH-006: AI-created song includes sequence timing');
-  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
+  assert.equal(await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count(), 0, 'AI-CHAT-050: creation action does not show an empty-response notice');
   await composer.fill('Please edit chord groups');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
@@ -301,13 +301,13 @@ try {
   await page.waitForFunction(() => !JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'AI Song'));
   await composer.fill('Please test an empty response');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
-  await page.getByText('The AI returned no text. Please try again.', { exact: true }).waitFor();
+  await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).waitFor();
   assert.equal(await page.getByText('…', { exact: true }).count(), 0, 'AI-CHAT-009: empty stream does not leave a loading placeholder');
-  const emptyNoticeCount = await page.getByText('The AI returned no text. Please try again.', { exact: true }).count();
+  const emptyNoticeCount = await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count();
   await composer.fill('Please test a provider failure');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
-  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
+  assert.equal(await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
   await composer.fill('Please test the thinking animation');
   const thinkingRequest = page.waitForRequest('**/api/ai');
   await composer.press('Enter');

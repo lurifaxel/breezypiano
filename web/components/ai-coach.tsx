@@ -10,7 +10,7 @@ import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, valida
 import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
-import { consumeSseBuffer, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
+import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
 import { AiVisualCard } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
@@ -723,6 +723,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       abortRef.current = null;
       return;
     }
+    const emptyResponseMessage = describeAiEmptyResponse(Boolean(nextMessages.at(-1)?.attachments?.length));
     if (shouldNameChat && chatId && currentApiKey) void requestChatTitle(currentApiKey, requestMessages.at(-1)?.content ?? content, context).then((name) => {
       if (!name) return;
       setChats((current) => current.map((chat) => chat.id === chatId && chat.name === 'New AI chat' ? { ...chat, name } : chat));
@@ -768,11 +769,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         answer = payload.text ?? '';
         queueSpeech(answer, true);
         const visuals = payload.visuals?.map(validateAiVisual).filter((visual): visual is AiVisual => Boolean(visual)) ?? [];
-        logAppEvent(answer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0 });
         const action = validateAiAction(payload.action);
+        logAppEvent(answer || action ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0, action: Boolean(action) });
         setMessages((current) => action && !answer
           ? current.filter((message) => message.id !== assistantId)
-          : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : 'The AI returned no text. Please try again.'), citations: payload.citations, visuals } : message));
+          : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : emptyResponseMessage), citations: payload.citations, visuals } : message));
         if (action) {
           if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages }); }
           else {
@@ -997,8 +998,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
-        : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : 'The AI returned no text. Please try again.'), citations, visuals: finalVisuals } : message));
-      logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
+        : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : emptyResponseMessage), citations, visuals: finalVisuals } : message));
+      logAppEvent(finalAnswer || action ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
       requestCompleted = true;
     } catch (caught) {
       const error = caught as Error;

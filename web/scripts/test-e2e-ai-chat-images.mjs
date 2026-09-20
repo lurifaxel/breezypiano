@@ -31,6 +31,10 @@ try {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n` });
       return;
     }
+    if (Array.isArray(requestText) && requestText.some((part) => part.type === 'input_image') && requestText.some((part) => part.type === 'input_text' && part.text === 'No readable answer from image')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I can read the chord chart.' }) });
   });
   await page.addInitScript(() => {
@@ -61,6 +65,13 @@ try {
   await composer.press('Enter');
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'Himlen Är Oskyldigt Blå'));
   assert.equal(await page.getByText('I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad.', { exact: true }).count(), 1, 'AI-CHAT-086: image chord request creates a song');
+
+  await page.locator('input[type="file"]').setInputFiles({ name: 'unclear.png', mimeType: 'image/png', buffer: image });
+  await page.getByText('unclear.png', { exact: true }).first().waitFor();
+  await composer.fill('No readable answer from image');
+  await composer.press('Enter');
+  await page.getByText('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-087: image failures do not show the generic empty-response message');
 
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   await page.getByText('chords.png', { exact: true }).first().waitFor();
@@ -96,7 +107,7 @@ try {
   await composer.fill('Send without the old image');
   await composer.press('Enter');
   await page.waitForTimeout(200);
-  assert.equal(requests.length, 5, 'AI-CHAT-081: request continues after a missing historical blob');
+  assert.equal(requests.length, 6, 'AI-CHAT-081: request continues after a missing historical blob');
   assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   await captureResponsive(page, outputDir, 'ai-chat-images');
 } finally {
