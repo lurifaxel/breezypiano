@@ -1826,10 +1826,14 @@ export function ChordExplorer({
     setSongGuidePlaying((current) => ({ ...current, [song.id]: true }));
   };
 
-  const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection>) => {
+  const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection> | ((section: SongSection) => Partial<SongSection>)) => {
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
-      const sections = song.sections.map((section) => section.id === sectionId ? { ...section, ...update, ...(update.progression === undefined ? {} : { noteEvents: undefined }) } : section);
+      const sections = song.sections.map((section) => {
+        if (section.id !== sectionId) return section;
+        const sectionUpdate = typeof update === 'function' ? update(section) : update;
+        return { ...section, ...sectionUpdate, ...(sectionUpdate.progression === undefined ? {} : { noteEvents: undefined }) };
+      });
       if (!song.score) return { ...song, sections };
       const scoreResult = buildScoreForSections(song.title, song.artist, sections);
       return scoreResult.ok ? { ...song, sections, score: scoreResult.value } : { ...song, sections };
@@ -2789,9 +2793,12 @@ export function ChordExplorer({
         contentEditable
         suppressContentEditableWarning
         onBlur={(event) => {
-          const nextLyrics = [...lyricLines];
-          nextLyrics[lineIndex] = lyricEditorText(event.currentTarget);
-          updateSongSection(song.id, section.id, { lyrics: nextLyrics.join('\n') });
+          const nextLine = lyricEditorText(event.currentTarget);
+          updateSongSection(song.id, section.id, (currentSection) => {
+            const nextLyrics = (currentSection.lyrics ?? '').split('\n');
+            nextLyrics[lineIndex] = nextLine;
+            return { lyrics: nextLyrics.join('\n') };
+          });
         }}
         className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
         data-placeholder="Lyrics"

@@ -210,6 +210,32 @@ try {
   await captureResponsive(page, outputDir, 'lyrics');
   await captureResponsive(page, outputDir, 'settings');
 
+  await page.evaluate(() => {
+    localStorage.setItem('breezypiano-songs', JSON.stringify([{
+      id: 'lyrics-multiline-song', title: 'Multiline lyrics', artist: 'Test',
+      sections: [{ id: 'lyrics-multiline-section', name: 'Verse', progression: 'C G Am F', chordRowBreaks: [1, 2, 3], lyrics: 'top one\ntop two\nbottom one\nbottom two' }],
+    }]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-multiline-song' }));
+  });
+  await page.reload();
+  const multilineSection = page.locator('[data-section-id="lyrics-multiline-section"]');
+  await multilineSection.getByTestId('lyrics-editor').nth(2).waitFor();
+  await page.evaluate(() => {
+    const editors = [...document.querySelectorAll('[data-section-id="lyrics-multiline-section"] [data-testid="lyrics-editor"]')];
+    for (const [index, text] of [[2, 'bottom one edited'], [3, 'bottom two edited']]) {
+      const editor = editors[index];
+      if (!(editor instanceof HTMLElement)) throw new Error(`PIA-9-LYRICS-012: missing lyrics editor ${index}`);
+      editor.focus();
+      editor.textContent = text;
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      editor.blur();
+    }
+  });
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.id === 'lyrics-multiline-song')?.sections?.[0]?.lyrics === 'top one\ntop two\nbottom one edited\nbottom two edited');
+  assert.equal(await multilineSection.getByTestId('lyrics-editor').nth(2).innerText(), 'bottom one edited', 'PIA-9-LYRICS-012: first bottom lyrics field keeps its text');
+  assert.equal(await multilineSection.getByTestId('lyrics-editor').nth(3).innerText(), 'bottom two edited', 'PIA-9-LYRICS-012: second bottom lyrics field keeps its text');
+  await page.screenshot({ path: `${outputDir}/lyrics-multiline-preserved.png`, fullPage: true });
+
   await sidebar.getByRole('button', { name: 'Create song', exact: true }).click();
   const save = page.getByRole('button', { name: 'Save song', exact: true });
   assert.equal(await save.isDisabled(), true, 'CREATE-1: empty form cannot save');
