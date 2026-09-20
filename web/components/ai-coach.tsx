@@ -58,11 +58,10 @@ type ProviderContent = string | Array<{ type: 'input_text'; text: string } | { t
 const toProviderMessages = async (messages: ChatMessage[]) => Promise.all(messages.map(async ({ role, content, attachments }) => ({
   role,
   content: attachments?.length
-    ? [{ type: 'input_text' as const, text: content }, ...await Promise.all(attachments.map(async (attachment) => {
+    ? [{ type: 'input_text' as const, text: content }, ...(await Promise.all(attachments.map(async (attachment) => {
       const blob = await readChatAttachment(attachment.id);
-      if (!blob) throw new Error(`Image ${attachment.name} is unavailable.`);
-      return { type: 'input_image' as const, image_url: await blobToDataUrl(blob) };
-    }))]
+      return blob ? { type: 'input_image' as const, image_url: await blobToDataUrl(blob) } : null;
+    }))).filter((part): part is { type: 'input_image'; image_url: string } => Boolean(part))]
     : content,
 })));
 
@@ -284,6 +283,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const followStreamRef = useRef(true);
   const draftInputRef = useRef<HTMLTextAreaElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const editOriginalAttachmentIdsRef = useRef<string[]>([]);
+  const draftNewAttachmentIdsRef = useRef(new Set<string>());
+  const removedAttachmentIdsRef = useRef<string[]>([]);
   const inlineEditInputRef = useRef<HTMLTextAreaElement>(null);
   const chatNameInputRef = useRef<HTMLInputElement>(null);
   const speechBufferRef = useRef('');
@@ -447,6 +449,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const cancelEdit = () => {
+    void deleteChatAttachments([...draftNewAttachmentIdsRef.current]);
+    editOriginalAttachmentIdsRef.current = [];
+    draftNewAttachmentIdsRef.current.clear();
+    removedAttachmentIdsRef.current = [];
     setEditingMessageId(null);
     setDraft('');
     setDraftAttachments([]);
@@ -494,6 +500,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!result.ok) { setAttachmentError(result.error); continue; }
       try {
         await storeChatAttachment(result.attachment, file);
+        if (editingMessageId) draftNewAttachmentIdsRef.current.add(result.attachment.id);
         next.push(result.attachment);
       } catch {
         setAttachmentError('The image could not be saved. Please try again.');
@@ -504,7 +511,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const removeDraftAttachment = (id: string) => {
     setDraftAttachments((current) => current.filter((attachment) => attachment.id !== id));
-    void deleteChatAttachments([id]);
+    if (draftNewAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
+    else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
   const appendTranscript = (transcript: string) => {
@@ -686,6 +694,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const send = async (submittedContent = '') => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
     const attachments = draftAttachments;
+    const editingId = editingMessageId;
     const autoSendSubmitting = autoSendSubmittingRef.current;
     autoSendSubmittingRef.current = false;
     if (!canSubmitChat(content, attachments) || (voiceActive && !autoSendSubmitting)) return;
@@ -707,6 +716,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     try {
       requestMessages = await toProviderMessages(nextMessages);
     } catch (requestError) {
+      setDraft(content);
+      setDraftAttachments(attachments);
       setError(requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.');
       setBusy(false);
       abortRef.current = null;
@@ -719,6 +730,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
     let phase = 'request';
+    let requestCompleted = false;
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
     logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
@@ -751,6 +763,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (response.headers.get('content-type')?.includes('application/json')) {
         phase = 'json';
         const payload = await response.json() as { text?: string; citations?: Citation[]; action?: unknown; visuals?: unknown[] };
+        if ('error' in payload && typeof payload.error === 'string') throw new Error(payload.error);
         logLocalAppEvent('ai.response.trace', { requestId, response: payload });
         answer = payload.text ?? '';
         queueSpeech(answer, true);
@@ -766,6 +779,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             onAction(action, { requestId });
           }
         }
+        requestCompleted = true;
         return;
       }
       if (!response.body) throw new Error('The AI provider returned an empty stream.');
@@ -917,7 +931,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             callNames: [...new Set(toolOutputs.filter((item) => item.type === 'function_call').map((item) => item.name))],
           });
           const followupRequest = { messages: requestMessages, context, previousResponseId: streamStats.responseId, toolOutputs };
-          logLocalAppEvent('ai.context_followup.request_trace', { requestId, round, request: followupRequest });
+          logLocalAppEvent('ai.context_followup.request_trace', { requestId, round, request: { ...followupRequest, messages: redactProviderMessages(requestMessages) } });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
             headers: await authHeaders({ 'content-type': 'application/json' }),
@@ -979,11 +993,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : 'The AI returned no text. Please try again.'), citations, visuals: finalVisuals } : message));
       logAppEvent(finalAnswer ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
+      requestCompleted = true;
     } catch (caught) {
       const error = caught as Error;
       if (error.name !== 'AbortError') {
         logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
         setError(error.message || 'The AI request failed.');
+        setDraft(content);
+        setDraftAttachments(attachments);
         const errorName = error.name || 'Error';
         const errorStack = error.stack;
         Sentry.withScope((scope) => {
@@ -999,6 +1016,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
+      if (requestCompleted && editingId) {
+        void deleteChatAttachments(removedAttachmentIdsRef.current);
+        editOriginalAttachmentIdsRef.current = [];
+        draftNewAttachmentIdsRef.current.clear();
+        removedAttachmentIdsRef.current = [];
+      }
       logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
       abortRef.current = null;
       setBusy(false);
@@ -1018,6 +1041,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const startEdit = (message: ChatMessage) => {
+    editOriginalAttachmentIdsRef.current = message.attachments?.map(({ id }) => id) ?? [];
+    draftNewAttachmentIdsRef.current.clear();
+    removedAttachmentIdsRef.current = [];
     setEditingMessageId(message.id);
     setDraft(message.content);
     setDraftAttachments(message.attachments ?? []);

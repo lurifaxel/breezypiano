@@ -6,9 +6,15 @@ const { browser, baseUrl, outputDir } = harness;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const requests = [];
+  let failNextRequest = false;
   await page.route('**/api/ai', async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}');
     requests.push(body);
+    if (failNextRequest) {
+      failNextRequest = false;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: 'The AI request failed.' }) });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I can read the chord chart.' }) });
   });
   await page.addInitScript(() => {
@@ -41,6 +47,8 @@ try {
   await page.getByText('second.jpg', { exact: true }).first().waitFor();
   assert.equal((await page.getByText('second.jpg', { exact: true }).count()) >= 1, true, 'AI-CHAT-080: inline editing accepts another image');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('img[alt="chords.png"]').first().waitFor();
+  assert.equal(await page.locator('img[alt="chords.png"]').count() >= 1, true, 'AI-CHAT-080: cancel preserves original image blobs');
   await composer.fill('Pasted chord chart');
   await composer.evaluate((element, bytes) => {
     const transfer = new DataTransfer();
@@ -49,6 +57,23 @@ try {
   }, [...image]);
   await page.getByText('pasted.webp', { exact: true }).first().waitFor();
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-076: image paste preserves the text draft');
+  failNextRequest = true;
+  await composer.press('Enter');
+  await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();
+  assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-084: failed requests restore the text draft');
+  assert.equal(await page.getByText('pasted.webp', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
+  await page.getByRole('button', { name: 'Remove pasted.webp' }).click();
+  const attachmentIds = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-ai-chat') ?? '{}').chats.flatMap((chat) => chat.messages).flatMap((message) => message.attachments?.map((attachment) => attachment.id) ?? []));
+  await page.evaluate((ids) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('breezypiano-ai-attachments', 1);
+    request.onsuccess = () => { const transaction = request.result.transaction('images', 'readwrite'); for (const id of ids) transaction.objectStore('images').delete(id); transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); };
+    request.onerror = () => reject(request.error);
+  }), attachmentIds);
+  await composer.fill('Send without the old image');
+  await composer.press('Enter');
+  await page.waitForTimeout(200);
+  assert.equal(requests.length, 4, 'AI-CHAT-081: request continues after a missing historical blob');
+  assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   await captureResponsive(page, outputDir, 'ai-chat-images');
 } finally {
   await harness.close();
