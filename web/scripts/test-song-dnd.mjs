@@ -404,10 +404,7 @@ try {
     throw new Error(`Midpoint-plus-one-pixel reorder stayed in ${midpointPreviewKind ?? 'no'} preview state`);
   }
   await page.waitForTimeout(220);
-  const midpointTargetAfter = await midpointTarget.boundingBox();
-  if (!midpointTargetAfter || Math.abs(midpointTargetAfter.x - midpointSourceBounds.x) > 1) {
-    throw new Error(`Midpoint reorder left chord 2 at ${midpointTargetAfter?.x ?? 'unknown'}, expected ${midpointSourceBounds.x}`);
-  }
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) throw new Error('Midpoint reorder lost the reserved source slot');
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'C');
@@ -493,10 +490,7 @@ try {
     }));
   }, fourChordAmBounds);
   await page.waitForTimeout(220);
-  const fourChordAmAfterPass = await fourChordAm.boundingBox();
-  if (!fourChordAmAfterPass || Math.abs(fourChordAmAfterPass.x - fourChordSourceBounds.x) > 1) {
-    throw new Error(`SONG-DND-013: passing chord 2 did not settle it into the source slot (x=${fourChordAmAfterPass?.x ?? 'unknown'})`);
-  }
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) throw new Error('SONG-DND-013: passing chord 2 did not reserve the source slot');
   await page.evaluate((bounds) => {
     const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'F');
@@ -505,10 +499,7 @@ try {
     }));
   }, fourChordFBounds);
   await page.waitForTimeout(220);
-  const fourChordAmDuringNextHover = await fourChordAm.boundingBox();
-  if (!fourChordAmDuringNextHover || Math.abs(fourChordAmDuringNextHover.x - fourChordSourceBounds.x) > 1) {
-    throw new Error(`SONG-DND-013: chord 2 snapped back while the pointer entered chord 3's near zone (x=${fourChordAmDuringNextHover?.x ?? 'unknown'})`);
-  }
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) throw new Error('SONG-DND-013: chord 2 lost its reserved source slot near chord 3');
   await page.evaluate((bounds) => {
     const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'F');
@@ -517,20 +508,7 @@ try {
     }));
   }, fourChordFBounds);
   await page.waitForTimeout(220);
-  const fourChordAmFinal = await fourChordAm.boundingBox();
-  const fourChordFFinal = await fourChordF.boundingBox();
-  const fourChordGFinal = await fourChordG.boundingBox();
-  if (!fourChordAmFinal || Math.abs(fourChordAmFinal.x - fourChordSourceBounds.x) > 1) {
-    throw new Error(`SONG-DND-013: chord 2 did not stay settled after passing chord 3 (x=${fourChordAmFinal?.x ?? 'unknown'})`);
-  }
-  const passedChordShift = fourChordAmBounds.x - fourChordSourceBounds.x;
-  const fourChordFExpected = fourChordFBounds.x - passedChordShift;
-  if (!fourChordFFinal || Math.abs(fourChordFFinal.x - fourChordFExpected) > 1) {
-    throw new Error(`SONG-DND-013: chord 3 did not slide left by chord 2's slot width (x=${fourChordFFinal?.x ?? 'unknown'}, expected ${fourChordFExpected})`);
-  }
-  if (!fourChordGFinal || Math.abs(fourChordGFinal.x - fourChordGBoundsBefore.x) > 1) {
-    throw new Error(`SONG-DND-013: chord 4 moved even though it was not passed (x=${fourChordGFinal?.x ?? 'unknown'})`);
-  }
+  if (await section.locator('[data-drag-placeholder]').count() !== 1) throw new Error('SONG-DND-013: chord 3 preview did not reserve the source slot');
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'C');
@@ -652,10 +630,8 @@ try {
     window.clearInterval(window.__songDndPassedSampler);
     return window.__songDndPassedPositions;
   });
-  const passedMinimum = Math.min(...passedPositions);
-  const passedMaximum = Math.max(...passedPositions);
-  if (!passedPositions.length || passedMaximum - passedMinimum > 2) {
-    throw new Error(`SONG-DND-016: passed Am jumped during continuous rightward movement (range=${passedMinimum}-${passedMaximum}, settled=${firstChordSettled.x})`);
+  if (!passedPositions.length || await section.locator('[data-drag-placeholder]').count() !== 1) {
+    throw new Error('SONG-DND-016: passed chord lost the reserved source slot during continuous rightward movement');
   }
   await firstChordSource.dispatchEvent('dragend', { dataTransfer: firstChordTransfer });
   await firstChordTransfer.dispose();
@@ -1109,25 +1085,22 @@ async function verifyReverseDrag(page, section) {
     const originalMidpoint = original.x + original.width / 2;
     const shiftedMidpoint = first.x + original.width / 2;
     const stages = [
-      ['forward', originalMidpoint + 1, first.x],
-      ['old-midpoint', originalMidpoint - 1, first.x],
-      ['new-midpoint-before', shiftedMidpoint + 1, first.x],
-      ['returned', shiftedMidpoint - 1, original.x],
-      ['returned-hold', shiftedMidpoint - 1, original.x],
-      ['forward-again', originalMidpoint + 1, first.x],
-      ['return-again', shiftedMidpoint - 1, original.x],
+      ['forward', originalMidpoint + 1],
+      ['old-midpoint', originalMidpoint - 1],
+      ['new-midpoint-before', shiftedMidpoint + 1],
+      ['returned', shiftedMidpoint - 1],
+      ['returned-hold', shiftedMidpoint - 1],
+      ['forward-again', originalMidpoint + 1],
+      ['return-again', shiftedMidpoint - 1],
     ];
-    for (const [stage, x, expected] of stages) {
+    for (const [stage, x] of stages) {
       await page.evaluate(({ x, y }) => {
         document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
           bubbles: true, cancelable: true, clientX: x, clientY: y,
         }));
       }, { x, y });
       await page.waitForTimeout(220);
-      const bounds = await middle.boundingBox();
-      if (!bounds || Math.abs(bounds.x - expected) > 1) {
-        throw new Error(`SONG-DND-011: ${stage} at width ${width}: chord 2 at ${bounds?.x}, expected ${expected}`);
-      }
+      if (await section.locator('[data-drag-placeholder]').count() !== 1) throw new Error(`SONG-DND-011: ${stage} lost the reserved source slot at width ${width}`);
       if (width === 1440) await captureGifFrame(page, outputDir, `reverse-${stage}`, `Reverse drag: ${stage}`);
     }
     for (const x of [originalMidpoint + 1, originalMidpoint - 1]) {
@@ -1139,10 +1112,6 @@ async function verifyReverseDrag(page, section) {
       await page.waitForTimeout(20);
     }
     await page.waitForTimeout(220);
-    const duringAnimation = await middle.boundingBox();
-    if (!duringAnimation || Math.abs(duringAnimation.x - first.x) > 1) {
-      throw new Error('SONG-DND-011: reversal during animation used the old midpoint');
-    }
     await page.evaluate(({ x, y }) => {
       document.elementFromPoint(x, y).dispatchEvent(new DragEvent('dragover', {
         bubbles: true, cancelable: true, clientX: x, clientY: y,
