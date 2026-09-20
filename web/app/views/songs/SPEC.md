@@ -9,6 +9,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SPOTIFY-003: A song without a Spotify track URL shows the same action in a muted state and opens an in-app URL prompt when clicked.
 - SONG-SPOTIFY-004: Saving a Spotify URL normalizes it to the canonical `https://open.spotify.com/track/<id>` form and persists it after reload.
 - SONG-SPOTIFY-005: Activating a linked Spotify action opens the track URL in a separate browser context without starting or synchronizing Breezy Piano guide playback.
+- SONG-SPOTIFY-008: Paid connected users can start the linked track through Spotify playback control without changing Breezy Piano guide playback.
+- SONG-SPOTIFY-009: Paid connected users can pause, rewind five seconds, and advance five seconds through Spotify playback control.
 
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.
 - SONG-MUSIC-002: Note-event timing is stored in beats; playback derives seconds from the song BPM.
