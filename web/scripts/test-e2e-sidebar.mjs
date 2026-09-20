@@ -34,6 +34,7 @@ try {
     throw new Error('NAV-9: Settings extends below the sidebar viewport');
   const expandedContentWidth = await page.locator('[data-testid="chord-explorer-content"]').evaluate((element) => element.getBoundingClientRect().width);
   await settingsButton.click();
+  await page.getByText('Settings', { exact: true }).last().waitFor();
   await page.getByLabel('OpenAI API key', { exact: true }).waitFor();
   const mainScrollRegion = page.getByTestId('main-scroll-region');
   const scrollRegion = await mainScrollRegion.evaluate((element) => {
