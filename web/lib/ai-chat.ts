@@ -8,6 +8,7 @@ export type ChatMessage = {
   visuals?: import('./ai-visuals').AiVisual[];
   attachments?: ChatAttachment[];
   isError?: boolean;
+  failed?: boolean;
   hidden?: boolean;
 };
 

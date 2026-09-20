@@ -16,6 +16,10 @@ try {
       return;
     }
     const requestText = body.messages?.at(-1)?.content;
+    if (Array.isArray(requestText) && requestText.every((part) => part.type === 'input_image')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'I can inspect this image.' }) });
+      return;
+    }
     if (Array.isArray(requestText) && requestText.some((part) => part.type === 'input_image') && requestText.some((part) => part.type === 'input_text' && part.text === 'Skapa sången i bilden')) {
       const action = {
         type: 'create_song',
@@ -63,6 +67,13 @@ try {
   assert.match(message.content[1].image_url, /^data:image\/png;base64,/, 'AI-CHAT-082: image bytes reach the provider request');
   await page.locator('img[alt="chords.png"]').first().waitFor();
   assert.equal(await page.locator('img[alt="chords.png"]').count() >= 1, true, 'AI-CHAT-079: sent messages render image thumbnails');
+
+  await page.locator('input[type="file"]').setInputFiles({ name: 'image-only.png', mimeType: 'image/png', buffer: image });
+  await page.getByText('image-only.png', { exact: true }).first().waitFor();
+  await composer.press('Enter');
+  await page.getByText('I can inspect this image.', { exact: true }).waitFor();
+  const imageOnlyMessage = requests.at(-1)?.messages?.at(-1);
+  assert.deepEqual(imageOnlyMessage?.content?.map((part) => part.type), ['input_image'], 'AI-CHAT-093: image-only requests omit empty text parts');
 
   await page.locator('input[type="file"]').setInputFiles({ name: 'song-chords.png', mimeType: 'image/png', buffer: image });
   await page.getByText('song-chords.png', { exact: true }).first().waitFor();
@@ -123,7 +134,7 @@ try {
   await composer.fill('Send without the old image');
   await composer.press('Enter');
   await page.waitForTimeout(200);
-  assert.equal(requests.length, 7, 'AI-CHAT-081: request continues after a missing historical blob');
+  assert.equal(requests.length, 8, 'AI-CHAT-081: request continues after a missing historical blob');
   assert.equal(requests.at(-1).messages.some((message) => message.role === 'assistant' && message.content === 'The AI request failed.'), true, 'AI-CHAT-090: request errors are sent as follow-up context');
   assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   await captureResponsive(page, outputDir, 'ai-chat-images');

@@ -33,7 +33,7 @@ export const getAiResponseText = (event: AiStreamEvent, currentAnswer = ''): str
   return response?.output?.flatMap((item) => item.content ?? []).find((item) => item.type === 'output_text')?.text ?? '';
 };
 
-type AiErrorOptions = { managed?: boolean };
+type AiErrorOptions = { managed?: boolean; hasImage?: boolean };
 
 export const describeAiStreamFailure = (failure: AiStreamFailure, options: AiErrorOptions = {}) => {
   if (options.managed) return 'Breezy Piano managed AI access is temporarily unavailable. Please try again or contact support.';
@@ -41,7 +41,9 @@ export const describeAiStreamFailure = (failure: AiStreamFailure, options: AiErr
   if (failure.code === 'invalid_api_key') return 'Your OpenAI key was rejected. Replace it in Settings, then try again.';
   if (failure.code === 'model_not_found') return 'The configured AI model is unavailable for this key. Replace the key or contact support.';
   if (failure.code === 'rate_limit_exceeded') return 'OpenAI is temporarily rate-limiting requests. Wait a moment, then try again.';
-  if (failure.code === 'content_filter') return 'I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.';
+  if (failure.code === 'content_filter') return options.hasImage
+    ? 'I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.'
+    : 'I could not complete that request because the content was filtered. Try rephrasing it and send it again.';
   if (failure.type === 'incomplete') return 'The AI stopped before it finished. Try sending the request again with a shorter instruction.';
   return 'OpenAI could not complete this request. Please try again.';
 };

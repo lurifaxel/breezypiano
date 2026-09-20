@@ -22,7 +22,7 @@ import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
-import { blobToDataUrl, canSubmitChat, deleteChatAttachments, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
+import { blobToDataUrl, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 
 type Citation = { url: string; title?: string };
 
@@ -55,17 +55,21 @@ const authHeaders = async (headers: Record<string, string> = {}) => {
 
 type ProviderContent = string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }>;
 
-const toProviderMessages = async (messages: ChatMessage[]) => Promise.all(messages.map(async ({ role, content, attachments }) => ({
-  role,
-  content: attachments?.length
-    ? [{ type: 'input_text' as const, text: content }, ...(await Promise.all(attachments.map(async (attachment) => {
+const toProviderMessages = async (messages: ChatMessage[]) => {
+  let rawImageBytes = 0;
+  return Promise.all(messages.map(async ({ role, content, attachments }) => {
+    if (!attachments?.length) return { role, content };
+    const imageParts = (await Promise.all(attachments.map(async (attachment) => {
       const blob = await readChatAttachment(attachment.id);
+      rawImageBytes += blob?.size ?? 0;
+      if (rawImageBytes > MAX_CHAT_REQUEST_IMAGE_BYTES) throw new Error('The attached images are too large to send together. Remove an image or use smaller images, then try again.');
       return blob ? { type: 'input_image' as const, image_url: await blobToDataUrl(blob) } : null;
-    }))).filter((part): part is { type: 'input_image'; image_url: string } => Boolean(part))]
-    : content,
-})));
+    }))).filter((part): part is { type: 'input_image'; image_url: string } => Boolean(part));
+    return { role, content: [...(content ? [{ type: 'input_text' as const, text: content }] : []), ...imageParts] };
+  }));
+};
 
-const redactProviderMessages = (messages: Awaited<ReturnType<typeof toProviderMessages>>) => messages.map((message) => ({
+const redactProviderMessages = (messages: Array<{ role: 'user' | 'assistant'; content: ProviderContent }>) => messages.map((message) => ({
   ...message,
   content: Array.isArray(message.content) ? message.content.map((part) => part.type === 'input_image' ? { ...part, image_url: '[image]' } : part) : message.content,
 }));
@@ -189,8 +193,8 @@ const readStoredApiKey = () => {
 };
 
 const requestChatTitle = async (apiKey: string, content: ProviderContent, context: unknown) => {
-  const messages = [{ role: 'user' as const, content: Array.isArray(content)
-    ? [{ type: 'input_text' as const, text: 'Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. Use the attached image if the user provided no question.' }, ...content.filter((part) => part.type === 'input_image')]
+  const messages: Array<{ role: 'user'; content: ProviderContent }> = [{ role: 'user', content: Array.isArray(content)
+    ? [{ type: 'input_text' as const, text: `Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. Use the attached image if the user provided no question.${content.filter((part): part is { type: 'input_text'; text: string } => part.type === 'input_text' && Boolean(part.text.trim())).map((part) => ` User's first question: ${part.text}`).join('')}` }, ...content.filter((part) => part.type === 'input_image')]
     : `Give this piano-coaching conversation a short name. Return only the name, with no punctuation or explanation. User's first question: ${content}` }];
   logLocalAppEvent('ai.chat.naming.request', { messages: redactProviderMessages(messages), context });
   const response = await fetch('/api/ai', {
@@ -264,6 +268,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [draft, setDraft] = useState('');
   const [draftAttachments, setDraftAttachments] = useState<ChatAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [pendingAttachmentUploads, setPendingAttachmentUploads] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
@@ -285,6 +290,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const editOriginalAttachmentIdsRef = useRef<string[]>([]);
   const draftNewAttachmentIdsRef = useRef(new Set<string>());
+  const draftAttachmentIdsRef = useRef(new Set<string>());
+  const draftAttachmentsRef = useRef<ChatAttachment[]>([]);
+  const pendingAttachmentUploadsRef = useRef(0);
+  const failedUserIdRef = useRef<string | null>(null);
+  const editingDraftRef = useRef<{ content: string; attachments: ChatAttachment[] } | null>(null);
+  const discardedEditAttachmentIdsRef = useRef<string[]>([]);
   const removedAttachmentIdsRef = useRef<string[]>([]);
   const inlineEditInputRef = useRef<HTMLTextAreaElement>(null);
   const chatNameInputRef = useRef<HTMLInputElement>(null);
@@ -439,13 +450,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }, [pendingChatRenameId]);
 
   const newChat = () => {
-    const chat = { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation;
+    const chat = { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: currentTime(), updatedAt: currentTime() } satisfies ChatConversation;
     setChats((current) => [...current, chat]);
     setActiveChatId(chat.id);
     setSwitcherOpen(false);
     setEditingMessageId(null);
     setError(null);
+    void deleteChatAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
+    draftAttachmentIdsRef.current.clear();
+    draftAttachmentsRef.current = [];
     setDraftAttachments([]);
+    editingDraftRef.current = null;
     logAppEvent('ai.chat.reset');
   };
 
@@ -455,8 +470,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     draftNewAttachmentIdsRef.current.clear();
     removedAttachmentIdsRef.current = [];
     setEditingMessageId(null);
-    setDraft('');
-    setDraftAttachments([]);
+    const pendingComposer = editingDraftRef.current;
+    editingDraftRef.current = null;
+    draftAttachmentsRef.current = pendingComposer?.attachments ?? [];
+    draftAttachmentIdsRef.current = new Set(pendingComposer?.attachments.map(({ id }) => id) ?? []);
+    setDraft(pendingComposer?.content ?? '');
+    setDraftAttachments(draftAttachmentsRef.current);
     logAppEvent('ai.message.edit_cancelled');
   };
 
@@ -497,22 +516,32 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setAttachmentError(null);
     const next: ChatAttachment[] = [];
     for (const file of files) {
-      const result = validateImageAttachment(file, draftAttachments.length + next.length);
+      const result = validateImageAttachment(file, draftAttachmentsRef.current.length + pendingAttachmentUploadsRef.current);
       if (!result.ok) { setAttachmentError(result.error); continue; }
+      pendingAttachmentUploadsRef.current += 1;
+      setPendingAttachmentUploads((current) => current + 1);
       try {
         await storeChatAttachment(result.attachment, file);
         if (editingMessageId) draftNewAttachmentIdsRef.current.add(result.attachment.id);
+        else draftAttachmentIdsRef.current.add(result.attachment.id);
         next.push(result.attachment);
       } catch {
         setAttachmentError('The image could not be saved. Please try again.');
+      } finally {
+        pendingAttachmentUploadsRef.current -= 1;
+        setPendingAttachmentUploads((current) => current - 1);
       }
     }
-    if (next.length) setDraftAttachments((current) => [...current, ...next]);
+    if (next.length) {
+      draftAttachmentsRef.current = [...draftAttachmentsRef.current, ...next];
+      setDraftAttachments(draftAttachmentsRef.current);
+    }
   };
 
   const removeDraftAttachment = (id: string) => {
-    setDraftAttachments((current) => current.filter((attachment) => attachment.id !== id));
-    if (draftNewAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
+    draftAttachmentsRef.current = draftAttachmentsRef.current.filter((attachment) => attachment.id !== id);
+    setDraftAttachments(draftAttachmentsRef.current);
+    if (draftNewAttachmentIdsRef.current.delete(id) || draftAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
     else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
@@ -695,20 +724,32 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const send = async (submittedContent = '') => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
     const attachments = draftAttachments;
-    const editingId = editingMessageId;
     const autoSendSubmitting = autoSendSubmittingRef.current;
     autoSendSubmittingRef.current = false;
-    if (!canSubmitChat(content, attachments) || (voiceActive && !autoSendSubmitting)) return;
+    if (!canSubmitChat(content, attachments) || pendingAttachmentUploadsRef.current || (voiceActive && !autoSendSubmitting)) return;
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
     stopSpeech();
     const chatId = activeChat?.id;
     const shouldNameChat = allMessages.length === 0 && activeChat?.name === 'New AI chat';
-    const userMessage: ChatMessage = { id: editingMessageId ?? crypto.randomUUID(), role: 'user', content, ...(attachments.length ? { attachments } : {}) };
-    const nextMessages = editingMessageId ? editChatFromMessage(allMessages, editingMessageId, content, attachments) : [...allMessages, userMessage];
+    const retryId = !editingMessageId ? failedUserIdRef.current : null;
+    const userMessage: ChatMessage = { id: editingMessageId ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(attachments.length ? { attachments } : {}) };
+    const nextMessages = editingMessageId
+      ? editChatFromMessage(allMessages, editingMessageId, content, attachments)
+      : retryId
+        ? allMessages.map((message) => message.id === retryId ? userMessage : message)
+        : [...allMessages, userMessage];
+    if (editingMessageId) {
+      const editIndex = allMessages.findIndex((message) => message.id === editingMessageId);
+      discardedEditAttachmentIdsRef.current = allMessages.slice(editIndex + 1).flatMap((message) => message.attachments?.map(({ id }) => id) ?? []);
+    }
+    failedUserIdRef.current = null;
     setMessages(nextMessages);
     setEditingMessageId(null);
     setDraft('');
+    draftAttachmentsRef.current = [];
+    draftAttachmentIdsRef.current.clear();
     setDraftAttachments([]);
+    editingDraftRef.current = null;
     setError(null);
     setBusy(true);
     abortRef.current = new AbortController();
@@ -719,8 +760,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       requestMessages = await toProviderMessages(nextMessages);
     } catch (requestError) {
       const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
-      setMessages([...nextMessages, { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
+      failedUserIdRef.current = userMessage.id;
+      setMessages([...nextMessages.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message), { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
       setDraft(content);
+      draftAttachmentsRef.current = attachments;
+      draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
       setDraftAttachments(attachments);
       setError(errorMessage);
       setBusy(false);
@@ -809,7 +853,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const failure = getAiStreamFailure(event);
           if (failure) {
             logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-            const error = new Error(describeAiStreamFailure(failure)) as Error & { code?: string };
+            const error = new Error(describeAiStreamFailure(failure, { hasImage: attachments.length > 0 })) as Error & { code?: string };
             error.code = failure.code;
             throw error;
           }
@@ -868,7 +912,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const failure = getAiStreamFailure(event);
         if (failure) {
           logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-          const error = new Error(describeAiStreamFailure(failure)) as Error & { code?: string };
+          const error = new Error(describeAiStreamFailure(failure, { hasImage: attachments.length > 0 })) as Error & { code?: string };
           error.code = failure.code;
           throw error;
         }
@@ -1015,14 +1059,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
         const errorCode = (error as Error & { code?: string }).code;
         const errorMessage = error.message;
+        const appendErrorMessage = (current: ChatMessage[]) => assistantId
+          ? current.map((message) => message.id === assistantId ? { ...message, content: errorMessage, isError: true } : message)
+          : [...current, { id: crypto.randomUUID(), role: 'assistant' as const, content: errorMessage, isError: true }];
         if (errorCode === 'content_filter') {
-          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: errorMessage, isError: true } : message));
+          setMessages(appendErrorMessage);
           logAppEvent('ai.response.completed', { requestId, textChars: errorMessage.length, contentFilter: true });
           requestCompleted = true;
         } else {
-          setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content: errorMessage, isError: true } : message));
+          setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
+          failedUserIdRef.current = userMessage.id;
           setError(error.message || 'The AI request failed.');
           setDraft(content);
+          draftAttachmentsRef.current = attachments;
+          draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setDraftAttachments(attachments);
           const errorName = error.name || 'Error';
           const errorStack = error.stack;
@@ -1040,8 +1090,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         }
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
-      if (requestCompleted && editingId) {
-        void deleteChatAttachments(removedAttachmentIdsRef.current);
+      if (requestCompleted) {
+        void deleteChatAttachments([...removedAttachmentIdsRef.current, ...discardedEditAttachmentIdsRef.current]);
+        discardedEditAttachmentIdsRef.current = [];
+        editingDraftRef.current = null;
         editOriginalAttachmentIdsRef.current = [];
         draftNewAttachmentIdsRef.current.clear();
         removedAttachmentIdsRef.current = [];
@@ -1065,12 +1117,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const startEdit = (message: ChatMessage) => {
+    editingDraftRef.current = { content: draft, attachments: draftAttachmentsRef.current };
     editOriginalAttachmentIdsRef.current = message.attachments?.map(({ id }) => id) ?? [];
     draftNewAttachmentIdsRef.current.clear();
     removedAttachmentIdsRef.current = [];
     setEditingMessageId(message.id);
     setDraft(message.content);
-    setDraftAttachments(message.attachments ?? []);
+    draftAttachmentsRef.current = message.attachments ?? [];
+    draftAttachmentIdsRef.current = new Set();
+    setDraftAttachments(draftAttachmentsRef.current);
     window.setTimeout(() => {
       inlineEditInputRef.current?.focus();
       inlineEditInputRef.current?.select();
@@ -1078,11 +1133,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const selectChat = (chatId: string) => {
+    void deleteChatAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
+    draftAttachmentIdsRef.current.clear();
+    draftAttachmentsRef.current = [];
     setActiveChatId(chatId);
     setSwitcherOpen(false);
     setEditingMessageId(null);
     setDraft('');
     setDraftAttachments([]);
+    editingDraftRef.current = null;
     setError(null);
   };
 
@@ -1137,8 +1196,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     <div ref={messagesScrollRef} onScroll={(event) => { const element = event.currentTarget; followStreamRef.current = isChatAtBottom(element.scrollHeight, element.scrollTop, element.clientHeight); }} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
-      {messages.filter((message) => message.isError).map((message) => <div key={`delete-${message.id}`} className="-mt-11 flex justify-end pr-1"><Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button></div>)}
+      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}
@@ -1146,6 +1204,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       <div ref={endRef} />
     </div>
     {listening && <output className="block px-3 py-2 text-sm text-amber-200">Listening. Speak naturally, then pause to add text.</output>}
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} />{attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}<div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} /><Button type="button" variant="ghost" size="icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy}>{<ImagePlus />}</Button><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={voiceActive} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>{!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}{attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}<div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} /><Button type="button" variant="ghost" size="icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}>{<ImagePlus />}</Button><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={busy || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={voiceActive || pendingAttachmentUploads > 0} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
   </aside>;
 }

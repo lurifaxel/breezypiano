@@ -102,6 +102,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-090: Chat request errors remain visible as assistant messages and are included in the next AI request's conversation context.
 - AI-CHAT-091: Users can hide an error message permanently from the visible chat with an icon-only delete control while its stored transcript remains available to future AI requests.
 - AI-CHAT-092: AI replies match the language of the latest user message.
+- AI-CHAT-093: Image-only provider messages omit empty text parts and contain only available image inputs.
+- AI-CHAT-094: A request rejects the aggregate raw image payload before it can exceed the server request limit.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.

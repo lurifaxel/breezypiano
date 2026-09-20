@@ -9,6 +9,7 @@ export type ChatAttachment = {
 
 export const MAX_CHAT_ATTACHMENTS = 4;
 export const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_CHAT_REQUEST_IMAGE_BYTES = 3 * 1024 * 1024;
 export const CHAT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
 
 const databaseName = 'breezypiano-ai-attachments';

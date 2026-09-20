@@ -32,7 +32,8 @@ void test('AI-CHAT-010/LOG-013: provider failure events expose safe diagnostic m
   assert.deepEqual(getAiStreamFailure({ type: 'response.incomplete', response: { incomplete_details: { reason: 'content_filter' } } }), { code: 'content_filter', type: 'incomplete' });
   assert.equal(getAiStreamFailure({ type: 'response.completed' }), null);
   assert.equal(describeAiStreamFailure({ code: 'insufficient_quota' }), 'Your OpenAI key has no remaining quota. Replace it in Settings or resolve billing, then try again.');
-  assert.match(describeAiStreamFailure({ code: 'content_filter' }), /chords only/i);
+  assert.match(describeAiStreamFailure({ code: 'content_filter' }, { hasImage: true }), /chords only/i);
+  assert.doesNotMatch(describeAiStreamFailure({ code: 'content_filter' }), /image|chords/i);
 });
 
 void test('AI-CHAT-014/LOG-014: context follow-up errors expose safe HTTP/provider metadata', () => {
