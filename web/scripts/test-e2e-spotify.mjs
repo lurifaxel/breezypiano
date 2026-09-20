@@ -33,9 +33,9 @@ try {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]')[0]?.spotifyTrackUrl === 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC');
   const appButton = page.getByTestId('spotify-app-track-spotify-song');
   assert.match(await appButton.getAttribute('class') ?? '', /text-\[#1ed760\]/, 'SONG-SPOTIFY-002: linked Spotify URL uses colored icon styling');
-  assert.equal(await appButton.getAttribute('data-spotify-uri'), 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-006: linked action targets the Spotify desktop URI');
+  assert.equal(await appButton.getAttribute('data-spotify-url'), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-007: linked action targets the canonical Spotify URL');
   const popupPromise = page.waitForEvent('popup');
-  await page.getByTestId('spotify-web-track-spotify-song').click();
+  await appButton.click();
   const popup = await popupPromise;
   assert.equal(popup.url(), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-005: linked action opens the canonical Spotify track');
   await popup.close();

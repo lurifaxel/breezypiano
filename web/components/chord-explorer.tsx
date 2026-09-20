@@ -99,7 +99,7 @@ import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
-import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
+import { normalizeSpotifyTrackUrl } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
 import type { AccountData } from '@/lib/account-persistence';
@@ -1771,8 +1771,7 @@ export function ChordExplorer({
   };
 
   const openSpotifyApp = (song: Song) => {
-    const uri = spotifyTrackUri(song.spotifyTrackUrl);
-    if (uri) window.open(uri, '_blank', 'noopener,noreferrer');
+    if (song.spotifyTrackUrl) window.open(song.spotifyTrackUrl, '_blank', 'noopener,noreferrer');
   };
 
   const saveSpotifyTrack = () => {
@@ -3196,7 +3195,7 @@ export function ChordExplorer({
                           <Input id={`song-bpm-${song.id}`} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={normalizeSongBpm(song.bpm)} onChange={(event) => updateSong(song.id, { bpm: normalizeSongBpm(Number(event.target.value)) })} className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
                           <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
                           {song.spotifyTrackUrl ? <>
-                            <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-app-track-${song.id}`} data-spotify-uri={spotifyTrackUri(song.spotifyTrackUrl) ?? undefined} aria-label={`Open ${song.title} in Spotify app`} title="Open in Spotify app" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyApp(song)}><SpotifyIcon className="size-4" /></Button>
+                            <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-app-track-${song.id}`} data-spotify-url={song.spotifyTrackUrl} aria-label={`Open ${song.title} in Spotify app`} title="Open in Spotify app" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyApp(song)}><SpotifyIcon className="size-4" /></Button>
                             <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-web-track-${song.id}`} aria-label={`Open ${song.title} in Spotify web player`} title="Open Spotify web player" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyTrack(song)}><ExternalLink className="size-3" /></Button>
                           </> : <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-track-${song.id}`} aria-label={`Add ${song.title} in Spotify`} title="Add Spotify link" className="text-muted-foreground/60" onClick={() => openSpotifyTrack(song)}><SpotifyIcon className="size-4" /><ExternalLink className="size-3" /></Button>}
                         </div>
