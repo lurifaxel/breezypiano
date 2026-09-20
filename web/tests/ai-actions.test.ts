@@ -23,6 +23,12 @@ void test('AI-CHAT-076: successful action messages are friendly and hide interna
   assert.equal(describeAiActionResult({ type: 'set_song_spotify', songId: 'song-1', spotifyTrackUrl: 'https://open.spotify.com/track/abc' }, { ok: true, summary: 'unused' }), 'I\u2019ve linked the song to Spotify.');
 });
 
+void test('AI-CHAT-077: action confirmations match the latest prompt language and use friendly preference labels', () => {
+  assert.equal(describeAiActionResult({ type: 'create_song', title: 'Låt', artist: 'Artist' }, { ok: true, summary: 'unused' }, 'Kan du skapa låten?'), 'Jag skapade “Låt” av Artist.');
+  assert.equal(describeAiActionResult({ type: 'set_preference', name: 'showNoteNames', value: true }, { ok: true, summary: 'unused' }, '¿Puedes mostrar los nombres de las notas?'), 'Activé mostrar los nombres de las notas.');
+  assert.equal(describeAiActionResult({ type: 'set_preference', name: 'playSpeakerThroughMidi', value: false }, { ok: true, summary: 'unused' }), 'I turned Prefer connected MIDI piano for playback off.');
+});
+
 void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {
   const action = {
     type: 'create_song',

@@ -96,10 +96,31 @@ export const describeAiAction = (action: AiAction) => {
   }
 };
 
-export const describeAiActionResult = (action: AiAction, result: { ok: true; summary: string } | { ok: false; error: string }) => {
-  if (!result.ok) return `I couldn’t complete that: ${result.error}`;
+type ConfirmationLanguage = 'en' | 'sv' | 'es';
+
+const preferenceLabels: Record<AiPreferenceName, Record<ConfirmationLanguage, string>> = {
+  showNoteNames: { en: 'Show note names', sv: 'Visa notnamn', es: 'Mostrar los nombres de las notas' },
+  playMidiSounds: { en: 'Play app sound for MIDI', sv: 'Spela appljud för MIDI', es: 'Reproducir ljud från appen för MIDI' },
+  playSpeakerThroughMidi: { en: 'Prefer connected MIDI piano for playback', sv: 'Föredra anslutet MIDI-piano för uppspelning', es: 'Preferir el piano MIDI conectado para la reproducción' },
+  lenientMidiMatching: { en: 'Lenient MIDI chord matching', sv: 'Tillåtande MIDI-ackordmatchning', es: 'Coincidencia flexible de acordes MIDI' },
+  verboseGuideLogging: { en: 'Verbose guide logs', sv: 'Utförliga guideloggar', es: 'Registros detallados de la guía' },
+  aiVoiceEnabled: { en: 'AI voice', sv: 'AI-röst', es: 'Voz de IA' },
+  aiTranscriptionEnabled: { en: 'OpenAI transcription', sv: 'OpenAI-transkribering', es: 'Transcripción de OpenAI' },
+  sidebarCollapsed: { en: 'Collapsed sidebar', sv: 'Hopfällt sidofält', es: 'Barra lateral contraída' },
+};
+
+const confirmationLanguage = (prompt?: string): ConfirmationLanguage => {
+  const normalized = prompt?.toLocaleLowerCase() ?? '';
+  if (/\b(kan|skapa|låten|sång|visa|jag|och|för|inte)\b/u.test(normalized)) return 'sv';
+  if (/\b(puedes|crear|canción|muestra|nombres|para|quiero|los|las)\b/u.test(normalized)) return 'es';
+  return 'en';
+};
+
+export const describeAiActionResult = (action: AiAction, result: { ok: true; summary: string } | { ok: false; error: string }, latestPrompt?: string) => {
+  const language = confirmationLanguage(latestPrompt);
+  if (!result.ok) return language === 'sv' ? `Jag kunde inte slutföra det: ${result.error}` : language === 'es' ? `No pude completar eso: ${result.error}` : `I couldn’t complete that: ${result.error}`;
   switch (action.type) {
-    case 'create_song': return `I created “${action.title}” by ${action.artist}.`;
+    case 'create_song': return language === 'sv' ? `Jag skapade “${action.title}” av ${action.artist}.` : language === 'es' ? `Creé “${action.title}” de ${action.artist}.` : `I created “${action.title}” by ${action.artist}.`;
     case 'transpose_song': return `I’ve transposed the song by ${action.semitones} semitones.`;
     case 'set_song_bpm': return `I’ve set the song to ${action.bpm} BPM.`;
     case 'set_song_spotify': return 'I’ve linked the song to Spotify.';
@@ -109,7 +130,11 @@ export const describeAiActionResult = (action: AiAction, result: { ok: true; sum
     case 'pin_chord': return `I pinned ${action.chord}.`;
     case 'add_section': return `I added the ${action.name} section.`;
     case 'rename_song': return 'I updated the song details.';
-    case 'set_preference': return `I turned ${action.name} ${action.value ? 'on' : 'off'}.`;
+    case 'set_preference': {
+      const label = preferenceLabels[action.name][language];
+      const sentenceLabel = language === 'en' ? label : label.charAt(0).toLocaleLowerCase() + label.slice(1);
+      return language === 'sv' ? `Jag ${action.value ? 'aktiverade' : 'inaktiverade'} ${sentenceLabel}.` : language === 'es' ? `${action.value ? 'Activé' : 'Desactivé'} ${sentenceLabel}.` : `I turned ${sentenceLabel} ${action.value ? 'on' : 'off'}.`;
+    }
     default: return 'I’ve made that change.';
   }
 };

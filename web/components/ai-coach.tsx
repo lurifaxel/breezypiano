@@ -660,7 +660,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId }); }
           else {
             const result = onAction(action, { requestId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(action, result) }]);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(action, result, content) }]);
           }
         }
         return;
@@ -869,7 +869,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (isDestructiveAiAction(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId }); }
           else {
             const result = onAction(action, { requestId, responseId: streamStats.responseId });
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(action, result) }]);
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(action, result, content) }]);
           }
         }
       }
@@ -906,7 +906,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const acceptAction = () => {
     if (!pendingAction) return;
     const result = onAction(pendingAction, pendingActionContext);
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(pendingAction, result) }]);
+    const latestPrompt = [...messages].reverse().find((message) => message.role === 'user')?.content;
+    setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: describeAiActionResult(pendingAction, result, latestPrompt) }]);
     setPendingAction(null);
     setPendingActionContext({});
   };
