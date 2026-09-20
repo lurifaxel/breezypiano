@@ -34,11 +34,21 @@ try {
   const appButton = page.getByTestId('spotify-app-track-spotify-song');
   assert.match(await appButton.getAttribute('class') ?? '', /text-\[#1ed760\]/, 'SONG-SPOTIFY-002: linked Spotify URL uses colored icon styling');
   assert.equal(await appButton.getAttribute('data-spotify-url'), 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-007: linked action exposes the canonical Spotify track');
-  const popupPromise = page.waitForEvent('popup');
+  await page.evaluate(() => {
+    window.__spotifyOpenCalls = [];
+    window.__spotifyOriginalOpen = window.open;
+    window.open = (...args) => {
+      window.__spotifyOpenCalls.push(args);
+      return null;
+    };
+  });
   await appButton.click();
-  const popup = await popupPromise;
-  assert.equal(popup.url(), 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', 'SONG-SPOTIFY-006: desktop action uses the Spotify app URI');
-  await popup.close();
+  assert.deepEqual((await page.evaluate(() => window.__spotifyOpenCalls[0]))?.slice(0, 2), ['spotify:track:4uLU6hMCjMI75M1A2tKUQC', '_blank'], 'SONG-SPOTIFY-006: desktop action uses the Spotify app URI');
+  await page.evaluate(() => {
+    window.open = window.__spotifyOriginalOpen;
+    delete window.__spotifyOpenCalls;
+    delete window.__spotifyOriginalOpen;
+  });
   const webButton = page.getByTestId('spotify-web-track-spotify-song');
   const webPopupPromise = page.waitForEvent('popup');
   await webButton.click();
