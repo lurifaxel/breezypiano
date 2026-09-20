@@ -41,6 +41,11 @@ export const describeAiStreamFailure = (failure: AiStreamFailure) => {
   return 'OpenAI could not complete this request. Please try again.';
 };
 
+export const describeAiHttpError = (status: number, body: string) => {
+  const failure = describeAiHttpFailure(status, body);
+  return describeAiStreamFailure({ ...failure, status: String(failure.status) });
+};
+
 export const getAiStreamFailure = (event: AiStreamEvent): AiStreamFailure | null => {
   if (event.type !== 'error' && event.type !== 'response.failed') return null;
   const response = event.response as { status?: unknown; error?: unknown } | undefined;
