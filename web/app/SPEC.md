@@ -106,6 +106,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-094: A request rejects the aggregate raw image payload before it can exceed the server request limit.
 - AI-CHAT-095: Attachment count validation includes files accepted earlier in the same asynchronous batch.
 - AI-CHAT-096: Pending attachment writes cannot mutate another chat, and cleanup preserves blobs referenced by stored messages.
+- AI-CHAT-097: Available image thumbnails in the composer, sent messages, and inline editing open an in-chat image preview.
+- AI-CHAT-098: The image preview fits the image inside the viewport, identifies its filename and position, closes with its close button, Escape, or backdrop click, locks background scrolling, and restores focus to the opening thumbnail.
+- AI-CHAT-099: Multi-image previews provide previous and next controls plus left and right keyboard navigation without wrapping, disabling unavailable directions.
+- AI-CHAT-100: An image thumbnail without available local image data remains non-clickable.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.

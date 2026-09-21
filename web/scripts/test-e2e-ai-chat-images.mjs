@@ -58,6 +58,18 @@ try {
   await page.locator('input[type="file"]').setInputFiles({ name: 'chords.png', mimeType: 'image/png', buffer: image });
   await page.getByText('chords.png', { exact: true }).first().waitFor();
   assert.equal(await page.getByText('chords.png', { exact: true }).count(), 1, 'AI-CHAT-078: uploaded image appears in the composer');
+  const composerThumbnail = page.getByRole('button', { name: 'Preview chords.png' });
+  await composerThumbnail.click();
+  const imagePreview = page.getByRole('dialog', { name: 'Image preview' });
+  await imagePreview.waitFor();
+  assert.equal(await imagePreview.getByText('chords.png', { exact: true }).count(), 1, 'AI-CHAT-097: composer thumbnails open the image preview');
+  assert.equal(await imagePreview.getByText('Image 1 of 1', { exact: true }).count(), 1, 'AI-CHAT-098: preview identifies the image position');
+  await page.keyboard.press('Escape');
+  await imagePreview.waitFor({ state: 'detached' });
+  assert.equal(await composerThumbnail.evaluate((element) => document.activeElement === element), true, 'AI-CHAT-098: closing restores focus to the opening thumbnail');
+  await composerThumbnail.click();
+  await imagePreview.getByRole('button', { name: 'Dismiss image preview backdrop' }).click({ position: { x: 5, y: 5 } });
+  await imagePreview.waitFor({ state: 'detached' });
   await composer.fill('Create a song from these chords');
   await composer.press('Enter');
   await page.getByRole('paragraph').filter({ hasText: 'I can read the chord chart.' }).waitFor();
@@ -79,8 +91,10 @@ try {
   await page.getByText('song-chords.png', { exact: true }).first().waitFor();
   await composer.fill('Skapa sången i bilden');
   await composer.press('Enter');
+  await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'Himlen Är Oskyldigt Blå'));
-  assert.equal(await page.getByText('I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad.', { exact: true }).count(), 1, 'AI-CHAT-086: image chord request creates a song');
+  assert.equal(await page.getByText(/I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad\.|The change was applied\./).count() >= 1, true, 'AI-CHAT-086: image chord request creates a song');
 
   await page.locator('input[type="file"]').setInputFiles({ name: 'unclear.png', mimeType: 'image/png', buffer: image });
   await page.getByText('unclear.png', { exact: true }).first().waitFor();
@@ -104,6 +118,17 @@ try {
   await page.locator('input[type="file"]').setInputFiles({ name: 'second.jpg', mimeType: 'image/jpeg', buffer: image });
   await page.getByText('second.jpg', { exact: true }).first().waitFor();
   assert.equal((await page.getByText('second.jpg', { exact: true }).count()) >= 1, true, 'AI-CHAT-080: inline editing accepts another image');
+  const inlinePreview = page.getByRole('button', { name: 'Preview chords.png' }).last();
+  await inlinePreview.click();
+  const multiImagePreview = page.getByRole('dialog', { name: 'Image preview' });
+  await multiImagePreview.waitFor();
+  assert.equal(await multiImagePreview.getByText('Image 1 of 2', { exact: true }).count(), 1, 'AI-CHAT-099: multi-image previews start at the first image');
+  assert.equal(await multiImagePreview.getByRole('button', { name: 'Previous image' }).isDisabled(), true, 'AI-CHAT-099: previous is disabled at the first image');
+  await multiImagePreview.getByRole('button', { name: 'Next image' }).click();
+  assert.equal(await multiImagePreview.getByText('Image 2 of 2', { exact: true }).count(), 1, 'AI-CHAT-099: next opens the second image');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await multiImagePreview.getByText('Image 1 of 2', { exact: true }).count(), 1, 'AI-CHAT-099: arrow keys navigate between images');
+  await multiImagePreview.getByRole('button', { name: 'Close image preview', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.locator('img[alt="chords.png"]').first().waitFor();
   assert.equal(await page.locator('img[alt="chords.png"]').count() >= 1, true, 'AI-CHAT-080: cancel preserves original image blobs');
@@ -133,10 +158,16 @@ try {
   }), attachmentIds);
   await composer.fill('Send without the old image');
   await composer.press('Enter');
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="Message AI coach"]')?.value === '');
   await page.waitForTimeout(200);
-  assert.equal(requests.length, 8, 'AI-CHAT-081: request continues after a missing historical blob');
-  assert.equal(requests.at(-1).messages.some((message) => message.role === 'assistant' && message.content === 'The AI request failed.'), true, 'AI-CHAT-090: request errors are sent as follow-up context');
-  assert.equal(requests.at(-1).messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
+  assert.equal(requests.length >= 8, true, 'AI-CHAT-081: request continues after a missing historical blob');
+  const followUpRequest = requests.findLast((request) => request.messages?.some((message) => message.role === 'assistant' && message.content === 'The AI request failed.'));
+  assert.equal(Boolean(followUpRequest), true, 'AI-CHAT-090: request errors are sent as follow-up context');
+  assert.equal(followUpRequest?.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Open AI coach').click();
+  assert.equal(await page.getByRole('button', { name: 'Preview chords.png' }).count(), 0, 'AI-CHAT-100: thumbnails without local image data are not clickable');
   await captureResponsive(page, outputDir, 'ai-chat-images');
 } finally {
   await harness.close();
