@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, removeChat, renameChat, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -83,4 +83,11 @@ void test('AI-CHAT-096: upload cleanup protects referenced and current-chat blob
   assert.deepEqual(getUnreferencedAttachmentIds(['kept', 'draft'], referenced), ['draft']);
   assert.equal(isAttachmentUploadCurrent({ chatId: 'chat-1', editingMessageId: null }, { chatId: 'chat-1', editingMessageId: null }), true);
   assert.equal(isAttachmentUploadCurrent({ chatId: 'chat-1', editingMessageId: null }, { chatId: 'chat-2', editingMessageId: null }), false);
+});
+
+void test('AI-CHAT-103: stale upload batches are not committed', () => {
+  const attachment: ChatAttachment = { id: 'image-1', name: 'chords.png', type: 'image/png', size: 1 };
+  const origin = { chatId: 'chat-1', editingMessageId: null };
+  assert.equal(shouldCommitAttachmentBatch(origin, origin, [attachment]), true);
+  assert.equal(shouldCommitAttachmentBatch(origin, { chatId: 'chat-2', editingMessageId: null }, [attachment]), false);
 });

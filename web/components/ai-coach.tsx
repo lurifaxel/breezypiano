@@ -7,7 +7,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, removeChat, renameChat, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
@@ -54,10 +54,11 @@ const authHeaders = async (headers: Record<string, string> = {}) => {
 };
 
 type ProviderContent = string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }>;
+type ProviderMessage = { role: 'user' | 'assistant'; content: ProviderContent };
 
-const toProviderMessages = async (messages: ChatMessage[]) => {
+const toProviderMessages = async (messages: ChatMessage[]): Promise<ProviderMessage[]> => {
   let rawImageBytes = 0;
-  return Promise.all(messages.map(async ({ role, content, attachments }) => {
+  const providerMessages = await Promise.all(messages.map(async ({ role, content, attachments }): Promise<ProviderMessage | null> => {
     if (!attachments?.length) return { role, content };
     const imageParts = (await Promise.all(attachments.map(async (attachment) => {
       const blob = await readChatAttachment(attachment.id);
@@ -65,8 +66,10 @@ const toProviderMessages = async (messages: ChatMessage[]) => {
       if (rawImageBytes > MAX_CHAT_REQUEST_IMAGE_BYTES) throw new Error('The attached images are too large to send together. Remove an image or use smaller images, then try again.');
       return blob ? { type: 'input_image' as const, image_url: await blobToDataUrl(blob) } : null;
     }))).filter((part): part is { type: 'input_image'; image_url: string } => Boolean(part));
-    return { role, content: [...(content ? [{ type: 'input_text' as const, text: content }] : []), ...imageParts] };
+    const providerContent = [...(content ? [{ type: 'input_text' as const, text: content }] : []), ...imageParts];
+    return providerContent.length ? { role, content: providerContent } : null;
   }));
+  return providerMessages.filter((message): message is ProviderMessage => Boolean(message));
 };
 
 const redactProviderMessages = (messages: Array<{ role: 'user' | 'assistant'; content: ProviderContent }>) => messages.map((message) => ({
@@ -384,9 +387,28 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId };
   }, [activeChat?.id, editingMessageId]);
 
-  const discardDraftAttachments = (ids: string[]) => {
+  const discardDraftAttachments = useCallback((ids: string[]) => {
     void deleteChatAttachments(getUnreferencedAttachmentIds(ids, chats));
-  };
+  }, [chats]);
+
+  const resetTransientChatState = useCallback((chatId: string | null) => {
+    discardDraftAttachments([
+      ...draftAttachmentIdsRef.current,
+      ...draftNewAttachmentIdsRef.current,
+      ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? []),
+    ]);
+    draftAttachmentIdsRef.current.clear();
+    draftNewAttachmentIdsRef.current.clear();
+    draftAttachmentsRef.current = [];
+    setDraftAttachments([]);
+    setDraft('');
+    editingDraftRef.current = null;
+    setEditingMessageId(null);
+    failedUserIdRef.current = null;
+    attachmentContextRef.current = { chatId, editingMessageId: null };
+    setAttachmentError(null);
+    setError(null);
+  }, [discardDraftAttachments]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -486,14 +508,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const stored = readStoredChats();
       if (!stored.chats.length) return;
       setChats(stored.chats);
-      setActiveChatId(stored.activeChatId ?? stored.chats[0]?.id ?? null);
+      const nextActiveChatId = stored.activeChatId ?? stored.chats[0]?.id ?? null;
+      setActiveChatId(nextActiveChatId);
+      resetTransientChatState(nextActiveChatId);
       setPaneWidth(stored.paneWidth);
       onPaneWidthChange?.(stored.paneWidth);
       setStorageHydrated(true);
     };
     window.addEventListener('breezypiano-account-chat-change', reloadAccountChats);
     return () => window.removeEventListener('breezypiano-account-chat-change', reloadAccountChats);
-  }, [onPaneWidthChange]);
+  }, [onPaneWidthChange, resetTransientChatState]);
 
   useEffect(() => {
     if (!storageHydrated) return;
@@ -519,15 +543,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setChats((current) => [...current, chat]);
     setActiveChatId(chat.id);
     setSwitcherOpen(false);
-    setEditingMessageId(null);
-    setError(null);
-    discardDraftAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
-    draftAttachmentIdsRef.current.clear();
-    draftAttachmentsRef.current = [];
-    setDraftAttachments([]);
-    editingDraftRef.current = null;
-    failedUserIdRef.current = null;
-    attachmentContextRef.current = { chatId: chat.id, editingMessageId: null };
+    resetTransientChatState(chat.id);
     logAppEvent('ai.chat.reset');
   };
 
@@ -609,9 +625,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         setPendingAttachmentUploads((current) => current - 1);
       }
     }
-    if (next.length) {
+    if (shouldCommitAttachmentBatch(origin, attachmentContextRef.current, next)) {
       draftAttachmentsRef.current = [...draftAttachmentsRef.current, ...next];
       setDraftAttachments(draftAttachmentsRef.current);
+    } else if (next.length) {
+      for (const { id } of next) {
+        draftAttachmentIdsRef.current.delete(id);
+        draftNewAttachmentIdsRef.current.delete(id);
+      }
+      await deleteChatAttachments(next.map(({ id }) => id));
     }
   };
 
@@ -849,7 +871,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       abortRef.current = null;
       return;
     }
-    const emptyResponseMessage = describeAiEmptyResponse(Boolean(nextMessages.at(-1)?.attachments?.length));
+    const emptyResponseMessage = describeAiEmptyResponse(Boolean(userMessage.attachments?.length));
     if (shouldNameChat && chatId && currentApiKey) void requestChatTitle(currentApiKey, requestMessages.at(-1)?.content ?? content, context).then((name) => {
       if (!name) return;
       setChats((current) => current.map((chat) => chat.id === chatId && chat.name === 'New AI chat' ? { ...chat, name } : chat));
@@ -1212,18 +1234,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const selectChat = (chatId: string) => {
-    discardDraftAttachments([...draftAttachmentIdsRef.current, ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? [])]);
-    draftAttachmentIdsRef.current.clear();
-    draftAttachmentsRef.current = [];
     setActiveChatId(chatId);
     setSwitcherOpen(false);
-    setEditingMessageId(null);
-    setDraft('');
-    setDraftAttachments([]);
-    editingDraftRef.current = null;
-    failedUserIdRef.current = null;
-    attachmentContextRef.current = { chatId: chatId, editingMessageId: null };
-    setError(null);
+    resetTransientChatState(chatId);
   };
 
   const startChatRename = (chat: ChatConversation) => {
@@ -1251,7 +1264,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const removed = chats.find((chat) => chat.id === pendingChatDeleteId);
     void deleteChatAttachments(removed?.messages.flatMap((message) => message.attachments?.map(({ id }) => id) ?? []) ?? []);
     setChats(result.chats);
-    if (wasActive) setActiveChatId(result.activeChatId);
+    if (wasActive) {
+      setActiveChatId(result.activeChatId);
+      resetTransientChatState(result.activeChatId);
+    }
     setPendingChatDeleteId(null);
     setSwitcherOpen(false);
   };

@@ -28,6 +28,9 @@ export const getUnreferencedAttachmentIds = (ids: string[], chats: ChatConversat
 export const isAttachmentUploadCurrent = (origin: { chatId: string | null; editingMessageId: string | null }, current: { chatId: string | null; editingMessageId: string | null }) =>
   origin.chatId === current.chatId && origin.editingMessageId === current.editingMessageId;
 
+export const shouldCommitAttachmentBatch = (origin: { chatId: string | null; editingMessageId: string | null }, current: { chatId: string | null; editingMessageId: string | null }, attachments: ChatAttachment[]) =>
+  attachments.length > 0 && isAttachmentUploadCurrent(origin, current);
+
 export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string, attachments?: ChatAttachment[]) => {
   const index = messages.findIndex((message) => message.id === messageId);
   if (index < 0 || messages[index]?.role !== 'user') return messages;

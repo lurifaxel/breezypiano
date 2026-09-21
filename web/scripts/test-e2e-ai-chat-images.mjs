@@ -7,12 +7,19 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const requests = [];
   let failNextRequest = false;
+  let emptyNextRequest = false;
   await page.route('**/api/ai', async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}');
     requests.push(body);
     if (failNextRequest) {
       failNextRequest = false;
+      emptyNextRequest = true;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: 'The AI request failed.' }) });
+      return;
+    }
+    if (emptyNextRequest) {
+      emptyNextRequest = false;
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
       return;
     }
     const requestText = body.messages?.at(-1)?.content;
@@ -149,7 +156,9 @@ try {
   assert.equal(await page.getByText('The AI request failed.', { exact: true }).count(), 0, 'AI-CHAT-091: deleting an error hides it from the visible chat and alert');
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-084: failed requests restore the text draft');
   assert.equal(await page.getByText('pasted.png', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
-  await page.getByRole('button', { name: 'Remove pasted.png' }).click();
+  await composer.press('Enter');
+  await page.getByText('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-104: retrying an image request uses image-specific recovery');
   const attachmentIds = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-ai-chat') ?? '{}').chats.flatMap((chat) => chat.messages).flatMap((message) => message.attachments?.map((attachment) => attachment.id) ?? []));
   await page.evaluate((ids) => new Promise((resolve, reject) => {
     const request = indexedDB.open('breezypiano-ai-attachments', 1);
@@ -164,6 +173,7 @@ try {
   const followUpRequest = requests.findLast((request) => request.messages?.some((message) => message.role === 'assistant' && message.content === 'The AI request failed.'));
   assert.equal(Boolean(followUpRequest), true, 'AI-CHAT-090: request errors are sent as follow-up context');
   assert.equal(followUpRequest?.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
+  assert.equal(followUpRequest?.messages.some((message) => Array.isArray(message.content) && message.content.length === 0), false, 'AI-CHAT-105: unavailable image-only turns are omitted from provider requests');
   await page.reload();
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').click();

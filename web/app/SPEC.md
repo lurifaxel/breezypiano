@@ -110,6 +110,11 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-098: The image preview fits the image inside the viewport, identifies its filename and position, closes with its close button, Escape, or backdrop click, locks background scrolling, and restores focus to the opening thumbnail.
 - AI-CHAT-099: Multi-image previews provide previous and next controls plus left and right keyboard navigation without wrapping, disabling unavailable directions.
 - AI-CHAT-100: An image thumbnail without available local image data remains non-clickable.
+- AI-CHAT-101: Deleting the active chat clears retry, edit, and draft state before selecting the replacement chat.
+- AI-CHAT-102: Account chat synchronization clears retry, edit, and draft state when it replaces local chats.
+- AI-CHAT-103: A completed attachment batch is committed only when its originating chat and edit context remain current.
+- AI-CHAT-104: Empty-response recovery treats retried image messages as image requests.
+- AI-CHAT-105: Provider requests omit historical image-only messages whose image blobs are unavailable.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
