@@ -270,6 +270,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-117: Pausing inline playback stops both its audio and active keyboard highlights until playback resumes.
 - AI-CHAT-118: Releasing computer or MIDI keyboard notes removes their active highlights from the global keyboard.
 - AI-CHAT-119: Inline play explanations use regular readable text contrast.
+- AI-CHAT-120: Inline keyboards omit the non-functional speaker icon.
+- AI-CHAT-121: Pausing inline playback keeps the currently sounding keys fully highlighted.
+- AI-CHAT-122: Preview-highlighted keys keep their regular borders and change only their fill.
+- AI-CHAT-123: Inline keyboard cameras center on preview notes when created, before playback begins.
 - AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.

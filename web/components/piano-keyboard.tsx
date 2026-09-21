@@ -106,18 +106,26 @@ export function PianoKeyboard({
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
   const lastRecenterAtRef = useRef(0);
+  const centeredPreviewRef = useRef(false);
+  const previousActiveLengthRef = useRef(activeNotes.length);
   const centralNotes = centralActiveNotes(activeNotes);
   const centralPreviewNotes = centralActiveNotes(previewNotes);
+  const centeringNotes = activeNotes.length ? activeNotes : previewNotes;
+  const centeringKey = centeringNotes.join(',');
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
 
   useEffect(() => {
     const viewport = scrollViewportRef.current;
-    if (!viewport || !activeNotes.length || !centerActiveNotes) return;
+    if (!viewport || !centeringNotes.length || !centerActiveNotes) return;
 
     const frame = window.requestAnimationFrame(() => {
+      const isPreviewCentering = !activeNotes.length;
+      const playbackStarted = activeNotes.length > 0 && previousActiveLengthRef.current === 0;
+      previousActiveLengthRef.current = activeNotes.length;
+      if (playbackStarted && centeredPreviewRef.current) return;
       const activeElements = [
-        ...viewport.querySelectorAll<HTMLElement>('[data-active="true"]'),
+        ...viewport.querySelectorAll<HTMLElement>(isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"]'),
       ];
       if (!activeElements.length) return;
       const first = activeElements[0].getBoundingClientRect();
@@ -141,11 +149,12 @@ export function PianoKeyboard({
         viewport.scrollLeft = left;
       }
       hasCenteredRef.current = true;
+      if (isPreviewCentering) centeredPreviewRef.current = true;
       lastRecenterAtRef.current = performance.now();
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeNotes, centerActiveNotes]);
+  }, [activeNotes, centerActiveNotes, centeringKey, centeringNotes.length]);
 
   useEffect(() => {
     if (!scrollViewportRef.current || scrollLeft === undefined) return;
@@ -183,7 +192,7 @@ export function PianoKeyboard({
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 preview && !active &&
-                  'border-amber-300 bg-gradient-to-b from-yellow-50/90 to-amber-200/80 shadow-[inset_0_-12px_20px_rgb(245_158_11/12%)]',
+                  'bg-gradient-to-b from-yellow-50/90 to-amber-200/80 shadow-[inset_0_-12px_20px_rgb(245_158_11/12%)]',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active &&
@@ -204,6 +213,7 @@ export function PianoKeyboard({
                   aria-label={noteLabel(midi)}
                   aria-pressed={active}
                   data-active={active ? 'true' : undefined}
+                  data-preview={preview ? 'true' : undefined}
                   data-played={played ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
@@ -215,6 +225,7 @@ export function PianoKeyboard({
               <span
                   key={midi}
                 data-active={active ? 'true' : undefined}
+                data-preview={preview ? 'true' : undefined}
                 data-played={played ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
@@ -240,7 +251,7 @@ export function PianoKeyboard({
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
-                'border-amber-100 bg-gradient-to-b from-amber-100/95 via-amber-300/90 to-amber-500/85 shadow-[0_0_14px_rgb(245_158_11/28%)]',
+                'bg-gradient-to-b from-amber-100/95 via-amber-300/90 to-amber-500/85 shadow-[0_0_14px_rgb(245_158_11/28%)]',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active &&
@@ -256,6 +267,7 @@ export function PianoKeyboard({
             );
             const sharedProps = {
               'data-active': active ? ('true' as const) : undefined,
+              'data-preview': preview ? ('true' as const) : undefined,
               'data-played': played ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,
