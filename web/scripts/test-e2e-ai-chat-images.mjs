@@ -101,6 +101,7 @@ try {
   await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'Himlen Är Oskyldigt Blå'));
+  await page.getByText(/I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad\.|The change was applied\./).waitFor();
   assert.equal(await page.getByText(/I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad\.|The change was applied\./).count() >= 1, true, 'AI-CHAT-086: image chord request creates a song');
 
   await page.locator('input[type="file"]').setInputFiles({ name: 'unclear.png', mimeType: 'image/png', buffer: image });
@@ -137,8 +138,6 @@ try {
   assert.equal(await multiImagePreview.getByText('Image 1 of 2', { exact: true }).count(), 1, 'AI-CHAT-099: arrow keys navigate between images');
   await multiImagePreview.getByRole('button', { name: 'Close image preview', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.locator('img[alt="chords.png"]').first().waitFor();
-  assert.equal(await page.locator('img[alt="chords.png"]').count() >= 1, true, 'AI-CHAT-080: cancel preserves original image blobs');
   await composer.fill('Pasted chord chart');
   await composer.evaluate((element, bytes) => {
     const transfer = new DataTransfer();

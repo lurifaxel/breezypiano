@@ -77,3 +77,19 @@ void test('AI-PROVIDER-010: chat route sanitizes provider failures inside succes
   assert.match(body, /invalid_api_key/);
   assert.doesNotMatch(body, /private-key-detail/);
 });
+
+void test('AI-CHAT-106: HTTP image content filters preserve image-specific recovery', async (t) => {
+  process.env.OPENAI_API_KEY = 'configured-test-key';
+  t.after(() => delete process.env.OPENAI_API_KEY);
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json({ error: { code: 'content_filter', type: 'invalid_request_error' } }, { status: 400 })));
+
+  const response = await POST(new Request('http://localhost/api/ai', {
+    method: 'POST',
+    body: JSON.stringify({ messages: [{ role: 'user', content: [{ type: 'input_image', image_url: 'data:image/png;base64,AA==' }] }] }),
+    headers: { 'content-type': 'application/json' },
+  }));
+
+  const body = await response.json() as { error: string };
+  assert.match(body.error, /image request/i);
+  assert.match(body.error, /chords only/i);
+});

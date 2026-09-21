@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, removeChat, renameChat, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -90,4 +90,14 @@ void test('AI-CHAT-103: stale upload batches are not committed', () => {
   const origin = { chatId: 'chat-1', editingMessageId: null };
   assert.equal(shouldCommitAttachmentBatch(origin, origin, [attachment]), true);
   assert.equal(shouldCommitAttachmentBatch(origin, { chatId: 'chat-2', editingMessageId: null }, [attachment]), false);
+});
+
+void test('AI-CHAT-107: preview readiness never reuses a previous attachment source', () => {
+  assert.equal(isImagePreviewReady('image-1', 'image-1', 'blob:image-1'), true);
+  assert.equal(isImagePreviewReady('image-1', 'image-2', 'blob:image-1'), false);
+  assert.equal(isImagePreviewReady('image-2', 'image-2', ''), false);
+});
+
+void test('AI-CHAT-108: chat reset clears deferred edit attachment deletions', () => {
+  assert.deepEqual(resetEditAttachmentState({ original: ['original'], removed: ['removed'], discarded: ['discarded'] }), { original: [], removed: [], discarded: [] });
 });

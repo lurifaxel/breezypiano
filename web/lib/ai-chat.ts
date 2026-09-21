@@ -31,6 +31,10 @@ export const isAttachmentUploadCurrent = (origin: { chatId: string | null; editi
 export const shouldCommitAttachmentBatch = (origin: { chatId: string | null; editingMessageId: string | null }, current: { chatId: string | null; editingMessageId: string | null }, attachments: ChatAttachment[]) =>
   attachments.length > 0 && isAttachmentUploadCurrent(origin, current);
 
+export const isImagePreviewReady = (loadedAttachmentId: string, attachmentId: string, source: string) => loadedAttachmentId === attachmentId && Boolean(source);
+
+export const resetEditAttachmentState = (state: { original: string[]; removed: string[]; discarded: string[] }) => ({ ...state, original: [], removed: [], discarded: [] });
+
 export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string, attachments?: ChatAttachment[]) => {
   const index = messages.findIndex((message) => message.id === messageId);
   if (index < 0 || messages[index]?.role !== 'user') return messages;

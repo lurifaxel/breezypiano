@@ -115,6 +115,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-103: A completed attachment batch is committed only when its originating chat and edit context remain current.
 - AI-CHAT-104: Empty-response recovery treats retried image messages as image requests.
 - AI-CHAT-105: Provider requests omit historical image-only messages whose image blobs are unavailable.
+- AI-CHAT-106: HTTP content-filter failures for image requests use image-specific assistant recovery.
+- AI-CHAT-107: Image preview navigation clears stale image data when the next blob is unavailable.
+- AI-CHAT-108: Chat resets clear deferred edit deletions without deleting blobs still referenced by prior chats.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.

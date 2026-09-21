@@ -7,7 +7,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, removeChat, renameChat, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
@@ -103,6 +103,7 @@ type ImagePreview = { attachments: ChatAttachment[]; index: number };
 const ImagePreviewDialog = ({ preview, onClose, onNavigate }: { preview: ImagePreview; onClose: () => void; onNavigate: (index: number) => void }) => {
   const attachment = preview.attachments[preview.index];
   const [src, setSrc] = useState('');
+  const [loadedAttachmentId, setLoadedAttachmentId] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previewRef = useRef(preview);
@@ -112,8 +113,8 @@ const ImagePreviewDialog = ({ preview, onClose, onNavigate }: { preview: ImagePr
   useEffect(() => {
     let active = true;
     let objectUrl = '';
-    void readChatAttachment(attachment.id).then((blob) => { if (active && blob) { objectUrl = URL.createObjectURL(blob); setSrc(objectUrl); } });
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    void readChatAttachment(attachment.id).then((blob) => { if (active && blob) { objectUrl = URL.createObjectURL(blob); setLoadedAttachmentId(attachment.id); setSrc(objectUrl); } });
+    return () => { active = false; if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0); };
   }, [attachment.id]);
   useEffect(() => {
     const dialogElement = dialogRef.current;
@@ -132,7 +133,7 @@ const ImagePreviewDialog = ({ preview, onClose, onNavigate }: { preview: ImagePr
   }, []);
   const hasPrevious = preview.index > 0;
   const hasNext = preview.index < preview.attachments.length - 1;
-  return <dialog ref={dialogRef} aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-[100] flex h-full w-full items-center justify-center border-0 bg-black/80 p-4 text-foreground backdrop:bg-transparent"><button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Dismiss image preview backdrop" /><div className="relative z-10 flex max-h-full max-w-full flex-col items-center gap-3 rounded-xl bg-zinc-950/95 p-4 shadow-2xl"><div className="flex w-full items-center justify-between gap-4"><div className="min-w-0"><p className="truncate font-medium">{attachment.name}</p><p className="text-xs text-muted-foreground">Image {preview.index + 1} of {preview.attachments.length}</p></div><Button ref={closeButtonRef} type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close image preview" title="Close image preview"><X /></Button></div>{src ? <Image src={src} alt={attachment.name} width={1600} height={1200} unoptimized className="max-h-[calc(100vh-12rem)] max-w-[min(90vw,1200px)] object-contain" /> : <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">Image unavailable</div>}{preview.attachments.length > 1 ? <div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index - 1)} disabled={!hasPrevious} aria-label="Previous image">Previous</Button><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index + 1)} disabled={!hasNext} aria-label="Next image">Next</Button></div> : null}</div></dialog>;
+  return <dialog ref={dialogRef} aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-[100] flex h-full w-full items-center justify-center border-0 bg-black/80 p-4 text-foreground backdrop:bg-transparent"><button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Dismiss image preview backdrop" /><div className="relative z-10 flex max-h-full max-w-full flex-col items-center gap-3 rounded-xl bg-zinc-950/95 p-4 shadow-2xl"><div className="flex w-full items-center justify-between gap-4"><div className="min-w-0"><p className="truncate font-medium">{attachment.name}</p><p className="text-xs text-muted-foreground">Image {preview.index + 1} of {preview.attachments.length}</p></div><Button ref={closeButtonRef} type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close image preview" title="Close image preview"><X /></Button></div>{isImagePreviewReady(loadedAttachmentId, attachment.id, src) ? <Image src={src} alt={attachment.name} width={1600} height={1200} unoptimized className="max-h-[calc(100vh-12rem)] max-w-[min(90vw,1200px)] object-contain" /> : <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">Image unavailable</div>}{preview.attachments.length > 1 ? <div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index - 1)} disabled={!hasPrevious} aria-label="Previous image">Previous</Button><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index + 1)} disabled={!hasNext} aria-label="Next image">Next</Button></div> : null}</div></dialog>;
 };
 
 const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }>) => [...calls.values()]
@@ -547,6 +548,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setEditingMessageId(null);
     failedUserIdRef.current = null;
     attachmentContextRef.current = { chatId, editingMessageId: null };
+    const clearedEditAttachmentState = resetEditAttachmentState({ original: editOriginalAttachmentIdsRef.current, removed: removedAttachmentIdsRef.current, discarded: discardedEditAttachmentIdsRef.current });
+    editOriginalAttachmentIdsRef.current = clearedEditAttachmentState.original;
+    removedAttachmentIdsRef.current = clearedEditAttachmentState.removed;
+    discardedEditAttachmentIdsRef.current = clearedEditAttachmentState.discarded;
     setAttachmentError(null);
     setError(null);
   }, [discardDraftAttachments]);
