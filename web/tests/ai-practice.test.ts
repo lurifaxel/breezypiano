@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addAiPracticeContext, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
+
+const sequence = {
+  type: 'sequence' as const,
+  name: 'Warmup',
+  notes: [
+    { pitch: 60, start: 0, duration: 250 },
+    { pitch: 64, start: 300, duration: 250 },
+    { pitch: 67, start: 600, duration: 250 },
+  ],
+};
+
+void test('AI-CHAT-124: recognizes an exact inline chord match', () => {
+  assert.deepEqual(evaluateAiPractice({ type: 'chord', chord: 'C' }, [60, 64, 67], []), { status: 'exact', progress: 1 });
+});
+
+void test('AI-CHAT-125/126: reports sequence progress and completion', () => {
+  const events: AiPracticeEvent[] = [
+    { pitch: 60, time: 1000 },
+    { pitch: 64, time: 1300 },
+    { pitch: 67, time: 1600 },
+  ];
+  assert.deepEqual(evaluateAiPractice(sequence, [60], events.slice(0, 1)), { status: 'progress', progress: 1 / 3 });
+  assert.deepEqual(evaluateAiPractice(sequence, [67], events), { status: 'exact', progress: 1 });
+});
+
+void test('AI-CHAT-126: accepts a near chord attempt without calling it exact', () => {
+  assert.deepEqual(evaluateAiPractice({ type: 'chord', chord: 'C' }, [60, 65, 67], []), { status: 'near', progress: 2 / 3 });
+});
+
+void test('AI-CHAT-127: adds the latest practice result to the next AI context', () => {
+  assert.deepEqual(addAiPracticeContext({ activeView: 'chord-explorer' }, { status: 'exact', progress: 1, visualKey: 'message-0', time: 42 }), {
+    activeView: 'chord-explorer',
+    recentAiPractice: { status: 'exact', progress: 1, visualKey: 'message-0', time: 42 },
+  });
+});

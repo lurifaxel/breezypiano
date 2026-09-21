@@ -3543,6 +3543,7 @@ export function ChordExplorer({
         aiRealtimeEnabled={aiRealtimeEnabled}
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
+        inputNotes={midiActiveNotes}
         leftBoundary={sidebarCollapsed ? 80 : 256}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
