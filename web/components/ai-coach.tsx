@@ -12,7 +12,7 @@ import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
-import { AiVisualCard } from './ai-visual-card';
+import { AiVisualCard, stopActiveAiVisualPlayback } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
@@ -45,6 +45,7 @@ type AiCoachProps = {
 type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
 
 const storageKey = 'breezypiano-ai-chat';
+const paneWidthStorageKey = 'breezypiano-ai-pane-width';
 const settingsKey = 'breezypiano-settings';
 const currentTime = () => Date.now();
 const authHeaders = async (headers: Record<string, string> = {}) => {
@@ -291,6 +292,16 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
   }
 };
 
+const readStoredPaneWidth = (fallback: number) => {
+  if (typeof window === 'undefined') return fallback;
+  const stored = Number(window.localStorage.getItem(paneWidthStorageKey));
+  return Number.isFinite(stored) ? stored : fallback;
+};
+
+const persistPaneWidth = (width: number) => {
+  try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
+};
+
 export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
@@ -369,6 +380,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const allMessages = activeChat?.messages ?? [];
   const messages = allMessages.filter((message) => !message.hidden);
+
+  useEffect(() => {
+    if (midiActive) stopActiveAiVisualPlayback();
+  }, [midiActive]);
 
   const openImagePreview = useCallback<AttachmentPreviewHandler>((attachments, index, button) => {
     imagePreviewTriggerRef.current = button;
@@ -495,8 +510,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const hydratedChats = stored.chats.length ? stored.chats : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
       setChats(hydratedChats);
       setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
-      setPaneWidth(stored.paneWidth);
-      onPaneWidthChange?.(stored.paneWidth);
+      const storedPaneWidth = readStoredPaneWidth(stored.paneWidth);
+      setPaneWidth(storedPaneWidth);
+      onPaneWidthChange?.(storedPaneWidth);
       setStorageHydrated(true);
       logAppEvent('ai.chat.hydrated', { chatCount: stored.chats.length, messageCount: stored.chats.reduce((count, chat) => count + chat.messages.length, 0) });
     }, 0);
@@ -570,6 +586,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!start) return;
       const nextWidth = resizeChatPane(window.innerWidth, leftBoundary, start.startWidth + start.startX - event.clientX);
       setPaneWidth(nextWidth);
+      persistPaneWidth(nextWidth);
       onPaneWidthChange?.(nextWidth);
     };
     const stop = () => { resizeRef.current = null; setResizing(false); };
@@ -905,6 +922,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const readCalls = new Map<string, { name: 'read_app'; arguments: string }>();
       const memoryCalls = new Map<string, { name: 'remember_memory' | 'recall_memory'; arguments: string }>();
       const callIdAliases = new Map<string, string>();
+      const captureCompletedVisualCalls = (event: Record<string, unknown>) => {
+        if (event.type !== 'response.completed') return;
+        const response = event.response as { output?: Array<{ type?: string; id?: string; call_id?: string; name?: string; arguments?: string }> } | undefined;
+        for (const item of response?.output ?? []) {
+          if (item.type !== 'function_call' || (item.name !== 'show_chord' && item.name !== 'show_sequence') || typeof item.arguments !== 'string') continue;
+          const callId = item.call_id ?? item.id ?? item.name;
+          visualCalls.set(callId, { name: item.name, arguments: item.arguments });
+        }
+      };
       assistantId = crypto.randomUUID();
       const streamStats = { bytes: 0, eventCount: 0, textDeltaCount: 0, done: false, eventTypes: {} as Record<string, number>, responseId: undefined as string | undefined };
       setMessages((current) => [...current, { id: assistantId, role: 'assistant', content: '' }]);
@@ -992,6 +1018,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             if (!readCalls.has(callId ?? '') && !memoryCalls.has(callId ?? '') && !visualCalls.has(callId ?? '')) actionArguments = event.arguments;
           }
           if (type === 'response.output_text.annotation.added' && annotation?.type === 'url_citation' && annotation.url) citations.push({ url: annotation.url, title: annotation.title });
+          captureCompletedVisualCalls(event);
           if (type === 'response.output_text.delta' && delta) {
             streamStats.textDeltaCount += 1;
             answer += delta;
@@ -1032,6 +1059,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: event.arguments });
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && callId && visualCalls.has(callId)) visualCalls.set(callId, { ...visualCalls.get(callId)!, arguments: event.arguments });
+        captureCompletedVisualCalls(event);
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && !readCalls.has(callId ?? '') && !memoryCalls.has(callId ?? '') && !visualCalls.has(callId ?? '')) actionArguments = event.arguments;
       }
       const visuals = parseVisualCalls(visualCalls);
@@ -1294,7 +1322,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
       {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
-      {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span></div> : null}
+      {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {imagePreview ? <ImagePreviewDialog preview={imagePreview} onClose={closeImagePreview} onNavigate={(index) => setImagePreview((current) => current ? { ...current, index } : current)} /> : null}
       {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}

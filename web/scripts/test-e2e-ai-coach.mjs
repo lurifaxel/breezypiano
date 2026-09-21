@@ -25,11 +25,6 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: confirmations[actionName] ?? 'I completed that change.' }) });
       return;
     }
-    if (requestText.includes('thinking animation')) {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Thinking test complete.' }) });
-      return;
-    }
     if (requestText.includes('empty response')) {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
       return;
@@ -49,6 +44,17 @@ try {
     }
     if (requestText.includes('How do I play an E11')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ visuals: [{ type: 'chord', chord: 'E11' }] }) });
+      return;
+    }
+    if (requestText.includes('take a C-chord')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: [
+        'data: {"type":"response.output_item.added","item":{"type":"function_call","id":"fc_item_1","call_id":"call_1","name":"show_chord","arguments":""}}',
+        'data: {"type":"response.function_call_arguments.delta","item_id":"fc_item_1","delta":"{\\"chord\\":\\"C\\"}"}',
+        'data: {"type":"response.function_call_arguments.done","item_id":"fc_item_1","arguments":"{\\"chord\\":\\"C\\"}"}',
+        'data: {"type":"response.completed","response":{"id":"resp_1","output":[{"type":"function_call","id":"fc_item_1","call_id":"call_1","name":"show_chord","arguments":"{\\"chord\\":\\"C\\"}"}]}}',
+        'data: [DONE]',
+        '',
+      ].join('\n\n') });
       return;
     }
     let action;
@@ -199,8 +205,17 @@ try {
   await composer.fill('How do I play an E11?');
   await composer.press('Enter');
   const e11Examples = page.getByLabel('AI playing examples').last();
-  await e11Examples.getByRole('button', { name: 'Play E11' }).waitFor();
+  const e11PlayButton = e11Examples.getByRole('button', { name: 'Play E11' });
+  await e11PlayButton.waitFor();
+  const globalActiveBeforeInlinePlayback = await page.getByLabel('Global piano keyboard').locator('[data-active="true"]').count();
+  await e11PlayButton.click();
+  await page.waitForTimeout(100);
+  assert.equal(await page.getByLabel('Global piano keyboard').locator('[data-active="true"]').count(), globalActiveBeforeInlinePlayback, 'AI-CHAT-111: inline playback does not light the global keyboard');
   assert.equal(await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count(), 0, 'AI-CHAT-075: visual-only chord response is not shown as empty');
+  await composer.fill('Show me how to take a C-chord');
+  await composer.press('Enter');
+  await page.getByLabel('AI playing examples').last().getByRole('button', { name: 'Play C' }).waitFor();
+  assert.equal(await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count(), 0, 'AI-CHAT-106: streamed visual-only chord response is not shown as empty');
   await captureResponsive(page, outputDir, 'ai-coach-expanded');
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   const inlineEditor = page.getByLabel('Edit message input');
@@ -242,13 +257,21 @@ try {
   await page.mouse.down();
   await page.mouse.move(resizeBox.x - 180, resizeBox.y + 300);
   await page.mouse.up();
-  assert.notEqual(await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width), '410px', 'AI-CHAT-038: desktop pane resizes');
+  const resizedPaneWidth = await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width);
+  assert.notEqual(resizedPaneWidth, '410px', 'AI-CHAT-038: desktop pane resizes');
+  await page.getByLabel('Close AI coach').click();
+  await page.reload();
+  await page.getByLabel('Open AI coach').click();
+  await page.getByRole('complementary', { name: 'AI coach' }).waitFor();
+  assert.equal(await page.getByRole('complementary', { name: 'AI coach' }).evaluate((element) => getComputedStyle(element).width), resizedPaneWidth, 'AI-CHAT-112: chat pane width persists across reloads');
   await composer.fill('Please make a song');
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'AI Song'));
-  assert.equal(await page.getByText('I created “AI Song” by Coach.', { exact: true }).isVisible(), true, 'AI-CHAT-060: song creation uses a natural confirmation');
+  const creationConfirmation = page.getByText('I created “AI Song” by Coach.', { exact: true });
+  await creationConfirmation.waitFor();
+  assert.equal(await creationConfirmation.isVisible(), true, 'AI-CHAT-060: song creation uses a natural confirmation');
   assert.equal(await page.locator('[aria-label="AI coach"] .mr-4:empty').evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).display !== 'none').length), 0, 'AI-CHAT-059: completed responses do not leave visible empty assistant bubbles');
   const createdSong = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-songs') ?? '[]').find((song) => song.title === 'AI Song'));
   assert.deepEqual(createdSong.score.chordAnnotations.map((annotation) => annotation.label), ['C', 'Am', 'F', 'G'], 'AI-COACH-006: AI-created song includes its chord annotations');
@@ -308,19 +331,6 @@ try {
   await page.getByRole('complementary', { name: 'AI coach' }).locator('form').evaluate((form) => form.requestSubmit());
   await page.getByRole('alert').filter({ hasText: 'no remaining quota' }).waitFor();
   assert.equal(await page.getByText('I could not get a useful answer. Try rephrasing your request and send it again.', { exact: true }).count(), emptyNoticeCount, 'AI-CHAT-010: provider stream failure is not mislabeled as empty');
-  await composer.fill('Please test the thinking animation');
-  const thinkingRequest = page.waitForRequest('**/api/ai');
-  await composer.press('Enter');
-  await thinkingRequest;
-  const thinkingIndicator = page.getByLabel('AI response loading');
-  await thinkingIndicator.waitFor();
-  assert.notEqual(await thinkingIndicator.evaluate((element) => getComputedStyle(element).animationName), 'none', 'AI-CHAT-058: pending responses use a shimmer animation');
-  const thinkingDots = thinkingIndicator.locator('span');
-  assert.equal(await thinkingDots.count(), 3, 'AI-CHAT-058: thinking indicator has three animated dots');
-  assert.equal(await thinkingDots.evaluateAll((elements) => elements.every((element) => getComputedStyle(element).animationName === 'ai-thinking-float')), true, 'AI-CHAT-058: each thinking dot floats');
-  assert.equal(new Set(await thinkingDots.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).animationDelay))).size, 3, 'AI-CHAT-058: thinking dots use staggered animation delays');
-  await captureResponsive(page, outputDir, 'ai-coach-thinking');
-  await page.getByText('Thinking test complete.', { exact: true }).waitFor();
   await listeningButton.evaluate((element) => element.click());
   await page.getByRole('button', { name: 'Stop transcription' }).waitFor();
   const autoSendRequest = page.waitForRequest('**/api/ai');

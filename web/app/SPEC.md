@@ -189,6 +189,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-036: If chat naming fails, the temporary chat name remains available.
 - AI-CHAT-037: Chat naming excludes API keys, prompts, and private settings.
 - AI-CHAT-038: Desktop users can resize the chat pane horizontally.
+- AI-CHAT-112: The AI chat pane width persists across page reloads.
 - AI-CHAT-039: The chat pane can expand until its left edge reaches the left navigation boundary.
 - AI-CHAT-040: The chat pane cannot overlap or obscure the left navigation menu.
 - AI-CHAT-041: The chat pane maintains a usable minimum width and prevents content overflow.
@@ -256,6 +257,12 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-GUIDE-004: The AI timing evaluation reports numeric timing metrics and concise qualitative coaching when timing evidence exists.
 - AI-CHAT-053: The AI can include non-editable chord and sequence visuals in chat, with the same keyboard and playback behavior as Chord Explorer.
 - AI-CHAT-054: Chord and sequence visuals expose replay controls, preserve sequence timing, and do not expose editing controls.
+- AI-CHAT-106: Sequence visual keyboards highlight only notes sounding at the current playback time.
+- AI-CHAT-107: Sequence visual keyboards preserve fixed key dimensions and recenter the viewport around active notes.
+- AI-CHAT-108: Sequence visual playback uses one timing source for audio and keyboard highlights.
+- AI-CHAT-109: Sequence visual validation rejects empty, out-of-range, negative-time, and non-positive-duration notes.
+- AI-CHAT-110: AI sequence visuals normalize compact beat-based timings to playable millisecond timings.
+- AI-CHAT-111: AI visual playback highlights only its inline keyboard, never the global keyboard.
 - AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.

@@ -116,6 +116,11 @@ const stopActivePlayback = (context: AudioContext) => {
   activePlayback = null;
 };
 
+export const stopPianoPlayback = () => {
+  ++playbackRequest;
+  if (activePlayback) stopActivePlayback(activePlayback.context);
+};
+
 export async function playSampledChord(
   context: AudioContext,
   midiNotes: number[],
@@ -202,6 +207,37 @@ export async function playFallbackChord(context: AudioContext, midiNotes: number
     oscillator.connect(envelope).connect(master);
     oscillator.start(start);
     oscillator.stop(start + note.duration + 0.55);
+    sources.push(oscillator);
+  });
+}
+
+export async function playFallbackSequence(
+  context: AudioContext,
+  notes: readonly { pitch: number; start: number; duration: number }[],
+) {
+  if (!notes.length) return;
+  ++playbackRequest;
+  await context.resume();
+  stopActivePlayback(context);
+  const now = context.currentTime;
+  const master = context.createGain();
+  master.gain.value = 0.18;
+  master.connect(context.destination);
+  const sources: AudioScheduledSourceNode[] = [];
+  activePlayback = { context, master, sources };
+  notes.forEach((note) => {
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
+    const start = now + note.start / 1000;
+    const end = start + note.duration / 1000;
+    envelope.gain.setValueAtTime(0.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(0.22, start + 0.01);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, end + 0.04);
+    oscillator.connect(envelope).connect(master);
+    oscillator.start(start);
+    oscillator.stop(end + 0.06);
     sources.push(oscillator);
   });
 }
