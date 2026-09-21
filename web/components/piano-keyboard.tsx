@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
+import { shouldRecenterKeyboard } from '@/lib/keyboard-navigation';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
@@ -104,6 +105,7 @@ export function PianoKeyboard({
 }: PianoKeyboardProps) {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
+  const lastRecenterAtRef = useRef(0);
   const centralNotes = centralActiveNotes(activeNotes);
   const centralPreviewNotes = centralActiveNotes(previewNotes);
   const isActive = (midi: number) =>
@@ -122,6 +124,14 @@ export function PianoKeyboard({
       const last = activeElements.at(-1)!.getBoundingClientRect();
       const activeCenter = (first.left + last.right) / 2;
       const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
+      if (!shouldRecenterKeyboard({
+        hasCentered: hasCenteredRef.current,
+        activeCenter,
+        viewportLeft: viewport.getBoundingClientRect().left,
+        viewportWidth: viewport.clientWidth,
+        now: performance.now(),
+        lastRecenterAt: lastRecenterAtRef.current,
+      })) return;
       const target = viewport.scrollLeft + activeCenter - viewportCenter;
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
       const left = Math.max(0, Math.min(target, maxScroll));
@@ -131,6 +141,7 @@ export function PianoKeyboard({
         viewport.scrollLeft = left;
       }
       hasCenteredRef.current = true;
+      lastRecenterAtRef.current = performance.now();
     });
 
     return () => window.cancelAnimationFrame(frame);
@@ -172,7 +183,7 @@ export function PianoKeyboard({
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 preview && !active &&
-                  'border-amber-300/70 bg-gradient-to-b from-amber-100/55 to-amber-300/55 shadow-[inset_0_-12px_20px_rgb(245_158_11/18%)]',
+                  'border-amber-300 bg-gradient-to-b from-yellow-50/90 to-amber-200/80 shadow-[inset_0_-12px_20px_rgb(245_158_11/12%)]',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active &&
@@ -229,7 +240,7 @@ export function PianoKeyboard({
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
-                'border-amber-200/70 bg-gradient-to-b from-amber-300/70 via-amber-500/65 to-amber-800/75 shadow-[0_0_14px_rgb(245_158_11/24%)]',
+                'border-amber-100 bg-gradient-to-b from-amber-100/95 via-amber-300/90 to-amber-500/85 shadow-[0_0_14px_rgb(245_158_11/28%)]',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active &&

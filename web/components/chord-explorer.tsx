@@ -901,6 +901,9 @@ export function ChordExplorer({
     midiHeldNotesRef.current = nextHeldNotes;
     setMidiHeldNotes(nextHeldNotes);
     if (message.type === 'noteoff') {
+      setMidiActiveNotes(nextHeldNotes);
+      selectedKeysRef.current = nextHeldNotes;
+      setSelectedKeys(nextHeldNotes);
       focusedMidiChordKeyRef.current = null;
       // A repeated target can have the same MIDI signature as the previous
       // target. Allow its next press to advance the guide again.

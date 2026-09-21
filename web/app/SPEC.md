@@ -266,6 +266,10 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-113: Inline visual keyboards preview-highlight every note that will be played, while currently sounding notes receive the full active highlight.
 - AI-CHAT-114: Inline visual keyboards omit raw note and timing chips and ready status, showing a useful explanation instead.
 - AI-CHAT-115: The coach responds in friendly text before showing inline visuals, and every inline visual includes what it plays and why it is useful.
+- AI-CHAT-116: Inline keyboard recentering follows notes only when they leave the viewport's central deadband, with throttled smooth movement.
+- AI-CHAT-117: Pausing inline playback stops both its audio and active keyboard highlights until playback resumes.
+- AI-CHAT-118: Releasing computer or MIDI keyboard notes removes their active highlights from the global keyboard.
+- AI-CHAT-119: Inline play explanations use regular readable text contrast.
 - AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.
