@@ -4,6 +4,7 @@ import { activeSequenceNotesAt, sequenceDuration, validateAiVisual } from '../li
 
 void test('AI-CHAT-053/054: validates replayable chord and sequence visuals', () => {
   assert.deepEqual(validateAiVisual({ type: 'chord', chord: 'Cmaj7' }), { type: 'chord', chord: 'Cmaj7' });
+  assert.deepEqual(validateAiVisual({ type: 'chord', chord: 'Cmaj7', description: 'A bright major chord.', benefit: 'It builds confident hand shape.' }), { type: 'chord', chord: 'Cmaj7', description: 'A bright major chord.', benefit: 'It builds confident hand shape.' });
   assert.deepEqual(validateAiVisual({ type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 300 }] }), {
     type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 300 }],
   });

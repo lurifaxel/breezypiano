@@ -79,7 +79,7 @@ void test('AI-PROVIDER-004: uses the valid Luna model ID with medium reasoning',
 void test('AI-CHAT-054: show_sequence requires every declared property', () => {
   const tool = aiTools.find((candidate) => candidate.name === 'show_sequence');
   const required = (tool?.parameters as { required?: string[] } | undefined)?.required;
-  assert.deepEqual(required, ['name', 'notes']);
+  assert.deepEqual(required, ['name', 'notes', 'description', 'benefit']);
 });
 
 void test('AI-MEMORY-021: strict memory tools require every declared property', () => {

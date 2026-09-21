@@ -39,19 +39,19 @@ try {
     }
     if (requestText === 'How should I practice C?') await new Promise((resolve) => setTimeout(resolve, 800));
     if (requestText.includes('Show me C and a sequence')) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }] }] }) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C', description: 'A C major chord with a bright, stable sound.', benefit: 'It gives you a simple shape for hearing how three notes fit together.' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }], description: 'A short two-note warm-up that moves from C to E.', benefit: 'It helps your fingers find a small step with even timing.' }] }) });
       return;
     }
     if (requestText.includes('How do I play an E11')) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ visuals: [{ type: 'chord', chord: 'E11' }] }) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ visuals: [{ type: 'chord', chord: 'E11', description: 'An E11 voicing with a rich, open color.', benefit: 'It helps you hear a fuller chord and practice a wider hand shape.' }] }) });
       return;
     }
     if (requestText.includes('take a C-chord')) {
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: [
         'data: {"type":"response.output_item.added","item":{"type":"function_call","id":"fc_item_1","call_id":"call_1","name":"show_chord","arguments":""}}',
-        'data: {"type":"response.function_call_arguments.delta","item_id":"fc_item_1","delta":"{\\"chord\\":\\"C\\"}"}',
-        'data: {"type":"response.function_call_arguments.done","item_id":"fc_item_1","arguments":"{\\"chord\\":\\"C\\"}"}',
-        'data: {"type":"response.completed","response":{"id":"resp_1","output":[{"type":"function_call","id":"fc_item_1","call_id":"call_1","name":"show_chord","arguments":"{\\"chord\\":\\"C\\"}"}]}}',
+        'data: {"type":"response.function_call_arguments.delta","item_id":"fc_item_1","delta":"{\\"chord\\":\\"C\\",\\"description\\":\\"A C major chord to play together.\\",\\"benefit\\":\\"It builds a clear, comfortable chord shape.\\"}"}',
+        'data: {"type":"response.function_call_arguments.done","item_id":"fc_item_1","arguments":"{\\"chord\\":\\"C\\",\\"description\\":\\"A C major chord to play together.\\",\\"benefit\\":\\"It builds a clear, comfortable chord shape.\\"}"}',
+        'data: {"type":"response.completed","response":{"id":"resp_1","output":[{"type":"function_call","id":"fc_item_1","call_id":"call_1","name":"show_chord","arguments":"{\\"chord\\":\\"C\\",\\"description\\":\\"A C major chord to play together.\\",\\"benefit\\":\\"It builds a clear, comfortable chord shape.\\"}"}]}}',
         'data: [DONE]',
         '',
       ].join('\n\n') });
@@ -202,6 +202,10 @@ try {
   assert.equal(await playingExamples.getByLabel('Play C').count(), 1, 'AI-CHAT-053: chat shows a reusable chord visual');
   assert.equal(await playingExamples.getByLabel('Replay Warmup').count(), 1, 'AI-CHAT-054: sequence visual can be replayed');
   assert.equal(await playingExamples.getByLabel('AI sequence keyboard').count(), 1, 'AI-CHAT-053: sequence visual reuses the piano keyboard');
+  assert.equal(await playingExamples.getByText('A C major chord with a bright, stable sound.', { exact: true }).count(), 1, 'AI-CHAT-115: chord visual explains what it plays');
+  assert.equal(await playingExamples.getByText('It helps your fingers find a small step with even timing.', { exact: true }).count(), 1, 'AI-CHAT-115: sequence visual explains its benefit');
+  assert.equal(await playingExamples.getByLabel('AI sequence notes').count(), 0, 'AI-CHAT-114: sequence visual omits raw note and timing chips');
+  assert.equal(await playingExamples.getByText('Ready to play', { exact: true }).count(), 0, 'AI-CHAT-114: sequence visual omits ready status');
   await composer.fill('How do I play an E11?');
   await composer.press('Enter');
   const e11Examples = page.getByLabel('AI playing examples').last();

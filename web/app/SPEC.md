@@ -263,6 +263,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-109: Sequence visual validation rejects empty, out-of-range, negative-time, and non-positive-duration notes.
 - AI-CHAT-110: AI sequence visuals normalize compact beat-based timings to playable millisecond timings.
 - AI-CHAT-111: AI visual playback highlights only its inline keyboard, never the global keyboard.
+- AI-CHAT-113: Inline visual keyboards preview-highlight every note that will be played, while currently sounding notes receive the full active highlight.
+- AI-CHAT-114: Inline visual keyboards omit raw note and timing chips and ready status, showing a useful explanation instead.
+- AI-CHAT-115: The coach responds in friendly text before showing inline visuals, and every inline visual includes what it plays and why it is useful.
 - AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.

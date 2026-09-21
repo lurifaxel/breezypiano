@@ -5,6 +5,7 @@ import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
+  previewNotes?: number[];
   ariaLabel?: string;
   className?: string;
   centerActiveNotes?: boolean;
@@ -86,6 +87,7 @@ const centralActiveNotes = (activeNotes: number[]) => {
 
 export function PianoKeyboard({
   activeNotes,
+  previewNotes = [],
   ariaLabel = 'Piano keyboard',
   className,
   centerActiveNotes = true,
@@ -103,6 +105,7 @@ export function PianoKeyboard({
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
   const centralNotes = centralActiveNotes(activeNotes);
+  const centralPreviewNotes = centralActiveNotes(previewNotes);
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
 
@@ -155,6 +158,7 @@ export function PianoKeyboard({
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
+              const preview = (centerActiveNotes ? centralPreviewNotes : previewNotes).includes(midi);
               const hint = hintNotes.includes(midi);
               const upcomingHint = !hint && upcomingHintNotes.includes(midi);
               const played = playedNotes.includes(midi);
@@ -167,6 +171,8 @@ export function PianoKeyboard({
                 'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
+                preview && !active &&
+                  'border-amber-300/70 bg-gradient-to-b from-amber-100/55 to-amber-300/55 shadow-[inset_0_-12px_20px_rgb(245_158_11/18%)]',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active &&
@@ -214,6 +220,7 @@ export function PianoKeyboard({
             ).length;
             const left = (precedingWhiteCount / whiteKeys.length) * 100;
             const active = isActive(midi);
+            const preview = (centerActiveNotes ? centralPreviewNotes : previewNotes).includes(midi);
             const hint = hintNotes.includes(midi);
             const upcomingHint = !hint && upcomingHintNotes.includes(midi);
             const played = playedNotes.includes(midi);
@@ -221,6 +228,8 @@ export function PianoKeyboard({
               'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
+              preview && !active &&
+                'border-amber-200/70 bg-gradient-to-b from-amber-300/70 via-amber-500/65 to-amber-800/75 shadow-[0_0_14px_rgb(245_158_11/24%)]',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active &&
