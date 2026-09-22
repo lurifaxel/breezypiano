@@ -282,6 +282,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-133: Storybook showcases inline chord success, sequence near-miss, multiple-exercise feedback, active user highlights, and failed-attempt clearing.
 - AI-CHAT-134: Inline chord cards show their keyboard, explanation, controls, and feedback without the full chord-theory panel.
 - AI-CHAT-135: Inline practice keys fully highlight valid user notes, clear on a failed attempt, and retain neutral previews.
+- AI-CHAT-136: Storybook includes a realistic AI exercise conversation with the initiating request, inline feedback, and later user follow-up messages.
 - AI-CHAT-124: The coach recognizes an exact live chord match against a recently shown inline chord.
 - AI-CHAT-125: The coach recognizes ordered progress through a recently shown inline sequence with timing tolerance.
 - AI-CHAT-126: Inline practice feedback celebrates exact matches, encourages partial progress, and avoids repeated reactions during one attempt.

@@ -81,3 +81,20 @@ export const MultipleExercisesWithFeedback: Story = {
     return <div className="max-w-3xl space-y-4"><p className="text-base text-foreground">Here are two ways to warm up. Try the first one, then stretch into the scale.</p><AiVisualFeedbackContext.Provider value={feedbackByVisual}><AiVisualCard visual={warmup} /><AiVisualCard visual={scale} /></AiVisualFeedbackContext.Provider></div>;
   },
 };
+
+export const ConversationAfterPractice: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-testid="chat-message"]')).toHaveLength(5);
+    await expect(canvasElement).toHaveTextContent('Nice! That chord landed.');
+    await expect(canvasElement).toHaveTextContent('Can I try something a little harder?');
+    await expect(canvasElement).toHaveTextContent('I missed the last note.');
+  },
+  render: () => <div className="mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-white/10 bg-zinc-950 p-4 text-sm text-foreground">
+    <div data-testid="chat-message" className="ml-8 rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">Can you give me a gentle warm-up for my right hand?</div>
+    <div data-testid="chat-message" className="mr-4 rounded-xl bg-white/5 px-4 py-3">Absolutely. Start with this relaxed C major shape, then play it back slowly.</div>
+    <AiVisualFeedbackContext.Provider value={new WeakMap([[chord, feedback('success', 'Nice! That chord landed.')]])}><AiVisualCard visual={chord} /></AiVisualFeedbackContext.Provider>
+    <div data-testid="chat-message" className="ml-8 rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">That felt good. Can I try something a little harder?</div>
+    <div data-testid="chat-message" className="mr-4 rounded-xl bg-white/5 px-4 py-3">Yes. Try this five-finger pattern next, keeping each note even.</div>
+    <div data-testid="chat-message" className="ml-8 rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">I missed the last note. I will try it again more slowly.</div>
+  </div>,
+};
