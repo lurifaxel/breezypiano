@@ -275,6 +275,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-122: Preview-highlighted keys keep their regular borders and change only their fill.
 - AI-CHAT-123: Inline keyboard cameras center on preview notes when created, before playback begins.
 - AI-CHAT-128: Inline preview-highlighted notes use the existing neutral gray played-note styling.
+- AI-CHAT-129: Sequence recognition preserves ordered progress when the player releases each note before pressing the next.
 - AI-CHAT-124: The coach recognizes an exact live chord match against a recently shown inline chord.
 - AI-CHAT-125: The coach recognizes ordered progress through a recently shown inline sequence with timing tolerance.
 - AI-CHAT-126: Inline practice feedback celebrates exact matches, encourages partial progress, and avoids repeated reactions during one attempt.

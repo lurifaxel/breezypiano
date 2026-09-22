@@ -192,7 +192,7 @@ export function PianoKeyboard({
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 preview && !active &&
-                  'bg-gradient-to-b from-stone-200 to-stone-400/80',
+                  'bg-gradient-to-b from-stone-100 to-stone-300/70',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active &&
@@ -251,7 +251,7 @@ export function PianoKeyboard({
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
-                'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
+                'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active &&

@@ -23,7 +23,7 @@ import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, typ
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
-import { addAiPracticeContext, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent, type RecentAiPractice } from '@/lib/ai-practice';
+import { addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent, type RecentAiPractice } from '@/lib/ai-practice';
 
 type Citation = { url: string; title?: string };
 
@@ -408,16 +408,18 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     previousInputNotesRef.current = currentNotes;
     if (!currentNotes.length) {
       if (previousNotes.length) practiceAttemptRef.current += 1;
-      practiceEventsRef.current = [];
       return;
     }
     const newlyPressed = currentNotes.filter((note) => !previousNotes.includes(note));
     if (!newlyPressed.length) return;
-    if (!previousNotes.length) practiceEventsRef.current = [];
     const time = performance.now();
-    practiceEventsRef.current.push(...newlyPressed.map((pitch) => ({ pitch, time })));
+    practiceEventsRef.current = appendAiPracticeEvents(practiceEventsRef.current, previousNotes, currentNotes, time);
     const candidates = [...visualEntries].reverse();
-    const match = chooseAiPracticeMatch(candidates.map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, currentNotes, practiceEventsRef.current) })));
+    let match = chooseAiPracticeMatch(candidates.map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, currentNotes, practiceEventsRef.current) })));
+    if (!match && practiceEventsRef.current.length > newlyPressed.length) {
+      practiceEventsRef.current = newlyPressed.map((pitch) => ({ pitch, time }));
+      match = chooseAiPracticeMatch(candidates.map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, currentNotes, practiceEventsRef.current) })));
+    }
     if (!match) return;
     const reactionKey = `${practiceAttemptRef.current}:${match.key}:${match.result.status}:${match.result.progress}`;
     if (lastPracticeReactionRef.current === reactionKey) return;

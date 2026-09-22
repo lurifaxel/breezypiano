@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addAiPracticeContext, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
+import { addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
 
 const sequence = {
   type: 'sequence' as const,
@@ -51,4 +51,11 @@ void test('AI-CHAT-126: exact chord matches outrank partial sequence matches', (
     { visual: { type: 'chord', chord: 'C' }, key: 'chord', result: { status: 'exact', progress: 1 } },
   ]);
   assert.equal(match?.key, 'chord');
+});
+
+void test('AI-CHAT-125: sequence events survive releasing individual notes', () => {
+  assert.deepEqual(appendAiPracticeEvents([{ pitch: 60, time: 1000 }], [], [64], 1300), [
+    { pitch: 60, time: 1000 },
+    { pitch: 64, time: 1300 },
+  ]);
 });

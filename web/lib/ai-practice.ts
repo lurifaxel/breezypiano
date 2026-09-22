@@ -5,6 +5,18 @@ export type AiPracticeEvent = { pitch: number; time: number };
 export type AiPracticeResult = { status: 'none' | 'near' | 'progress' | 'exact'; progress: number };
 export type RecentAiPractice = AiPracticeResult & { visualKey: string; time: number };
 
+export const appendAiPracticeEvents = (
+  events: AiPracticeEvent[],
+  previousNotes: number[],
+  currentNotes: number[],
+  time: number,
+) => [
+  ...events,
+  ...currentNotes
+    .filter((note) => !previousNotes.includes(note))
+    .map((pitch) => ({ pitch, time })),
+];
+
 const unique = (notes: number[]) => [...new Set(notes)].sort((a, b) => a - b);
 
 const evaluateChord = (visual: Extract<AiVisual, { type: 'chord' }>, playedNotes: number[]): AiPracticeResult => {
