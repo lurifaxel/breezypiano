@@ -47,6 +47,9 @@ try {
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Chord explorer', exact: true }).count(), 0, 'SETTINGS-29: regular navigation is replaced by settings navigation');
+  assert.equal(await page.getByRole('button', { name: 'General', exact: true }).count(), 1, 'SETTINGS-29: General settings category is in the left menu');
+  await page.getByRole('button', { name: 'MIDI', exact: true }).click();
   const names = page.getByRole('switch', { name: 'Show note names', exact: true });
   await names.waitFor();
   const initial = await names.getAttribute('aria-checked');
@@ -58,16 +61,18 @@ try {
   assert.notEqual(await names.getAttribute('aria-checked'), initial, 'SETTINGS-1: note-name preference persists');
   assert.equal(await page.getByLabel('Selected MIDI piano input', { exact: true }).isDisabled(), true, 'SETTINGS-2: unavailable MIDI is disabled');
   assert.equal(await page.getByRole('switch', { name: 'Prefer connected MIDI piano for playback', exact: true }).isDisabled(), true, 'SETTINGS-5: unavailable MIDI output is disabled');
+  await page.getByRole('button', { name: 'Keyboard', exact: true }).click();
   assert.equal(await page.getByText('Hold Alt/Option and press A W S E D F T G Y H U J K to play notes from C4. Add Shift to raise a note by one semitone.', { exact: true }).count(), 1, 'SETTINGS-17: computer piano shortcuts are explained');
   const settingsCard = page.getByTestId('settings-card');
   await settingsCard.waitFor();
-  assert.equal(await page.getByRole('button', { name: 'AI settings', exact: true }).count(), 1, 'PIA-10: settings exposes an AI menu');
-  await page.getByRole('button', { name: 'AI settings', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'AI', exact: true }).count(), 1, 'PIA-10: settings exposes an AI menu');
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   await page.getByTestId('settings-section-ai').waitFor();
   assert.equal(await settingsCard.getByRole('switch', { name: 'AI voice', exact: true }).count(), 1, 'SETTINGS-18: AI voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI real-time voice', exact: true }).count(), 1, 'SETTINGS-20: OpenAI real-time voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI transcription', exact: true }).count(), 1, 'SETTINGS-19: OpenAI transcription is inside the settings card');
-  await page.getByRole('button', { name: 'Back to app', exact: true }).click();
+  assert.equal(await page.getByRole('switch', { name: 'Show note names', exact: true }).isVisible(), false, 'SETTINGS-31: inactive settings controls are hidden');
+  await page.keyboard.press('Escape');
   await page.getByLabel('Chord name', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard remains visible after leaving Settings');
 

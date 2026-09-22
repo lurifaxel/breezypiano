@@ -90,11 +90,11 @@ export const ConversationAfterPractice: Story = {
     await expect(canvasElement).toHaveTextContent('I missed the last note.');
   },
   render: () => <div className="mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-white/10 bg-zinc-950 p-4 text-sm text-foreground">
-    <div data-testid="chat-message" className="ml-8 rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">Can you give me a gentle warm-up for my right hand?</div>
-    <div data-testid="chat-message" className="mr-4 rounded-xl bg-white/5 px-4 py-3">Absolutely. Start with this relaxed C major shape, then play it back slowly.</div>
+    <div data-testid="chat-message" className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">Can you give me a gentle warm-up for my right hand?</div>
+    <div data-testid="chat-message" className="mr-auto max-w-full rounded-xl bg-white/5 px-4 py-3">Absolutely. Start with this relaxed C major shape, then play it back slowly.</div>
     <AiVisualFeedbackContext.Provider value={new WeakMap([[chord, feedback('success', 'Nice! That chord landed.')]])}><AiVisualCard visual={chord} /></AiVisualFeedbackContext.Provider>
-    <div data-testid="chat-message" className="ml-8 rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">That felt good. Can I try something a little harder?</div>
-    <div data-testid="chat-message" className="mr-4 rounded-xl bg-white/5 px-4 py-3">Yes. Try this five-finger pattern next, keeping each note even.</div>
-    <div data-testid="chat-message" className="ml-8 rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">I missed the last note. I will try it again more slowly.</div>
+    <div data-testid="chat-message" className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">That felt good. Can I try something a little harder?</div>
+    <div data-testid="chat-message" className="mr-auto max-w-full rounded-xl bg-white/5 px-4 py-3">Yes. Try this five-finger pattern next, keeping each note even.</div>
+    <div data-testid="chat-message" className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50">I missed the last note. I will try it again more slowly.</div>
   </div>,
 };

@@ -23,6 +23,9 @@
 - PIA-10-SETTINGS-001: Settings is organized into General, MIDI, AI, and Keyboard menus.
 - PIA-10-SETTINGS-002: Selecting a settings menu shows its named settings section.
 - PIA-10-SETTINGS-003: Settings provides a Back to app control that returns to the Chord explorer.
+- SETTINGS-29: Opening Settings replaces the regular left menu with settings categories, and returning restores the regular left menu and the originating view.
+- SETTINGS-30: Pressing Escape while Settings is open returns to the originating app view and restores the regular left menu.
+- SETTINGS-31: Settings displays only the controls for the active category.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.

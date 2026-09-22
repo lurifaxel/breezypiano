@@ -116,6 +116,7 @@ try {
   assert.equal(await apiKeyField.inputValue(), '', 'SETTINGS-13: clear control removes key');
   await apiKeyField.fill('test-key');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').openAiKey === 'test-key');
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   const aiVoiceToggle = page.getByRole('switch', { name: 'AI voice' });
   assert.equal(await aiVoiceToggle.getAttribute('aria-checked'), 'false', 'AI-VOICE-001: AI voice defaults off');
   await aiVoiceToggle.click();
@@ -123,6 +124,7 @@ try {
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
   await page.getByLabel('Close AI coach').click().catch(() => {});
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   assert.equal(await page.getByRole('switch', { name: 'AI voice' }).getAttribute('aria-checked'), 'true', 'AI-VOICE-001: AI voice persists after reload');
   await page.getByRole('switch', { name: 'AI voice' }).click();
   const realtimeToggle = page.getByRole('switch', { name: 'OpenAI real-time voice' });
@@ -137,6 +139,7 @@ try {
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
   await page.getByLabel('Close AI coach').click().catch(() => {});
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   assert.equal(await page.getByRole('switch', { name: 'OpenAI transcription' }).getAttribute('aria-checked'), 'true', 'SETTINGS-16: OpenAI transcription persists after reload');
   const persistedTranscriptionToggle = page.getByRole('switch', { name: 'OpenAI transcription' });
   await persistedTranscriptionToggle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
@@ -146,6 +149,7 @@ try {
   await page.reload();
   await page.getByText('Settings', { exact: true }).last().waitFor();
   await page.getByLabel('Close AI coach').click().catch(() => {});
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   await apiKeyField.waitFor();
   await page.waitForFunction(() => document.querySelector('#openai-api-key')?.value === 'test-key');
   assert.equal(await apiKeyField.inputValue(), 'test-key', 'SETTINGS-13: key persists after reload');
@@ -184,6 +188,7 @@ try {
   await firstAssistantResponse;
   const userLayout = await page.locator('[aria-label="AI coach"] .ml-8').first().evaluate((element) => ({ left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right, parentRight: element.parentElement?.getBoundingClientRect().right }));
   assert.equal(userLayout.parentRight - userLayout.right <= 16.1, true, 'AI-CHAT-061: user messages align right');
+  assert.equal(userLayout.right - userLayout.left < userLayout.parentRight - (await page.locator('[aria-label="AI coach"] .ml-8').first().evaluate((element) => element.parentElement?.getBoundingClientRect().left ?? 0)) - 16, true, 'AI-CHAT-061: user messages shrink to their content');
   await page.waitForFunction(() => window.localStorage.getItem('breezypiano-ai-chat')?.includes('Try a **C major chord**.') === true);
   const liveCitation = page.getByRole('link', { name: 'Piano guide', exact: true }).first();
   await liveCitation.waitFor();

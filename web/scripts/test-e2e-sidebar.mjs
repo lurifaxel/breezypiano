@@ -45,10 +45,11 @@ try {
   if (scrollRegion.overflowY !== 'auto' || scrollRegion.height >= scrollRegion.scrollHeight)
     throw new Error('NAV-10: only the middle content region should scroll');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const scrolledSettingsBounds = await settingsButton.boundingBox();
-  if (!scrolledSettingsBounds || scrolledSettingsBounds.top < 0 || scrolledSettingsBounds.bottom > 900)
-    throw new Error('NAV-10: Settings scrolls away with the main content');
-  await sidebar.getByRole('button', { name: 'Chord explorer', exact: true }).click();
+  const backToAppButton = sidebar.getByRole('button', { name: 'Back to app', exact: true });
+  const scrolledBackBounds = await backToAppButton.boundingBox();
+  if (!scrolledBackBounds || scrolledBackBounds.top < 0 || scrolledBackBounds.bottom > 900)
+    throw new Error('NAV-10: settings navigation scrolls away with the main content');
+  await backToAppButton.click();
 
   await toggle.click();
   await page.waitForFunction(

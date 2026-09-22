@@ -199,3 +199,13 @@ body {
     @apply font-sans;
   }
 }
+
+[data-settings-section='general'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(n + 3),
+[data-settings-section='midi'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(-n + 2),
+[data-settings-section='midi'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(n + 8),
+[data-settings-section='ai'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(n + 3):nth-child(-n + 8),
+[data-settings-section='ai'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(13),
+[data-settings-section='shortcuts'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(-n + 7),
+[data-settings-section='shortcuts'] [data-testid='settings-card'] > :nth-child(2) > :nth-child(n + 9):nth-child(-n + 12) {
+  display: none;
+}
