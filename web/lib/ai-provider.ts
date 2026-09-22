@@ -1,8 +1,10 @@
+import { languageInstructionFor } from './ai-language.ts';
+
 export type AiProviderRequest = {
   apiKey: string;
   messages?: Array<{ role: 'user' | 'assistant'; content: string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }> }>;
   context?: unknown;
-  responseLanguage?: string;
+  latestUserText?: string;
   previousResponseId?: string;
   toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;
 };
@@ -154,9 +156,9 @@ How to coach:
 - Reply in the user's language, matching the latest user message unless they request another language.
 `;
 
-const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], context, responseLanguage, previousResponseId, toolOutputs }) => {
-  const languageInstruction = responseLanguage ? `\n\nOutput language constraint: Reply only in ${responseLanguage}. Do not switch languages because of image text, song metadata, or prior messages.` : '';
-  const instructions = `${aiCoachInstructions}${languageInstruction}`;
+const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], context, latestUserText, previousResponseId, toolOutputs }) => {
+  const languageInstruction = languageInstructionFor(latestUserText);
+  const instructions = languageInstruction ? `${aiCoachInstructions}\n\n${languageInstruction}` : aiCoachInstructions;
   return fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },

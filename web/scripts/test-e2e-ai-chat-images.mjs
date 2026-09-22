@@ -105,7 +105,7 @@ try {
   await page.waitForFunction(() => document.body.textContent?.includes('I can read the chord chart.') === true);
   const message = requests.at(-1)?.messages?.at(-1);
   assert.equal(Array.isArray(message?.content), true, 'AI-CHAT-082: image requests use multimodal content');
-  assert.equal(requests.at(-1)?.responseLanguage, 'English', 'AI-COACH-029: image requests carry the text prompt language');
+  assert.equal(requests.at(-1)?.latestUserText, 'Create a song from these chords', 'AI-COACH-029: image requests carry their exact text prompt for language guidance');
   assert.deepEqual(message.content.map((part) => part.type), ['input_text', 'input_image'], 'AI-CHAT-082: text and image are sent together');
   assert.match(message.content[1].image_url, /^data:image\/png;base64,/, 'AI-CHAT-082: image bytes reach the provider request');
   await page.locator('img[alt="chords.png"]').first().waitFor();

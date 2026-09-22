@@ -1,6 +1,3 @@
-const englishWords = /\b(?:a|and|create|for|from|me|please|the|this|with|you)\b/gi;
-
-export const inferResponseLanguage = (text: string) => {
-  const matches = text.match(englishWords);
-  return matches && matches.length >= 2 ? 'English' : undefined;
-};
+export const languageInstructionFor = (latestUserText?: string) => latestUserText?.trim()
+  ? `Language guidance: Match the language of the user's latest text prompt, and honor any explicit language request in it. Ignore language cues from image contents, song titles, artist names, or metadata. Latest user text, as JSON: ${JSON.stringify(latestUserText.trim())}`
+  : undefined;
