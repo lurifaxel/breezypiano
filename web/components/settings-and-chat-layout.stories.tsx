@@ -50,6 +50,13 @@ const settingItems = [
   ['shortcuts', 'Keyboard', Library],
 ] as const;
 
+const settingDescriptions = {
+  general: 'Account, appearance, and app preferences',
+  midi: 'MIDI devices and playback',
+  ai: 'AI coaching, memory, and voice',
+  shortcuts: 'Keyboard shortcuts and controls',
+};
+
 export const SettingsMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -58,9 +65,13 @@ export const SettingsMenu: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'MIDI' }));
     await expect(canvas.getByRole('heading', { name: 'MIDI settings' })).toBeVisible();
   },
-  render: () => {
+  render: () => <SettingsMenuStory />,
+};
+
+function SettingsMenuStory() {
     const [section, setSection] = useState('general');
     const title = settingItems.find(([id]) => id === section)?.[1] ?? 'General';
+    const description = settingDescriptions[section as keyof typeof settingDescriptions] ?? settingDescriptions.general;
     return <main style={{ '--font-geist-sans': 'Inter, Arial, sans-serif', '--font-geist-mono': 'ui-monospace, SFMono-Regular, Menlo, monospace' } as CSSProperties} className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4 sm:flex">
         <div className="flex items-center gap-3 px-2 pb-7"><span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950"><Music2 className="size-5" /></span><span className="font-heading text-lg font-semibold">Breezy Piano</span></div>
@@ -70,10 +81,9 @@ export const SettingsMenu: Story = {
         <button type="button" className="mt-auto flex items-center gap-3 border-t border-white/8 px-3 pt-4 text-left text-muted-foreground"><ArrowLeft className="size-4" />Back to app</button>
       </aside>
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
-        <div className="mx-auto max-w-3xl"><p className="text-xs uppercase tracking-[0.18em] text-amber-200/60">Settings</p><h1 className="mt-2 text-3xl font-semibold">{title} settings</h1><p className="mt-2 text-muted-foreground">Small preferences for your Chord Explorer.</p>
+        <div className="mx-auto max-w-3xl"><p className="text-xs uppercase tracking-[0.18em] text-amber-200/60">Settings</p><h1 className="mt-2 text-3xl font-semibold">{title} settings</h1><p className="mt-2 text-muted-foreground">{description}</p>
           <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 p-5 shadow-2xl shadow-black/20"><h2 className="text-lg font-medium">{title} preferences</h2><p className="mt-1 text-muted-foreground">Only the active settings category appears in the main pane.</p><div className="mt-6 divide-y divide-white/8 rounded-xl border border-white/8">{(section === 'general' ? ['AI coach', 'Appearance', 'Account sync'] : section === 'midi' ? ['MIDI piano', 'Show note names', 'Playback output'] : section === 'ai' ? ['AI voice', 'OpenAI transcription', 'Auto-send dictated messages'] : ['Play current chord', 'Cycle chord inversion', 'Leave an input']).map((item, index) => <div key={item} className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="font-medium">{item}</p><p className="mt-1 text-xs text-muted-foreground">Configure this preference for your practice workflow.</p></div><span className={`h-5 w-9 rounded-full p-0.5 ${index === 0 ? 'bg-amber-400' : 'bg-white/10'}`}><span className={`block size-4 rounded-full bg-white ${index === 0 ? 'ml-4' : ''}`} /></span></div>)}</div></div>
         </div>
       </section>
     </main>;
-  },
-};
+}

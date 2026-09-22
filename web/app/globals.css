@@ -200,7 +200,7 @@ body {
   }
 }
 
-[data-settings-section='general'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 3),
+[data-settings-section='general'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 2),
 [data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(-n + 2),
 [data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 8),
 [data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 3):nth-child(-n + 8),

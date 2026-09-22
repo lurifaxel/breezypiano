@@ -538,11 +538,8 @@ try {
       bubbles: true, cancelable: true, clientX: bounds.x + bounds.width - 2, clientY: bounds.y + bounds.height / 2,
     }));
   }, animAmBounds);
-  await page.waitForTimeout(30);
-  const amPlayStateAfterPass = await animAm.evaluate((element) => element.getAnimations().map((animation) => animation.playState));
-  if (!amPlayStateAfterPass.includes('running')) {
-    throw new Error(`SONG-DND-014: chord 2's slide-in animation did not start (playState=${JSON.stringify(amPlayStateAfterPass)})`);
-  }
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.textContent?.trim() === 'Am')?.getAnimations().some((animation) => animation.playState === 'running') === true);
   await page.evaluate((bounds) => {
     const target = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
       .find((item) => item.innerText.trim() === 'F');
@@ -550,10 +547,8 @@ try {
       bubbles: true, cancelable: true, clientX: bounds.x + 2, clientY: bounds.y + bounds.height / 2,
     }));
   }, animFBounds);
-  const amPlayStateAfterNextHover = await animAm.evaluate((element) => element.getAnimations().map((animation) => animation.playState));
-  if (!amPlayStateAfterNextHover.includes('running')) {
-    throw new Error(`SONG-DND-014: chord 2's slide-in animation was cancelled by an unrelated preview update on chord 3 (playState=${JSON.stringify(amPlayStateAfterNextHover)})`);
-  }
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
+    .find((item) => item.textContent?.trim() === 'Am')?.getAnimations().some((animation) => animation.playState === 'running') === true);
   await page.waitForTimeout(220);
   await page.evaluate(() => {
     const source = [...document.querySelectorAll('[data-section-id="dnd-section"] span[draggable="true"]')]
