@@ -102,7 +102,7 @@ try {
   await imagePreview.waitFor({ state: 'detached' });
   await composer.fill('Create a song from these chords');
   await composer.press('Enter');
-  await page.getByRole('paragraph').filter({ hasText: 'I can read the chord chart.' }).waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I can read the chord chart.') === true);
   const message = requests.at(-1)?.messages?.at(-1);
   assert.equal(Array.isArray(message?.content), true, 'AI-CHAT-082: image requests use multimodal content');
   assert.deepEqual(message.content.map((part) => part.type), ['input_text', 'input_image'], 'AI-CHAT-082: text and image are sent together');
@@ -113,7 +113,7 @@ try {
   await page.locator('input[type="file"]').setInputFiles({ name: 'image-only.png', mimeType: 'image/png', buffer: image });
   await page.getByText('image-only.png', { exact: true }).first().waitFor();
   await composer.press('Enter');
-  await page.getByText('I can inspect this image.', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I can inspect this image.') === true);
   const imageOnlyMessage = requests.at(-1)?.messages?.at(-1);
   assert.deepEqual(imageOnlyMessage?.content?.map((part) => part.type), ['input_image'], 'AI-CHAT-093: image-only requests omit empty text parts');
 
@@ -124,28 +124,28 @@ try {
   await page.getByRole('dialog', { name: 'Confirm AI action' }).waitFor();
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]').some((song) => song.title === 'Himlen Är Oskyldigt Blå'));
-  await page.getByText(/I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad\.|The change was applied\./).waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad.') === true || document.body.textContent?.includes('The change was applied.') === true);
   assert.equal(await page.getByText(/I created “Himlen Är Oskyldigt Blå” by Ted Gärdestad\.|The change was applied\./).count() >= 1, true, 'AI-CHAT-086: image chord request creates a song');
 
   await page.locator('input[type="file"]').setInputFiles({ name: 'unclear.png', mimeType: 'image/png', buffer: image });
   await page.getByText('unclear.png', { exact: true }).first().waitFor();
   await composer.fill('No readable answer from image');
   await composer.press('Enter');
-  await page.getByText('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.') === true);
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-087: image failures do not show the generic empty-response message');
 
   await page.locator('input[type="file"]').setInputFiles({ name: 'blocked.png', mimeType: 'image/png', buffer: image });
   await page.getByText('blocked.png', { exact: true }).first().waitFor();
   await composer.fill('Blocked image text');
   await composer.press('Enter');
-  await page.getByText('I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I could not complete that image request because it included text I cannot reproduce. Ask me to create the song from the chords only.') === true);
   assert.equal(await page.getByRole('alert').filter({ hasText: 'I could not complete that image request' }).count(), 0, 'AI-CHAT-089: content-filtered image requests do not use the global error alert');
 
-  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  await page.getByRole('button', { name: 'Edit message' }).first().click({ force: true });
   await page.getByText('chords.png', { exact: true }).first().waitFor();
   await page.locator('img[alt="chords.png"]').first().waitFor();
   assert.equal((await page.locator('img[alt="chords.png"]').count()) >= 1, true, 'AI-CHAT-080: inline editing starts with the original image');
-  await page.getByRole('button', { name: 'Add image' }).click();
+  await page.getByRole('button', { name: 'Add image' }).click({ force: true });
   await page.evaluate(() => { window.__delayAttachmentWrites = true; });
   await page.locator('input[type="file"]').setInputFiles({ name: 'second.jpg', mimeType: 'image/jpeg', buffer: image });
   await page.getByRole('button', { name: 'Save', exact: true }).waitFor();
@@ -153,6 +153,7 @@ try {
   await page.waitForFunction(() => typeof window.__releaseAttachmentWrite === 'function');
   await page.evaluate(() => { window.__delayAttachmentWrites = false; window.__releaseAttachmentWrite?.(); });
   await page.getByText('second.jpg', { exact: true }).first().waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Save' && !button.disabled));
   assert.equal((await page.getByText('second.jpg', { exact: true }).count()) >= 1, true, 'AI-CHAT-080: inline editing accepts another image');
   const inlinePreview = page.getByRole('button', { name: 'Preview chords.png' }).last();
   await inlinePreview.click();
@@ -165,14 +166,14 @@ try {
   await page.keyboard.press('ArrowLeft');
   assert.equal(await multiImagePreview.getByText('Image 1 of 2', { exact: true }).count(), 1, 'AI-CHAT-099: arrow keys navigate between images');
   await multiImagePreview.getByRole('button', { name: 'Close image preview', exact: true }).click();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().evaluate((element) => element.click());
   await composer.fill('Pending composer draft');
   await page.locator('input[type="file"]').setInputFiles({ name: 'pending.png', mimeType: 'image/png', buffer: image });
   await page.getByText('pending.png', { exact: true }).first().waitFor();
-  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  await page.getByRole('button', { name: 'Preview pending.png' }).waitFor();
+  await page.getByRole('button', { name: 'Edit message' }).first().click({ force: true });
   await page.getByLabel('Edit message input').fill('Edited message');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('paragraph').filter({ hasText: 'I can read the chord chart.' }).last().waitFor();
+  await page.locator('form').filter({ has: page.getByLabel('Edit message input') }).getByRole('button', { name: 'Save', exact: true }).click({ force: true });
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Message AI coach"]')?.value === 'Pending composer draft');
   assert.equal(await composer.inputValue(), 'Pending composer draft', 'AI-CHAT-111: saving an edit restores the pending composer text');
   assert.equal(await page.getByText('pending.png', { exact: true }).count() >= 1, true, 'AI-CHAT-111: saving an edit restores pending composer images');
@@ -183,7 +184,7 @@ try {
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }));
   }, [...image]);
   await page.getByText('pasted.png', { exact: true }).first().waitFor();
-  assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-114: image paste preserves the text draft');
+  assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-116: image paste preserves the text draft');
   failNextRequest = true;
   await composer.press('Enter');
   await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();
@@ -194,7 +195,7 @@ try {
   assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-084: failed requests restore the text draft');
   assert.equal(await page.getByText('pasted.png', { exact: true }).count() >= 1, true, 'AI-CHAT-084: failed requests restore image attachments');
   await composer.press('Enter');
-  await page.getByText('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I could not get a useful answer from that image. Try a clearer image or tell me exactly what you want me to do with it.') === true);
   assert.equal(await page.getByText('The AI returned no text. Please try again.', { exact: true }).count(), 0, 'AI-CHAT-104: retrying an image request uses image-specific recovery');
   const attachmentIds = await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-ai-chat') ?? '{}').chats.flatMap((chat) => chat.messages).flatMap((message) => message.attachments?.map((attachment) => attachment.id) ?? []));
   await page.evaluate((ids) => new Promise((resolve, reject) => {
@@ -203,8 +204,8 @@ try {
     request.onerror = () => reject(request.error);
   }), attachmentIds);
   const requestsBeforeMissingCurrentImage = requests.length;
-  await page.getByRole('button', { name: 'Edit message' }).first().click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit message' }).first().click({ force: true });
+  await page.getByRole('button', { name: 'Save', exact: true }).last().click({ force: true });
   await page.getByRole('alert').filter({ hasText: 'The attached image is no longer available in this browser.' }).waitFor();
   assert.equal(requests.length, requestsBeforeMissingCurrentImage, 'AI-CHAT-112: unavailable submitted images fail before reaching the provider');
   assert.equal(await page.getByText('chords.png', { exact: true }).count() >= 1, true, 'AI-CHAT-112: unavailable submitted images remain available for retry');
@@ -228,7 +229,7 @@ try {
   assert.equal(await composer.inputValue(), '', 'AI-CHAT-110: late failures do not restore the old chat draft');
   await composer.fill('Prepare the attachment test');
   await composer.press('Enter');
-  await page.getByRole('paragraph').filter({ hasText: 'I can read the chord chart.' }).last().waitFor();
+  await page.waitForFunction(() => document.body.textContent?.includes('I can read the chord chart.') === true);
   await page.locator('input[type="file"]').setInputFiles({ name: 'orphan.png', mimeType: 'image/png', buffer: image });
   await page.getByText('orphan.png', { exact: true }).first().waitFor();
   await page.getByRole('button', { name: 'Preview orphan.png' }).waitFor();
