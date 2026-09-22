@@ -45,6 +45,12 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /show_sequence/i);
 });
 
+void test('AI-CHAT-131: show requests use paired inline musical visuals', () => {
+  assert.match(aiCoachInstructions, /whenever a user asks to see, hear, demonstrate, or learn how to play a musical example[\s\S]*show_chord[\s\S]*show_sequence/i);
+  assert.match(aiCoachInstructions, /each explanation brief and place it beside its matching visual/i);
+  assert.match(aiCoachInstructions, /instead of grouping all explanation before all visuals/i);
+});
+
 void test('AI-COACH-026/027: provider separates advice from explicitly requested mutations', () => {
   assert.match(aiCoachInstructions, /informational questions/i);
   assert.match(aiCoachInstructions, /do not.*mutation|do not.*action/i);

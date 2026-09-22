@@ -34,6 +34,7 @@
     "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs",
     "test:e2e:ai-voice": "node scripts/test-e2e-ai-voice.mjs",
     "test:e2e:ai-coach": "node scripts/test-e2e-ai-coach.mjs",
+    "test:e2e:ai-visual-order": "node scripts/test-e2e-ai-visual-order.mjs",
     "test:e2e:ai-context": "node scripts/test-e2e-ai-context.mjs",
     "test:e2e:ai-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/test-ai-live.mjs",
     "test:e2e:ai-song-source": "node scripts/test-e2e-ai-song-source.mjs",

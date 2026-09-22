@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -100,4 +100,20 @@ void test('AI-CHAT-107: preview readiness never reuses a previous attachment sou
 
 void test('AI-CHAT-108: chat reset clears deferred edit attachment deletions', () => {
   assert.deepEqual(resetEditAttachmentState({ original: ['original'], removed: ['removed'], discarded: ['discarded'] }), { original: [], removed: [], discarded: [] });
+});
+
+void test('AI-CHAT-132: ordered provider output pairs text with its playable visual', () => {
+  const chord = { type: 'chord' as const, chord: 'C', description: 'C chord', benefit: 'Practice harmony' };
+  const sequence = { type: 'sequence' as const, name: 'C to E', notes: [{ pitch: 60, start: 0, duration: 250 }], description: 'C to E', benefit: 'Practice movement' };
+  assert.deepEqual(orderAiChatParts([
+    { type: 'message', content: [{ type: 'output_text', text: 'First, play C.' }] },
+    { type: 'function_call', name: 'show_chord', arguments: JSON.stringify({ chord: 'C', description: chord.description, benefit: chord.benefit }) },
+    { type: 'message', content: [{ type: 'output_text', text: 'Next, play a short pattern.' }] },
+    { type: 'function_call', name: 'show_sequence', arguments: JSON.stringify({ name: sequence.name, notes: sequence.notes, description: sequence.description, benefit: sequence.benefit }) },
+  ]), [
+    { type: 'text', text: 'First, play C.' },
+    { type: 'visual', visual: chord },
+    { type: 'text', text: 'Next, play a short pattern.' },
+    { type: 'visual', visual: sequence },
+  ]);
 });
