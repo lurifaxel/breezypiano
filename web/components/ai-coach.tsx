@@ -210,6 +210,7 @@ const requestAiActionReply = async (input: {
   context: unknown;
   action: AiAction;
   result: AiActionResult;
+  latestUserText?: string;
   signal?: AbortSignal;
 }) => {
   const callId = crypto.randomUUID();
@@ -220,6 +221,7 @@ const requestAiActionReply = async (input: {
       apiKey: input.apiKey,
       messages: input.messages,
       context: input.context,
+      latestUserText: input.latestUserText,
       toolOutputs: [
         { type: 'function_call', call_id: callId, name: input.action.type, arguments: JSON.stringify(input.action) },
         { type: 'function_call_output', call_id: callId, output: JSON.stringify(input.result) },
@@ -339,6 +341,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     responseId?: string;
     apiKey?: string;
     messages?: Array<{ role: 'user' | 'assistant'; content: ProviderContent }>;
+    latestUserText?: string;
   }>({});
   const [autoSendPending, setAutoSendPending] = useState(false);
   const [practiceFeedbacks, setPracticeFeedbacks] = useState<Record<string, AiPracticeFeedback>>({});
@@ -1061,7 +1064,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: await authHeaders({ 'content-type': 'application/json' }),
-        body: JSON.stringify({ apiKey: currentApiKey, messages: requestMessages, context: requestContext }),
+        body: JSON.stringify({ apiKey: currentApiKey, messages: requestMessages, context: requestContext, latestUserText: content }),
         signal: abortRef.current.signal,
       });
       phase = 'response';
@@ -1107,7 +1110,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : emptyResponseMessage), citations: payload.citations, visuals } : message));
         if (action) {
-          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages }); }
+          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content }); }
           else {
             onAction(action, { requestId });
           }
@@ -1275,7 +1278,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             replayedItemCount: toolOutputs.length,
             callNames: [...new Set(toolOutputs.filter((item) => item.type === 'function_call').map((item) => item.name))],
           });
-          const followupRequest = { messages: requestMessages, context, previousResponseId: streamStats.responseId, toolOutputs };
+          const followupRequest = { messages: requestMessages, context, previousResponseId: streamStats.responseId, toolOutputs, latestUserText: content };
           logLocalAppEvent('ai.context_followup.request_trace', { requestId, round, request: { ...followupRequest, messages: redactProviderMessages(requestMessages) } });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
@@ -1328,7 +1331,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       if (action) {
         if (action) {
-          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages }); }
+          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content }); }
           else {
             onAction(action, { requestId, responseId: streamStats.responseId });
           }
@@ -1408,7 +1411,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const actionContext = pendingActionContext;
     setPendingAction(null);
     setPendingActionContext({});
-    void requestAiActionReply({ apiKey: actionContext.apiKey ?? apiKey, messages: actionContext.messages ?? [], context, action, result, signal: abortRef.current?.signal }).then((reply) => {
+    void requestAiActionReply({ apiKey: actionContext.apiKey ?? apiKey, messages: actionContext.messages ?? [], context, action, result, latestUserText: actionContext.latestUserText, signal: abortRef.current?.signal }).then((reply) => {
       setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: reply || (result.ok ? 'The change was applied.' : result.error) }]);
     });
   };

@@ -1,7 +1,10 @@
+import { languageInstructionFor } from './ai-language.ts';
+
 export type AiProviderRequest = {
   apiKey: string;
   messages?: Array<{ role: 'user' | 'assistant'; content: string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }> }>;
   context?: unknown;
+  latestUserText?: string;
   previousResponseId?: string;
   toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;
 };
@@ -153,7 +156,9 @@ How to coach:
 - Reply in the user's language, matching the latest user message unless they request another language.
 `;
 
-const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], context, previousResponseId, toolOutputs }) => {
+const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], context, latestUserText, previousResponseId, toolOutputs }) => {
+  const languageInstruction = languageInstructionFor(latestUserText);
+  const instructions = languageInstruction ? `${aiCoachInstructions}\n\n${languageInstruction}` : aiCoachInstructions;
   return fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
@@ -165,13 +170,13 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], c
       tools: aiTools,
       ...(previousResponseId && !toolOutputs ? { previous_response_id: previousResponseId } : {}),
       input: toolOutputs ? [
-        { role: 'developer', content: aiCoachInstructions },
+        { role: 'developer', content: instructions },
         { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },
         { role: 'developer', content: 'The local function calls and outputs below are a completed exchange. Treat their outputs as authoritative. Do not repeat any call already shown. Reply to the user now unless genuinely new information requires a new tool call.' },
         ...messages,
         ...toolOutputs,
       ] : [
-        { role: 'developer', content: aiCoachInstructions },
+        { role: 'developer', content: instructions },
         { role: 'developer', content: `Current app pulse:\n${JSON.stringify(context ?? {})}` },
         ...messages,
       ],

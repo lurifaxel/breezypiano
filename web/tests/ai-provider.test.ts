@@ -1,6 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aiTools, createOpenAiStream, aiCoachInstructions } from '../lib/ai-provider.ts';
+import { languageInstructionFor } from '../lib/ai-language.ts';
+
+void test('AI-COACH-029: language guidance preserves short prompts and explicit language requests', () => {
+  assert.match(languageInstructionFor('Create song') ?? '', /"Create song"/);
+  assert.match(languageInstructionFor('Please reply in Swedish and create this song') ?? '', /"Please reply in Swedish and create this song"/);
+  assert.equal(languageInstructionFor(''), undefined);
+});
+
+void test('AI-COACH-029: provider includes the latest text language guidance', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestBody: { input?: Array<{ content?: string }> } = {};
+  globalThis.fetch = async (_input, init) => {
+    if (typeof init?.body !== 'string') throw new Error('Expected JSON request body.');
+    requestBody = JSON.parse(init.body) as typeof requestBody;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    await createOpenAiStream({ apiKey: 'test-key', messages: [{ role: 'user', content: 'Please reply in Swedish and create this song' }], latestUserText: 'Please reply in Swedish and create this song' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.match(requestBody.input?.[0]?.content ?? '', /honor any explicit language request/);
+  assert.match(requestBody.input?.[0]?.content ?? '', /Please reply in Swedish/);
+});
 
 void test('AI-COACH-004/005: provider instructions describe app capabilities and guidance', () => {
   assert.match(aiCoachInstructions, /Chord explorer/);

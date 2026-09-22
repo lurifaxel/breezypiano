@@ -257,6 +257,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-COACH-026: Informational questions do not trigger app mutations; the AI answers first and may offer to perform the action afterward.
 - AI-COACH-027: The AI performs a proposed non-destructive mutation only after the user explicitly confirms or requests it.
 - AI-COACH-028: The AI responds in the language used by the user's latest prompt unless the user explicitly requests another language.
+- AI-COACH-029: AI follow-up confirmations match the latest text prompt's language and honor explicit language requests, regardless of image text or song metadata.
 - AI-SAFETY-001: Destructive actions require explicit confirmation.
 - AI-SAFETY-002: Destructive actions include deleting songs, sections, chords, groups, and saved practice results.
 - AI-GUIDE-001: Guided practice persists session results, including target, played notes, match status, timing, and completion.
