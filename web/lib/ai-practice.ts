@@ -5,8 +5,6 @@ export type AiPracticeEvent = { pitch: number; time: number };
 export type AiPracticeResult = { status: 'none' | 'near' | 'progress' | 'exact'; progress: number };
 export type RecentAiPractice = AiPracticeResult & { visualKey: string; time: number };
 
-const SEQUENCE_TIMING_TOLERANCE_MS = 180;
-
 const unique = (notes: number[]) => [...new Set(notes)].sort((a, b) => a - b);
 
 const evaluateChord = (visual: Extract<AiVisual, { type: 'chord' }>, playedNotes: number[]): AiPracticeResult => {
@@ -20,13 +18,16 @@ const evaluateChord = (visual: Extract<AiVisual, { type: 'chord' }>, playedNotes
 
 const evaluateSequence = (visual: Extract<AiVisual, { type: 'sequence' }>, events: AiPracticeEvent[]): AiPracticeResult => {
   if (!events.length || !visual.notes.length) return { status: 'none', progress: 0 };
-  const firstTime = events[0]!.time;
   let matched = 0;
   for (const [index, event] of events.entries()) {
     const expected = visual.notes[index];
     if (!expected || event.pitch !== expected.pitch) break;
-    const expectedStart = visual.notes[0]!.start === 0 ? expected.start : expected.start - visual.notes[0]!.start;
-    if (Math.abs(event.time - firstTime - expectedStart) > SEQUENCE_TIMING_TOLERANCE_MS) break;
+    if (index > 0) {
+      const previousExpected = visual.notes[index - 1]!;
+      const expectedGap = expected.start - previousExpected.start;
+      const actualGap = event.time - events[index - 1]!.time;
+      if (actualGap < Math.max(40, expectedGap * 0.25) || actualGap > expectedGap * 4) break;
+    }
     matched += 1;
   }
   if (!matched) return { status: 'none', progress: 0 };
@@ -36,6 +37,15 @@ const evaluateSequence = (visual: Extract<AiVisual, { type: 'sequence' }>, event
 
 export const evaluateAiPractice = (visual: AiVisual, playedNotes: number[], events: AiPracticeEvent[]): AiPracticeResult =>
   visual.type === 'chord' ? evaluateChord(visual, playedNotes) : evaluateSequence(visual, events);
+
+export type AiPracticeMatch = { visual: AiVisual; key: string; result: AiPracticeResult };
+
+const matchPriority = (match: AiPracticeMatch) =>
+  match.result.status === 'exact' ? 3 : match.visual.type === 'chord' && match.result.status === 'near' ? 2 : 1;
+
+export const chooseAiPracticeMatch = (matches: AiPracticeMatch[]) =>
+  matches.filter((match) => match.result.status !== 'none').reduce<AiPracticeMatch | undefined>((best, match) =>
+    !best || matchPriority(match) > matchPriority(best) ? match : best, undefined);
 
 export const addAiPracticeContext = (context: unknown, recentAiPractice: RecentAiPractice | null) =>
   context && typeof context === 'object'

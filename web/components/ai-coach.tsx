@@ -23,7 +23,7 @@ import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, typ
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
-import { addAiPracticeContext, evaluateAiPractice, type AiPracticeEvent, type RecentAiPractice } from '@/lib/ai-practice';
+import { addAiPracticeContext, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent, type RecentAiPractice } from '@/lib/ai-practice';
 
 type Citation = { url: string; title?: string };
 
@@ -417,8 +417,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const time = performance.now();
     practiceEventsRef.current.push(...newlyPressed.map((pitch) => ({ pitch, time })));
     const candidates = [...visualEntries].reverse();
-    const match = candidates.map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, currentNotes, practiceEventsRef.current) }))
-      .find(({ result }) => result.status !== 'none');
+    const match = chooseAiPracticeMatch(candidates.map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, currentNotes, practiceEventsRef.current) })));
     if (!match) return;
     const reactionKey = `${practiceAttemptRef.current}:${match.key}:${match.result.status}:${match.result.progress}`;
     if (lastPracticeReactionRef.current === reactionKey) return;
@@ -427,7 +426,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       ? match.visual.type === 'chord' ? 'Nice! You played that chord.' : 'Great run! You played the whole exercise.'
       : match.visual.type === 'chord'
         ? 'Almost there. You have part of the chord shape.'
-        : `Nice start. You have ${Math.round(match.result.progress * match.visual.notes.length)} notes in a row.`;
+        : (() => { const noteCount = Math.round(match.result.progress * match.visual.notes.length); return `Nice start. You have ${noteCount} ${noteCount === 1 ? 'note' : 'notes'} in a row.`; })();
     setPracticeFeedback({ visualKey: match.key, text });
     recentPracticeRef.current = { ...match.result, visualKey: match.key, time: Date.now() };
   }, [inputNotes, messages]);

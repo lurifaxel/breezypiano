@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addAiPracticeContext, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
+import { addAiPracticeContext, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
 
 const sequence = {
   type: 'sequence' as const,
@@ -35,4 +35,20 @@ void test('AI-CHAT-127: adds the latest practice result to the next AI context',
     activeView: 'chord-explorer',
     recentAiPractice: { status: 'exact', progress: 1, visualKey: 'message-0', time: 42 },
   });
+});
+
+void test('AI-CHAT-125: accepts a slower but correctly ordered sequence', () => {
+  assert.deepEqual(evaluateAiPractice(sequence, [67], [
+    { pitch: 60, time: 1000 },
+    { pitch: 64, time: 1700 },
+    { pitch: 67, time: 2400 },
+  ]), { status: 'exact', progress: 1 });
+});
+
+void test('AI-CHAT-126: exact chord matches outrank partial sequence matches', () => {
+  const match = chooseAiPracticeMatch([
+    { visual: sequence, key: 'sequence', result: { status: 'progress', progress: 1 / 3 } },
+    { visual: { type: 'chord', chord: 'C' }, key: 'chord', result: { status: 'exact', progress: 1 } },
+  ]);
+  assert.equal(match?.key, 'chord');
 });
