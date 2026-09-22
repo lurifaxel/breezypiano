@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
+import { addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
 
 const sequence = {
   type: 'sequence' as const,
@@ -27,7 +27,7 @@ void test('AI-CHAT-125/126: reports sequence progress and completion', () => {
 });
 
 void test('AI-CHAT-126: accepts a near chord attempt without calling it exact', () => {
-  assert.deepEqual(evaluateAiPractice({ type: 'chord', chord: 'C' }, [60, 65, 67], []), { status: 'near', progress: 2 / 3 });
+  assert.deepEqual(evaluateAiPractice({ type: 'chord', chord: 'C' }, [60, 65, 67], []), { status: 'near', progress: 2 / 3, missingNotes: [64] });
 });
 
 void test('AI-CHAT-127: adds the latest practice result to the next AI context', () => {
@@ -58,4 +58,17 @@ void test('AI-CHAT-125: sequence events survive releasing individual notes', () 
     { pitch: 60, time: 1000 },
     { pitch: 64, time: 1300 },
   ]);
+});
+
+void test('AI-CHAT-130/132: describes a near miss with a useful correction', () => {
+  const result = evaluateAiPractice({ type: 'chord', chord: 'C' }, [60, 67], []);
+  assert.equal(describeAiPracticeFeedback({ type: 'chord', chord: 'C' }, result), 'Almost. Try adding E.');
+});
+
+void test('AI-CHAT-131: describes a celebratory exact match', () => {
+  assert.equal(describeAiPracticeFeedback({ type: 'chord', chord: 'C' }, { status: 'exact', progress: 1 }), 'Nice! That chord landed.');
+});
+
+void test('AI-CHAT-132: describes a wrong attempt without harsh language', () => {
+  assert.equal(describeAiPracticeMiss({ type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }] }), 'Start with C and follow the keys.');
 });

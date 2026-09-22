@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChordExplorerDetails } from './chord-explorer';
@@ -8,6 +8,9 @@ import { PianoKeyboard } from './piano-keyboard';
 import { parseChord, chordTheory } from '@/lib/chords';
 import { playFallbackChord, playFallbackSequence, stopPianoPlayback } from '@/lib/chord-audio';
 import { activeSequenceNotesAt, sequenceDuration, type AiVisual } from '@/lib/ai-visuals';
+import type { AiPracticeFeedback } from '@/lib/ai-practice';
+
+export const AiVisualFeedbackContext = createContext<WeakMap<object, AiPracticeFeedback>>(new WeakMap());
 
 const getAudioContext = () => {
   const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -19,6 +22,7 @@ let activeVisualStop: (() => void) | null = null;
 export const stopActiveAiVisualPlayback = () => activeVisualStop?.();
 
 export function AiVisualCard({ visual }: { visual: AiVisual }) {
+  const feedback = useContext(AiVisualFeedbackContext).get(visual);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [activeNotes, setActiveNotes] = useState<number[]>([]);
@@ -50,6 +54,7 @@ export function AiVisualCard({ visual }: { visual: AiVisual }) {
         <p>{description}</p>
         <p>{benefit}</p>
       </div>
+      {feedback ? <output aria-live="polite" data-testid="ai-visual-feedback" className={`mb-3 block animate-in fade-in-0 zoom-in-95 rounded-lg border px-3 py-2 text-sm ${feedback.kind === 'success' ? 'border-teal-300/30 bg-teal-300/10 text-teal-100' : feedback.kind === 'near' ? 'border-amber-200/20 bg-amber-200/10 text-amber-50' : 'border-sky-300/20 bg-sky-300/10 text-sky-100'}`}><span className="mr-2" aria-hidden="true">{feedback.kind === 'success' ? '✦' : feedback.kind === 'near' ? '↺' : '•'}</span>{feedback.text}</output> : null}
       <ChordExplorerDetails chord={chord} theory={chordTheory(chord)} pinned={false} compact onPlay={() => {
         const context = getAudioContext();
         if (!context) return;
@@ -115,5 +120,6 @@ export function AiVisualCard({ visual }: { visual: AiVisual }) {
       <p>{visual.description ?? 'A guided melody that moves through the notes one at a time.'}</p>
       <p>{visual.benefit ?? 'It builds finger control, timing, and confidence before you play faster.'}</p>
     </div>
+    {feedback ? <output aria-live="polite" data-testid="ai-visual-feedback" className={`mt-3 block animate-in fade-in-0 zoom-in-95 rounded-lg border px-3 py-2 text-sm ${feedback.kind === 'success' ? 'border-teal-300/30 bg-teal-300/10 text-teal-100' : feedback.kind === 'near' ? 'border-amber-200/20 bg-amber-200/10 text-amber-50' : 'border-sky-300/20 bg-sky-300/10 text-sky-100'}`}><span className="mr-2" aria-hidden="true">{feedback.kind === 'success' ? '✦' : feedback.kind === 'near' ? '↺' : '•'}</span>{feedback.text}</output> : null}
   </div>;
 }

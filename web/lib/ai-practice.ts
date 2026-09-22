@@ -2,8 +2,9 @@ import { parseChord } from './chords.ts';
 import type { AiVisual } from './ai-visuals.ts';
 
 export type AiPracticeEvent = { pitch: number; time: number };
-export type AiPracticeResult = { status: 'none' | 'near' | 'progress' | 'exact'; progress: number };
+export type AiPracticeResult = { status: 'none' | 'near' | 'progress' | 'exact'; progress: number; missingNotes?: number[] };
 export type RecentAiPractice = AiPracticeResult & { visualKey: string; time: number };
+export type AiPracticeFeedback = { kind: 'success' | 'progress' | 'near'; text: string; token: string };
 
 export const appendAiPracticeEvents = (
   events: AiPracticeEvent[],
@@ -25,7 +26,7 @@ const evaluateChord = (visual: Extract<AiVisual, { type: 'chord' }>, playedNotes
   const matched = expected.filter((note) => played.includes(note)).length;
   if (!matched) return { status: 'none', progress: 0 };
   if (matched === expected.length && played.length === expected.length) return { status: 'exact', progress: 1 };
-  return { status: 'near', progress: matched / expected.length };
+  return { status: 'near', progress: matched / expected.length, missingNotes: expected.filter((note) => !played.includes(note)) };
 };
 
 const evaluateSequence = (visual: Extract<AiVisual, { type: 'sequence' }>, events: AiPracticeEvent[]): AiPracticeResult => {
@@ -63,3 +64,20 @@ export const addAiPracticeContext = (context: unknown, recentAiPractice: RecentA
   context && typeof context === 'object'
     ? { ...(context as Record<string, unknown>), recentAiPractice }
     : { context, recentAiPractice };
+
+const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = (pitch: number) => noteNames[pitch % 12] ?? 'the next note';
+
+export const describeAiPracticeFeedback = (visual: AiVisual, result: AiPracticeResult) => {
+  if (result.status === 'exact') return visual.type === 'chord' ? 'Nice! That chord landed.' : 'Great run! You played the whole exercise.';
+  if (visual.type === 'chord' && result.missingNotes?.length) return `Almost. Try adding ${noteName(result.missingNotes[0]!)}.`;
+  if (visual.type === 'sequence' && result.progress > 0) {
+    const count = Math.round(result.progress * visual.notes.length);
+    const next = visual.notes[count];
+    return `Nice start. You have ${count} ${count === 1 ? 'note' : 'notes'} in a row.${next ? ` Next, try ${noteName(next.pitch)}.` : ''}`;
+  }
+  return 'Almost. Let’s try that again.';
+};
+
+export const describeAiPracticeMiss = (visual: AiVisual) =>
+  visual.type === 'chord' ? 'Let’s try that chord again.' : `Start with ${noteName(visual.notes[0]?.pitch ?? 60)} and follow the keys.`;
