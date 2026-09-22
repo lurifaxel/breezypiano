@@ -121,6 +121,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-109: Inline editing disables Save while added image data is still being written.
 - AI-CHAT-110: A request finishing after chat navigation cannot restore state into the new chat.
 - AI-CHAT-111: Saving an inline edit restores the composer draft that existed before editing.
+- AI-CHAT-112: A submitted turn with an unavailable image restores its composer and reports the missing image.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.

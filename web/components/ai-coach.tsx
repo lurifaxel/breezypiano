@@ -59,14 +59,15 @@ const authHeaders = async (headers: Record<string, string> = {}) => {
 type ProviderContent = string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }>;
 type ProviderMessage = { role: 'user' | 'assistant'; content: ProviderContent };
 
-const toProviderMessages = async (messages: ChatMessage[]): Promise<ProviderMessage[]> => {
+const toProviderMessages = async (messages: ChatMessage[], currentMessageId?: string): Promise<ProviderMessage[]> => {
   let rawImageBytes = 0;
-  const providerMessages = await Promise.all(messages.map(async ({ role, content, attachments }): Promise<ProviderMessage | null> => {
+  const providerMessages = await Promise.all(messages.map(async ({ id, role, content, attachments }): Promise<ProviderMessage | null> => {
     if (!attachments?.length) return { role, content };
     const imageParts = (await Promise.all(attachments.map(async (attachment) => {
       const blob = await readChatAttachment(attachment.id);
       rawImageBytes += blob?.size ?? 0;
       if (rawImageBytes > MAX_CHAT_REQUEST_IMAGE_BYTES) throw new Error('The attached images are too large to send together. Remove an image or use smaller images, then try again.');
+      if (!blob && id === currentMessageId) throw new Error('The attached image is no longer available in this browser. Please attach it again and retry.');
       return blob ? { type: 'input_image' as const, image_url: await blobToDataUrl(blob) } : null;
     }))).filter((part): part is { type: 'input_image'; image_url: string } => Boolean(part));
     const providerContent = [...(content ? [{ type: 'input_text' as const, text: content }] : []), ...imageParts];
@@ -1011,7 +1012,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     let assistantId = '';
     let requestMessages: Awaited<ReturnType<typeof toProviderMessages>>;
     try {
-      requestMessages = await toProviderMessages(nextMessages);
+      requestMessages = await toProviderMessages(nextMessages, userMessage.id);
     } catch (requestError) {
       if (!isCurrentRequest()) return;
       const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
