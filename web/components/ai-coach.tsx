@@ -357,6 +357,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const pendingAttachmentUploadsRef = useRef(0);
   const chatRequestGenerationRef = useRef(0);
   const failedUserIdRef = useRef<string | null>(null);
+  const failedAttachmentIdsRef = useRef(new Set<string>());
+  const failedRetryRemovedAttachmentIdsRef = useRef<string[]>([]);
   const editingDraftRef = useRef<{ content: string; attachments: ChatAttachment[] } | null>(null);
   const discardedEditAttachmentIdsRef = useRef<string[]>([]);
   const attachmentContextRef = useRef<{ chatId: string | null; editingMessageId: string | null }>({ chatId: null, editingMessageId: null });
@@ -553,6 +555,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     editingDraftRef.current = null;
     setEditingMessageId(null);
     failedUserIdRef.current = null;
+    failedAttachmentIdsRef.current.clear();
+    failedRetryRemovedAttachmentIdsRef.current = [];
     attachmentContextRef.current = { chatId, editingMessageId: null };
     const clearedEditAttachmentState = resetEditAttachmentState({ original: editOriginalAttachmentIdsRef.current, removed: removedAttachmentIdsRef.current, discarded: discardedEditAttachmentIdsRef.current });
     editOriginalAttachmentIdsRef.current = clearedEditAttachmentState.original;
@@ -794,7 +798,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const removeDraftAttachment = (id: string) => {
     draftAttachmentsRef.current = draftAttachmentsRef.current.filter((attachment) => attachment.id !== id);
     setDraftAttachments(draftAttachmentsRef.current);
-    if (draftNewAttachmentIdsRef.current.delete(id) || draftAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
+    const failedTurnReferencesAttachment = failedAttachmentIdsRef.current.delete(id);
+    if (failedTurnReferencesAttachment) {
+      draftNewAttachmentIdsRef.current.delete(id);
+      draftAttachmentIdsRef.current.delete(id);
+      if (!failedRetryRemovedAttachmentIdsRef.current.includes(id)) failedRetryRemovedAttachmentIdsRef.current.push(id);
+    } else if (draftNewAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
+    else if (draftAttachmentIdsRef.current.delete(id)) {
+      void deleteChatAttachments([id]);
+    }
     else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
@@ -993,12 +1005,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       : retryId
         ? allMessages.map((message) => message.id === retryId ? userMessage : message)
         : [...allMessages, userMessage];
+    const replacedFailedAttachmentIds = retryId ? failedRetryRemovedAttachmentIdsRef.current : [];
     if (editingMessageId) {
       const editIndex = allMessages.findIndex((message) => message.id === editingMessageId);
       discardedEditAttachmentIdsRef.current = allMessages.slice(editIndex + 1).flatMap((message) => message.attachments?.map(({ id }) => id) ?? []);
     }
     failedUserIdRef.current = null;
+    failedAttachmentIdsRef.current.clear();
+    failedRetryRemovedAttachmentIdsRef.current = [];
     setMessages(nextMessages);
+    if (replacedFailedAttachmentIds.length) void deleteChatAttachments(replacedFailedAttachmentIds);
     setEditingMessageId(null);
     attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: null };
     setDraft('');
@@ -1017,6 +1033,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!isCurrentRequest()) return;
       const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
       failedUserIdRef.current = userMessage.id;
+      failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
       setMessages([...nextMessages.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message), { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
       setDraft(content);
       draftAttachmentsRef.current = attachments;
@@ -1338,6 +1355,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         } else {
           setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
           failedUserIdRef.current = userMessage.id;
+          failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setError(error.message || 'The AI request failed.');
           setDraft(content);
           draftAttachmentsRef.current = attachments;

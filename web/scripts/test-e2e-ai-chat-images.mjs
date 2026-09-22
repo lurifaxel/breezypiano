@@ -172,7 +172,7 @@ try {
   await page.getByRole('button', { name: 'Edit message' }).first().click();
   await page.getByLabel('Edit message input').fill('Edited message');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('I can read the chord chart.', { exact: true }).waitFor();
+  await page.getByRole('paragraph').filter({ hasText: 'I can read the chord chart.' }).last().waitFor();
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Message AI coach"]')?.value === 'Pending composer draft');
   assert.equal(await composer.inputValue(), 'Pending composer draft', 'AI-CHAT-111: saving an edit restores the pending composer text');
   assert.equal(await page.getByText('pending.png', { exact: true }).count() >= 1, true, 'AI-CHAT-111: saving an edit restores pending composer images');
@@ -226,6 +226,27 @@ try {
   await page.waitForTimeout(800);
   assert.equal(await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).count(), 0, 'AI-CHAT-110: late failures do not appear in the new chat');
   assert.equal(await composer.inputValue(), '', 'AI-CHAT-110: late failures do not restore the old chat draft');
+  await composer.fill('Prepare the attachment test');
+  await composer.press('Enter');
+  await page.getByRole('paragraph').filter({ hasText: 'I can read the chord chart.' }).last().waitFor();
+  await page.locator('input[type="file"]').setInputFiles({ name: 'orphan.png', mimeType: 'image/png', buffer: image });
+  await page.getByText('orphan.png', { exact: true }).first().waitFor();
+  await page.getByRole('button', { name: 'Preview orphan.png' }).waitFor();
+  await composer.fill('Orphan image request');
+  failNextRequest = true;
+  await composer.press('Enter');
+  await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();
+  await page.getByRole('button', { name: 'Remove orphan.png' }).click();
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('button', { name: 'Open chat list' }).click();
+  const chatMenuItems = page.getByRole('menuitem');
+  for (let index = 0; index < await chatMenuItems.count(); index += 1) {
+    await chatMenuItems.nth(index).click();
+    if (await page.getByText('Orphan image request', { exact: true }).count()) break;
+    await page.getByRole('button', { name: 'Open chat list' }).click();
+  }
+  await page.getByRole('button', { name: 'Preview orphan.png' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Preview orphan.png' }).count() >= 1, true, 'AI-CHAT-113: removing a failed retry image preserves its transcript blob across chat navigation');
   await page.reload();
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').click();
