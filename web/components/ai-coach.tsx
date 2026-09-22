@@ -557,6 +557,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     failedUserIdRef.current = null;
     failedAttachmentIdsRef.current.clear();
     failedRetryRemovedAttachmentIdsRef.current = [];
+    discardDraftAttachments([...removedAttachmentIdsRef.current, ...discardedEditAttachmentIdsRef.current]);
     attachmentContextRef.current = { chatId, editingMessageId: null };
     const clearedEditAttachmentState = resetEditAttachmentState({ original: editOriginalAttachmentIdsRef.current, removed: removedAttachmentIdsRef.current, discarded: discardedEditAttachmentIdsRef.current });
     editOriginalAttachmentIdsRef.current = clearedEditAttachmentState.original;

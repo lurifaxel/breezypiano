@@ -183,7 +183,7 @@ try {
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }));
   }, [...image]);
   await page.getByText('pasted.png', { exact: true }).first().waitFor();
-  assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-076: image paste preserves the text draft');
+  assert.equal(await composer.inputValue(), 'Pasted chord chart', 'AI-CHAT-114: image paste preserves the text draft');
   failNextRequest = true;
   await composer.press('Enter');
   await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).waitFor();

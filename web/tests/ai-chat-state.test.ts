@@ -51,7 +51,7 @@ void test('AI-CHAT-051/052: detects whether the reader is still at the chat bott
   assert.equal(isChatAtBottom(1000, 675, 300, 25), true);
 });
 
-void test('AI-CHAT-076/077: validates supported images and message limits', () => {
+void test('AI-CHAT-114/115: validates supported images and message limits', () => {
   const valid = validateImageAttachment({ name: 'chords.png', type: 'image/png', size: 1024 });
   assert.equal(valid.ok, true);
   assert.equal(validateImageAttachment({ name: 'vector.svg', type: 'image/svg+xml', size: 1024 }).ok, false);
