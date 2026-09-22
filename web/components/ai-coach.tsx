@@ -23,7 +23,7 @@ import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, typ
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
-import { addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
+import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 
 type Citation = { url: string; title?: string };
 
@@ -340,6 +340,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }>({});
   const [autoSendPending, setAutoSendPending] = useState(false);
   const [practiceFeedbacks, setPracticeFeedbacks] = useState<Record<string, AiPracticeFeedback>>({});
+  const [practiceActiveNotes, setPracticeActiveNotes] = useState<Record<string, number[]>>({});
   const abortRef = useRef<AbortController | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -397,25 +398,59 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => {
     const visualEntries = messages.flatMap((message) => (message.visuals ?? []).map((visual, index) => ({ visual, key: `${message.id}-${index}` })));
+    const candidates = [...visualEntries].reverse();
     const latestVisualKey = visualEntries.at(-1)?.key ?? '';
     if (latestVisualKey !== lastVisualKeyRef.current) {
       lastVisualKeyRef.current = latestVisualKey;
       practiceEventsRef.current = [];
       previousInputNotesRef.current = [...inputNotes];
+      window.setTimeout(() => setPracticeActiveNotes({}), 0);
       return;
     }
     const previousNotes = previousInputNotesRef.current;
     const currentNotes = [...new Set(inputNotes)].sort((a, b) => a - b);
     previousInputNotesRef.current = currentNotes;
     if (!currentNotes.length) {
-      if (previousNotes.length) practiceAttemptRef.current += 1;
+      window.setTimeout(() => setPracticeActiveNotes({}), 0);
+      if (previousNotes.length) {
+        practiceAttemptRef.current += 1;
+        const chordMatch = chooseAiPracticeMatch(candidates
+          .filter(({ visual }) => visual.type === 'chord')
+          .map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, previousNotes, []) })));
+        const latestVisual = candidates[0];
+        const match = chordMatch ?? (latestVisual?.visual.type === 'chord' ? { visual: latestVisual.visual, key: latestVisual.key, result: evaluateAiPractice(latestVisual.visual, previousNotes, []) } : undefined);
+        if (match) {
+          const reactionKey = `${practiceAttemptRef.current}:${match.key}:${match.result.status}:${match.result.progress}`;
+          if (lastPracticeReactionRef.current !== reactionKey) {
+            lastPracticeReactionRef.current = reactionKey;
+            const feedback = match.result.status === 'none'
+              ? { kind: 'near' as const, text: describeAiPracticeMiss(match.visual), token: reactionKey }
+              : { kind: match.result.status === 'exact' ? 'success' as const : 'near' as const, text: describeAiPracticeFeedback(match.visual, match.result), token: reactionKey };
+            setPracticeFeedbacks((current) => ({ ...current, [match.key]: feedback }));
+            if (match.result.status === 'exact') {
+              const existingTimer = practiceFeedbackTimersRef.current.get(match.key);
+              if (existingTimer) window.clearTimeout(existingTimer);
+              const timer = window.setTimeout(() => {
+                setPracticeFeedbacks((current) => {
+                  if (current[match.key]?.token !== reactionKey) return current;
+                  const next = { ...current };
+                  delete next[match.key];
+                  return next;
+                });
+                practiceFeedbackTimersRef.current.delete(match.key);
+              }, 2200);
+              practiceFeedbackTimersRef.current.set(match.key, timer);
+            }
+            if (match.result.status !== 'none') recentPracticeRef.current = { ...match.result, visualKey: match.key, time: Date.now() };
+          }
+        }
+      }
       return;
     }
     const newlyPressed = currentNotes.filter((note) => !previousNotes.includes(note));
     if (!newlyPressed.length) return;
     const time = performance.now();
     practiceEventsRef.current = appendAiPracticeEvents(practiceEventsRef.current, previousNotes, currentNotes, time);
-    const candidates = [...visualEntries].reverse();
     let match = chooseAiPracticeMatch(candidates.map(({ visual, key }) => ({ visual, key, result: evaluateAiPractice(visual, currentNotes, practiceEventsRef.current) })));
     if (!match && practiceEventsRef.current.length > newlyPressed.length) {
       practiceEventsRef.current = newlyPressed.map((pitch) => ({ pitch, time }));
@@ -423,6 +458,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }
     const latestVisual = candidates[0];
     if (!match && !latestVisual) return;
+    if (match) {
+      setPracticeActiveNotes((current) => ({ ...current, [match.key]: activeAiPracticeNotes(match.visual, currentNotes, practiceEventsRef.current) }));
+      if (match.visual.type === 'chord') return;
+    }
+    if (!match) setPracticeActiveNotes((current) => ({ ...current, [latestVisual!.key]: [] }));
     const reactionKey = match
       ? `${practiceAttemptRef.current}:${match.key}:${match.result.status}:${match.result.progress}`
       : `${practiceAttemptRef.current}:${latestVisual!.key}:miss:${newlyPressed.join(',')}`;
@@ -461,6 +501,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }));
     return feedback;
   }, [messages, practiceFeedbacks]);
+
+  const practiceActiveNotesByVisual = useMemo(() => {
+    const activeNotes = new WeakMap<object, number[]>();
+    messages.forEach((message) => message.visuals?.forEach((visual, index) => {
+      const value = practiceActiveNotes[`${message.id}-${index}`];
+      if (value?.length) activeNotes.set(visual, value);
+    }));
+    return activeNotes;
+  }, [messages, practiceActiveNotes]);
 
   const openImagePreview = useCallback<AttachmentPreviewHandler>((attachments, index, button) => {
     imagePreviewTriggerRef.current = button;
@@ -1400,7 +1449,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       <AiVisualFeedbackContext.Provider value={practiceFeedbackByVisual}>
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
+      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={practiceActiveNotesByVisual.get(visual) ?? []} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {imagePreview ? <ImagePreviewDialog preview={imagePreview} onClose={closeImagePreview} onNavigate={(index) => setImagePreview((current) => current ? { ...current, index } : current)} /> : null}

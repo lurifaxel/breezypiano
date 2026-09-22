@@ -54,6 +54,21 @@ export const SequenceNearMiss: Story = {
   render: () => <AiVisualFeedbackContext.Provider value={new WeakMap([[warmup, feedback('near', 'Almost. Try adding E.')]])}><AiVisualCard visual={warmup} /></AiVisualFeedbackContext.Provider>,
 };
 
+export const UserPlayingSequence: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-active="true"]')).toHaveLength(1);
+  },
+  render: () => <AiVisualCard visual={warmup} userActiveNotes={[60]} />,
+};
+
+export const FailedAttemptCleared: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-active="true"]')).toHaveLength(0);
+    await expect(canvasElement).toHaveTextContent('Start with C and follow the keys.');
+  },
+  render: () => <AiVisualFeedbackContext.Provider value={new WeakMap([[warmup, feedback('near', 'Start with C and follow the keys.')]])}><AiVisualCard visual={warmup} /></AiVisualFeedbackContext.Provider>,
+};
+
 export const MultipleExercisesWithFeedback: Story = {
   play: async ({ canvasElement }) => {
     if (canvasElement.querySelectorAll('[data-testid="ai-visual-feedback"]').length !== 2) throw new Error('Expected feedback on both exercises');

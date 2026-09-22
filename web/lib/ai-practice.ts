@@ -51,6 +51,16 @@ const evaluateSequence = (visual: Extract<AiVisual, { type: 'sequence' }>, event
 export const evaluateAiPractice = (visual: AiVisual, playedNotes: number[], events: AiPracticeEvent[]): AiPracticeResult =>
   visual.type === 'chord' ? evaluateChord(visual, playedNotes) : evaluateSequence(visual, events);
 
+export const activeAiPracticeNotes = (visual: AiVisual, playedNotes: number[], events: AiPracticeEvent[], failed = false) => {
+  if (failed) return [];
+  if (visual.type === 'chord') {
+    const expected = parseChord(visual.chord)?.midiNotes ?? [];
+    return unique(playedNotes.filter((note) => expected.includes(note)));
+  }
+  const result = evaluateSequence(visual, events);
+  return result.status === 'none' ? [] : unique(playedNotes.filter((note) => visual.notes.some((item) => item.pitch === note)));
+};
+
 export type AiPracticeMatch = { visual: AiVisual; key: string; result: AiPracticeResult };
 
 const matchPriority = (match: AiPracticeMatch) =>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
+import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent } from '../lib/ai-practice.ts';
 
 const sequence = {
   type: 'sequence' as const,
@@ -71,4 +71,11 @@ void test('AI-CHAT-131: describes a celebratory exact match', () => {
 
 void test('AI-CHAT-132: describes a wrong attempt without harsh language', () => {
   assert.equal(describeAiPracticeMiss({ type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }] }), 'Start with C and follow the keys.');
+});
+
+void test('AI-CHAT-135: full highlights follow only the current valid practice attempt', () => {
+  assert.deepEqual(activeAiPracticeNotes({ type: 'chord', chord: 'C' }, [60, 65, 67], []), [60, 67]);
+  assert.deepEqual(activeAiPracticeNotes(sequence, [60], [{ pitch: 60, time: 0 }]), [60]);
+  assert.deepEqual(activeAiPracticeNotes(sequence, [65], [{ pitch: 65, time: 0 }]), []);
+  assert.deepEqual(activeAiPracticeNotes(sequence, [60], [{ pitch: 60, time: 0 }], true), []);
 });

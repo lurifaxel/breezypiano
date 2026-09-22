@@ -279,8 +279,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-130: Practice feedback renders on the inline visual that produced it, even when multiple visuals are present.
 - AI-CHAT-131: Successful practice feedback clears after a short celebration and can appear again on a later attempt.
 - AI-CHAT-132: Near misses use a playful local reaction and concise correction hint without flashing the whole keyboard red.
-- AI-CHAT-133: Storybook showcases the inline practice card's chord success, sequence near-miss, and multiple-exercise feedback states.
+- AI-CHAT-133: Storybook showcases inline chord success, sequence near-miss, multiple-exercise feedback, active user highlights, and failed-attempt clearing.
 - AI-CHAT-134: Inline chord cards show their keyboard, explanation, controls, and feedback without the full chord-theory panel.
+- AI-CHAT-135: Inline practice keys fully highlight valid user notes, clear on a failed attempt, and retain neutral previews.
 - AI-CHAT-124: The coach recognizes an exact live chord match against a recently shown inline chord.
 - AI-CHAT-125: The coach recognizes ordered progress through a recently shown inline sequence with timing tolerance.
 - AI-CHAT-126: Inline practice feedback celebrates exact matches, encourages partial progress, and avoids repeated reactions during one attempt.

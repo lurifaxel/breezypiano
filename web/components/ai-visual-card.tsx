@@ -20,7 +20,7 @@ let activeVisualStop: (() => void) | null = null;
 
 export const stopActiveAiVisualPlayback = () => activeVisualStop?.();
 
-export function AiVisualCard({ visual }: { visual: AiVisual }) {
+export function AiVisualCard({ visual, userActiveNotes = [] }: { visual: AiVisual; userActiveNotes?: number[] }) {
   const feedback = useContext(AiVisualFeedbackContext).get(visual);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -64,7 +64,7 @@ export function AiVisualCard({ visual }: { visual: AiVisual }) {
     };
     return <div data-testid="ai-chord-visual">
       <div className="mb-2 flex items-center justify-between gap-3"><p className="font-medium">{chord.name}</p><Button type="button" variant="ghost" size="icon-sm" onClick={playChord} aria-label={`Play ${chord.name} chord`}><Play /></Button></div>
-      <PianoKeyboard activeNotes={playing ? chord.midiNotes : []} previewNotes={chord.midiNotes} ariaLabel={`${chord.name} AI keyboard`} showNoteNames className="mb-3 h-24" />
+      <PianoKeyboard activeNotes={[...(playing ? chord.midiNotes : []), ...userActiveNotes]} previewNotes={chord.midiNotes} ariaLabel={`${chord.name} AI keyboard`} showNoteNames className="mb-3 h-24" />
       <div aria-label="AI keyboard explanation" className="mb-3 space-y-1 text-sm text-foreground">
         <p>{description}</p>
         <p>{benefit}</p>
@@ -115,7 +115,7 @@ export function AiVisualCard({ visual }: { visual: AiVisual }) {
   };
   return <div className="rounded-xl border border-white/8 bg-black/15 p-3" data-testid="ai-sequence-visual">
     <div className="flex items-center justify-between gap-3"><p className="font-medium">{visual.name || 'Sequence'}</p><div className="flex items-center"><Button type="button" variant="ghost" size="icon-sm" onClick={() => void playSequence()} aria-label={playing ? `Pause ${visual.name || 'sequence'}` : paused ? `Play ${visual.name || 'sequence'}` : `Replay ${visual.name || 'sequence'}`}>{playing ? <Pause /> : <Play />}</Button><Button type="button" variant="ghost" size="icon-sm" onClick={() => void playSequence(true)} aria-label={`Restart ${visual.name || 'sequence'}`}><RotateCcw /></Button></div></div>
-    <PianoKeyboard activeNotes={activeNotes} previewNotes={[...new Set(notes.map((note) => note.pitch))]} ariaLabel="AI sequence keyboard" showNoteNames centerActiveNotes className="mt-3 h-24" />
+    <PianoKeyboard activeNotes={[...new Set([...activeNotes, ...userActiveNotes])]} previewNotes={[...new Set(notes.map((note) => note.pitch))]} ariaLabel="AI sequence keyboard" showNoteNames centerActiveNotes className="mt-3 h-24" />
     <div aria-label="AI keyboard explanation" className="mt-3 space-y-1 text-sm text-foreground">
       <p>{visual.description ?? 'A guided melody that moves through the notes one at a time.'}</p>
       <p>{visual.benefit ?? 'It builds finger control, timing, and confidence before you play faster.'}</p>
