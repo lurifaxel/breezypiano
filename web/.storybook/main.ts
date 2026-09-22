@@ -18,6 +18,7 @@ const config: StorybookConfig = {
     });
     return {
       ...config,
+      define: { ...config.define, process: { env: {} } },
       plugins: [...plugins, tailwindcss()],
       resolve: {
         ...config.resolve,

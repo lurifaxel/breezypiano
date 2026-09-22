@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, isChatAtBottom, removeChat, renameChat, resizeChatPane, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, removeChat, renameChat, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -48,4 +49,45 @@ void test('AI-CHAT-051/052: detects whether the reader is still at the chat bott
   assert.equal(isChatAtBottom(1000, 700, 300), true);
   assert.equal(isChatAtBottom(1000, 650, 300), false);
   assert.equal(isChatAtBottom(1000, 675, 300, 25), true);
+});
+
+void test('AI-CHAT-076/077: validates supported images and message limits', () => {
+  const valid = validateImageAttachment({ name: 'chords.png', type: 'image/png', size: 1024 });
+  assert.equal(valid.ok, true);
+  assert.equal(validateImageAttachment({ name: 'vector.svg', type: 'image/svg+xml', size: 1024 }).ok, false);
+  assert.equal(validateImageAttachment({ name: 'large.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }).ok, false);
+  assert.equal(canSubmitChat('', [valid.attachment!]), true);
+  assert.equal(canSubmitChat('   ', []), false);
+});
+
+void test('AI-CHAT-080: editing preserves and replaces message attachments', () => {
+  const first: ChatAttachment = { id: 'image-1', name: 'first.png', type: 'image/png', size: 10 };
+  const second: ChatAttachment = { id: 'image-2', name: 'second.jpg', type: 'image/jpeg', size: 20 };
+  const source: ChatMessage[] = [{ id: 'u1', role: 'user', content: 'Make a song', attachments: [first] }];
+  assert.deepEqual(editChatFromMessage(source, 'u1', 'Make a jazz song', [second]), [{ id: 'u1', role: 'user', content: 'Make a jazz song', attachments: [second] }]);
+});
+
+void test('AI-CHAT-091: hiding an error preserves it in stored chat messages', () => {
+  const source: ChatMessage[] = [{ id: 'a1', role: 'assistant', content: 'Request failed.', isError: true }];
+  assert.deepEqual(hideChatMessage(source, 'a1'), [{ ...source[0], hidden: true }]);
+});
+
+void test('AI-CHAT-095: attachment limits include files already accepted in the current batch', () => {
+  assert.equal(canAcceptAttachment(3, 0), true);
+  assert.equal(canAcceptAttachment(3, 1), false);
+  assert.equal(canAcceptAttachment(0, 4), false);
+});
+
+void test('AI-CHAT-096: upload cleanup protects referenced and current-chat blobs', () => {
+  const referenced = [{ id: 'chat-1', name: 'One', messages: [{ id: 'u1', role: 'user' as const, content: 'failed', attachments: [{ id: 'kept', name: 'kept.png', type: 'image/png', size: 1 }] }], createdAt: 1, updatedAt: 1 }];
+  assert.deepEqual(getUnreferencedAttachmentIds(['kept', 'draft'], referenced), ['draft']);
+  assert.equal(isAttachmentUploadCurrent({ chatId: 'chat-1', editingMessageId: null }, { chatId: 'chat-1', editingMessageId: null }), true);
+  assert.equal(isAttachmentUploadCurrent({ chatId: 'chat-1', editingMessageId: null }, { chatId: 'chat-2', editingMessageId: null }), false);
+});
+
+void test('AI-CHAT-103: stale upload batches are not committed', () => {
+  const attachment: ChatAttachment = { id: 'image-1', name: 'chords.png', type: 'image/png', size: 1 };
+  const origin = { chatId: 'chat-1', editingMessageId: null };
+  assert.equal(shouldCommitAttachmentBatch(origin, origin, [attachment]), true);
+  assert.equal(shouldCommitAttachmentBatch(origin, { chatId: 'chat-2', editingMessageId: null }, [attachment]), false);
 });

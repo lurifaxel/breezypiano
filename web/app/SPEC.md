@@ -98,6 +98,23 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-PROVIDER-003: Provider-specific code is isolated behind a switchable provider adapter.
 - AI-PROVIDER-004: The initial model configuration uses the valid `gpt-5.6-luna` model with medium reasoning effort when supported by the configured provider.
 - AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
+- AI-CHAT-089: If image text triggers provider filtering, the assistant posts a regular chat message explaining that it cannot reproduce the text and suggesting creation from chords only.
+- AI-CHAT-090: Chat request errors remain visible as assistant messages and are included in the next AI request's conversation context.
+- AI-CHAT-091: Users can hide an error message permanently from the visible chat with an icon-only delete control while its stored transcript remains available to future AI requests.
+- AI-CHAT-092: AI replies match the language of the latest user message.
+- AI-CHAT-093: Image-only provider messages omit empty text parts and contain only available image inputs.
+- AI-CHAT-094: A request rejects the aggregate raw image payload before it can exceed the server request limit.
+- AI-CHAT-095: Attachment count validation includes files accepted earlier in the same asynchronous batch.
+- AI-CHAT-096: Pending attachment writes cannot mutate another chat, and cleanup preserves blobs referenced by stored messages.
+- AI-CHAT-097: Available image thumbnails in the composer, sent messages, and inline editing open an in-chat image preview.
+- AI-CHAT-098: The image preview fits the image inside the viewport, identifies its filename and position, closes with its close button, Escape, or backdrop click, locks background scrolling, and restores focus to the opening thumbnail.
+- AI-CHAT-099: Multi-image previews provide previous and next controls plus left and right keyboard navigation without wrapping, disabling unavailable directions.
+- AI-CHAT-100: An image thumbnail without available local image data remains non-clickable.
+- AI-CHAT-101: Deleting the active chat clears retry, edit, and draft state before selecting the replacement chat.
+- AI-CHAT-102: Account chat synchronization clears retry, edit, and draft state when it replaces local chats.
+- AI-CHAT-103: A completed attachment batch is committed only when its originating chat and edit context remain current.
+- AI-CHAT-104: Empty-response recovery treats retried image messages as image requests.
+- AI-CHAT-105: Provider requests omit historical image-only messages whose image blobs are unavailable.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
@@ -110,6 +127,19 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-CHAT-076: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
+- AI-CHAT-077: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
+- AI-CHAT-078: Selected images remain in the composer until submission and expose individual previews and removal controls.
+- AI-CHAT-079: User messages display constrained image thumbnails above their text, with accessible alternative text and preview behavior.
+- AI-CHAT-080: Inline editing starts with the original text and images and permits adding, removing, and replacing images before resubmission.
+- AI-CHAT-081: Chat image attachments persist in browser-local IndexedDB while chat messages persist only attachment metadata in browser storage.
+- AI-CHAT-082: AI requests send attached image data through the existing server-side route, including image inputs in tool follow-ups and title generation.
+- AI-CHAT-083: Image-only first messages receive generated chat names when naming succeeds and retain the temporary name when naming fails.
+- AI-CHAT-084: When image processing is unavailable or fails, the chat preserves the draft and attachments and shows a retryable request error.
+- AI-CHAT-085: The coach treats image-based chord reading as vision input, identifies uncertainty, and asks for confirmation before creating materially different song content.
+- AI-CHAT-086: When the user asks to create a song from an attached chord image, the coach creates the song and shows a creation confirmation.
+- AI-CHAT-087: When an image request produces no usable answer, the coach explains that the image could not be processed and suggests a clearer image or more specific request.
+- AI-CHAT-088: Image-based song creation preserves visible chords and section structure without reproducing image lyrics unless the user explicitly asks for lyrics.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
 - AI-VOICE-002: Clicking the microphone starts recording; clicking Stop transcribes into the editable draft without sending the message.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
@@ -159,6 +189,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-036: If chat naming fails, the temporary chat name remains available.
 - AI-CHAT-037: Chat naming excludes API keys, prompts, and private settings.
 - AI-CHAT-038: Desktop users can resize the chat pane horizontally.
+- AI-CHAT-112: The AI chat pane width persists across page reloads.
 - AI-CHAT-039: The chat pane can expand until its left edge reaches the left navigation boundary.
 - AI-CHAT-040: The chat pane cannot overlap or obscure the left navigation menu.
 - AI-CHAT-041: The chat pane maintains a usable minimum width and prevents content overflow.
@@ -226,6 +257,36 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-GUIDE-004: The AI timing evaluation reports numeric timing metrics and concise qualitative coaching when timing evidence exists.
 - AI-CHAT-053: The AI can include non-editable chord and sequence visuals in chat, with the same keyboard and playback behavior as Chord Explorer.
 - AI-CHAT-054: Chord and sequence visuals expose replay controls, preserve sequence timing, and do not expose editing controls.
+- AI-CHAT-106: Sequence visual keyboards highlight only notes sounding at the current playback time.
+- AI-CHAT-107: Sequence visual keyboards preserve fixed key dimensions and recenter the viewport around active notes.
+- AI-CHAT-108: Sequence visual playback uses one timing source for audio and keyboard highlights.
+- AI-CHAT-109: Sequence visual validation rejects empty, out-of-range, negative-time, and non-positive-duration notes.
+- AI-CHAT-110: AI sequence visuals normalize compact beat-based timings to playable millisecond timings.
+- AI-CHAT-111: AI visual playback highlights only its inline keyboard, never the global keyboard.
+- AI-CHAT-113: Inline visual keyboards preview-highlight every note that will be played, while currently sounding notes receive the full active highlight.
+- AI-CHAT-114: Inline visual keyboards omit raw note and timing chips and ready status, showing a useful explanation instead.
+- AI-CHAT-115: The coach responds in friendly text before showing inline visuals, and every inline visual includes what it plays and why it is useful.
+- AI-CHAT-116: Inline keyboard recentering follows notes only when they leave the viewport's central deadband, with throttled smooth movement.
+- AI-CHAT-117: Pausing inline playback stops both its audio and active keyboard highlights until playback resumes.
+- AI-CHAT-118: Releasing computer or MIDI keyboard notes removes their active highlights from the global keyboard.
+- AI-CHAT-119: Inline play explanations use regular readable text contrast.
+- AI-CHAT-120: Inline keyboards omit the non-functional speaker icon.
+- AI-CHAT-121: Pausing inline playback keeps the currently sounding keys fully highlighted.
+- AI-CHAT-122: Preview-highlighted keys keep their regular borders and change only their fill.
+- AI-CHAT-123: Inline keyboard cameras center on preview notes when created, before playback begins.
+- AI-CHAT-128: Inline preview-highlighted notes use the existing neutral gray played-note styling.
+- AI-CHAT-129: Sequence recognition preserves ordered progress when the player releases each note before pressing the next.
+- AI-CHAT-130: Practice feedback renders on the inline visual that produced it, even when multiple visuals are present.
+- AI-CHAT-131: Successful practice feedback clears after a short celebration and can appear again on a later attempt.
+- AI-CHAT-132: Near misses use a playful local reaction and concise correction hint without flashing the whole keyboard red.
+- AI-CHAT-133: Storybook showcases inline chord success, sequence near-miss, multiple-exercise feedback, active user highlights, and failed-attempt clearing.
+- AI-CHAT-134: Inline chord cards show their keyboard, explanation, controls, and feedback without the full chord-theory panel.
+- AI-CHAT-135: Inline practice keys fully highlight valid user notes, clear on a failed attempt, and retain neutral previews.
+- AI-CHAT-136: Storybook includes a realistic AI exercise conversation with the initiating request, inline feedback, and later user follow-up messages.
+- AI-CHAT-124: The coach recognizes an exact live chord match against a recently shown inline chord.
+- AI-CHAT-125: The coach recognizes ordered progress through a recently shown inline sequence with timing tolerance.
+- AI-CHAT-126: Inline practice feedback celebrates exact matches, encourages partial progress, and avoids repeated reactions during one attempt.
+- AI-CHAT-127: The next AI request includes a compact summary of the latest inline practice result.
 - AI-CHAT-055: Clicking the current chat name opens an inline editor with its full name selected.
 - AI-CHAT-056: Typing a non-empty chat name and confirming replaces the current name and persists it.
 - AI-CHAT-057: Clicking the chat-list arrow opens previous chats, where each chat exposes a bin on hover.

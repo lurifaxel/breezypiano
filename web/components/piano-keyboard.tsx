@@ -2,9 +2,11 @@ import { useEffect, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
+import { shouldRecenterKeyboard } from '@/lib/keyboard-navigation';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
+  previewNotes?: number[];
   ariaLabel?: string;
   className?: string;
   centerActiveNotes?: boolean;
@@ -86,6 +88,7 @@ const centralActiveNotes = (activeNotes: number[]) => {
 
 export function PianoKeyboard({
   activeNotes,
+  previewNotes = [],
   ariaLabel = 'Piano keyboard',
   className,
   centerActiveNotes = true,
@@ -102,23 +105,41 @@ export function PianoKeyboard({
 }: PianoKeyboardProps) {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
+  const lastRecenterAtRef = useRef(0);
+  const centeredPreviewRef = useRef(false);
+  const previousActiveLengthRef = useRef(activeNotes.length);
   const centralNotes = centralActiveNotes(activeNotes);
+  const centralPreviewNotes = centralActiveNotes(previewNotes);
+  const centeringNotes = activeNotes.length ? activeNotes : previewNotes;
+  const centeringKey = centeringNotes.join(',');
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
 
   useEffect(() => {
     const viewport = scrollViewportRef.current;
-    if (!viewport || !activeNotes.length || !centerActiveNotes) return;
+    if (!viewport || !centeringNotes.length || !centerActiveNotes) return;
 
     const frame = window.requestAnimationFrame(() => {
+      const isPreviewCentering = !activeNotes.length;
+      const playbackStarted = activeNotes.length > 0 && previousActiveLengthRef.current === 0;
+      previousActiveLengthRef.current = activeNotes.length;
+      if (playbackStarted && centeredPreviewRef.current) return;
       const activeElements = [
-        ...viewport.querySelectorAll<HTMLElement>('[data-active="true"]'),
+        ...viewport.querySelectorAll<HTMLElement>(isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"]'),
       ];
       if (!activeElements.length) return;
       const first = activeElements[0].getBoundingClientRect();
       const last = activeElements.at(-1)!.getBoundingClientRect();
       const activeCenter = (first.left + last.right) / 2;
       const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
+      if (!shouldRecenterKeyboard({
+        hasCentered: hasCenteredRef.current,
+        activeCenter,
+        viewportLeft: viewport.getBoundingClientRect().left,
+        viewportWidth: viewport.clientWidth,
+        now: performance.now(),
+        lastRecenterAt: lastRecenterAtRef.current,
+      })) return;
       const target = viewport.scrollLeft + activeCenter - viewportCenter;
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
       const left = Math.max(0, Math.min(target, maxScroll));
@@ -128,10 +149,12 @@ export function PianoKeyboard({
         viewport.scrollLeft = left;
       }
       hasCenteredRef.current = true;
+      if (isPreviewCentering) centeredPreviewRef.current = true;
+      lastRecenterAtRef.current = performance.now();
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeNotes, centerActiveNotes]);
+  }, [activeNotes, centerActiveNotes, centeringKey, centeringNotes.length]);
 
   useEffect(() => {
     if (!scrollViewportRef.current || scrollLeft === undefined) return;
@@ -148,6 +171,10 @@ export function PianoKeyboard({
     >
       <div
         ref={scrollViewportRef}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        role="application"
+        aria-label={`${ariaLabel} scroll area`}
         onScroll={(event) => onScrollLeftChange?.(event.currentTarget.scrollLeft)}
         className="h-full min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
       >
@@ -155,6 +182,7 @@ export function PianoKeyboard({
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
+              const preview = (centerActiveNotes ? centralPreviewNotes : previewNotes).includes(midi);
               const hint = hintNotes.includes(midi);
               const upcomingHint = !hint && upcomingHintNotes.includes(midi);
               const played = playedNotes.includes(midi);
@@ -167,6 +195,8 @@ export function PianoKeyboard({
                 'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
+                preview && !active &&
+                  'bg-gradient-to-b from-stone-100 to-stone-300/70',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active &&
@@ -187,6 +217,7 @@ export function PianoKeyboard({
                   aria-label={noteLabel(midi)}
                   aria-pressed={active}
                   data-active={active ? 'true' : undefined}
+                  data-preview={preview ? 'true' : undefined}
                   data-played={played ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
@@ -198,6 +229,7 @@ export function PianoKeyboard({
               <span
                   key={midi}
                 data-active={active ? 'true' : undefined}
+                data-preview={preview ? 'true' : undefined}
                 data-played={played ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
@@ -214,6 +246,7 @@ export function PianoKeyboard({
             ).length;
             const left = (precedingWhiteCount / whiteKeys.length) * 100;
             const active = isActive(midi);
+            const preview = (centerActiveNotes ? centralPreviewNotes : previewNotes).includes(midi);
             const hint = hintNotes.includes(midi);
             const upcomingHint = !hint && upcomingHintNotes.includes(midi);
             const played = playedNotes.includes(midi);
@@ -221,6 +254,8 @@ export function PianoKeyboard({
               'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
+              preview && !active &&
+                'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active &&
@@ -236,6 +271,7 @@ export function PianoKeyboard({
             );
             const sharedProps = {
               'data-active': active ? ('true' as const) : undefined,
+              'data-preview': preview ? ('true' as const) : undefined,
               'data-played': played ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,

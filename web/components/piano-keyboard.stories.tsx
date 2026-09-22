@@ -50,3 +50,12 @@ export const Hints: Story = {
     await expect(canvas.getByLabelText('Piano keyboard')).toBeInTheDocument();
   },
 };
+
+export const PreviewNotes: Story = {
+  args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Piano keyboard')).toBeInTheDocument();
+    await expect(canvas.getByLabelText('Piano keyboard').querySelectorAll('[data-midi="60"][data-active="true"]').length).toBe(1);
+  },
+};

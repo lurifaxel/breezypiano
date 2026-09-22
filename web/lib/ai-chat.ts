@@ -1,9 +1,15 @@
+import type { ChatAttachment } from './ai-attachments';
+
 export type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   citations?: Array<{ url: string; title?: string }>;
   visuals?: import('./ai-visuals').AiVisual[];
+  attachments?: ChatAttachment[];
+  isError?: boolean;
+  failed?: boolean;
+  hidden?: boolean;
 };
 
 export type ChatConversation = {
@@ -14,12 +20,25 @@ export type ChatConversation = {
   updatedAt: number;
 };
 
-export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string) => {
+export const getUnreferencedAttachmentIds = (ids: string[], chats: ChatConversation[]) => {
+  const referenced = new Set(chats.flatMap((chat) => chat.messages.flatMap((message) => message.attachments?.map(({ id }) => id) ?? [])));
+  return ids.filter((id) => !referenced.has(id));
+};
+
+export const isAttachmentUploadCurrent = (origin: { chatId: string | null; editingMessageId: string | null }, current: { chatId: string | null; editingMessageId: string | null }) =>
+  origin.chatId === current.chatId && origin.editingMessageId === current.editingMessageId;
+
+export const shouldCommitAttachmentBatch = (origin: { chatId: string | null; editingMessageId: string | null }, current: { chatId: string | null; editingMessageId: string | null }, attachments: ChatAttachment[]) =>
+  attachments.length > 0 && isAttachmentUploadCurrent(origin, current);
+
+export const editChatFromMessage = (messages: ChatMessage[], messageId: string, content: string, attachments?: ChatAttachment[]) => {
   const index = messages.findIndex((message) => message.id === messageId);
   if (index < 0 || messages[index]?.role !== 'user') return messages;
   const { citations: _citations, ...editedMessage } = messages[index];
-  return [...messages.slice(0, index), { ...editedMessage, content }];
+  return [...messages.slice(0, index), { ...editedMessage, content, ...(attachments ? { attachments } : {}) }];
 };
+
+export const hideChatMessage = (messages: ChatMessage[], messageId: string) => messages.map((message) => message.id === messageId ? { ...message, hidden: true } : message);
 
 export const removeChat = (chats: ChatConversation[], chatId: string) => {
   const remaining = chats.filter((chat) => chat.id !== chatId);
