@@ -354,6 +354,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const draftAttachmentIdsRef = useRef(new Set<string>());
   const draftAttachmentsRef = useRef<ChatAttachment[]>([]);
   const pendingAttachmentUploadsRef = useRef(0);
+  const chatRequestGenerationRef = useRef(0);
   const failedUserIdRef = useRef<string | null>(null);
   const editingDraftRef = useRef<{ content: string; attachments: ChatAttachment[] } | null>(null);
   const discardedEditAttachmentIdsRef = useRef<string[]>([]);
@@ -534,6 +535,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }, [chats]);
 
   const resetTransientChatState = useCallback((chatId: string | null) => {
+    chatRequestGenerationRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
     discardDraftAttachments([
       ...draftAttachmentIdsRef.current,
       ...draftNewAttachmentIdsRef.current,
@@ -977,6 +982,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
     stopSpeech();
     const chatId = activeChat?.id;
+    const requestGeneration = chatRequestGenerationRef.current;
+    const isCurrentRequest = () => requestGeneration === chatRequestGenerationRef.current && attachmentContextRef.current.chatId === chatId;
     const shouldNameChat = allMessages.length === 0 && activeChat?.name === 'New AI chat';
     const retryId = !editingMessageId ? failedUserIdRef.current : null;
     const userMessage: ChatMessage = { id: editingMessageId ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(attachments.length ? { attachments } : {}) };
@@ -997,7 +1004,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     draftAttachmentsRef.current = [];
     draftAttachmentIdsRef.current.clear();
     setDraftAttachments([]);
-    editingDraftRef.current = null;
     setError(null);
     setBusy(true);
     abortRef.current = new AbortController();
@@ -1007,6 +1013,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     try {
       requestMessages = await toProviderMessages(nextMessages);
     } catch (requestError) {
+      if (!isCurrentRequest()) return;
       const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
       failedUserIdRef.current = userMessage.id;
       setMessages([...nextMessages.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message), { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
@@ -1314,6 +1321,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       logAppEvent(finalAnswer || action ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
       requestCompleted = true;
     } catch (caught) {
+      if (!isCurrentRequest()) return;
       const error = caught as Error;
       if (error.name !== 'AbortError') {
         logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
@@ -1350,17 +1358,26 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         }
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
-      if (requestCompleted) {
+      if (isCurrentRequest() && requestCompleted) {
         void deleteChatAttachments([...removedAttachmentIdsRef.current, ...discardedEditAttachmentIdsRef.current]);
+        const pendingComposer = editingDraftRef.current;
+        if (pendingComposer) {
+          setDraft(pendingComposer.content);
+          draftAttachmentsRef.current = pendingComposer.attachments;
+          draftAttachmentIdsRef.current = new Set(pendingComposer.attachments.map(({ id }) => id));
+          setDraftAttachments(pendingComposer.attachments);
+        }
         discardedEditAttachmentIdsRef.current = [];
         editingDraftRef.current = null;
         editOriginalAttachmentIdsRef.current = [];
         draftNewAttachmentIdsRef.current.clear();
         removedAttachmentIdsRef.current = [];
       }
-      logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
-      abortRef.current = null;
-      setBusy(false);
+      if (isCurrentRequest()) {
+        logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
   };
 

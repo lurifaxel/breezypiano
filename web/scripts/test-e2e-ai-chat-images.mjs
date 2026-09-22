@@ -23,6 +23,7 @@ try {
   });
   const requests = [];
   let failNextRequest = false;
+  let delayedFailure = false;
   let emptyNextRequest = false;
   await page.route('**/api/ai', async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}');
@@ -30,6 +31,12 @@ try {
     if (failNextRequest) {
       failNextRequest = false;
       emptyNextRequest = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: 'The AI request failed.' }) });
+      return;
+    }
+    if (delayedFailure) {
+      delayedFailure = false;
+      await new Promise((resolve) => setTimeout(resolve, 500));
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: 'The AI request failed.' }) });
       return;
     }
@@ -159,6 +166,16 @@ try {
   assert.equal(await multiImagePreview.getByText('Image 1 of 2', { exact: true }).count(), 1, 'AI-CHAT-099: arrow keys navigate between images');
   await multiImagePreview.getByRole('button', { name: 'Close image preview', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await composer.fill('Pending composer draft');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'pending.png', mimeType: 'image/png', buffer: image });
+  await page.getByText('pending.png', { exact: true }).first().waitFor();
+  await page.getByRole('button', { name: 'Edit message' }).first().click();
+  await page.getByLabel('Edit message input').fill('Edited message');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('I can read the chord chart.', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="Message AI coach"]')?.value === 'Pending composer draft');
+  assert.equal(await composer.inputValue(), 'Pending composer draft', 'AI-CHAT-111: saving an edit restores the pending composer text');
+  assert.equal(await page.getByText('pending.png', { exact: true }).count() >= 1, true, 'AI-CHAT-111: saving an edit restores pending composer images');
   await composer.fill('Pasted chord chart');
   await composer.evaluate((element, bytes) => {
     const transfer = new DataTransfer();
@@ -194,6 +211,14 @@ try {
   assert.equal(Boolean(followUpRequest), true, 'AI-CHAT-090: request errors are sent as follow-up context');
   assert.equal(followUpRequest?.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')), false, 'AI-CHAT-081: missing historical blobs are omitted from new requests');
   assert.equal(followUpRequest?.messages.some((message) => Array.isArray(message.content) && message.content.length === 0), false, 'AI-CHAT-105: unavailable image-only turns are omitted from provider requests');
+  delayedFailure = true;
+  await composer.fill('Request from old chat');
+  await composer.press('Enter');
+  await page.getByLabel('AI response loading').waitFor();
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.waitForTimeout(800);
+  assert.equal(await page.getByRole('alert').filter({ hasText: 'The AI request failed.' }).count(), 0, 'AI-CHAT-110: late failures do not appear in the new chat');
+  assert.equal(await composer.inputValue(), '', 'AI-CHAT-110: late failures do not restore the old chat draft');
   await page.reload();
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Open AI coach').click();
