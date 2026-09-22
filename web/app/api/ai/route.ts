@@ -4,6 +4,7 @@ type AiRequest = {
   apiKey?: string;
   messages?: AiProviderRequest['messages'];
   context?: unknown;
+  responseLanguage?: string;
   previousResponseId?: string;
   toolOutputs?: Array<AiFunctionCall | AiFunctionCallOutput>;
 };
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'At least one chat message is required.' }, { status: 400 });
   }
 
-  const upstream = await createAiStream({ apiKey, messages: body.messages, context: body.context ?? {}, previousResponseId: body.previousResponseId, toolOutputs: body.toolOutputs });
+  const upstream = await createAiStream({ apiKey, messages: body.messages, context: body.context ?? {}, responseLanguage: body.responseLanguage, previousResponseId: body.previousResponseId, toolOutputs: body.toolOutputs });
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
