@@ -171,6 +171,10 @@ export function PianoKeyboard({
     >
       <div
         ref={scrollViewportRef}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        role="application"
+        aria-label={`${ariaLabel} scroll area`}
         onScroll={(event) => onScrollLeftChange?.(event.currentTarget.scrollLeft)}
         className="h-full min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
       >
