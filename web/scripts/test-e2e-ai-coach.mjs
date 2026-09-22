@@ -107,6 +107,7 @@ try {
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await page.getByLabel('Close AI coach').click().catch(() => {});
   await page.getByText('Settings', { exact: true }).last().waitFor();
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
   const diagnosticsDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export diagnostics' }).click();
   assert.match((await diagnosticsDownload).suggestedFilename(), /^breezypiano-diagnostics-.*\.jsonl$/, 'SETTINGS-14/LOG-008: diagnostics export is downloadable');

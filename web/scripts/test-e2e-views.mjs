@@ -53,7 +53,7 @@ try {
   assert.equal(await page.getByText('Account, appearance, and app preferences', { exact: true }).count(), 0, 'SETTINGS-43: settings section descriptions are removed');
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).count(), 1, 'SETTINGS-43: Account sync heading sits above its box');
   assert.equal(await page.getByText('Downloads recent troubleshooting events. API keys and chat text are excluded.', { exact: true }).count(), 0, 'SETTINGS-45: export explanation is not shown inline');
-  assert.equal(await page.getByRole('button', { name: 'Export diagnostics' }).getAttribute('title'), 'Downloads recent troubleshooting events. API keys and chat text are excluded.', 'SETTINGS-45: export explanation is available as a tooltip');
+  assert.equal(await page.getByRole('button', { name: 'Export diagnostics' }).count(), 0, 'SETTINGS-45: diagnostics export is not shown in Account');
   assert.equal(await page.getByText('Piano samples:', { exact: false }).count(), 0, 'SETTINGS-44: sample attribution is hidden outside MIDI');
   assert.equal(await page.getByText('AI coach', { exact: true }).isVisible(), false, 'SETTINGS-40: AI coach is not duplicated in Account');
   assert.equal(await page.getByLabel('OpenAI API key', { exact: true }).isVisible(), false, 'SETTINGS-40: API key is not duplicated in Account');
@@ -62,11 +62,17 @@ try {
   assert.equal(await page.getByText('Browser MIDI tip:', { exact: false }).isVisible(), false, 'SETTINGS-37: Browser MIDI guidance is hidden outside MIDI');
   assert.equal(await page.getByRole('button', { name: 'Chord explorer', exact: true }).count(), 0, 'SETTINGS-29: regular navigation is replaced by settings navigation');
   assert.equal(await page.getByRole('button', { name: 'Account', exact: true }).count(), 1, 'SETTINGS-29: Account settings category is in the left menu');
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
+  await page.getByRole('heading', { name: 'Diagnostics', exact: true }).waitFor();
+  assert.equal(await page.getByRole('switch', { name: 'Verbose guide logs', exact: true }).isVisible(), true, 'SETTINGS-48: verbose guide logs appears in Diagnostics');
+  assert.equal(await page.getByRole('button', { name: 'Export diagnostics', exact: true }).getAttribute('title'), 'Downloads recent troubleshooting events. API keys and chat text are excluded.', 'SETTINGS-45/48: diagnostics export tooltip is in Diagnostics');
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Export diagnostics', exact: true }).count(), 0, 'SETTINGS-45: diagnostics export is hidden outside Diagnostics');
   await page.getByRole('button', { name: 'MIDI', exact: true }).click();
   await page.getByTestId('settings-section-midi').waitFor();
   assert.equal(await page.getByText('MIDI devices and playback', { exact: true }).count(), 0, 'SETTINGS-43: settings section descriptions are removed');
   assert.equal(await page.getByRole('heading', { name: 'MIDI settings', exact: true }).count(), 1, 'SETTINGS-43: MIDI heading sits above its card');
-  assert.equal(await page.getByRole('button', { name: 'Export diagnostics' }).count(), 0, 'SETTINGS-45: diagnostics export is hidden outside Account');
+  assert.equal(await page.getByRole('button', { name: 'Export diagnostics' }).count(), 0, 'SETTINGS-45: diagnostics export is hidden outside Diagnostics');
   assert.equal(await page.getByText('Piano samples:', { exact: false }).count(), 1, 'SETTINGS-44: sample attribution appears in MIDI');
   assert.equal(await page.getByText('Browser MIDI tip:', { exact: false }).isVisible(), true, 'SETTINGS-37: Browser MIDI guidance appears in MIDI');
   const names = page.getByRole('switch', { name: 'Show note names', exact: true });

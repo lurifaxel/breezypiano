@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { ArrowLeft, Keyboard, Library, Music2, Pin, Settings, Sparkles } from 'lucide-react';
+import { Activity, ArrowLeft, Keyboard, Library, Music2, Pin, Settings, Sparkles } from 'lucide-react';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -48,6 +48,7 @@ const settingItems = [
   ['midi', 'MIDI', Music2],
   ['ai', 'AI', Sparkles],
   ['shortcuts', 'Keyboard', Keyboard],
+  ['diagnostics', 'Diagnostics', Activity],
 ] as const;
 
 export const SettingsMenu: Story = {
@@ -59,13 +60,16 @@ export const SettingsMenu: Story = {
     await expect(canvas.getByRole('heading', { name: 'MIDI settings' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'AI' }));
     await expect(canvas.getByRole('heading', { name: 'AI settings' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Diagnostics' }));
+    await expect(canvas.getByRole('heading', { name: 'Diagnostics' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Export diagnostics' })).toHaveAttribute('title', 'Downloads recent troubleshooting events. API keys and chat text are excluded.');
   },
   render: () => <SettingsMenuStory />,
 };
 
 function SettingsMenuStory() {
-    const [section, setSection] = useState('general');
-    const title = section === 'general' ? 'Account sync' : `${settingItems.find(([id]) => id === section)?.[1] ?? 'Account'} settings`;
+    const [section, setSection] = useState('diagnostics');
+    const title = section === 'general' ? 'Account sync' : section === 'diagnostics' ? 'Diagnostics' : `${settingItems.find(([id]) => id === section)?.[1] ?? 'Account'} settings`;
     return <main style={{ '--font-geist-sans': 'Inter, Arial, sans-serif', '--font-geist-mono': 'ui-monospace, SFMono-Regular, Menlo, monospace' } as CSSProperties} className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4 sm:flex">
         <div className="flex items-center gap-3 px-2 pb-7"><span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950"><Music2 className="size-5" /></span><span className="font-heading text-lg font-semibold">Breezy Piano</span></div>
@@ -84,6 +88,7 @@ function SettingsMenuStory() {
                 <div className="flex items-center justify-between pt-5"><div><p className="font-medium">AI voice</p><p className="mt-1 text-sm text-muted-foreground">Speak coach responses using OpenAI when available.</p></div><span className="h-5 w-9 rounded-full bg-white/10 p-0.5"><span className="block size-4 rounded-full bg-white" /></span></div>
               </div>
               : section === 'midi' ? <div className="divide-y divide-white/8"><div className="pb-5"><div className="flex items-center justify-between"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose connected piano inputs and outputs.</p></div><button className="rounded-lg border border-white/10 px-3 py-2">Refresh</button></div><div className="mt-4 grid grid-cols-2 gap-4"><label className="text-xs uppercase tracking-wider text-muted-foreground">Selected input<select className="mt-2 block h-10 w-full rounded-lg border border-white/10 bg-zinc-950 px-3 text-sm normal-case"><option>Automatic — first available piano</option></select></label><label className="text-xs uppercase tracking-wider text-muted-foreground">Selected output<select className="mt-2 block h-10 w-full rounded-lg border border-white/10 bg-zinc-950 px-3 text-sm normal-case"><option>Automatic — first available piano</option></select></label></div></div><div className="flex items-center justify-between py-4"><span>Prefer connected MIDI piano for playback</span><span className="h-5 w-9 rounded-full bg-white/10 p-0.5"><span className="block size-4 rounded-full bg-white" /></span></div><div className="flex items-center justify-between pt-4"><span>Show note names</span><span className="h-5 w-9 rounded-full bg-amber-400 p-0.5"><span className="ml-4 block size-4 rounded-full bg-white" /></span></div></div>
+              : section === 'diagnostics' ? <div className="divide-y divide-white/8"><div className="flex items-center justify-between py-4"><div><p className="font-medium">Verbose guide logs</p><p className="mt-1 text-sm text-muted-foreground">Include raw clicks, keyboard presses, and MIDI events.</p></div><span className="h-5 w-9 rounded-full bg-amber-400 p-0.5"><span className="ml-4 block size-4 rounded-full bg-white" /></span></div><div className="flex justify-end pt-4"><button title="Downloads recent troubleshooting events. API keys and chat text are excluded." className="rounded-lg border border-white/10 px-3 py-2">Export diagnostics</button></div></div>
               : <div className="divide-y divide-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ['Escape', 'Clear the chord or leave an input']].map(([key, label]) => <div key={key} className="flex items-center justify-between py-4 text-sm"><span className="text-muted-foreground">{label}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs">{key}</kbd></div>)}</div>}
           </div>
         </div>

@@ -19,6 +19,7 @@ import {
   Camera,
   CameraOff,
   ArrowLeft,
+  Activity,
   ChevronDown,
   CircleAlert,
   Copy,
@@ -1274,7 +1275,7 @@ export function ChordExplorer({
   const [settingsReturnView, setSettingsReturnView] = useState<AppView>('chord-explorer');
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
-  const [settingsSection, setSettingsSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts'>('general');
+  const [settingsSection, setSettingsSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
     subscribeToSidebarCollapsed,
@@ -2812,9 +2813,9 @@ export function ChordExplorer({
         </div>
       </div>
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-        {activeView === 'settings' ? (['general', 'midi', 'ai', 'shortcuts'] as const).map((id) => {
-          const labels = { general: 'Account', midi: 'MIDI', ai: 'AI', shortcuts: 'Keyboard' };
-          const icons = { general: Settings, midi: Music2, ai: Sparkles, shortcuts: Keyboard };
+        {activeView === 'settings' ? (['general', 'midi', 'ai', 'shortcuts', ...(process.env.NODE_ENV !== 'production' ? ['diagnostics' as const] : [])] as const).map((id) => {
+          const labels = { general: 'Account', midi: 'MIDI', ai: 'AI', shortcuts: 'Keyboard', diagnostics: 'Diagnostics' };
+          const icons = { general: Settings, midi: Music2, ai: Sparkles, shortcuts: Keyboard, diagnostics: Activity };
           const Icon = icons[id];
           return <button key={id} type="button" aria-label={sidebarCollapsed ? labels[id] : undefined} title={sidebarCollapsed ? labels[id] : undefined} aria-current={settingsSection === id ? 'page' : undefined} onClick={() => setSettingsSection(id)} className={`flex w-full items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${settingsSection === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{labels[id]}</span></button>;
         }) : navItems.map(({ id, label, icon: Icon }) => (
@@ -3130,7 +3131,7 @@ export function ChordExplorer({
   const selectedSongForHeader = activeView === 'songs' && selectedSongId ? songs.find((song) => song.id === selectedSongId) : null;
   const pageHeading = selectedSongForHeader?.title ?? (activeView === 'chord-explorer' ? 'Chord explorer' : activeView === 'pinned' ? 'Pinned chords' : activeView === 'songs-create' ? 'Create a song' : activeView === 'songs' ? 'Songs' : 'Settings');
   const pageSubheading = selectedSongForHeader ? `By ${selectedSongForHeader.artist}` : activeView === 'chord-explorer' ? 'Your personal chord explorer' : activeView === 'pinned' ? 'Chords you want to remember' : activeView === 'songs-create' ? 'Add a song to your library' : activeView === 'songs' ? 'Your saved songs' : 'Account settings and preferences';
-  const settingsTitle = settingsSection === 'general' ? 'Account sync' : settingsSection === 'midi' ? 'MIDI settings' : settingsSection === 'ai' ? 'AI settings' : 'Keyboard settings';
+  const settingsTitle = settingsSection === 'general' ? 'Account sync' : settingsSection === 'midi' ? 'MIDI settings' : settingsSection === 'ai' ? 'AI settings' : settingsSection === 'diagnostics' ? 'Diagnostics' : 'Keyboard settings';
   const accountData: AccountData = {
     pinnedChords,
     songs,
@@ -3543,7 +3544,7 @@ export function ChordExplorer({
       {activeView === 'settings' && settingsSection === 'midi' ? <p className="mt-6 text-center text-xs text-muted-foreground/70">
         Piano samples: <a className="underline underline-offset-2" href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a> by Alexander Holm, CC BY 3.0.
       </p> : null}
-      {activeView === 'settings' && settingsSection === 'general' ? <div className="mt-4 flex flex-col items-center gap-2"><Button type="button" variant="outline" size="sm" title="Downloads recent troubleshooting events. API keys and chat text are excluded." onClick={() => exportAppLogs()}>Export diagnostics</Button></div> : null}
+      {activeView === 'settings' && settingsSection === 'diagnostics' && process.env.NODE_ENV !== 'production' ? <div className="mt-4 flex flex-col items-center gap-2"><Button type="button" variant="outline" size="sm" title="Downloads recent troubleshooting events. API keys and chat text are excluded." onClick={() => exportAppLogs()}>Export diagnostics</Button></div> : null}
 
       {cameraError ? (
         <div className="fixed inset-x-5 bottom-52 z-20 mx-auto max-w-xl">
