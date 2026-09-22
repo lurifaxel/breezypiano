@@ -1478,7 +1478,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label="Open AI coach" title="Open AI coach"><MessageCircle /></Button>;
 
-  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-white/5 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'}>
+  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-900 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'}>
     <div className="relative flex items-center gap-2 border-b border-white/10 bg-zinc-950/98 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
       <div className="relative flex min-w-0 flex-1 items-center justify-center gap-1">

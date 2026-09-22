@@ -76,7 +76,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 
 ## AI coach chat
 
-- CHORD-EXPLORER-AI-CHAT-1: The AI chat content area shares one background color, excluding the top bar; assistant messages have no separate background fill.
+- CHORD-EXPLORER-AI-CHAT-1: The AI chat content area has a solid gray background, excluding the top bar; assistant messages have no separate background fill.
 
 ## Preferences and shortcuts
 
