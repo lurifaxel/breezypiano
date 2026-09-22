@@ -2832,7 +2832,7 @@ export function ChordExplorer({
           </div>
         ))}
       </nav>
-      <div className="mt-auto border-t border-white/8 pt-1">
+      <div className="mt-auto flex min-h-16 flex-col justify-center border-t border-white/8">
         {activeView === 'settings' ? <button type="button" aria-label={sidebarCollapsed ? 'Back to app' : undefined} title={sidebarCollapsed ? 'Back to app' : undefined} onClick={closeSettings} className={`flex w-full items-center px-3 py-1.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} text-muted-foreground hover:bg-white/5 hover:text-foreground`}><ArrowLeft className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>Back to app</span></button> : <button type="button" aria-label={sidebarCollapsed ? 'Settings' : undefined} title={sidebarCollapsed ? 'Settings' : undefined} onClick={() => { navigationRestoredRef.current = true; setSettingsReturnView(activeView); setSettingsSection('general'); setActiveView('settings'); setSidebarOpen(false); }} className={`flex h-10 w-full items-center rounded-lg px-3 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} text-muted-foreground hover:bg-white/5 hover:text-foreground`}><Settings className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>Settings</span></button>}
       </div>
     </aside>
