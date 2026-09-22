@@ -115,6 +115,14 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-103: A completed attachment batch is committed only when its originating chat and edit context remain current.
 - AI-CHAT-104: Empty-response recovery treats retried image messages as image requests.
 - AI-CHAT-105: Provider requests omit historical image-only messages whose image blobs are unavailable.
+- AI-CHAT-106: HTTP content-filter failures for image requests use image-specific assistant recovery.
+- AI-CHAT-107: Image preview navigation clears stale image data when the next blob is unavailable.
+- AI-CHAT-108: Chat resets clear deferred edit deletions without deleting blobs still referenced by prior chats.
+- AI-CHAT-109: Inline editing disables Save while added image data is still being written.
+- AI-CHAT-110: A request finishing after chat navigation cannot restore state into the new chat.
+- AI-CHAT-111: Saving an inline edit restores the composer draft that existed before editing.
+- AI-CHAT-112: A submitted turn with an unavailable image restores its composer and reports the missing image.
+- AI-CHAT-113: Removing an image from a failed retry draft preserves its blob while the failed transcript still references it.
 - AI-PROVIDER-006: Users manage their OpenAI API key only from Settings, where they can replace or clear it.
 - AI-PROVIDER-007: When no OpenAI API key exists, the coach asks the user to add one in Settings; when one exists, the coach shows no key-management content.
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
@@ -127,8 +135,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
-- AI-CHAT-076: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
-- AI-CHAT-077: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
+- AI-CHAT-116: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
+- AI-CHAT-117: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
 - AI-CHAT-078: Selected images remain in the composer until submission and expose individual previews and removal controls.
 - AI-CHAT-079: User messages display constrained image thumbnails above their text, with accessible alternative text and preview behavior.
 - AI-CHAT-080: Inline editing starts with the original text and images and permits adding, removing, and replacing images before resubmission.

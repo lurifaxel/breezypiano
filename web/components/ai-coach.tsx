@@ -7,7 +7,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, removeChat, renameChat, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
@@ -59,14 +59,15 @@ const authHeaders = async (headers: Record<string, string> = {}) => {
 type ProviderContent = string | Array<{ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string }>;
 type ProviderMessage = { role: 'user' | 'assistant'; content: ProviderContent };
 
-const toProviderMessages = async (messages: ChatMessage[]): Promise<ProviderMessage[]> => {
+const toProviderMessages = async (messages: ChatMessage[], currentMessageId?: string): Promise<ProviderMessage[]> => {
   let rawImageBytes = 0;
-  const providerMessages = await Promise.all(messages.map(async ({ role, content, attachments }): Promise<ProviderMessage | null> => {
+  const providerMessages = await Promise.all(messages.map(async ({ id, role, content, attachments }): Promise<ProviderMessage | null> => {
     if (!attachments?.length) return { role, content };
     const imageParts = (await Promise.all(attachments.map(async (attachment) => {
       const blob = await readChatAttachment(attachment.id);
       rawImageBytes += blob?.size ?? 0;
       if (rawImageBytes > MAX_CHAT_REQUEST_IMAGE_BYTES) throw new Error('The attached images are too large to send together. Remove an image or use smaller images, then try again.');
+      if (!blob && id === currentMessageId) throw new Error('The attached image is no longer available in this browser. Please attach it again and retry.');
       return blob ? { type: 'input_image' as const, image_url: await blobToDataUrl(blob) } : null;
     }))).filter((part): part is { type: 'input_image'; image_url: string } => Boolean(part));
     const providerContent = [...(content ? [{ type: 'input_text' as const, text: content }] : []), ...imageParts];
@@ -103,6 +104,7 @@ type ImagePreview = { attachments: ChatAttachment[]; index: number };
 const ImagePreviewDialog = ({ preview, onClose, onNavigate }: { preview: ImagePreview; onClose: () => void; onNavigate: (index: number) => void }) => {
   const attachment = preview.attachments[preview.index];
   const [src, setSrc] = useState('');
+  const [loadedAttachmentId, setLoadedAttachmentId] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previewRef = useRef(preview);
@@ -112,8 +114,8 @@ const ImagePreviewDialog = ({ preview, onClose, onNavigate }: { preview: ImagePr
   useEffect(() => {
     let active = true;
     let objectUrl = '';
-    void readChatAttachment(attachment.id).then((blob) => { if (active && blob) { objectUrl = URL.createObjectURL(blob); setSrc(objectUrl); } });
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    void readChatAttachment(attachment.id).then((blob) => { if (active && blob) { objectUrl = URL.createObjectURL(blob); setLoadedAttachmentId(attachment.id); setSrc(objectUrl); } });
+    return () => { active = false; if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0); };
   }, [attachment.id]);
   useEffect(() => {
     const dialogElement = dialogRef.current;
@@ -132,7 +134,7 @@ const ImagePreviewDialog = ({ preview, onClose, onNavigate }: { preview: ImagePr
   }, []);
   const hasPrevious = preview.index > 0;
   const hasNext = preview.index < preview.attachments.length - 1;
-  return <dialog ref={dialogRef} aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-[100] flex h-full w-full items-center justify-center border-0 bg-black/80 p-4 text-foreground backdrop:bg-transparent"><button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Dismiss image preview backdrop" /><div className="relative z-10 flex max-h-full max-w-full flex-col items-center gap-3 rounded-xl bg-zinc-950/95 p-4 shadow-2xl"><div className="flex w-full items-center justify-between gap-4"><div className="min-w-0"><p className="truncate font-medium">{attachment.name}</p><p className="text-xs text-muted-foreground">Image {preview.index + 1} of {preview.attachments.length}</p></div><Button ref={closeButtonRef} type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close image preview" title="Close image preview"><X /></Button></div>{src ? <Image src={src} alt={attachment.name} width={1600} height={1200} unoptimized className="max-h-[calc(100vh-12rem)] max-w-[min(90vw,1200px)] object-contain" /> : <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">Image unavailable</div>}{preview.attachments.length > 1 ? <div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index - 1)} disabled={!hasPrevious} aria-label="Previous image">Previous</Button><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index + 1)} disabled={!hasNext} aria-label="Next image">Next</Button></div> : null}</div></dialog>;
+  return <dialog ref={dialogRef} aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-[100] flex h-full w-full items-center justify-center border-0 bg-black/80 p-4 text-foreground backdrop:bg-transparent"><button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Dismiss image preview backdrop" /><div className="relative z-10 flex max-h-full max-w-full flex-col items-center gap-3 rounded-xl bg-zinc-950/95 p-4 shadow-2xl"><div className="flex w-full items-center justify-between gap-4"><div className="min-w-0"><p className="truncate font-medium">{attachment.name}</p><p className="text-xs text-muted-foreground">Image {preview.index + 1} of {preview.attachments.length}</p></div><Button ref={closeButtonRef} type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close image preview" title="Close image preview"><X /></Button></div>{isImagePreviewReady(loadedAttachmentId, attachment.id, src) ? <Image src={src} alt={attachment.name} width={1600} height={1200} unoptimized className="max-h-[calc(100vh-12rem)] max-w-[min(90vw,1200px)] object-contain" /> : <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">Image unavailable</div>}{preview.attachments.length > 1 ? <div className="flex gap-2"><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index - 1)} disabled={!hasPrevious} aria-label="Previous image">Previous</Button><Button type="button" variant="outline" size="sm" onClick={() => onNavigate(preview.index + 1)} disabled={!hasNext} aria-label="Next image">Next</Button></div> : null}</div></dialog>;
 };
 
 const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }>) => [...calls.values()]
@@ -353,7 +355,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const draftAttachmentIdsRef = useRef(new Set<string>());
   const draftAttachmentsRef = useRef<ChatAttachment[]>([]);
   const pendingAttachmentUploadsRef = useRef(0);
+  const chatRequestGenerationRef = useRef(0);
   const failedUserIdRef = useRef<string | null>(null);
+  const failedAttachmentIdsRef = useRef(new Set<string>());
+  const failedRetryRemovedAttachmentIdsRef = useRef<string[]>([]);
   const editingDraftRef = useRef<{ content: string; attachments: ChatAttachment[] } | null>(null);
   const discardedEditAttachmentIdsRef = useRef<string[]>([]);
   const attachmentContextRef = useRef<{ chatId: string | null; editingMessageId: string | null }>({ chatId: null, editingMessageId: null });
@@ -533,6 +538,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }, [chats]);
 
   const resetTransientChatState = useCallback((chatId: string | null) => {
+    chatRequestGenerationRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
     discardDraftAttachments([
       ...draftAttachmentIdsRef.current,
       ...draftNewAttachmentIdsRef.current,
@@ -546,7 +555,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     editingDraftRef.current = null;
     setEditingMessageId(null);
     failedUserIdRef.current = null;
+    failedAttachmentIdsRef.current.clear();
+    failedRetryRemovedAttachmentIdsRef.current = [];
+    discardDraftAttachments([...removedAttachmentIdsRef.current, ...discardedEditAttachmentIdsRef.current]);
     attachmentContextRef.current = { chatId, editingMessageId: null };
+    const clearedEditAttachmentState = resetEditAttachmentState({ original: editOriginalAttachmentIdsRef.current, removed: removedAttachmentIdsRef.current, discarded: discardedEditAttachmentIdsRef.current });
+    editOriginalAttachmentIdsRef.current = clearedEditAttachmentState.original;
+    removedAttachmentIdsRef.current = clearedEditAttachmentState.removed;
+    discardedEditAttachmentIdsRef.current = clearedEditAttachmentState.discarded;
     setAttachmentError(null);
     setError(null);
   }, [discardDraftAttachments]);
@@ -783,7 +799,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const removeDraftAttachment = (id: string) => {
     draftAttachmentsRef.current = draftAttachmentsRef.current.filter((attachment) => attachment.id !== id);
     setDraftAttachments(draftAttachmentsRef.current);
-    if (draftNewAttachmentIdsRef.current.delete(id) || draftAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
+    const failedTurnReferencesAttachment = failedAttachmentIdsRef.current.delete(id);
+    if (failedTurnReferencesAttachment) {
+      draftNewAttachmentIdsRef.current.delete(id);
+      draftAttachmentIdsRef.current.delete(id);
+      if (!failedRetryRemovedAttachmentIdsRef.current.includes(id)) failedRetryRemovedAttachmentIdsRef.current.push(id);
+    } else if (draftNewAttachmentIdsRef.current.delete(id)) void deleteChatAttachments([id]);
+    else if (draftAttachmentIdsRef.current.delete(id)) {
+      void deleteChatAttachments([id]);
+    }
     else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
@@ -972,6 +996,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (busy) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
     stopSpeech();
     const chatId = activeChat?.id;
+    const requestGeneration = chatRequestGenerationRef.current;
+    const isCurrentRequest = () => requestGeneration === chatRequestGenerationRef.current && attachmentContextRef.current.chatId === chatId;
     const shouldNameChat = allMessages.length === 0 && activeChat?.name === 'New AI chat';
     const retryId = !editingMessageId ? failedUserIdRef.current : null;
     const userMessage: ChatMessage = { id: editingMessageId ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(attachments.length ? { attachments } : {}) };
@@ -980,19 +1006,22 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       : retryId
         ? allMessages.map((message) => message.id === retryId ? userMessage : message)
         : [...allMessages, userMessage];
+    const replacedFailedAttachmentIds = retryId ? failedRetryRemovedAttachmentIdsRef.current : [];
     if (editingMessageId) {
       const editIndex = allMessages.findIndex((message) => message.id === editingMessageId);
       discardedEditAttachmentIdsRef.current = allMessages.slice(editIndex + 1).flatMap((message) => message.attachments?.map(({ id }) => id) ?? []);
     }
     failedUserIdRef.current = null;
+    failedAttachmentIdsRef.current.clear();
+    failedRetryRemovedAttachmentIdsRef.current = [];
     setMessages(nextMessages);
+    if (replacedFailedAttachmentIds.length) void deleteChatAttachments(replacedFailedAttachmentIds);
     setEditingMessageId(null);
     attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: null };
     setDraft('');
     draftAttachmentsRef.current = [];
     draftAttachmentIdsRef.current.clear();
     setDraftAttachments([]);
-    editingDraftRef.current = null;
     setError(null);
     setBusy(true);
     abortRef.current = new AbortController();
@@ -1000,10 +1029,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     let assistantId = '';
     let requestMessages: Awaited<ReturnType<typeof toProviderMessages>>;
     try {
-      requestMessages = await toProviderMessages(nextMessages);
+      requestMessages = await toProviderMessages(nextMessages, userMessage.id);
     } catch (requestError) {
+      if (!isCurrentRequest()) return;
       const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
       failedUserIdRef.current = userMessage.id;
+      failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
       setMessages([...nextMessages.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message), { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
       setDraft(content);
       draftAttachmentsRef.current = attachments;
@@ -1309,6 +1340,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       logAppEvent(finalAnswer || action ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
       requestCompleted = true;
     } catch (caught) {
+      if (!isCurrentRequest()) return;
       const error = caught as Error;
       if (error.name !== 'AbortError') {
         logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
@@ -1324,6 +1356,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         } else {
           setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
           failedUserIdRef.current = userMessage.id;
+          failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setError(error.message || 'The AI request failed.');
           setDraft(content);
           draftAttachmentsRef.current = attachments;
@@ -1345,17 +1378,26 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         }
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
     } finally {
-      if (requestCompleted) {
+      if (isCurrentRequest() && requestCompleted) {
         void deleteChatAttachments([...removedAttachmentIdsRef.current, ...discardedEditAttachmentIdsRef.current]);
+        const pendingComposer = editingDraftRef.current;
+        if (pendingComposer) {
+          setDraft(pendingComposer.content);
+          draftAttachmentsRef.current = pendingComposer.attachments;
+          draftAttachmentIdsRef.current = new Set(pendingComposer.attachments.map(({ id }) => id));
+          setDraftAttachments(pendingComposer.attachments);
+        }
         discardedEditAttachmentIdsRef.current = [];
         editingDraftRef.current = null;
         editOriginalAttachmentIdsRef.current = [];
         draftNewAttachmentIdsRef.current.clear();
         removedAttachmentIdsRef.current = [];
       }
-      logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
-      abortRef.current = null;
-      setBusy(false);
+      if (isCurrentRequest()) {
+        logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
   };
 
@@ -1449,7 +1491,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       <AiVisualFeedbackContext.Provider value={practiceFeedbackByVisual}>
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={practiceActiveNotesByVisual.get(visual) ?? []} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
+      {messages.map((message) => <div key={message.id} className={`group relative rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-8 bg-teal-300/15 text-teal-50' : 'mr-4 bg-white/5 text-foreground'}`}>{message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}{editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy || pendingAttachmentUploads > 0}>Save</Button></div></form> : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}</> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={practiceActiveNotesByVisual.get(visual) ?? []} />)}</div> : null}{message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}{message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}</div>)}
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {imagePreview ? <ImagePreviewDialog preview={imagePreview} onClose={closeImagePreview} onNavigate={(index) => setImagePreview((current) => current ? { ...current, index } : current)} /> : null}

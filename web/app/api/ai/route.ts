@@ -30,7 +30,8 @@ export async function POST(request: Request) {
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
-    return Response.json({ error: describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed }) }, { status: upstream.status || 502 });
+    const hasImage = body.messages?.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')) ?? false;
+    return Response.json({ error: describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed, hasImage }) }, { status: upstream.status || 502 });
   }
 
   return new Response(sanitizeAiStream(upstream.body), {
