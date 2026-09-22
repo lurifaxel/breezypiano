@@ -47,12 +47,17 @@ try {
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'General', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Account', exact: true }).waitFor();
+  assert.equal(await page.getByText('Account settings', { exact: true }).isVisible(), true, 'SETTINGS-40: Account replaces General as the settings category');
   assert.equal(await page.getByText('Account settings and preferences', { exact: true }).count(), 1, 'SETTINGS-36: Settings header explains the page purpose');
   assert.equal(await page.getByText('Account, appearance, and app preferences', { exact: true }).count(), 1, 'SETTINGS-32: General settings has an accurate description');
+  assert.equal(await page.getByText('AI coach', { exact: true }).isVisible(), false, 'SETTINGS-40: AI coach is not duplicated in Account');
+  assert.equal(await page.getByLabel('OpenAI API key', { exact: true }).isVisible(), false, 'SETTINGS-40: API key is not duplicated in Account');
+  const accountSyncClass = await page.getByText('Account sync', { exact: true }).locator('..').getAttribute('class');
+  assert.ok(accountSyncClass && !accountSyncClass.includes('teal'), 'SETTINGS-41: account sync uses neutral styling');
   assert.equal(await page.getByText('Browser MIDI tip:', { exact: false }).isVisible(), false, 'SETTINGS-37: Browser MIDI guidance is hidden outside MIDI');
   assert.equal(await page.getByRole('button', { name: 'Chord explorer', exact: true }).count(), 0, 'SETTINGS-29: regular navigation is replaced by settings navigation');
-  assert.equal(await page.getByRole('button', { name: 'General', exact: true }).count(), 1, 'SETTINGS-29: General settings category is in the left menu');
+  assert.equal(await page.getByRole('button', { name: 'Account', exact: true }).count(), 1, 'SETTINGS-29: Account settings category is in the left menu');
   await page.getByRole('button', { name: 'MIDI', exact: true }).click();
   await page.getByTestId('settings-section-midi').waitFor();
   assert.equal(await page.getByText('MIDI devices and playback', { exact: true }).count(), 1, 'SETTINGS-33: MIDI settings has an accurate description');
@@ -87,7 +92,7 @@ try {
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI real-time voice', exact: true }).count(), 1, 'SETTINGS-20: OpenAI real-time voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI transcription', exact: true }).count(), 1, 'SETTINGS-19: OpenAI transcription is inside the settings card');
   assert.equal(await page.getByRole('switch', { name: 'Show note names', exact: true }).isVisible(), false, 'SETTINGS-31: inactive settings controls are hidden');
-  await page.getByRole('button', { name: 'General', exact: true }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   assert.equal(await settingsCard.getByText('AI memory', { exact: true }).isVisible(), false, 'SETTINGS-38: AI memory is not duplicated in General settings');
   await page.getByRole('button', { name: 'Keyboard', exact: true }).click();
   assert.equal(await page.getByText('Keyboard shortcuts and controls', { exact: true }).count(), 1, 'SETTINGS-35: Keyboard settings has an accurate description');

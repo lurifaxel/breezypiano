@@ -110,6 +110,7 @@ try {
   const diagnosticsDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export diagnostics' }).click();
   assert.match((await diagnosticsDownload).suggestedFilename(), /^breezypiano-diagnostics-.*\.jsonl$/, 'SETTINGS-14/LOG-008: diagnostics export is downloadable');
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   const apiKeyField = page.getByRole('textbox', { name: 'OpenAI API key' });
   assert.equal(await apiKeyField.isVisible(), true, 'SETTINGS-13: key field lives in Settings');
   await apiKeyField.fill('test-key');
@@ -118,7 +119,6 @@ try {
   assert.equal(await apiKeyField.inputValue(), '', 'SETTINGS-13: clear control removes key');
   await apiKeyField.fill('test-key');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('breezypiano-settings') ?? '{}').openAiKey === 'test-key');
-  await page.getByRole('button', { name: 'AI', exact: true }).click();
   const aiVoiceToggle = page.getByRole('switch', { name: 'AI voice' });
   assert.equal(await aiVoiceToggle.getAttribute('aria-checked'), 'false', 'AI-VOICE-001: AI voice defaults off');
   await aiVoiceToggle.click();

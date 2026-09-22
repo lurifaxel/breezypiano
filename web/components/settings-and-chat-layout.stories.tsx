@@ -44,7 +44,7 @@ export const UserMessageBubble: Story = {
 };
 
 const settingItems = [
-  ['general', 'General', Settings],
+  ['general', 'Account', Settings],
   ['midi', 'MIDI', Music2],
   ['ai', 'AI', Sparkles],
   ['shortcuts', 'Keyboard', Keyboard],
@@ -60,17 +60,19 @@ const settingDescriptions = {
 export const SettingsMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByRole('button', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
     await expect(canvas.getByText('Back to app')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'MIDI' }));
     await expect(canvas.getByRole('heading', { name: 'MIDI settings' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'AI' }));
+    await expect(canvas.getByRole('heading', { name: 'AI settings' })).toBeVisible();
   },
   render: () => <SettingsMenuStory />,
 };
 
 function SettingsMenuStory() {
     const [section, setSection] = useState('general');
-    const title = settingItems.find(([id]) => id === section)?.[1] ?? 'General';
+    const title = settingItems.find(([id]) => id === section)?.[1] ?? 'Account';
     const description = settingDescriptions[section as keyof typeof settingDescriptions] ?? settingDescriptions.general;
     return <main style={{ '--font-geist-sans': 'Inter, Arial, sans-serif', '--font-geist-mono': 'ui-monospace, SFMono-Regular, Menlo, monospace' } as CSSProperties} className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4 sm:flex">
@@ -82,7 +84,7 @@ function SettingsMenuStory() {
       </aside>
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
         <div className="mx-auto max-w-3xl"><p className="text-xs uppercase tracking-[0.18em] text-amber-200/60">Settings</p><h1 className="mt-2 text-3xl font-semibold">{title} settings</h1><p className="mt-2 text-muted-foreground">{description}</p>
-          <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 p-5 shadow-2xl shadow-black/20"><h2 className="text-lg font-medium">{title} preferences</h2><p className="mt-1 text-muted-foreground">Only the active settings category appears in the main pane.</p><div className="mt-6 divide-y divide-white/8 rounded-xl border border-white/8">{(section === 'general' ? ['AI coach', 'Appearance', 'Account sync'] : section === 'midi' ? ['MIDI piano', 'Show note names', 'Playback output'] : section === 'ai' ? ['AI voice', 'OpenAI transcription', 'Auto-send dictated messages'] : ['Play current chord', 'Cycle chord inversion', 'Leave an input']).map((item, index) => <div key={item} className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="font-medium">{item}</p><p className="mt-1 text-xs text-muted-foreground">Configure this preference for your practice workflow.</p></div><span className={`h-5 w-9 rounded-full p-0.5 ${index === 0 ? 'bg-amber-400' : 'bg-white/10'}`}><span className={`block size-4 rounded-full bg-white ${index === 0 ? 'ml-4' : ''}`} /></span></div>)}</div></div>
+          <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 p-5 shadow-2xl shadow-black/20"><h2 className="text-lg font-medium">{title} preferences</h2><p className="mt-1 text-muted-foreground">Only the active settings category appears in the main pane.</p><div className="mt-6 divide-y divide-white/8 rounded-xl border border-white/8">{(section === 'general' ? ['Account sync', 'Appearance'] : section === 'midi' ? ['MIDI piano', 'Show note names', 'Playback output'] : section === 'ai' ? ['AI coach', 'AI memory', 'AI voice'] : ['Play current chord', 'Cycle chord inversion', 'Leave an input']).map((item, index) => <div key={item} className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="font-medium">{item}</p><p className="mt-1 text-xs text-muted-foreground">Configure this preference for your practice workflow.</p></div><span className={`h-5 w-9 rounded-full p-0.5 ${index === 0 ? 'bg-amber-400' : 'bg-white/10'}`}><span className={`block size-4 rounded-full bg-white ${index === 0 ? 'ml-4' : ''}`} /></span></div>)}</div></div>
         </div>
       </section>
     </main>;

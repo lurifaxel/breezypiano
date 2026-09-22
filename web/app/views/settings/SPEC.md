@@ -26,7 +26,7 @@
 - SETTINGS-29: Opening Settings replaces the regular left menu with settings categories, and returning restores the regular left menu and the originating view.
 - SETTINGS-30: Pressing Escape while Settings is open returns to the originating app view and restores the regular left menu.
 - SETTINGS-31: Settings displays only the controls for the active category.
-- SETTINGS-32: Settings describes General as account, appearance, and app preferences.
+- SETTINGS-32: Settings describes Account as account, appearance, and app preferences.
 - SETTINGS-33: Settings describes MIDI as MIDI devices and playback.
 - SETTINGS-34: Settings describes AI as AI coaching, memory, and voice.
 - SETTINGS-35: Settings describes Keyboard as keyboard shortcuts and controls.
@@ -34,6 +34,9 @@
 - SETTINGS-37: Browser MIDI guidance appears only in the MIDI settings category.
 - SETTINGS-38: AI memory appears only in the AI settings category.
 - SETTINGS-39: Settings groups use consistent neutral cards and dividers rather than category-specific colors.
+- SETTINGS-40: The Account category does not show AI coach or API key controls.
+- SETTINGS-41: Account sync uses the same neutral settings box styling as other settings.
+- SETTINGS-42: The Account, AI, and MIDI categories keep their primary controls within the shared settings card rather than separate colored boxes.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.

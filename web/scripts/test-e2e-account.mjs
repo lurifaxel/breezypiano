@@ -16,6 +16,7 @@ try {
   const anonymousPersistence = page.getByText('Supabase is not configured. The app is using browser-local persistence.', { exact: true });
   const configuredPersistence = page.getByText('Use the app anonymously, or sign in to sync your non-secret data.', { exact: true });
   assert.equal(await anonymousPersistence.count() + await configuredPersistence.count(), 1, 'ACCOUNT-001: anonymous browser persistence remains available');
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   await card.getByLabel('OpenAI API key', { exact: true }).fill('sk-local-only');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('breezypiano-settings')).openAiKey), 'sk-local-only', 'ACCOUNT-004: API key remains local');
   console.log('PASS: ACCOUNT-001/004 and account settings fallback');

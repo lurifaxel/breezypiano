@@ -36,6 +36,7 @@ try {
   await page.waitForTimeout(100);
   await settingsButton.click();
   await page.getByTestId('settings-card').waitFor();
+  await page.getByRole('button', { name: 'AI', exact: true }).click();
   await page.getByLabel('OpenAI API key', { exact: true }).waitFor();
   const mainScrollRegion = page.getByTestId('main-scroll-region');
   const scrollRegion = await mainScrollRegion.evaluate((element) => {
