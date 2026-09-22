@@ -25,6 +25,7 @@ import {
   ExternalLink,
   GripVertical,
   Library,
+  Keyboard,
   Mic,
   MicOff,
   Menu,
@@ -40,6 +41,7 @@ import {
   Settings,
   Trash2,
   Volume2,
+  Sparkles,
   X,
 } from 'lucide-react';
 
@@ -2812,7 +2814,7 @@ export function ChordExplorer({
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {activeView === 'settings' ? (['general', 'midi', 'ai', 'shortcuts'] as const).map((id) => {
           const labels = { general: 'General', midi: 'MIDI', ai: 'AI', shortcuts: 'Keyboard' };
-          const icons = { general: Settings, midi: Music2, ai: Volume2, shortcuts: Library };
+          const icons = { general: Settings, midi: Music2, ai: Sparkles, shortcuts: Keyboard };
           const Icon = icons[id];
           return <button key={id} type="button" aria-label={sidebarCollapsed ? labels[id] : undefined} title={sidebarCollapsed ? labels[id] : undefined} aria-current={settingsSection === id ? 'page' : undefined} onClick={() => setSettingsSection(id)} className={`flex w-full items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${settingsSection === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{labels[id]}</span></button>;
         }) : navItems.map(({ id, label, icon: Icon }) => (

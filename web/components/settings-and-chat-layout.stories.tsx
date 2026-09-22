@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { ArrowLeft, Library, Music2, Pin, Settings, Volume2 } from 'lucide-react';
+import { ArrowLeft, Keyboard, Library, Music2, Pin, Settings, Sparkles } from 'lucide-react';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -46,8 +46,8 @@ export const UserMessageBubble: Story = {
 const settingItems = [
   ['general', 'General', Settings],
   ['midi', 'MIDI', Music2],
-  ['ai', 'AI', Volume2],
-  ['shortcuts', 'Keyboard', Library],
+  ['ai', 'AI', Sparkles],
+  ['shortcuts', 'Keyboard', Keyboard],
 ] as const;
 
 const settingDescriptions = {
