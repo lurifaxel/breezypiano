@@ -79,6 +79,10 @@ try {
   await page.getByTestId('settings-section-ai').waitFor();
   assert.equal(await page.getByText('AI coaching, memory, and voice', { exact: true }).count(), 1, 'SETTINGS-34: AI settings has an accurate description');
   assert.equal(await settingsCard.getByText('AI memory', { exact: true }).isVisible(), true, 'SETTINGS-38: AI memory appears in AI settings');
+  const cardStyle = (label) => settingsCard.getByText(label, { exact: true }).locator('xpath=ancestor::div[contains(@class, "rounded-xl")][1]').evaluate((element) => ({ background: getComputedStyle(element).backgroundColor, border: getComputedStyle(element).borderColor }));
+  const aiCoachStyle = await cardStyle('AI coach');
+  const aiMemoryStyle = await cardStyle('AI memory');
+  assert.deepEqual(aiCoachStyle, aiMemoryStyle, 'SETTINGS-39: settings cards use consistent neutral colors');
   assert.equal(await settingsCard.getByRole('switch', { name: 'AI voice', exact: true }).count(), 1, 'SETTINGS-18: AI voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI real-time voice', exact: true }).count(), 1, 'SETTINGS-20: OpenAI real-time voice is inside the settings card');
   assert.equal(await settingsCard.getByRole('switch', { name: 'OpenAI transcription', exact: true }).count(), 1, 'SETTINGS-19: OpenAI transcription is inside the settings card');

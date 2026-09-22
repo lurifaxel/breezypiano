@@ -33,6 +33,7 @@
 - SETTINGS-36: The Settings header subheading reads Account settings and preferences.
 - SETTINGS-37: Browser MIDI guidance appears only in the MIDI settings category.
 - SETTINGS-38: AI memory appears only in the AI settings category.
+- SETTINGS-39: Settings groups use consistent neutral cards and dividers rather than category-specific colors.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
