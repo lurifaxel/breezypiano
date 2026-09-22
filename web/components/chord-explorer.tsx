@@ -1736,6 +1736,7 @@ export function ChordExplorer({
   }, [activeView, selectedSongId]);
 
   const openSettings = () => {
+    navigationRestoredRef.current = true;
     if (activeView !== 'settings') setSettingsReturnView(activeView);
     setSettingsSection('general');
     setActiveView('settings');
@@ -1750,7 +1751,7 @@ export function ChordExplorer({
   useEffect(() => {
     if (activeView !== 'settings') return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) {
+      if (event.key === 'Escape') {
         event.preventDefault();
         closeSettings();
       }
@@ -2813,7 +2814,7 @@ export function ChordExplorer({
           const labels = { general: 'General', midi: 'MIDI', ai: 'AI', shortcuts: 'Keyboard' };
           const icons = { general: Settings, midi: Music2, ai: Volume2, shortcuts: Library };
           const Icon = icons[id];
-          return <button key={id} type="button" aria-current={settingsSection === id ? 'page' : undefined} onClick={() => setSettingsSection(id)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${settingsSection === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span>{labels[id]}</span></button>;
+          return <button key={id} type="button" aria-label={sidebarCollapsed ? labels[id] : undefined} title={sidebarCollapsed ? labels[id] : undefined} aria-current={settingsSection === id ? 'page' : undefined} onClick={() => setSettingsSection(id)} className={`flex w-full items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${settingsSection === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{labels[id]}</span></button>;
         }) : navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
             <div className={`group flex items-center rounded-lg transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
@@ -2829,7 +2830,7 @@ export function ChordExplorer({
         ))}
       </nav>
       <div className="mt-auto border-t border-white/8 pt-3">
-        {activeView === 'settings' ? <button type="button" onClick={closeSettings} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-white/5 hover:text-foreground"><ArrowLeft className="size-4 shrink-0" /> <span>Back to app</span></button> : <button type="button" aria-label={sidebarCollapsed ? 'Settings' : undefined} title={sidebarCollapsed ? 'Settings' : undefined} onClick={openSettings} className={`flex w-full items-center rounded-lg px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} text-muted-foreground hover:bg-white/5 hover:text-foreground`}><Settings className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>Settings</span></button>}
+        {activeView === 'settings' ? <button type="button" aria-label={sidebarCollapsed ? 'Back to app' : undefined} title={sidebarCollapsed ? 'Back to app' : undefined} onClick={closeSettings} className={`flex w-full items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} text-muted-foreground hover:bg-white/5 hover:text-foreground`}><ArrowLeft className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>Back to app</span></button> : <button type="button" aria-label={sidebarCollapsed ? 'Settings' : undefined} title={sidebarCollapsed ? 'Settings' : undefined} onClick={() => { navigationRestoredRef.current = true; setSettingsReturnView(activeView); setSettingsSection('general'); setActiveView('settings'); setSidebarOpen(false); }} className={`flex w-full items-center rounded-lg px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} text-muted-foreground hover:bg-white/5 hover:text-foreground`}><Settings className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>Settings</span></button>}
       </div>
     </aside>
   );

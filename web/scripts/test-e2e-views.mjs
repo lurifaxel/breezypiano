@@ -47,9 +47,11 @@ try {
   const sidebar = page.getByTestId('sidebar');
 
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'General', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Chord explorer', exact: true }).count(), 0, 'SETTINGS-29: regular navigation is replaced by settings navigation');
   assert.equal(await page.getByRole('button', { name: 'General', exact: true }).count(), 1, 'SETTINGS-29: General settings category is in the left menu');
   await page.getByRole('button', { name: 'MIDI', exact: true }).click();
+  await page.getByTestId('settings-section-midi').waitFor();
   const names = page.getByRole('switch', { name: 'Show note names', exact: true });
   await names.waitFor();
   const initial = await names.getAttribute('aria-checked');
@@ -57,6 +59,8 @@ try {
   await page.waitForFunction((value) =>
     document.querySelector('[role="switch"][aria-label="Show note names"]')?.getAttribute('aria-checked') !== value, initial);
   await page.reload();
+  await page.getByRole('button', { name: 'MIDI', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'MIDI', exact: true }).click();
   await names.waitFor();
   assert.notEqual(await names.getAttribute('aria-checked'), initial, 'SETTINGS-1: note-name preference persists');
   assert.equal(await page.getByLabel('Selected MIDI piano input', { exact: true }).isDisabled(), true, 'SETTINGS-2: unavailable MIDI is disabled');

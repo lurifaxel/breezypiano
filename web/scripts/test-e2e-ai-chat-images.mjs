@@ -5,6 +5,8 @@ const harness = await startBrowser('ai-chat-images');
 const { browser, baseUrl, outputDir } = harness;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(15_000);
+  page.setDefaultNavigationTimeout(15_000);
   await page.addInitScript(() => {
     // oxlint-disable-next-line typescript/unbound-method
     const originalPut = Function.prototype.call.bind(IDBObjectStore.prototype.put);
