@@ -210,12 +210,6 @@ body {
   display: none;
 }
 
-[data-settings-section='general'] [data-testid='settings-card'] {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-[data-settings-section='general'] [data-testid='settings-card'] [data-slot='card-content'] {
+[data-settings-section='general'] {
   display: none;
 }

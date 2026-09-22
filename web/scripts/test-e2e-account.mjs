@@ -12,7 +12,7 @@ try {
   await page.evaluate(() => sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'settings' })));
   await page.reload();
   const card = page.getByTestId('settings-card');
-  await page.getByText('Account sync', { exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Account sync', exact: true }).first().waitFor();
   const anonymousPersistence = page.getByText('Supabase is not configured. The app is using browser-local persistence.', { exact: true });
   const configuredPersistence = page.getByText('Use the app anonymously, or sign in to sync your non-secret data.', { exact: true });
   assert.equal(await anonymousPersistence.count() + await configuredPersistence.count(), 1, 'ACCOUNT-001: anonymous browser persistence remains available');
