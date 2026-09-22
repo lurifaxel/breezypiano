@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 import { AiVisualCard, AiVisualFeedbackContext } from './ai-visual-card';
 import type { AiPracticeFeedback } from '@/lib/ai-practice';
 import type { AiVisual } from '@/lib/ai-visuals';
@@ -41,6 +42,7 @@ type Story = StoryObj<typeof meta>;
 export const ChordSuccess: Story = {
   play: async ({ canvasElement }) => {
     if (!canvasElement.querySelector('[data-testid="ai-visual-feedback"]')) throw new Error('Expected chord feedback');
+    await expect(canvasElement).not.toHaveTextContent(/music theory/i);
   },
   render: () => <AiVisualFeedbackContext.Provider value={new WeakMap([[chord, feedback('success', 'Nice! That chord landed.')]])}><AiVisualCard visual={chord} /></AiVisualFeedbackContext.Provider>,
 };

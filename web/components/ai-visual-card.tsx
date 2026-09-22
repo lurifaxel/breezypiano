@@ -3,9 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ChordExplorerDetails } from './chord-explorer';
 import { PianoKeyboard } from './piano-keyboard';
-import { parseChord, chordTheory } from '@/lib/chords';
+import { parseChord } from '@/lib/chords';
 import { playFallbackChord, playFallbackSequence, stopPianoPlayback } from '@/lib/chord-audio';
 import { activeSequenceNotesAt, sequenceDuration, type AiVisual } from '@/lib/ai-visuals';
 import type { AiPracticeFeedback } from '@/lib/ai-practice';
@@ -48,28 +47,29 @@ export function AiVisualCard({ visual }: { visual: AiVisual }) {
     if (!chord) return null;
     const description = visual.description ?? `A ${chord.name} chord played as one voicing.`;
     const benefit = visual.benefit ?? 'It helps you hear the notes together and build a reliable chord shape.';
+    const playChord = () => {
+      const context = getAudioContext();
+      if (!context) return;
+      activeVisualStop?.();
+      const stop = () => { stopPianoPlayback(); setPlaying(false); };
+      stopRef.current = stop;
+      activeVisualStop = stop;
+      setPlaying(true);
+      void playFallbackChord(context, chord.midiNotes).finally(() => window.setTimeout(() => {
+        if (activeVisualStop === stop) {
+          activeVisualStop = null;
+          setPlaying(false);
+        }
+      }, 4500));
+    };
     return <div data-testid="ai-chord-visual">
+      <div className="mb-2 flex items-center justify-between gap-3"><p className="font-medium">{chord.name}</p><Button type="button" variant="ghost" size="icon-sm" onClick={playChord} aria-label={`Play ${chord.name} chord`}><Play /></Button></div>
       <PianoKeyboard activeNotes={playing ? chord.midiNotes : []} previewNotes={chord.midiNotes} ariaLabel={`${chord.name} AI keyboard`} showNoteNames className="mb-3 h-24" />
       <div aria-label="AI keyboard explanation" className="mb-3 space-y-1 text-sm text-foreground">
         <p>{description}</p>
         <p>{benefit}</p>
       </div>
       {feedback ? <output aria-live="polite" data-testid="ai-visual-feedback" className={`mb-3 block animate-in fade-in-0 zoom-in-95 rounded-lg border px-3 py-2 text-sm ${feedback.kind === 'success' ? 'border-teal-300/30 bg-teal-300/10 text-teal-100' : feedback.kind === 'near' ? 'border-amber-200/20 bg-amber-200/10 text-amber-50' : 'border-sky-300/20 bg-sky-300/10 text-sky-100'}`}><span className="mr-2" aria-hidden="true">{feedback.kind === 'success' ? '✦' : feedback.kind === 'near' ? '↺' : '•'}</span>{feedback.text}</output> : null}
-      <ChordExplorerDetails chord={chord} theory={chordTheory(chord)} pinned={false} compact onPlay={() => {
-        const context = getAudioContext();
-        if (!context) return;
-        activeVisualStop?.();
-        const stop = () => { stopPianoPlayback(); setPlaying(false); };
-        stopRef.current = stop;
-        activeVisualStop = stop;
-        setPlaying(true);
-        void playFallbackChord(context, chord.midiNotes).finally(() => window.setTimeout(() => {
-          if (activeVisualStop === stop) {
-            activeVisualStop = null;
-            setPlaying(false);
-          }
-        }, 4500));
-      }} />
     </div>;
   }
   const playSequence = async (restart = false) => {
