@@ -199,3 +199,21 @@ body {
     @apply font-sans;
   }
 }
+
+[data-settings-section='general'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 1),
+[data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(-n + 2),
+[data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 8),
+[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 3):nth-child(-n + 8),
+[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(13),
+[data-settings-section='shortcuts'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(-n + 8),
+[data-settings-section='shortcuts'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 9):nth-child(-n + 12) {
+  display: none;
+}
+
+[data-settings-section='diagnostics'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:nth-child(8)) {
+  display: none;
+}
+
+[data-settings-section='general'] {
+  display: none;
+}

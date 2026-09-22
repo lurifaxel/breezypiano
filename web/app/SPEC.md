@@ -174,6 +174,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-012: Assistant responses render streaming-safe Markdown with readable headings, lists, links, and inline emphasis.
 - AI-CHAT-013: The composer is a multi-line auto-growing text area; Enter sends, while Shift+Enter inserts a newline.
 - AI-CHAT-015: Each user message exposes an edit control near its lower-right edge.
+- AI-CHAT-061: User messages are right-aligned, shrink to their text or attachment content, and remain constrained by the chat pane.
 - AI-CHAT-016: The message edit control is available on desktop hover and mobile focus or tap.
 - AI-CHAT-017: Editing a user message replaces its bubble content with an inline editor; the bottom composer is not used for that edit.
 - AI-CHAT-018: Submitting an edited message removes that message and every later message in the same chat, including later tool inputs and outputs.

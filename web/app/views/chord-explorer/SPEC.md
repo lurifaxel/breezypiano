@@ -27,6 +27,7 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - CHORD-EXPLORER-KEYBOARD-1: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - CHORD-EXPLORER-KEYBOARD-2: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - CHORD-EXPLORER-KEYBOARD-6: The global keyboard identifies the currently played parsed chord at its top-left.
+- CHORD-EXPLORER-KEYBOARD-7: The global keyboard shows only the current chord or tone name, without a label or bordered background.
 - The selected notes are highlighted and can be converted into a detected chord.
 - A single selected note is shown as a detected note, not as a chord.
 - An unrecognized collection of notes shows an explicit not-recognized state.
@@ -72,6 +73,10 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - Provide a `Start camera` action when inactive and `Stop camera`/`Stop replay` when active.
 - Show detection status, detected chord, detected notes, and model confidence when available.
 - Keep camera processing local-first; do not imply that video is uploaded unless the implementation explicitly changes.
+
+## AI coach chat
+
+- CHORD-EXPLORER-AI-CHAT-1: The AI chat content area has a solid gray background, excluding the top bar; assistant messages have no separate background fill.
 
 ## Preferences and shortcuts
 
