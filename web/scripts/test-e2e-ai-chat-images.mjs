@@ -5,6 +5,22 @@ const harness = await startBrowser('ai-chat-images');
 const { browser, baseUrl, outputDir } = harness;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.addInitScript(() => {
+    // oxlint-disable-next-line typescript/unbound-method
+    const originalPut = Function.prototype.call.bind(IDBObjectStore.prototype.put);
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = originalPut(this, ...args);
+      if (!window.__delayAttachmentWrites) return request;
+      let success;
+      let failure;
+      const delayed = {};
+      Object.defineProperty(delayed, 'onsuccess', { set: (handler) => { success = handler; } });
+      Object.defineProperty(delayed, 'onerror', { set: (handler) => { failure = handler; } });
+      request.addEventListener('success', (event) => { window.__releaseAttachmentWrite = () => success?.call(delayed, event); });
+      request.addEventListener('error', (event) => { window.__releaseAttachmentWrite = () => failure?.call(delayed, event); });
+      return delayed;
+    };
+  });
   const requests = [];
   let failNextRequest = false;
   let emptyNextRequest = false;
@@ -123,7 +139,12 @@ try {
   await page.locator('img[alt="chords.png"]').first().waitFor();
   assert.equal((await page.locator('img[alt="chords.png"]').count()) >= 1, true, 'AI-CHAT-080: inline editing starts with the original image');
   await page.getByRole('button', { name: 'Add image' }).click();
+  await page.evaluate(() => { window.__delayAttachmentWrites = true; });
   await page.locator('input[type="file"]').setInputFiles({ name: 'second.jpg', mimeType: 'image/jpeg', buffer: image });
+  await page.getByRole('button', { name: 'Save', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), true, 'AI-CHAT-109: inline Save is disabled while an image write is pending');
+  await page.waitForFunction(() => typeof window.__releaseAttachmentWrite === 'function');
+  await page.evaluate(() => { window.__delayAttachmentWrites = false; window.__releaseAttachmentWrite?.(); });
   await page.getByText('second.jpg', { exact: true }).first().waitFor();
   assert.equal((await page.getByText('second.jpg', { exact: true }).count()) >= 1, true, 'AI-CHAT-080: inline editing accepts another image');
   const inlinePreview = page.getByRole('button', { name: 'Preview chords.png' }).last();
