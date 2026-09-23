@@ -34,7 +34,11 @@ export const createCoalescingSaveQueue = () => {
     while (pending.size) {
       const [key, save] = pending.entries().next().value as [string, () => Promise<void>];
       pending.delete(key);
-      try { await save(); } catch (error) { failure ??= error; }
+      try { await save(); } catch (error) {
+        pending.set(key, save);
+        failure = error;
+        break;
+      }
     }
     if (failure) throw failure;
   };

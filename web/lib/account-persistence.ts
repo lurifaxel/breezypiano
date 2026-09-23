@@ -16,7 +16,7 @@ export const isPaidEntitlement = (value: { tier?: unknown } | null | undefined) 
 
 /** Remove credentials before data crosses the account boundary. */
 export const sanitizeSettings = (settings: Record<string, unknown>) => {
-  const { openAiKey: _openAiKey, ...safeSettings } = settings;
+  const { openAiKey: _openAiKey, selectedMidiInputId: _midiInput, selectedMidiOutputId: _midiOutput, ...safeSettings } = settings;
   return safeSettings;
 };
 

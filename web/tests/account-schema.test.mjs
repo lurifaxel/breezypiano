@@ -32,7 +32,7 @@ void test('SPOTIFY-CONNECTION-003: Spotify tokens have a service-only persistenc
 
 void test('AI-PERSIST-005/007/008: messages preserve payloads and enforce ordering and idempotency', () => {
   assert.match(migration, /payload jsonb not null/);
-  assert.match(migration, /unique \(conversation_id, id\)/);
+  assert.match(migration, /unique \(user_id, conversation_id, id\)/);
   assert.match(migration, /sequence_number integer not null/);
 });
 

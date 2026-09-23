@@ -43,3 +43,11 @@ void test('ACCOUNT-032: account and chat saves share serialization while coalesc
   release.shift()?.();
   await Promise.all([first, second, third]);
 });
+
+void test('ACCOUNT-044: a failed coalesced chat snapshot remains retryable', async () => {
+  const queue = createCoalescingSaveQueue();
+  const calls: string[] = [];
+  await assert.rejects(queue('chats', async () => { calls.push('failed'); throw new Error('offline'); }), /offline/);
+  await queue('chats', async () => { calls.push('retried'); });
+  assert.deepEqual(calls, ['failed', 'retried']);
+});

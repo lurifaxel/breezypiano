@@ -13,6 +13,14 @@ const tables: Record<Table, string> = {
   practiceResults: 'practice_results', conversations: 'conversations', messages: 'messages', memories: 'ai_memories',
 };
 
+const readOrders: Record<string, string[]> = {
+  songs: ['id'], song_groups: ['id'], song_group_members: ['group_id', 'position', 'song_id'],
+  pinned_chords: ['chord_name'], practice_results: ['id'], conversations: ['id'],
+  messages: ['conversation_id', 'sequence_number', 'id'], ai_memories: ['id'],
+};
+
+export const accountReadOrder = (table: string) => readOrders[table] ?? ['id'];
+
 export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Promise<T[]> | T[], pageSize = 1000) => {
   const rows: T[] = [];
   for (let from = 0; ; from += pageSize) {
@@ -23,7 +31,9 @@ export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Pr
 };
 
 const read = async (client: SupabaseClient, table: string, userId: string) => readAllRows(async (from, to) => {
-  const result = await client.from(table).select('*').eq('user_id', userId).range(from, to);
+  let query = client.from(table).select('*').eq('user_id', userId);
+  for (const column of accountReadOrder(table)) query = query.order(column, { ascending: true });
+  const result = await query.range(from, to);
   if (result.error) throw result.error;
   return (result.data ?? []) as Row[];
 });

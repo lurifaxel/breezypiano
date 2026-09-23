@@ -72,6 +72,14 @@ try {
   });
   assert.equal(chatSnapshotError, null, 'ACCOUNT-029: paid account chat replacement is atomic');
 
+  const { error: duplicateIdsError } = await clients[1].rpc('replace_account_chats', {
+    p_snapshot: {
+      conversations: [{ user_id: created[1], id: 'harness-chat', name: 'Another account chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+      messages: [{ user_id: created[1], id: 'harness-message', conversation_id: 'harness-chat', sequence_number: 0, role: 'user', payload: { content: 'Same IDs, different owner' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+    },
+  });
+  assert.equal(duplicateIdsError, null, 'ACCOUNT-047: different users can own matching conversation and message IDs');
+
   const { data: otherData, error: otherReadError } = await clients[1].from('songs').select('title').eq('id', song.id);
   assert.equal(otherReadError, null, 'HARNESS-SUPABASE-004: RLS hides another user data');
   assert.deepEqual(otherData, [], 'HARNESS-SUPABASE-004: RLS returns no other user rows');

@@ -126,6 +126,22 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-035: Paid account persistence round-trips each song's versioned canonical score graph and Spotify track URL; display sections are reconstructed from the score graph.
 - ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
 - ACCOUNT-037: MIDI input and output device selections remain on the current device and are never synchronized to the account.
+- ACCOUNT-038: Account hydration applies remote account preferences before account autosaves begin, without replacing local-only MIDI selections.
+- ACCOUNT-039: Account sync failures retain the newest unsaved snapshot and expose an action that retries it.
+- ACCOUNT-040: Browser-only OpenAI credentials remain durable in browser storage during account mode and are excluded from account data.
+- ACCOUNT-041: Paid account readiness survives token refreshes for the same authenticated user.
+- ACCOUNT-042: Account activation uses fully hydrated browser collections when preparing an import snapshot.
+- ACCOUNT-043: Account chat state remains intact while account activation hydrates remote chats.
+- ACCOUNT-044: A failed account chat save remains queued and can be retried without losing the latest transcript.
+- ACCOUNT-045: Signing out resets account-backed preferences to the fresh anonymous workspace but retains device-local MIDI selections.
+- ACCOUNT-046: Normalized account rows use deterministic unique ordering before paginated reads.
+- ACCOUNT-047: Message identity and uniqueness constraints are scoped to the owning user.
+- HARNESS-SUPABASE-001: Verification always releases temporary worktree reservations and removes its temporary Supabase instance, even when Supabase stop fails.
+- HARNESS-VERIFY-001: Verification reports failure when required cleanup fails.
+- HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.
+- DEPLOY-001: Production Vercel deployment starts only after production Supabase migrations succeed.
+- DEPLOY-002: A failed production migration prevents production Vercel deployment.
+- AUTH-LOCAL-001: Local Supabase Auth accepts localhost redirect URLs on the default or configured development port.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.

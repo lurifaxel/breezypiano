@@ -77,10 +77,10 @@ void test('ACCOUNT-025: only paid entitlements activate account persistence', ()
   assert.equal(isPaidEntitlement(null), false);
 });
 
-void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {
+void test('ACCOUNT-004/037: sync settings exclude secrets and device-local MIDI selections', () => {
   assert.deepEqual(
     sanitizeSettings({ openAiKey: 'sk-secret', selectedMidiInputId: 'piano', showNoteNames: true }),
-    { selectedMidiInputId: 'piano', showNoteNames: true },
+    { showNoteNames: true },
   );
 });
 

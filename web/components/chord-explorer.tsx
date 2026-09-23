@@ -103,6 +103,7 @@ import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
+import { writeBrowserCredentials } from '@/lib/browser-persistence';
 import { SpotifyTrackControls } from './spotify-track-controls';
 import type { AccountData } from '@/lib/account-persistence';
 
@@ -395,6 +396,9 @@ const saveSettings = (update: Record<string, boolean | string>) => {
   try {
     const current = readStored<Record<string, unknown>>(settingsKey, {});
     if (accountPersistenceMode === 'browser') window.localStorage.setItem(settingsKey, JSON.stringify({ ...current, ...update }));
+    if (['openAiKey', 'selectedMidiInputId', 'selectedMidiOutputId'].some((key) => key in update)) {
+      writeBrowserCredentials(Object.fromEntries(['openAiKey', 'selectedMidiInputId', 'selectedMidiOutputId'].filter((key) => key in update).map((key) => [key, update[key]])));
+    }
     logAppEvent('settings.updated', { changedKeys: Object.keys(update), hasOpenAiKey: 'openAiKey' in update ? Boolean(update.openAiKey) : undefined });
   } catch {
     // Keep the setting usable for this session when storage is unavailable.
@@ -405,6 +409,7 @@ const saveSettings = (update: Record<string, boolean | string>) => {
 const setAccountPersistenceMode = (mode: 'browser' | 'account') => {
   accountPersistenceMode = mode;
   if (mode === 'browser') accountSettings = {};
+  window.dispatchEvent(new Event('breezypiano-settings-change'));
 };
 
 const saveNoteNameSetting = (showNoteNames: boolean) => saveSettings({ showNoteNames });
@@ -1321,6 +1326,7 @@ export function ChordExplorer({
   const [guideStartedAt, setGuideStartedAt] = useState<Record<string, number>>({});
   const [microphoneTiming, setMicrophoneTiming] = useState(false);
   const [openAiKey, setOpenAiKey] = useState('');
+  const [accountReady, setAccountReady] = useState(false);
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(false);
   const [aiRealtimeEnabled, setAiRealtimeEnabled] = useState(false);
   const [aiTranscriptionEnabled, setAiTranscriptionEnabled] = useState(false);
@@ -1616,6 +1622,8 @@ export function ChordExplorer({
       setSongGroups(stored.songGroups as SongGroup[]);
       setGuidedResults(stored.guidedResults as GuidedResult[]);
       setOpenAiKey(stored.settings.openAiKey as string ?? '');
+      setSelectedMidiInputId(stored.settings.selectedMidiInputId as string ?? '');
+      setSelectedMidiOutputId(stored.settings.selectedMidiOutputId as string ?? '');
       setAiVoiceEnabled(stored.settings.aiVoiceEnabled === true);
       setAiRealtimeEnabled(stored.settings.aiRealtimeEnabled === true);
       setAiTranscriptionEnabled(stored.settings.aiTranscriptionEnabled === true);
@@ -3133,7 +3141,14 @@ export function ChordExplorer({
     if (Array.isArray(remote.songGroups)) setSongGroups(remote.songGroups as SongGroup[]);
     if (Array.isArray(remote.guidedResults)) setGuidedResults(remote.guidedResults as GuidedResult[]);
     if (Array.isArray(remote.memories)) setAiMemories(remote.memories as AiMemory[]);
-    if (remote.settings && typeof remote.settings === 'object') saveSettings(remote.settings as Record<string, boolean | string>);
+    if (remote.settings && typeof remote.settings === 'object') {
+      const settings = remote.settings as Record<string, unknown>;
+      if (typeof settings.aiVoiceEnabled === 'boolean') setAiVoiceEnabled(settings.aiVoiceEnabled);
+      if (typeof settings.aiTranscriptionEnabled === 'boolean') setAiTranscriptionEnabled(settings.aiTranscriptionEnabled);
+      if (typeof settings.aiRealtimeEnabled === 'boolean') setAiRealtimeEnabled(settings.aiRealtimeEnabled);
+      if (typeof settings.aiAutoSendEnabled === 'boolean') setAiAutoSendEnabled(settings.aiAutoSendEnabled);
+      saveSettings(settings as Record<string, boolean | string>);
+    }
   };
   const resetAccountData = useCallback(() => {
     setPinnedChords([]);
@@ -3141,7 +3156,6 @@ export function ChordExplorer({
     setSongGroups([]);
     setGuidedResults([]);
     setAiMemories([]);
-    setOpenAiKey('');
     setAiVoiceEnabled(false);
     setAiRealtimeEnabled(false);
     setAiTranscriptionEnabled(false);
@@ -3240,7 +3254,7 @@ export function ChordExplorer({
                         </div> : null}
                       </div>
                     </CardHeader>
-                    {accountMode === 'account' && song.spotifyTrackUrl ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={() => { setActiveView('settings'); setSidebarOpen(false); }} /> : null}
+                    {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={() => { setActiveView('settings'); setSidebarOpen(false); }} /> : null}
                     <CardContent className="space-y-3 pt-0">
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
@@ -3583,13 +3597,14 @@ export function ChordExplorer({
         onPaneWidthChange={setAiPaneWidth}
         context={aiContextPulse}
         persistenceMode={accountMode}
+        accountReady={accountReady}
         memories={aiMemories}
         onMemoriesChange={updateAiMemories}
         onAction={applyAiAction}
         onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
       />
       <div className={activeView === 'settings' ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}>
-        <AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} onReset={resetAccountData} />
+        <AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} onAccountReadyChange={setAccountReady} onReset={resetAccountData} />
       </div>
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>

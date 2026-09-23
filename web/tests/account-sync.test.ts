@@ -90,6 +90,13 @@ void test('ACCOUNT-024: normalized reads fetch every page', async () => {
   assert.deepEqual(rows, [{ id: 1 }, { id: 2 }, { id: 3 }]);
 });
 
+void test('ACCOUNT-046: each paginated table read has a deterministic unique sort key', async () => {
+  const { accountReadOrder } = await import('../lib/supabase-account.ts');
+  assert.deepEqual(accountReadOrder('messages'), ['conversation_id', 'sequence_number', 'id']);
+  assert.deepEqual(accountReadOrder('song_group_members'), ['group_id', 'position', 'song_id']);
+  assert.deepEqual(accountReadOrder('pinned_chords'), ['chord_name']);
+});
+
 void test('ACCOUNT-028: account snapshots use one atomic replacement operation', async () => {
   const calls: Array<{ name: string; args: unknown }> = [];
   const client = { rpc: async (name: string, args: unknown) => { calls.push({ name, args }); return { error: null }; } } as never;

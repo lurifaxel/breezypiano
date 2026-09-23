@@ -103,7 +103,7 @@ create table public.messages (
   updated_at timestamptz not null,
   primary key (user_id, id),
   foreign key (user_id, conversation_id) references public.conversations(user_id, id) on delete cascade,
-  unique (conversation_id, id),
+  unique (user_id, conversation_id, id),
   unique (user_id, conversation_id, sequence_number)
 );
 

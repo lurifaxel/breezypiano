@@ -2,6 +2,8 @@ import type { AccountData } from './account-persistence';
 
 const databaseName = 'breezypiano-browser-data';
 const databaseVersion = 1;
+const credentialKey = 'breezypiano-browser-credentials';
+const pendingAccountKey = 'breezypiano-pending-account-snapshot';
 const stores = ['pinnedChords', 'songs', 'songGroups', 'guidedResults', 'chats', 'memories', 'settings', 'credentials'] as const;
 type StoreName = typeof stores[number];
 
@@ -36,6 +38,7 @@ const asArray = (value: unknown) => Array.isArray(value) ? value : [];
 const asObject = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const hasLegacyDomainData = () => [legacyKeys.pinnedChords, legacyKeys.songs, legacyKeys.songGroups, legacyKeys.guidedResults, legacyKeys.chats, legacyKeys.memories]
   .some((key) => asArray(key === legacyKeys.chats ? asObject(parseLegacy(key, {})).chats : parseLegacy(key, [])).length > 0);
+const localCredentials = () => asObject(parseLegacy(credentialKey, {}));
 
 export const readLegacyBrowserData = (): AccountData => {
   const chatValue = asObject(parseLegacy(legacyKeys.chats, {}));
@@ -46,7 +49,7 @@ export const readLegacyBrowserData = (): AccountData => {
     guidedResults: asArray(parseLegacy(legacyKeys.guidedResults, [])),
     chats: asArray(chatValue.chats ?? parseLegacy(legacyKeys.chats, [])),
     memories: asArray(parseLegacy(legacyKeys.memories, [])),
-    settings: asObject(parseLegacy(legacyKeys.settings, {})),
+    settings: { ...asObject(parseLegacy(legacyKeys.settings, {})), ...localCredentials() },
   };
 };
 
@@ -78,7 +81,7 @@ export const readBrowserData = async (): Promise<AccountData> => {
     const legacyData = readLegacyBrowserData();
     if (hasLegacyDomainData()) return legacyData;
     if (!hasIndexedData) return legacyData;
-    return { ...browserData, settings: { ...browserData.settings, ...legacyData.settings } };
+    return { ...browserData, settings: { ...browserData.settings, ...legacyData.settings, ...localCredentials() } };
   } catch { return readLegacyBrowserData();
   } finally { database.close(); }
 };
@@ -90,7 +93,12 @@ export const writeBrowserData = async (data: BrowserDataWrite) => {
   const database = await openDatabase();
   try {
     const transaction = database.transaction(stores, 'readwrite');
-    const values: Partial<Record<StoreName, unknown>> = { ...data, credentials: { openAiKey: data.settings.openAiKey } };
+    const localSettings = data.settings as Record<string, unknown>;
+    const values: Partial<Record<StoreName, unknown>> = { ...data, credentials: {
+      openAiKey: localSettings.openAiKey,
+      selectedMidiInputId: localSettings.selectedMidiInputId,
+      selectedMidiOutputId: localSettings.selectedMidiOutputId,
+    } };
     for (const store of stores) {
       if (store === 'chats' && data.chats === undefined) continue;
       const objectStore = transaction.objectStore(store);
@@ -134,8 +142,9 @@ export const clearBrowserPersistence = async () => {
       if (!available()) return;
       const database = await openDatabase();
       try {
-        const transaction = database.transaction(stores, 'readwrite');
-        for (const store of stores) transaction.objectStore(store).clear();
+        const domainStores = stores.filter((store) => store !== 'credentials');
+        const transaction = database.transaction(domainStores, 'readwrite');
+        for (const store of domainStores) transaction.objectStore(store).clear();
         await new Promise<void>((resolve, reject) => {
           transaction.oncomplete = () => resolve();
           transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear browser data.'));
@@ -144,6 +153,28 @@ export const clearBrowserPersistence = async () => {
     },
     () => { for (const key of Object.values(legacyKeys)) window.localStorage.removeItem(key); },
   );
+};
+
+export const writeBrowserCredentials = (credentials: Record<string, unknown>) => {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(credentialKey, JSON.stringify({ ...localCredentials(), ...credentials }));
+};
+
+const pendingKeyForUser = (userId: string) => `${pendingAccountKey}:${encodeURIComponent(userId)}`;
+export const writePendingAccountSnapshot = (userId: string, data: AccountData) => {
+  if (typeof window !== 'undefined') window.localStorage.setItem(pendingKeyForUser(userId), JSON.stringify(data));
+};
+
+export const readPendingAccountSnapshot = (userId: string): AccountData | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const value = JSON.parse(window.localStorage.getItem(pendingKeyForUser(userId)) ?? 'null') as AccountData | null;
+    return value && Array.isArray(value.songs) ? value : null;
+  } catch { return null; }
+};
+
+export const clearPendingAccountSnapshot = (userId: string) => {
+  if (typeof window !== 'undefined') window.localStorage.removeItem(pendingKeyForUser(userId));
 };
 
 export const browserPersistenceStores = stores;
