@@ -13,8 +13,10 @@ void test('SPOTIFY-CONNECTION-003: refresh tokens encrypt at rest and decrypt wi
 
 void test('SPOTIFY-CONNECTION-003: ciphertext cannot be read with another key or after tampering', () => {
   const encrypted = encryptSpotifyToken('spotify-refresh-secret', key);
+  const parts = encrypted.split('.');
+  parts[3] = `${parts[3][0] === 'A' ? 'B' : 'A'}${parts[3].slice(1)}`;
   assert.throws(() => decryptSpotifyToken(encrypted, Buffer.alloc(32, 8).toString('base64')));
-  assert.throws(() => decryptSpotifyToken(`${encrypted.slice(0, -1)}A`, key));
+  assert.throws(() => decryptSpotifyToken(parts.join('.'), key));
 });
 
 void test('SPOTIFY-CONNECTION-003: rejects malformed encryption keys and ciphertext', () => {
