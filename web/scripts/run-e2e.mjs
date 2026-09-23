@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { startHarnessServer } from './browser-harness.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
-export const SMOKE_SCENARIOS = ['landing', 'views', 'account'];
+export const SMOKE_SCENARIOS = ['landing', 'views'];
 export const defaultConcurrency = (smoke, configured = process.env.BREEZYPIANO_E2E_CONCURRENCY) => Number(configured ?? (smoke ? 1 : 4));
 
 export async function runWithConcurrency(items, limit, task) {

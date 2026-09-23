@@ -35,17 +35,23 @@ void test('E2E runner selects only requested scenarios', () => {
 });
 
 void test('VERIFICATION-001: smoke verification selects the critical browser journeys', () => {
-  assert.deepEqual(SMOKE_SCENARIOS, ['landing', 'views', 'account']);
+  assert.deepEqual(SMOKE_SCENARIOS, ['landing', 'views']);
   assert.deepEqual(selectScenarioCommands([
     'test:e2e:landing',
     'test:e2e:views',
-    'test:e2e:account',
     'test:e2e:ai-coach',
   ], SMOKE_SCENARIOS.map((name) => name)), [
     'test:e2e:landing',
     'test:e2e:views',
-    'test:e2e:account',
   ]);
+});
+
+void test('VERIFICATION-004: redundant browser journeys stay consolidated', async () => {
+  const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  for (const scenario of ['app-route', 'account', 'ai-visual-order', 'song-transpose']) {
+    assert.equal(scripts[`test:e2e:${scenario}`], undefined, `${scenario} should not add a separate browser boot`);
+  }
+  assert.deepEqual(SMOKE_SCENARIOS, ['landing', 'views']);
 });
 
 void test('VERIFICATION-002: smoke verification defaults to reliable serial execution', () => {

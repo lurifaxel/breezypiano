@@ -46,9 +46,10 @@ is an alias. It runs harness/spec checks, unit tests, type-aware lint, a build,
 every registered browser flow, and explorer screenshots once. The browser runner discovers
 all `test:e2e:<feature>` commands and reports every failing scenario before exiting nonzero.
 
-- VERIFICATION-001: `npm run test:e2e:smoke` runs the landing, views, and account journeys.
+- VERIFICATION-001: `npm run test:e2e:smoke` runs the landing and views journeys.
 - VERIFICATION-002: The full browser command remains unchanged and excludes the smoke alias.
 - VERIFICATION-003: Browser runs print elapsed time for every scenario.
+- VERIFICATION-004: Route aliases, account fallback, chat-part ordering, and transpose behavior share existing browser journeys or focused unit tests instead of adding separate browser boots.
 
 For UI-only work, use the shortest relevant loop first:
 

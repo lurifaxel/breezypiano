@@ -60,6 +60,8 @@
 ## Verification
 
 The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
+`LANDING-015` is asserted in `npm run test:e2e:landing`; `ACCOUNT-001` is asserted in `npm run test:e2e:views`. `ACCOUNT-004` is covered by `npm run test:unit` and the AI coach browser journey.
+`AI-CHAT-132` ordering is verified by `npm run test:unit` through `orderAiChatParts`; browser rendering remains covered by the AI coach journey.
 
 ## Storybook pilot
 

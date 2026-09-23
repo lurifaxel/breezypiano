@@ -57,6 +57,7 @@ try {
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Account', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).first().isVisible(), true, 'SETTINGS-40: Account replaces General as the settings category');
+  assert.equal(await page.getByText('Supabase is not configured. The app is using browser-local persistence.', { exact: true }).count(), 1, 'ACCOUNT-001: anonymous browser persistence remains available');
   assert.equal(await page.getByText('Account settings and preferences', { exact: true }).count(), 1, 'SETTINGS-36: Settings header explains the page purpose');
   assert.equal(await page.getByText('Account, appearance, and app preferences', { exact: true }).count(), 0, 'SETTINGS-43: settings section descriptions are removed');
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).count(), 1, 'SETTINGS-43: Account sync heading sits above its box');
@@ -128,6 +129,19 @@ try {
   await page.reload();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   await page.getByTestId('songs-content').waitFor();
+  const transposeSection = page.locator('[data-section-id="lyrics-section"]');
+  await page.getByRole('button', { name: 'Transpose song up' }).click();
+  await transposeSection.getByRole('button', { name: 'C#', exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => {
+    const song = JSON.parse(localStorage.getItem('breezypiano-songs')).find((item) => item.id === 'lyrics-song');
+    return { offset: song.transposeOffset, progression: song.sections[0].progression };
+  }), { offset: 1, progression: 'C G' }, 'SONG-TRANSPOSE-002/008: displayed chords transpose without rewriting saved chords');
+  await page.reload();
+  await page.getByTestId('songs-content').waitFor();
+  await page.locator('[data-section-id="lyrics-section"]').getByRole('button', { name: 'C#', exact: true }).waitFor();
+  assert.equal(await page.getByText(/Transpose \+1 · pc 1/).count(), 1, 'SONG-TRANSPOSE-019: transpose offset persists after reload');
+  await page.getByRole('button', { name: 'Reset song transpose' }).click();
+  await page.locator('[data-section-id="lyrics-section"]').getByRole('button', { name: 'C', exact: true }).waitFor();
   const songCard = page.getByTestId('song-card');
   const songHeader = page.locator('header').first();
   assert.equal(await songCard.getByLabel('Lyrics song song name', { exact: true }).count(), 0, 'SONG-LAYOUT-003: selected song card does not duplicate the title field');
