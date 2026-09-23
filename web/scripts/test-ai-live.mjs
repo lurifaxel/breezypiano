@@ -46,12 +46,14 @@ try {
 
   await page.goto(baseUrl);
   await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Open AI coach' }).click();
   const composer = page.getByLabel('Message AI coach');
-  const assistantMessages = page.locator('[aria-label="AI coach"] .mr-4');
+  await composer.waitFor({ state: 'visible' });
+  const assistantMessages = page.getByTestId('assistant-message');
   const send = async (message, expectedCount) => {
     await composer.fill(message);
     await composer.press('Enter');
-    await page.waitForFunction((count) => [...document.querySelectorAll('[aria-label="AI coach"] .mr-4')]
+    await page.waitForFunction((count) => [...document.querySelectorAll('[data-testid="assistant-message"]')]
       .filter((element) => Boolean(element.textContent?.trim()) && !element.querySelector('[aria-label="AI response loading"]')).length >= count, expectedCount);
   };
   const runSequenceEval = async (scenario, prompt, expectedCount, expectations) => {
