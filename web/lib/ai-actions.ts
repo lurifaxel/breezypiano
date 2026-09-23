@@ -13,6 +13,7 @@ export type AiAction =
   | { type: 'clone_section'; songId: string; sectionId: string }
   | { type: 'edit_song_chord'; songId: string; sectionId: string; chordIndex: number; chord: string }
   | { type: 'add_chord'; songId: string; sectionId: string; chord: string }
+  | { type: 'add_sequence'; songId: string; sectionId: string; notes: Array<{ pitch: number; start: number; duration: number }> }
   | { type: 'pin_chord'; chord: string }
   | { type: 'transpose_song'; songId: string; semitones: number }
   | { type: 'set_section_repeats'; songId: string; sectionId: string; repeats: number }
@@ -57,6 +58,15 @@ const destructiveActions = new Set<AiAction['type']>([
 
 const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'select_chord', 'play_chord']);
 
+const isValidSequenceNotes = (value: unknown): value is Array<{ pitch: number; start: number; duration: number }> =>
+  Array.isArray(value) && value.length > 0 && value.length <= 128 && value.every((note) => {
+    if (!note || typeof note !== 'object') return false;
+    const item = note as Record<string, unknown>;
+    return typeof item.pitch === 'number' && Number.isInteger(item.pitch) && item.pitch >= 21 && item.pitch <= 108
+      && typeof item.start === 'number' && Number.isFinite(item.start) && item.start >= 0
+      && typeof item.duration === 'number' && Number.isFinite(item.duration) && item.duration > 0;
+  }) && value.every((note, index) => index === 0 || note.start >= value[index - 1].start);
+
 export const isDestructiveAiAction = (action: AiAction) => destructiveActions.has(action.type);
 export const requiresAiConfirmation = (action: AiAction) => !immediatelySafeActions.has(action.type);
 
@@ -72,6 +82,7 @@ export const describeAiAction = (action: AiAction) => {
     case 'clone_section': return `Clone section ${action.sectionId}`;
     case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.chord}`;
     case 'add_chord': return `Add ${action.chord} to section ${action.sectionId}`;
+    case 'add_sequence': return `Add a ${action.notes.length}-note sequence to section ${action.sectionId}`;
     case 'pin_chord': return `Pin chord ${action.chord}`;
     case 'transpose_song': return `Transpose song ${action.songId} by ${action.semitones} semitones`;
     case 'set_section_repeats': return `Set section ${action.sectionId} to repeat ${action.repeats} times`;
@@ -151,6 +162,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'clone_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
   if (action.type === 'edit_song_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'add_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.chord === 'string') return value as AiAction;
+  if (action.type === 'add_sequence' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && isValidSequenceNotes(action.notes)) return value as AiAction;
   if (action.type === 'pin_chord' && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'transpose_song' && typeof action.songId === 'string' && Number.isInteger(action.semitones)) return value as AiAction;
   if (action.type === 'set_section_repeats' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.repeats) && (action.repeats as number) >= 1 && (action.repeats as number) <= 8) return value as AiAction;

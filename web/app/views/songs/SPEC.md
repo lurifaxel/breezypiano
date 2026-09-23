@@ -100,6 +100,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 ## Sequences
 
+- SONG-AI-SEQ-001: When an explicitly requested song part depends on ordered note pitches or timing, the AI adds it as one sequence shard, preserving the requested note order and timing.
 - While the Add chord input is focused, Command/Ctrl-Enter captures the attached MIDI keyboard events since focus.
 - A sequence records each note's pitch, duration, and relative start.
 - A sequence preserves the relative timing between notes in beat units.

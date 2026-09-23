@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction } from '../lib/ai-actions.ts';
+import { appendSequenceShardData } from '../lib/ai-song-sequence.ts';
 
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
@@ -35,6 +36,31 @@ void test('AI-COACH-006: validates complete AI-created song sections and sequenc
     }],
   };
   assert.deepEqual(validateAiAction(action), action);
+});
+
+void test('SONG-AI-SEQ-001: appends an ordered AI sequence as one timed shard', () => {
+  const sequence = [
+    { pitch: 69, start: 0, duration: 500 },
+    { pitch: 70, start: 500, duration: 500 },
+    { pitch: 71, start: 1000, duration: 500 },
+    { pitch: 72, start: 1500, duration: 1000 },
+  ];
+  const action = { type: 'add_sequence', songId: 'imagine', sectionId: 'intro', notes: sequence } as const;
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(requiresAiConfirmation(action), true);
+  assert.match(describeAiAction(action), /4-note sequence.*intro/i);
+  assert.equal(validateAiAction({ ...action, notes: [{ ...sequence[0], pitch: 10 }] }), null);
+  assert.equal(validateAiAction({ ...action, notes: [{ ...sequence[0], duration: 0 }] }), null);
+  assert.equal(validateAiAction({ ...action, notes: [sequence[1], sequence[0]] }), null);
+  const data = appendSequenceShardData({
+    chordVoicings: [[60, 64, 67]],
+    midiSequences: [[{ pitch: 60, start: 0, duration: 400 }]],
+    chordModes: ['chord'],
+  }, 1, 'C', 'A*', sequence);
+  assert.equal(data.progression, 'C A*');
+  assert.deepEqual(data.midiSequences, [[{ pitch: 60, start: 0, duration: 400 }], sequence]);
+  assert.deepEqual(data.chordModes, ['chord', 'sequence']);
+  assert.deepEqual(data.chordVoicings, [[60, 64, 67], []]);
 });
 
 void test('SONG-GROUP-001: rejects AI chord groups larger than two chords', () => {

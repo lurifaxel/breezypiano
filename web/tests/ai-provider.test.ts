@@ -52,6 +52,14 @@ void test('AI-CHAT-137: show requests use paired inline musical visuals', () => 
   assert.match(aiCoachInstructions, /provide bpm for musical tempo/i);
 });
 
+void test('SONG-AI-SEQ-001/CHORD-EXPLORER-AI-CHAT-2: coach chooses sequences whenever note order matters', () => {
+  assert.match(aiCoachInstructions, /add_sequence/i);
+  assert.match(aiCoachInstructions, /use a chord for simultaneous harmony/i);
+  assert.match(aiCoachInstructions, /whenever notes need a particular order or meaningful timing.*use add_sequence/i);
+  assert.match(aiCoachInstructions, /melodies, runs, riffs, and flourishes/i);
+  assert.match(aiTools.find((tool) => tool.name === 'add_sequence')?.description ?? '', /ordered, timed sequence.*preserve.*note order/i);
+});
+
 void test('AI-COACH-026/027: provider separates advice from explicitly requested mutations', () => {
   assert.match(aiCoachInstructions, /informational questions/i);
   assert.match(aiCoachInstructions, /do not.*mutation|do not.*action/i);
