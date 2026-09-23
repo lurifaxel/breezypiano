@@ -19,6 +19,13 @@ void test('completion runs browser scenarios once and exposes the documented pro
   assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
   assert.match(scripts.verify, /verify\.mjs/);
   assert.match(scripts['test:e2e:ai-live'], /^unset npm_config_prefix;/, 'live OpenAI test clears npm prefix before nvm');
+  assert.match(scripts['eval:ai-inline-keyboard-live'], /eval-ai-inline-keyboard-live\.mjs/);
+});
+
+void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
+  const source = await read('scripts/eval-ai-inline-keyboard-live.mjs');
+  assert.match(source, /createOpenAiStream/);
+  assert.doesNotMatch(source, /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i);
 });
 
 void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {
