@@ -15,6 +15,7 @@
 - The desktop menu toggle uses the same muted icon color as other navigation icons.
 - The collapsed menu header leaves enough spacing for the logo and toggle icon.
 - The collapsed or expanded desktop state persists after reload.
+- NAV-11: The collapsed desktop sidebar preference is stored on the current device and is not synchronized to the account.
 - The mobile menu continues to open and close through its mobile menu controls.
 
 ## Global piano keyboard
@@ -109,9 +110,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-019: Successful account synchronization removes browser persistence and uses the account as the sole source.
 - ACCOUNT-020: Failed account synchronization preserves browser data and allows retrying.
 - ACCOUNT-021: Signing out starts a fresh anonymous browser workspace without deleting account data.
-- ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
 - ACCOUNT-022: Only authenticated paid-tier users synchronize account data; free anonymous users never write domain data to Supabase.
-- ACCOUNT-023: Paid account persistence uses normalized frontend and Supabase domain records for songs, groups, practice results, chats, memories, pins, and settings.
+- ACCOUNT-023: Paid account persistence uses normalized frontend and Supabase domain records for songs, groups, practice results, chats, memories, pins, and account-wide settings; device-specific settings remain local.
 - ACCOUNT-024: Account synchronization reconstructs the same domain data shape after reload without restoring browser-only credentials.
 - ACCOUNT-025: Authenticated users without a paid entitlement remain on browser-local persistence.
 - ACCOUNT-026: Account authentication initializes once per Supabase client, independently of mutable app data.
@@ -123,6 +123,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-032: Account data saves and chat saves serialize per account without stale cross-path overwrites.
 - ACCOUNT-033: Meaningful browser-only settings participate in the account import choice.
 - ACCOUNT-034: Failed account or browser-data choices remain available for retry.
+- ACCOUNT-035: Paid account persistence round-trips each song's versioned canonical score graph and Spotify track URL; display sections are reconstructed from the score graph.
+- ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
+- ACCOUNT-037: MIDI input and output device selections remain on the current device and are never synchronized to the account.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.

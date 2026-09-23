@@ -5,9 +5,7 @@ import test from 'node:test';
 const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
 
 const tables = [
-  'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'song_sections', 'section_chords',
-  'section_lyric_chords', 'section_chord_groups', 'section_chord_group_members',
-  'section_sequences', 'section_sequence_notes', 'pinned_chords', 'practice_runs',
+  'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'pinned_chords',
   'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',
   'ai_credit_ledger',
 ];
@@ -43,4 +41,20 @@ void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replace
   assert.match(migration, /create or replace function public\.replace_account_snapshot/);
   assert.match(migration, /create or replace function public\.replace_account_chats/);
   assert.match(migration, /jsonb_populate_recordset/);
+});
+
+void test('ACCOUNT-035: songs persist the canonical score and Spotify track URL', () => {
+  assert.match(migration, /score jsonb/);
+  assert.match(migration, /spotify_track_url text/);
+  assert.match(migration, /insert into public\.songs \(user_id, id, title, artist, transpose_offset, bpm, score, spotify_track_url\)/);
+  assert.doesNotMatch(migration, /create table public\.(song_sections|section_chords|section_sequences)\b/);
+});
+
+void test('NAV-11 / ADR-0008: device-local sidebar and undefined practice runs are not persisted', () => {
+  assert.doesNotMatch(migration, /sidebar_collapsed/);
+  assert.doesNotMatch(migration, /practice_runs|run_id/);
+});
+
+void test('ACCOUNT-037: MIDI device selections are absent from account schema', () => {
+  assert.doesNotMatch(migration, /selected_midi_(input|output)_id/);
 });

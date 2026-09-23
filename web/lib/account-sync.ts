@@ -1,4 +1,6 @@
 import type { AccountData } from './account-persistence';
+import { normalizeSpotifyTrackUrl } from './spotify.ts';
+import { SCORE_SCHEMA_VERSION, SCORE_TICKS_PER_QUARTER, validateScoreGraph, type ScoreGraph } from './score-graph.ts';
 
 type Row = Record<string, unknown>;
 
@@ -7,15 +9,7 @@ export type NormalizedAccountRows = {
   songs: Row[];
   songGroups: Row[];
   songGroupMembers: Row[];
-  songSections: Row[];
-  sectionChords: Row[];
-  sectionLyricChords: Row[];
-  sectionChordGroups: Row[];
-  sectionChordGroupMembers: Row[];
-  sectionSequences: Row[];
-  sectionSequenceNotes: Row[];
   pinnedChords: Row[];
-  practiceRuns: Row[];
   practiceResults: Row[];
   conversations: Row[];
   messages: Row[];
@@ -29,16 +23,16 @@ const number = (value: unknown, fallback = 0) => typeof value === 'number' && Nu
 const id = (value: unknown, fallback: string) => string(object(value).id, fallback);
 const iso = (value: unknown, fallback = new Date(0).toISOString()) => new Date(number(value, Date.parse(string(value, fallback)))).toISOString();
 
-const progressionTokens = (progression: string) => {
-  const tokens = progression.replace(/[×✕]/g, 'x').split(/[\s,|]+/).filter(Boolean);
-  const result: Array<{ name: string; repeats: number }> = [];
-  for (let index = 0; index < tokens.length; index += 1) {
-    if (tokens[index]?.toLowerCase() === 'x') continue;
-    const next = tokens[index + 1]?.toLowerCase() === 'x' ? Number(tokens[index + 2]) : 1;
-    result.push({ name: tokens[index]!, repeats: Number.isInteger(next) && next > 0 ? next : 1 });
-    if (next !== 1) index += 2;
+export const requireValidScoreGraph = (value: unknown): ScoreGraph => {
+  const score = object(value);
+  const collections = ['sections', 'measures', 'staves', 'voices', 'notes', 'rests', 'chordAnnotations', 'relations', 'tempoMap', 'repeats', 'dynamics'];
+  if (score.schemaVersion !== SCORE_SCHEMA_VERSION || score.ticksPerQuarter !== SCORE_TICKS_PER_QUARTER || collections.some((key) => !Array.isArray(score[key]))) {
+    throw new Error('Song is missing a supported canonical score graph');
   }
-  return result;
+  const graph = score as unknown as ScoreGraph;
+  const errors = validateScoreGraph(graph);
+  if (errors.length) throw new Error(`Invalid song score: ${errors.map((error) => `${error.path} ${error.message}`).join('; ')}`);
+  return graph;
 };
 
 const safeSettings = (settings: Row) => {
@@ -53,8 +47,6 @@ const safeSettings = (settings: Row) => {
     aiTranscriptionEnabled: 'ai_transcription_enabled',
     aiRealtimeEnabled: 'ai_realtime_enabled',
     aiAutoSendEnabled: 'ai_auto_send_enabled',
-    selectedMidiInputId: 'selected_midi_input_id',
-    selectedMidiOutputId: 'selected_midi_output_id',
   };
   for (const [source, target] of Object.entries(mapping)) if (source in settings) values[target] = settings[source];
   return values;
@@ -63,48 +55,18 @@ const safeSettings = (settings: Row) => {
 export const normalizeAccountData = (userId: string, data: AccountData): NormalizedAccountRows => {
   const rows: NormalizedAccountRows = {
     userSettings: [{ user_id: userId, ...safeSettings(data.settings) }],
-    songs: [], songGroups: [], songGroupMembers: [], songSections: [], sectionChords: [],
-    sectionLyricChords: [], sectionChordGroups: [], sectionChordGroupMembers: [], sectionSequences: [],
-    sectionSequenceNotes: [], pinnedChords: [], practiceRuns: [], practiceResults: [],
+    songs: [], songGroups: [], songGroupMembers: [], pinnedChords: [], practiceResults: [],
     conversations: [], messages: [], memories: [],
   };
 
   array(data.songs).forEach((songValue, songIndex) => {
     const song = object(songValue);
     const songId = id(song, `song-${songIndex}`);
-    rows.songs.push({ user_id: userId, id: songId, title: string(song.title), artist: string(song.artist), bpm: number(song.bpm, 100), transpose_offset: number(song.transposeOffset) });
-    array(song.sections).forEach((sectionValue, sectionIndex) => {
-      const section = object(sectionValue);
-      const sectionId = id(section, `${songId}-section-${sectionIndex}`);
-      rows.songSections.push({ user_id: userId, id: sectionId, song_id: songId, position: sectionIndex, name: string(section.name, `Section ${sectionIndex + 1}`), lyrics: string(section.lyrics), repeats: number(section.repeats, 1) });
-      const names = progressionTokens(string(section.progression));
-      names.forEach(({ name, repeats }, chordIndex) => {
-        const chordId = `${sectionId}-chord-${chordIndex}`;
-        const voicing = array(array(section.chordVoicings)[chordIndex]);
-        const sequence = array(array(section.midiSequences)[chordIndex]);
-        rows.sectionChords.push({ user_id: userId, id: chordId, section_id: sectionId, position: chordIndex, name, repeats, mode: array(section.chordModes)[chordIndex] === 'sequence' ? 'sequence' : 'chord', voicing });
-        if (sequence.length) {
-          const sequenceId = `${chordId}-sequence`;
-          rows.sectionSequences.push({ user_id: userId, id: sequenceId, chord_id: chordId, position: 0 });
-          sequence.forEach((noteValue, noteIndex) => {
-            const note = object(noteValue);
-            rows.sectionSequenceNotes.push({ user_id: userId, sequence_id: sequenceId, position: noteIndex, midi_note: number(note.pitch), relative_start_ms: number(note.start), duration_ms: number(note.duration, 1) });
-          });
-        }
-      });
-      array(section.lyricChords).forEach((placementValue) => {
-        const placement = object(placementValue);
-        rows.sectionLyricChords.push({ user_id: userId, section_id: sectionId, text_index: number(placement.index), chord: string(placement.chord) });
-      });
-      const groups = object(section.chordGroups);
-      for (const hand of ['left', 'right'] as const) {
-        const memberIndexes = array(groups[hand]);
-        if (!memberIndexes.length) continue;
-        const groupId = `${sectionId}-${hand}`;
-        rows.sectionChordGroups.push({ user_id: userId, id: groupId, section_id: sectionId, hand });
-        memberIndexes.forEach((chordIndex, position) => rows.sectionChordGroupMembers.push({ user_id: userId, group_id: groupId, chord_id: `${sectionId}-chord-${number(chordIndex)}`, position }));
-      }
-    });
+    const score = requireValidScoreGraph(song.score);
+    const rawSpotifyUrl = song.spotifyTrackUrl;
+    const spotifyTrackUrl = rawSpotifyUrl === undefined || rawSpotifyUrl === null || rawSpotifyUrl === '' ? null : normalizeSpotifyTrackUrl(rawSpotifyUrl);
+    if (rawSpotifyUrl && !spotifyTrackUrl) throw new Error(`Song ${songId} has an invalid Spotify track URL`);
+    rows.songs.push({ user_id: userId, id: songId, title: string(song.title), artist: string(song.artist), bpm: number(song.bpm, 100), transpose_offset: number(song.transposeOffset), score, spotify_track_url: spotifyTrackUrl });
   });
 
   array(data.songGroups).forEach((groupValue, groupIndex) => {

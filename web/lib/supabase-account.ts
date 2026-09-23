@@ -1,17 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccountData } from './account-persistence';
-import { normalizeAccountData, type NormalizedAccountRows } from './account-sync.ts';
+import { normalizeAccountData, requireValidScoreGraph, type NormalizedAccountRows } from './account-sync.ts';
 import { createCoalescingSaveQueue } from './chat-persistence.ts';
+import { projectScoreToSongSections } from './score-song-storage.ts';
 
 type Row = Record<string, unknown>;
 type Table = keyof NormalizedAccountRows;
 
 const tables: Record<Table, string> = {
   userSettings: 'user_settings', songs: 'songs', songGroups: 'song_groups', songGroupMembers: 'song_group_members',
-  songSections: 'song_sections', sectionChords: 'section_chords', sectionLyricChords: 'section_lyric_chords',
-  sectionChordGroups: 'section_chord_groups', sectionChordGroupMembers: 'section_chord_group_members',
-  sectionSequences: 'section_sequences', sectionSequenceNotes: 'section_sequence_notes', pinnedChords: 'pinned_chords',
-  practiceRuns: 'practice_runs', practiceResults: 'practice_results', conversations: 'conversations', messages: 'messages', memories: 'ai_memories',
+  pinnedChords: 'pinned_chords',
+  practiceResults: 'practice_results', conversations: 'conversations', messages: 'messages', memories: 'ai_memories',
 };
 
 export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Promise<T[]> | T[], pageSize = 1000) => {
@@ -46,43 +45,20 @@ const timestamp = (value: unknown) => {
 };
 
 export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData => {
-  const sectionsBySong = groupBy(rows.songSections, 'song_id');
-  const chordsBySection = groupBy(rows.sectionChords, 'section_id');
-  const lyricsBySection = groupBy(rows.sectionLyricChords, 'section_id');
-  const groupsBySection = groupBy(rows.sectionChordGroups, 'section_id');
-  const membersByGroup = groupBy(rows.sectionChordGroupMembers, 'group_id');
-  const sequencesByChord = groupBy(rows.sectionSequences, 'chord_id');
-  const notesBySequence = groupBy(rows.sectionSequenceNotes, 'sequence_id');
-  const songs = rows.songs.map((song) => ({
-    id: song.id, title: song.title, artist: song.artist, bpm: song.bpm, transposeOffset: song.transpose_offset,
-    sections: (sectionsBySong[String(song.id)] ?? []).sort((a, b) => Number(a.position) - Number(b.position)).map((section) => {
-      const chords = (chordsBySection[String(section.id)] ?? []).sort((a, b) => Number(a.position) - Number(b.position));
-      const sectionGroups = groupsBySection[String(section.id)] ?? [];
-      const chordIndex = new Map(chords.map((chord, index) => [String(chord.id), index]));
-      const chordGroups: { left: number[]; right: number[] } = { left: [], right: [] };
-      for (const group of sectionGroups) {
-        const hand = group.hand === 'right' ? 'right' : 'left';
-        chordGroups[hand] = (membersByGroup[String(group.id)] ?? []).sort((a, b) => Number(a.position) - Number(b.position)).map((member) => chordIndex.get(String(member.chord_id))).filter((index): index is number => index !== undefined);
-      }
-      const chordVoicings = chords.map((chord) => Array.isArray(chord.voicing) ? chord.voicing : []);
-      const midiSequences = chords.map((chord) => {
-        const sequence = sequencesByChord[String(chord.id)]?.[0];
-        return sequence ? (notesBySequence[String(sequence.id)] ?? []).sort((a, b) => Number(a.position) - Number(b.position)).map((note) => ({ pitch: note.midi_note, start: note.relative_start_ms, duration: note.duration_ms })) : [];
-      });
-      return {
-        id: section.id, name: section.name, progression: chords.map((chord) => Number(chord.repeats) > 1 ? `${String(chord.name)} x ${String(chord.repeats)}` : String(chord.name)).join(' '), lyrics: section.lyrics,
-        repeats: section.repeats, chordVoicings, midiSequences, chordModes: chords.map((chord) => chord.mode),
-        lyricChords: (lyricsBySection[String(section.id)] ?? []).map((placement) => ({ index: placement.text_index, chord: placement.chord })),
-        ...(chordGroups.left.length || chordGroups.right.length ? { chordGroups } : {}),
-      };
-    }),
-  }));
+  const songs = rows.songs.map((song) => {
+    const score = requireValidScoreGraph(song.score);
+    return {
+      id: song.id, title: song.title, artist: song.artist, bpm: song.bpm, transposeOffset: song.transpose_offset,
+      score, sections: projectScoreToSongSections(score),
+      ...(typeof song.spotify_track_url === 'string' ? { spotifyTrackUrl: song.spotify_track_url } : {}),
+    };
+  });
   const membersBySongGroup = groupBy(rows.songGroupMembers, 'group_id');
   const songGroups = rows.songGroups.map((group) => ({ id: group.id, name: group.name, songIds: (membersBySongGroup[String(group.id)] ?? []).sort((a, b) => Number(a.position) - Number(b.position)).map((member) => member.song_id) }));
   const conversations = groupBy(rows.messages, 'conversation_id');
   const chats = rows.conversations.map((conversation) => ({ id: conversation.id, name: conversation.name, createdAt: timestamp(conversation.created_at), updatedAt: timestamp(conversation.updated_at), messages: (conversations[String(conversation.id)] ?? []).sort((a, b) => Number(a.sequence_number) - Number(b.sequence_number)).map((message) => message.payload) }));
   const settings = rows.userSettings[0] ?? {};
-  const settingNames: Record<string, string> = { show_note_names: 'showNoteNames', play_midi_sounds: 'playMidiSounds', play_speaker_through_midi: 'playSpeakerThroughMidi', lenient_midi_matching: 'lenientMidiMatching', verbose_guide_logging: 'verboseGuideLogging', ai_voice_enabled: 'aiVoiceEnabled', ai_transcription_enabled: 'aiTranscriptionEnabled', ai_realtime_enabled: 'aiRealtimeEnabled', ai_auto_send_enabled: 'aiAutoSendEnabled', selected_midi_input_id: 'selectedMidiInputId', selected_midi_output_id: 'selectedMidiOutputId' };
+  const settingNames: Record<string, string> = { show_note_names: 'showNoteNames', play_midi_sounds: 'playMidiSounds', play_speaker_through_midi: 'playSpeakerThroughMidi', lenient_midi_matching: 'lenientMidiMatching', verbose_guide_logging: 'verboseGuideLogging', ai_voice_enabled: 'aiVoiceEnabled', ai_transcription_enabled: 'aiTranscriptionEnabled', ai_realtime_enabled: 'aiRealtimeEnabled', ai_auto_send_enabled: 'aiAutoSendEnabled' };
   const cleanSettings: Record<string, unknown> = {};
   for (const [source, target] of Object.entries(settingNames)) if (source in settings) cleanSettings[target] = settings[source];
   return {
