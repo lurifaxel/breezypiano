@@ -5,9 +5,13 @@ import { spotifyRequest, type SpotifyRequest } from '@/lib/spotify-client';
 import type { SpotifyDevice } from '@/lib/spotify-playback';
 import { Button } from './ui/button';
 
-type Playback = { is_playing?: boolean; progress_ms?: number; item?: { name?: string; duration_ms?: number } | null };
+type Playback = { is_playing?: boolean; progress_ms?: number; item?: { uri?: string; name?: string; duration_ms?: number } | null };
 type Props = { title: string; trackUrl: string; onConnect?: () => void; request?: SpotifyRequest };
 const savedDeviceKey = 'breezypiano.spotify.device';
+const trackUri = (url: string) => {
+  const match = url.match(/open\.spotify\.com\/track\/([A-Za-z0-9_-]+)/);
+  return match ? `spotify:track:${match[1]}` : '';
+};
 
 const clock = (millis: number) => `${Math.floor(millis / 60_000)}:${String(Math.floor((millis % 60_000) / 1000)).padStart(2, '0')}`;
 
@@ -91,8 +95,8 @@ export function SpotifyTrackControls({ title, trackUrl, onConnect, request = spo
         {devices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_active ? ' · active' : ''}</option>)}
       </select>
       <Button type="button" variant="ghost" size="sm" onClick={() => void refresh().catch((error) => setMessage(error instanceof Error ? error.message : 'Spotify playback is unavailable.'))} aria-label="Refresh Spotify devices">Refresh</Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => void command(playback?.is_playing ? 'pause' : 'play', { trackUrl })} disabled={busy || !deviceId} aria-label={playback?.is_playing ? 'Pause Spotify' : `Play ${title} in Spotify`}>
-        {playback?.is_playing ? 'Pause Spotify' : 'Play in Spotify'}
+      <Button type="button" variant="outline" size="sm" onClick={() => void command(playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'pause' : 'play', { trackUrl })} disabled={busy || !deviceId} aria-label={playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'Pause Spotify' : `Play ${title} in Spotify`}>
+        {playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'Pause Spotify' : 'Play in Spotify'}
       </Button>
       <Button type="button" variant="ghost" size="sm" onClick={() => void command('seek', { positionMs: Math.max(0, progress - 5000) })} disabled={busy || !deviceId || !playback} aria-label="Rewind Spotify 5 seconds">−5s</Button>
       <Button type="button" variant="ghost" size="sm" onClick={() => void command('seek', { positionMs: Math.min(duration || progress + 5000, progress + 5000) })} disabled={busy || !deviceId || !playback} aria-label="Advance Spotify 5 seconds">+5s</Button>

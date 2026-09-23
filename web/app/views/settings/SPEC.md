@@ -53,6 +53,7 @@
 - SPOTIFY-CONNECTION-003: Spotify refresh tokens are encrypted server-side and are never returned to or stored by the browser.
 - SPOTIFY-CONNECTION-004: Disconnecting Spotify removes its stored tokens while preserving the user's song links.
 - SPOTIFY-CONNECTION-005: [manual] With provider credentials configured, a paid account can complete Spotify authorization, return to the original app view, and disconnect.
+- SPOTIFY-CONNECTION-006: Every Spotify OAuth callback clears its state cookie with a valid name/value pair.
 
 ## Verification
 

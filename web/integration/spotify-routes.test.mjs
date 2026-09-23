@@ -73,6 +73,7 @@ try {
 
   const callbackResponse = await callback(new Request(`https://piano.test/api/spotify/callback?code=auth-code&state=${oauthState}`, { headers: { cookie: oauthCookie } }));
   assert.equal(callbackResponse.status, 303);
+  assert.match(callbackResponse.headers.get('set-cookie') ?? '', /^bp_spotify_oauth_state=; Max-Age=0/, 'SPOTIFY-CONNECTION-006: callback consumes its OAuth state cookie');
   assert.equal(new URL(callbackResponse.headers.get('location')).pathname, '/app');
   assert.equal(new URL(callbackResponse.headers.get('location')).searchParams.get('spotify'), 'connected', 'SETTINGS-28: callback preserves the app path safely');
 

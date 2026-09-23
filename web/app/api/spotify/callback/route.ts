@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const cookie = cookieValue(request, stateCookieName);
   const fallback = new URL('/app?spotify=error', requestUrl.origin);
   const destination = verified ? new URL(verified.returnTo, requestUrl.origin) : fallback;
-  const clearCookie = `; ${stateCookieName}=; Max-Age=0; Path=/api/spotify/callback; HttpOnly; SameSite=Lax${requestUrl.protocol === 'https:' ? '; Secure' : ''}`;
+  const clearCookie = `${stateCookieName}=; Max-Age=0; Path=/api/spotify/callback; HttpOnly; SameSite=Lax${requestUrl.protocol === 'https:' ? '; Secure' : ''}`;
 
   try {
     if (!config || !verified || !cookie || cookie !== state) throw new Error('Spotify authorization state was invalid.');

@@ -14,6 +14,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SPOTIFY-010: Paid connected users can view playback state and choose an available Spotify Connect device; the last device choice is remembered on that device.
 - SONG-SPOTIFY-011: Spotify playback controls show actionable reconnect, Premium-account, unavailable-device, and rate-limit errors without changing guide playback.
 - SONG-SPOTIFY-012: [manual] A paid account with Spotify Premium can control a real active Spotify device while Breezy Piano guide playback remains unchanged.
+- SONG-SPOTIFY-013: Playback controls pause only when the linked song is the track currently playing; otherwise their primary action starts the linked song.
+- SONG-SPOTIFY-014: The Songs view performs at most one recurring Spotify playback poll at a time, regardless of linked-song count.
 
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.
 - SONG-MUSIC-002: Note-event timing is stored in beats; playback derives seconds from the song BPM.

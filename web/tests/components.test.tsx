@@ -9,8 +9,23 @@ import { SongNoteTimeline } from '../components/song-note-timeline';
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
+import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 
 afterEach(() => cleanup());
+
+describe('ACCOUNT-039/040/037: recoverable account sync and local-only credentials', () => {
+  it('retains a failed account snapshot by user and keeps credentials across domain cleanup', async () => {
+    const snapshot = { pinnedChords: [], songs: [{ id: 'song', title: 'Local', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} };
+    writePendingAccountSnapshot('user-1', snapshot);
+    expect(readPendingAccountSnapshot('user-1')?.songs).toEqual(snapshot.songs);
+    expect(readPendingAccountSnapshot('user-2')).toBeNull();
+    writeBrowserCredentials({ openAiKey: 'local-key', selectedMidiInputId: 'device-1' });
+    await clearBrowserPersistence();
+    expect((await readBrowserData()).settings).toMatchObject({ openAiKey: 'local-key', selectedMidiInputId: 'device-1' });
+    clearPendingAccountSnapshot('user-1');
+    window.localStorage.removeItem('breezypiano-browser-credentials');
+  });
+});
 
 describe('COMPONENT-001: button behavior', () => {
   it('calls its action when enabled and blocks clicks when disabled', () => {
@@ -114,7 +129,7 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     let isPlaying = false;
     const request = vi.fn(async (path: string, init?: RequestInit) => {
       if (path.endsWith('/connection')) return { connected: true };
-      if (!init) return { devices: [{ id: 'device-1', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: { is_playing: isPlaying, progress_ms: 10000, item: { name: 'Current song', duration_ms: 30000 } } };
+      if (!init) return { devices: [{ id: 'device-1', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: { is_playing: isPlaying, progress_ms: 10000, item: { uri: 'spotify:track:track-1', name: 'Autumn Leaves', duration_ms: 30000 } } };
       isPlaying = JSON.parse(typeof init.body === 'string' ? init.body : '') .action === 'play';
       return { ok: true };
     });
@@ -134,6 +149,18 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     await waitFor(() => expect((forwardButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(forwardButton);
     await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ body: JSON.stringify({ action: 'seek', deviceId: 'device-1', positionMs: 15000 }) })));
+  });
+
+  it('SONG-SPOTIFY-013: plays this linked song instead of pausing another track', async () => {
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/connection')) return { connected: true };
+      if (!init) return { devices: [{ id: 'device-1', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: { is_playing: true, progress_ms: 10000, item: { uri: 'spotify:track:other', name: 'Other song', duration_ms: 30000 } } };
+      return { ok: true };
+    });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify' });
+    fireEvent.click(play);
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'play', deviceId: 'device-1', trackUrl: 'https://open.spotify.com/track/track-1' }) })));
   });
 });
 
