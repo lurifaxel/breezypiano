@@ -16,8 +16,9 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
+    permissions:
+      contents: read
+      packages: read
     defaults:
       run:
         working-directory: web
@@ -32,6 +33,10 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 2.117.0
+      - name: Authenticate Docker to GHCR
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm ci
       - name: Verify
         run: npm run verify
