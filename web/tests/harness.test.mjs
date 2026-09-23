@@ -83,9 +83,10 @@ void test('HARNESS-SUPABASE-002/006: GitHub Actions provisions Supabase before v
   assert.match(workflow, /npm run verify/);
   assert.ok(workflow.indexOf('Install Supabase CLI') < workflow.indexOf('name: Verify'));
 });
-void test('HARNESS-CI-001: GitHub Actions serializes browser scenarios', async () => {
+void test('TEST-ARCH-001: routine CI does not allocate browser-runner concurrency', async () => {
   const workflow = await read('../.github/workflows/web-verify.yml');
-  assert.match(workflow, /BREEZYPIANO_E2E_CONCURRENCY:\s*1/);
+  const verify = workflow.slice(workflow.indexOf('jobs:\n  verify:'), workflow.indexOf('  deploy-production:'));
+  assert.doesNotMatch(verify, /BREEZYPIANO_E2E_CONCURRENCY/);
 });
 void test('HARNESS-SUPABASE-007/008/009: main deploys reviewed production migrations', async () => {
   const workflow = await read('../.github/workflows/web-verify.yml');
@@ -111,7 +112,7 @@ void test('HARNESS-SUPABASE-010: local Supabase starts only required services', 
 });
 void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configured', async () => {
   const verify = await read('scripts/verify.mjs');
-  assert.match(verify, /report\.supabase\.configured = false/);
+  assert.match(verify, /configured: false/);
   assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
 });
 void test('HARNESS-SUPABASE-008: production credentials remain available to both migration steps', async () => {
