@@ -5,20 +5,37 @@ import { test } from 'node:test';
 const webRoot = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, webRoot), 'utf8');
 
-void test('browser scenarios do not depend on a developer checkout', async () => {
-  for (const filename of await readdir(new URL('scripts/', webRoot))) {
-    if (!/^(test-.*|capture-.*)\.mjs$/.test(filename)) continue;
-    const source = await read('scripts/' + filename);
-    assert.doesNotMatch(source, /\/Users\/[^/'"]+\//, filename);
-  }
+void test('TEST-ARCH-001: routine verification uses fast logic and jsdom tests', async () => {
+  const { scripts } = JSON.parse(await read('package.json'));
+  assert.equal(scripts['test:e2e'], undefined);
+  assert.equal(
+    Object.keys(scripts).some((name) => name.startsWith('test:e2e:')),
+    false,
+  );
+  assert.match(scripts['test:unit'], /test:logic.*test:components/);
+  assert.match(scripts['test:components'], /vitest run/);
+  assert.equal(
+    scripts['verify:all'],
+    'npm run verify',
+    'one completion contract',
+  );
+  assert.match(scripts.verify, /verify\.mjs/);
+  assert.doesNotMatch(scripts.verify, /playwright|screenshot|eval:ai/);
+  assert.match(
+    scripts['eval:ai-inline-keyboard-live'],
+    /eval-ai-inline-keyboard-live\.mjs/,
+  );
 });
 
-void test('completion runs browser scenarios once and exposes the documented proof command', async () => {
-  const { scripts } = JSON.parse(await read('package.json'));
-  assert.ok(scripts.proof, 'npm run proof must exist');
-  assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
-  assert.match(scripts.verify, /verify\.mjs/);
-  assert.match(scripts['eval:ai-inline-keyboard-live'], /eval-ai-inline-keyboard-live\.mjs/);
+void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
+  const source = await read('scripts/eval-ai-inline-keyboard-live.mjs');
+  assert.match(source, /requestLiveAiResponse/);
+  assert.match(source, /json_schema/);
+  assert.match(source, /judgeSequence/);
+  assert.doesNotMatch(
+    source,
+    /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i,
+  );
 });
 
 void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and browser-free', async () => {
@@ -37,23 +54,51 @@ void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and
 
 void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {
   const { scripts } = JSON.parse(await read('package.json'));
-  assert.match(scripts.dev, /--port .*3000/, 'npm run dev should try port 3000 first');
-  assert.doesNotMatch(scripts.dev, /--port 0(?:\s|$)/, 'npm run dev should not request an ephemeral port by default');
+  assert.match(
+    scripts.dev,
+    /--port .*3000/,
+    'npm run dev should try port 3000 first',
+  );
+  assert.doesNotMatch(
+    scripts.dev,
+    /--port 0(?:\s|$)/,
+    'npm run dev should not request an ephemeral port by default',
+  );
 });
 
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
-  for (const view of ['chord-explorer', 'pinned', 'songs', 'songs-create', 'settings']) {
+  for (const view of [
+    'chord-explorer',
+    'pinned',
+    'songs',
+    'songs-create',
+    'settings',
+  ]) {
     const spec = await read('app/views/' + view + '/SPEC.md');
     assert.match(spec, /^- .+/m, view + ' has no acceptance criteria');
-    assert.match(spec, /^## Verification/m, view + ' has no verification guidance');
+    assert.match(
+      spec,
+      /^## Verification/m,
+      view + ' has no verification guidance',
+    );
   }
 });
 
-void test('all browser entry points use the shared managed harness', async () => {
-  for (const filename of await readdir(new URL('scripts/', webRoot))) {
-    if (!/^(test-(?:e2e-|song-)|capture-).*\.mjs$/.test(filename)) continue;
-    const source = await read('scripts/' + filename);
-    assert.match(source, /browser-harness\.mjs/, filename);
-    assert.doesNotMatch(source, /async function urlAvailable/, filename + ' must not reuse an arbitrary server');
-  }
+void test('TEST-ARCH-002: routine UI behavior runs through rendered component tests', async () => {
+  const config = await read('vitest.config.ts');
+  const tests = await read('tests/components.test.tsx');
+  assert.match(config, /environment:\s*'jsdom'/);
+  assert.match(tests, /@testing-library\/react/);
+  assert.match(tests, /COMPONENT-002/);
+  assert.match(tests, /COMPONENT-003/);
+  assert.match(tests, /COMPONENT-004/);
+});
+
+void test('obsolete browser journey runner and routes are removed', async () => {
+  await assert.rejects(read('scripts/run-e2e.mjs'));
+  const scripts = await readdir(new URL('scripts/', webRoot));
+  assert.equal(
+    scripts.some((name) => /^test-(e2e-|song-)/.test(name)),
+    false,
+  );
 });

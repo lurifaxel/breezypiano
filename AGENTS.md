@@ -7,7 +7,7 @@ Active work is the web app. Camera recognition and its Python implementation are
 
 Use Node from the root `.nvmrc`. Source `${NVM_DIR:-$HOME/.nvm}/nvm.sh` if needed,
 then run `nvm use` at the repository root. In `web/`, install with `npm ci`.
-Install the pinned test browser with `npx --no-install playwright-core install chromium`.
+The web component suite uses jsdom and does not require a browser install.
 
 ## Work sequence
 
@@ -47,16 +47,14 @@ node_modules/.bin/sentry-cli issues list \
   --query 'feature:ai-coach environment:production'
 ```
 
-`npm run verify` runs harness/spec checks, unit tests, type-aware lint, build,
-all registered browser tests, and explorer screenshots once. `verify:all` is an alias.
-Browser tests start their own local servers and never reuse an arbitrary preview.
-Add browser flows to `web/scripts/`, expose a focused command, and name it
-`test:e2e:<feature>`; the aggregate discovers these commands and the spec checker rejects omissions.
+`npm run verify` runs harness/spec checks, logic and jsdom component tests, real
+database integration against an isolated local Supabase project, type-aware lint,
+and a build. Docker is required. `verify:all` is an alias. Keep AI quality
+evaluations opt-in through `eval:*` commands.
 
 Storybook is the component-level UI harness. When changing a reusable component, update
-its stories with important states, interaction assertions, and accessibility checks. Keep
-`npm run test:storybook` and `npm run screenshot:storybook` separate from `npm run verify`
-until the pilot proves stable.
+its stories with important states and accessibility checks. Keep screenshot capture
+separate from automated verification.
 
 Keep Storybook visually aligned with the running app at all times. Its shared preview must
 load the app's fonts, theme, and global styles. Stories should use app components and tokens;
@@ -65,12 +63,8 @@ app shell or a faithful view-level frame. Inspect Storybook screenshots against 
 fix visible differences before considering the story complete.
 
 The report under `web/artifacts/verify-*/report.json` records source fingerprints,
-stage exit codes, artifact hashes, and pending visual inspection. It does not certify
-visual quality, complete product coverage, production-runtime behavior, or real hardware.
-
-For an explicitly requested camera/replay integration change, also run
-`npm run verify -- --camera` (Python and ImageMagick required). `npm run proof`
-runs that legacy integration scenario alone; do not treat it as the completion gate.
+stage exit codes, and artifact hashes. It does not certify visual quality, complete
+product coverage, production-runtime behavior, or real hardware.
 
 If setup, tests, or inspection are blocked, fix what is in scope and report the exact
 blocker and unverified behavior. Keep the PR draft; do not claim completion or substitute

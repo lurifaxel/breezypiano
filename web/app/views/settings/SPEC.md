@@ -51,6 +51,5 @@
 
 ## Verification
 
-Run `npm run test:e2e:views` for SETTINGS-1 and SETTINGS-2, PIA-10-SETTINGS-001/002/003, `npm run test:e2e:ai-coach` for SETTINGS-13/14/16/20 and AI-PROVIDER-006/007, then `npm run verify`.
-The focused flow captures desktop and mobile PNGs with MIDI unavailable.
-Inspect both for accessible controls, readable text, and overflow.
+Run `npm run test:components` and `npm run verify`. The former browser journeys covered
+view-level settings and coach interactions. Those interactions remain manual checks.

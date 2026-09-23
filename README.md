@@ -72,25 +72,20 @@ Camera-recognition experiments and Python services are paused.
     │
     ├── scripts/                       # CLI scripts for dev/test/CI
     │   ├── verify.mjs                 # Orchestrates full verification
-    │   ├── run-e2e.mjs                # Discovers and runs all e2e suites
-    │   ├── browser-harness.mjs        # Shared Playwright launcher
+    │   ├── browser-harness.mjs        # Optional screenshot launcher
     │   ├── capture-ui.mjs             # Desktop/mobile screenshot capture
-    │   ├── capture-proof.mjs          # Camera integration proof capture
     │   ├── check-view-specs.mjs       # Validates spec/test coverage
-    │   ├── test-e2e-views.mjs         # E2e: view navigation
-    │   ├── test-e2e-sidebar.mjs       # E2e: sidebar interactions
-    │   ├── test-song-dnd.mjs          # E2e: song drag-and-drop
-    │   ├── test-song-guide.mjs        # E2e: guided practice flow
-    │   └── test-song-midi-sequence.mjs # E2e: MIDI sequence recording
+    │   └── eval-ai-inline-keyboard-live.mjs # Opt-in live AI quality evaluation
     │
-    └── tests/                         # Unit and harness tests
+    └── tests/                         # Logic, component, and harness tests
         ├── chords.test.ts             # Unit: chord logic
         ├── midi.test.ts               # Unit: MIDI input parsing
         ├── midi-sequence.test.ts      # Unit: sequence recording
         ├── song-groups.test.ts        # Unit: song grouping
         ├── chord-drop-preview.test.ts # Unit: drop preview positioning
-        ├── harness.test.mjs           # Harness self-test (pre-install)
-        └── browser-harness.test.mjs   # Harness server-identity test
+        ├── components.test.tsx        # Fast rendered UI behavior tests
+        ├── harness.test.mjs           # Test registration checks
+        └── browser-harness.test.mjs   # Screenshot server lifecycle checks
 ```
 
 ## Development
@@ -105,10 +100,9 @@ cd web
 npm run verify
 ```
 
-It runs automated checks and creates fresh evidence. Inspect the relevant desktop/mobile
-images and interaction GIFs listed in the verification report before claiming completion.
-Open a PR; GitHub Actions runs the same gate and uploads evidence. Generated files
-stay under ignored `web/artifacts/`.
+It runs fast automated checks and creates a verification report. Open a PR; GitHub Actions
+runs the same gate and uploads the report. Generated files stay under ignored
+`web/artifacts/`.
 
 Product requirements live in [web/app/SPEC.md](web/app/SPEC.md) and colocated view specs.
 See [web/README.md](web/README.md) for focused commands and verification limitations.

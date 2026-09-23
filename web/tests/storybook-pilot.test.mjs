@@ -10,23 +10,18 @@ void test('STORYBOOK-001: Storybook pilot is configured with component stories',
     await readFile(resolve(root, 'package.json'), 'utf8'),
   );
   assert.equal(typeof packageJson.scripts.storybook, 'string');
-  assert.equal(typeof packageJson.scripts['test:storybook'], 'string');
+  assert.equal(typeof packageJson.scripts['test:components'], 'string');
   await access(resolve(root, '.storybook/main.ts'));
   await access(resolve(root, 'components/ui/button.stories.tsx'));
   await access(resolve(root, 'components/piano-keyboard.stories.tsx'));
 });
 
-void test('STORYBOOK-004: pilot stories include interaction and accessibility coverage', async () => {
-  const storyPaths = [
-    resolve(root, 'components/ui/button.stories.tsx'),
-    resolve(root, 'components/piano-keyboard.stories.tsx'),
-    resolve(root, 'components/song-note-timeline.stories.tsx'),
-  ];
-  const stories = await Promise.all(
-    storyPaths.map((path) => readFile(path, 'utf8')),
+void test('TEST-ARCH-002: component interactions run in jsdom instead of Storybook browser play tests', async () => {
+  const tests = await readFile(
+    resolve(root, 'tests/components.test.tsx'),
+    'utf8',
   );
-  for (const story of stories) {
-    assert.match(story, /play:/);
-    assert.match(story, /a11y/);
-  }
+  assert.match(tests, /COMPONENT-001/);
+  assert.match(tests, /COMPONENT-002/);
+  assert.match(tests, /fireEvent\.click/);
 });

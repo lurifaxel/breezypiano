@@ -6,6 +6,5 @@
 
 ## Verification
 
-Run `npm run test:e2e:views` for PINNED-1 and PINNED-2, then `npm run verify`.
-The focused flow captures desktop and mobile PNGs of the selected pinned chord.
-Inspect both for readable details, visible keys, and overflow.
+Run `npm run test:components` and `npm run verify`. PINNED-1 and PINNED-2 remain
+manual view-level checks because the former browser journey was removed.
