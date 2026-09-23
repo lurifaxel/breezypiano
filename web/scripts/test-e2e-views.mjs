@@ -57,7 +57,9 @@ try {
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Account', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).first().isVisible(), true, 'SETTINGS-40: Account replaces General as the settings category');
-  assert.equal(await page.getByText('Supabase is not configured. The app is using browser-local persistence.', { exact: true }).count(), 1, 'ACCOUNT-001: anonymous browser persistence remains available');
+  const anonymousAccount = page.getByText('Supabase is not configured. The app is using browser-local persistence.', { exact: true });
+  const configuredAccount = page.getByText('Use the app anonymously, or sign in to sync your non-secret data.', { exact: true });
+  assert.equal(await anonymousAccount.count() + await configuredAccount.count(), 1, 'ACCOUNT-001: anonymous browser persistence remains available with or without configured Supabase');
   assert.equal(await page.getByText('Account settings and preferences', { exact: true }).count(), 1, 'SETTINGS-36: Settings header explains the page purpose');
   assert.equal(await page.getByText('Account, appearance, and app preferences', { exact: true }).count(), 0, 'SETTINGS-43: settings section descriptions are removed');
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).count(), 1, 'SETTINGS-43: Account sync heading sits above its box');
@@ -123,25 +125,35 @@ try {
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard remains visible after leaving Settings');
 
   await page.evaluate(() => {
-    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] }]));
-    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
+    localStorage.setItem('breezypiano-songs', JSON.stringify([
+      { id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] },
+      { id: 'transpose-song', title: 'Transpose Test', artist: 'Test', sections: [{ id: 'transpose-section', name: 'Verse', progression: 'C C/E', repeats: 1 }] },
+    ]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'transpose-song' }));
   });
   await page.reload();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
   await page.getByTestId('songs-content').waitFor();
-  const transposeSection = page.locator('[data-section-id="lyrics-section"]');
+  const transposeSection = page.locator('[data-section-id="transpose-section"]');
   await page.getByRole('button', { name: 'Transpose song up' }).click();
   await transposeSection.getByRole('button', { name: 'C#', exact: true }).waitFor();
+  await transposeSection.getByRole('button', { name: 'C#/F', exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => {
-    const song = JSON.parse(localStorage.getItem('breezypiano-songs')).find((item) => item.id === 'lyrics-song');
+    const song = JSON.parse(localStorage.getItem('breezypiano-songs')).find((item) => item.id === 'transpose-song');
     return { offset: song.transposeOffset, progression: song.sections[0].progression };
-  }), { offset: 1, progression: 'C G' }, 'SONG-TRANSPOSE-002/008: displayed chords transpose without rewriting saved chords');
+  }), { offset: 1, progression: 'C C/E' }, 'SONG-TRANSPOSE-002/008/009: displayed root and slash bass transpose without rewriting saved chords');
+  for (let step = 0; step < 11; step += 1) await page.getByRole('button', { name: 'Transpose song up' }).click();
+  await page.getByText(/Transpose \+12 · pc 0 · \+1 oct/).waitFor();
+  await transposeSection.getByRole('button', { name: 'C/E', exact: true }).waitFor();
   await page.reload();
   await page.getByTestId('songs-content').waitFor();
-  await page.locator('[data-section-id="lyrics-section"]').getByRole('button', { name: 'C#', exact: true }).waitFor();
-  assert.equal(await page.getByText(/Transpose \+1 · pc 1/).count(), 1, 'SONG-TRANSPOSE-019: transpose offset persists after reload');
+  await page.locator('[data-section-id="transpose-section"]').getByRole('button', { name: 'C/E', exact: true }).waitFor();
+  assert.equal(await page.getByText(/Transpose \+12 · pc 0 · \+1 oct/).count(), 1, 'SONG-TRANSPOSE-005/006/019: octave offset wraps and persists after reload');
   await page.getByRole('button', { name: 'Reset song transpose' }).click();
-  await page.locator('[data-section-id="lyrics-section"]').getByRole('button', { name: 'C', exact: true }).waitFor();
+  await page.locator('[data-section-id="transpose-section"]').getByRole('button', { name: 'C/E', exact: true }).waitFor();
+  await page.evaluate(() => sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' })));
+  await page.reload();
+  await page.getByTestId('songs-content').waitFor();
   const songCard = page.getByTestId('song-card');
   const songHeader = page.locator('header').first();
   assert.equal(await songCard.getByLabel('Lyrics song song name', { exact: true }).count(), 0, 'SONG-LAYOUT-003: selected song card does not duplicate the title field');

@@ -102,7 +102,7 @@ void test('AI-CHAT-108: chat reset clears deferred edit attachment deletions', (
   assert.deepEqual(resetEditAttachmentState({ original: ['original'], removed: ['removed'], discarded: ['discarded'] }), { original: [], removed: [], discarded: [] });
 });
 
-void test('AI-CHAT-132: ordered provider output pairs text with its playable visual', () => {
+void test('AI-CHAT-138: ordered provider output pairs text with its playable visual', () => {
   const chord = { type: 'chord' as const, chord: 'C', description: 'C chord', benefit: 'Practice harmony' };
   const sequence = { type: 'sequence' as const, name: 'C to E', notes: [{ pitch: 60, start: 0, duration: 250 }], description: 'C to E', benefit: 'Practice movement' };
   assert.deepEqual(orderAiChatParts([

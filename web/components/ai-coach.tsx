@@ -1359,6 +1359,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
         }
       }
+      const visualsInParts = finalParts?.flatMap((part) => part.type === 'visual' ? [part.visual] : []);
+      if (visualsInParts?.length) finalVisuals = visualsInParts;
       setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : emptyResponseMessage), citations, visuals: finalVisuals, parts: finalParts } : message));
