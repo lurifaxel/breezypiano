@@ -27,6 +27,15 @@ const scale: AiVisual = {
   benefit: 'It builds coordination and makes each next note feel predictable.',
 };
 
+const slowIntro: AiVisual = {
+  type: 'sequence',
+  bpm: 72,
+  name: 'Slow, flowing intro',
+  notes: [60, 64, 67, 64].map((pitch, index) => ({ pitch, start: index, duration: 1.5 })),
+  description: 'Keep the notes connected at a relaxed song tempo.',
+  benefit: 'It helps your accompaniment feel flowing instead of rushed.',
+};
+
 const feedback = (kind: AiPracticeFeedback['kind'], text: string): AiPracticeFeedback => ({ kind, text, token: `${kind}-${text}` });
 
 const meta = {
@@ -52,6 +61,13 @@ export const SequenceNearMiss: Story = {
     if (!canvasElement.querySelector('[data-testid="ai-visual-feedback"]')) throw new Error('Expected sequence feedback');
   },
   render: () => <AiVisualFeedbackContext.Provider value={new WeakMap([[warmup, feedback('near', 'Almost. Try adding E.')]])}><AiVisualCard visual={warmup} /></AiVisualFeedbackContext.Provider>,
+};
+
+export const SlowTempoSequence: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent('Slow, flowing intro');
+  },
+  render: () => <AiVisualCard visual={slowIntro} />,
 };
 
 export const UserPlayingSequence: Story = {

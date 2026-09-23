@@ -272,6 +272,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-108: Sequence visual playback uses one timing source for audio and keyboard highlights.
 - AI-CHAT-109: Sequence visual validation rejects empty, out-of-range, negative-time, and non-positive-duration notes.
 - AI-CHAT-110: AI sequence visuals normalize compact beat-based timings to playable millisecond timings.
+- AI-CHAT-135: AI sequence visuals accept an optional BPM and convert compact beat timings using that tempo.
 - AI-CHAT-111: AI visual playback highlights only its inline keyboard, never the global keyboard.
 - AI-CHAT-113: Inline visual keyboards preview-highlight every note that will be played, while currently sounding notes receive the full active highlight.
 - AI-CHAT-114: Inline visual keyboards omit raw note and timing chips and ready status, showing a useful explanation instead.

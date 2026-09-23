@@ -3,16 +3,16 @@ import type { MidiSequenceNote } from './midi-sequence.ts';
 
 export type AiVisual =
   | { type: 'chord'; chord: string; description?: string; benefit?: string }
-  | { type: 'sequence'; name?: string; notes: MidiSequenceNote[]; description?: string; benefit?: string };
+  | { type: 'sequence'; name?: string; bpm?: number; notes: MidiSequenceNote[]; description?: string; benefit?: string };
 
 const MIN_PITCH = 21;
 const MAX_PITCH = 108;
-const BEAT_MS = 600;
+const DEFAULT_BPM = 100;
 
-const normalizeSequenceNotes = (notes: MidiSequenceNote[]) => {
+const normalizeSequenceNotes = (notes: MidiSequenceNote[], bpm = DEFAULT_BPM) => {
   const compactTiming = Math.max(...notes.map((note) => note.start + note.duration)) <= 32;
   return compactTiming
-    ? notes.map((note) => ({ ...note, start: note.start * BEAT_MS, duration: note.duration * BEAT_MS }))
+    ? notes.map((note) => ({ ...note, start: note.start * (60000 / bpm), duration: note.duration * (60000 / bpm) }))
     : notes;
 };
 
@@ -40,10 +40,13 @@ export function validateAiVisual(value: unknown): AiVisual | null {
       && typeof item.start === 'number' && Number.isFinite(item.start) && item.start >= 0
       && typeof item.duration === 'number' && Number.isFinite(item.duration) && item.duration > 0;
   })) {
+    const bpm = candidate.bpm === undefined || candidate.bpm === null ? DEFAULT_BPM : typeof candidate.bpm === 'number' ? candidate.bpm : null;
+    if (bpm === null || !Number.isInteger(bpm) || bpm < 40 || bpm > 240) return null;
     return {
       type: 'sequence',
       ...(typeof candidate.name === 'string' ? { name: candidate.name } : {}),
-      notes: normalizeSequenceNotes(candidate.notes as MidiSequenceNote[]),
+      ...(typeof candidate.bpm === 'number' ? { bpm } : {}),
+      notes: normalizeSequenceNotes(candidate.notes as MidiSequenceNote[], bpm),
       ...(typeof candidate.description === 'string' ? { description: candidate.description } : {}),
       ...(typeof candidate.benefit === 'string' ? { benefit: candidate.benefit } : {}),
     };
