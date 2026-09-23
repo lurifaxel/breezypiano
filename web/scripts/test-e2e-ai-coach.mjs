@@ -40,6 +40,18 @@ try {
       return;
     }
     if (requestText === 'How should I practice C?') await new Promise((resolve) => setTimeout(resolve, 800));
+    if (requestText.includes('Interleave two examples')) {
+      const chord = { chord: 'C', description: 'First C chord explanation.', benefit: 'Hear the chord.' };
+      const sequence = { name: 'C to E', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }], description: 'Second sequence explanation.', benefit: 'Hear the movement.' };
+      const output = [
+        { type: 'message', content: [{ type: 'output_text', text: 'First, try this chord.' }] },
+        { type: 'function_call', id: 'fc_order_chord', call_id: 'call_order_chord', name: 'show_chord', arguments: JSON.stringify(chord) },
+        { type: 'message', content: [{ type: 'output_text', text: 'Then, try this sequence.' }] },
+        { type: 'function_call', id: 'fc_order_sequence', call_id: 'call_order_sequence', name: 'show_sequence', arguments: JSON.stringify(sequence) },
+      ];
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify({ type: 'response.completed', response: { id: 'resp_interleaved', output } })}\n\ndata: [DONE]\n\n` });
+      return;
+    }
     if (requestText.includes('Show me C and a sequence')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Here are both examples.', visuals: [{ type: 'chord', chord: 'C', description: 'A C major chord with a bright, stable sound.', benefit: 'It gives you a simple shape for hearing how three notes fit together.' }, { type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 250 }, { pitch: 64, start: 300, duration: 250 }], description: 'A short two-note warm-up that moves from C to E.', benefit: 'It helps your fingers find a small step with even timing.' }] }) });
       return;
@@ -81,6 +93,12 @@ try {
     });
   });
   await page.addInitScript(() => {
+    const input = { id: 'ai-practice-test-input', name: 'AI practice test piano', onmidimessage: null };
+    window.__breezypianoAiPracticeMidiInput = input;
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      configurable: true,
+      value: async () => ({ inputs: new Map([[input.id, input]]), outputs: new Map(), onstatechange: null }),
+    });
     if (!sessionStorage.getItem('ai-coach-test-reset-v2')) {
       localStorage.removeItem('breezypiano-settings');
       localStorage.removeItem('breezypiano-ai-chat');
@@ -214,6 +232,24 @@ try {
   assert.equal(await playingExamples.getByText('It helps your fingers find a small step with even timing.', { exact: true }).count(), 1, 'AI-CHAT-115: sequence visual explains its benefit');
   assert.equal(await playingExamples.getByLabel('AI sequence notes').count(), 0, 'AI-CHAT-114: sequence visual omits raw note and timing chips');
   assert.equal(await playingExamples.getByText('Ready to play', { exact: true }).count(), 0, 'AI-CHAT-114: sequence visual omits ready status');
+  await composer.fill('Interleave two examples');
+  await composer.press('Enter');
+  const interleavedMessage = page.locator('[aria-label="AI coach"] [data-testid="assistant-message"]').last();
+  const interleavedExamples = interleavedMessage.getByLabel('AI playing examples');
+  await interleavedMessage.getByText('First, try this chord.', { exact: true }).waitFor();
+  await interleavedMessage.getByLabel('AI sequence keyboard', { exact: true }).waitFor();
+  const renderedParts = await interleavedExamples.evaluate((element) => [...element.children].map((child) => child.innerText));
+  assert.ok(renderedParts[0]?.includes('First, try this chord.') && renderedParts[1]?.includes('First C chord explanation.') && renderedParts[2]?.includes('Then, try this sequence.') && renderedParts[3]?.includes('Second sequence explanation.'), `AI-CHAT-138: interleaved assistant parts preserve provider order (${JSON.stringify(renderedParts)})`);
+  await page.waitForFunction(() => typeof window.__breezypianoAiPracticeMidiInput?.onmidimessage === 'function');
+  const sendPracticeNote = (status, note) => page.evaluate(({ status, note }) => window.__breezypianoAiPracticeMidiInput.onmidimessage({ data: [status, note, status === 0x90 ? 100 : 0] }), { status, note });
+  for (const note of [60, 64, 67]) await sendPracticeNote(0x90, note);
+  const interleavedChord = interleavedMessage.getByLabel('C AI keyboard');
+  await interleavedChord.locator('[data-active="true"]').first().waitFor();
+  assert.equal(await interleavedChord.locator('[data-active="true"]').count(), 3, 'AI-CHAT-130: active practice notes reach the interleaved chord visual');
+  for (const note of [60, 64, 67]) await sendPracticeNote(0x80, note);
+  await interleavedMessage.getByTestId('ai-visual-feedback').waitFor();
+  assert.equal(await interleavedMessage.getByTestId('ai-visual-feedback').count(), 1, 'AI-CHAT-130: practice feedback reaches the interleaved visual instance');
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/ai-coach-interleaved-practice.png`, fullPage: true });
   await composer.fill('How do I play an E11?');
   await composer.press('Enter');
   const e11Examples = page.getByLabel('AI playing examples').last();

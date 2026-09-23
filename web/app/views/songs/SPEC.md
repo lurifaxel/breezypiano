@@ -353,7 +353,10 @@ Every change to this view must preserve or update this specification, add focuse
 ```sh
 npm run test:e2e:song-dnd
 npm run test:e2e:song-midi-sequence
+npm run test:e2e:views
+npm run test:unit
 npm run verify
 ```
 
 The drag/drop flow must generate a labeled HTML report, screenshots, and deterministic GIF under the configured proof output directory. Assertions are authoritative; visual artifacts document the behavior for human review.
+Transpose UI persistence and non-destructive chord display are asserted in `npm run test:e2e:views`; calculations remain covered by `npm run test:unit`.

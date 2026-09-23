@@ -1,4 +1,23 @@
 import type { ChatAttachment } from './ai-attachments';
+import { validateAiVisual, type AiVisual } from './ai-visuals.ts';
+
+export type AiChatPart = { type: 'text'; text: string } | { type: 'visual'; visual: AiVisual };
+
+export const orderAiChatParts = (output: Array<{ type?: string; name?: string; arguments?: string; content?: Array<{ type?: string; text?: string }> }>): AiChatPart[] => {
+  const parts: AiChatPart[] = [];
+  for (const item of output) {
+    if (item.type === 'message') {
+      for (const part of item.content ?? []) if (part.type === 'output_text' && part.text) parts.push({ type: 'text', text: part.text });
+      continue;
+    }
+    if (item.type !== 'function_call' || (item.name !== 'show_chord' && item.name !== 'show_sequence') || !item.arguments) continue;
+    try {
+      const visual = validateAiVisual({ type: item.name === 'show_chord' ? 'chord' : 'sequence', ...JSON.parse(item.arguments) });
+      if (visual) parts.push({ type: 'visual', visual });
+    } catch { /* Ignore malformed visual calls. */ }
+  }
+  return parts;
+};
 
 export type ChatMessage = {
   id: string;
@@ -6,6 +25,7 @@ export type ChatMessage = {
   content: string;
   citations?: Array<{ url: string; title?: string }>;
   visuals?: import('./ai-visuals').AiVisual[];
+  parts?: AiChatPart[];
   attachments?: ChatAttachment[];
   isError?: boolean;
   failed?: boolean;

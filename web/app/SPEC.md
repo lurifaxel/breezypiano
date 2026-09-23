@@ -60,6 +60,8 @@
 ## Verification
 
 The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
+`LANDING-015` is asserted in `npm run test:e2e:landing`; `ACCOUNT-001` is asserted in `npm run test:e2e:views`. `ACCOUNT-004` is covered by `npm run test:unit` and the AI coach browser journey.
+`AI-CHAT-138` ordering is verified in `npm run test:e2e:ai-coach`; `orderAiChatParts` also has unit coverage.
 
 ## Storybook pilot
 
@@ -284,6 +286,8 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-121: Pausing inline playback keeps the currently sounding keys fully highlighted.
 - AI-CHAT-122: Preview-highlighted keys keep their regular borders and change only their fill.
 - AI-CHAT-123: Inline keyboard cameras center on preview notes when created, before playback begins.
+- AI-CHAT-137: When a user asks to see, hear, or learn how to play a musical example, the coach includes the matching inline chord or sequence keyboard and pairs each brief explanation with its visual instead of batching explanations and visuals separately.
+- AI-CHAT-138: Chat preserves the provider's order of assistant text and playable visuals, rendering each short explanation before its matching inline keyboard.
 - AI-CHAT-128: Inline preview-highlighted notes use the existing neutral gray played-note styling.
 - AI-CHAT-129: Sequence recognition preserves ordered progress when the player releases each note before pressing the next.
 - AI-CHAT-130: Practice feedback renders on the inline visual that produced it, even when multiple visuals are present.
