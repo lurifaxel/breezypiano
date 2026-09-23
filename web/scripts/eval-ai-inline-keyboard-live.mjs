@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createOpenAiStream } from '../lib/ai-provider.ts';
+import { functionCalls, requestLiveAiResponse } from './ai-live-eval.mjs';
 import { evaluateInlineSequence } from './ai-inline-keyboard-eval.mjs';
 
 const apiKey = process.env.OPENAI_API_KEY?.trim();
@@ -24,21 +24,8 @@ const scenarios = [
 ];
 
 for (const scenario of scenarios) {
-  const response = await createOpenAiStream({
-    apiKey,
-    messages: [{ role: 'user', content: scenario.prompt }],
-    latestUserText: scenario.prompt,
-    context: {},
-  });
-  const body = await response.text();
-  assert.ok(response.ok, `${scenario.id}: provider returned ${response.status}: ${body.slice(0, 500)}`);
-
-  const events = body.split(/\r?\n/).flatMap((line) => {
-    if (!line.startsWith('data: ')) return [];
-    try { return [JSON.parse(line.slice(6))]; } catch { return []; }
-  });
-  const completed = events.findLast((event) => event.type === 'response.completed');
-  const call = completed?.response?.output?.find((item) => item.type === 'function_call' && item.name === 'show_sequence');
+  const response = await requestLiveAiResponse(apiKey, [{ role: 'user', content: scenario.prompt }], scenario.prompt);
+  const call = functionCalls(response, 'show_sequence').at(-1);
   assert.ok(call, `${scenario.id}: live model should call show_sequence`);
 
   let visual;

@@ -18,14 +18,21 @@ void test('completion runs browser scenarios once and exposes the documented pro
   assert.ok(scripts.proof, 'npm run proof must exist');
   assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
   assert.match(scripts.verify, /verify\.mjs/);
-  assert.match(scripts['test:e2e:ai-live'], /^unset npm_config_prefix;/, 'live OpenAI test clears npm prefix before nvm');
   assert.match(scripts['eval:ai-inline-keyboard-live'], /eval-ai-inline-keyboard-live\.mjs/);
 });
 
-void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
-  const source = await read('scripts/eval-ai-inline-keyboard-live.mjs');
-  assert.match(source, /createOpenAiStream/);
-  assert.doesNotMatch(source, /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i);
+void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and browser-free', async () => {
+  const { scripts } = JSON.parse(await read('package.json'));
+  const commands = Object.keys(scripts).filter((name) => name.startsWith('eval:ai-')).sort();
+  assert.deepEqual(commands, ['eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-source-live']);
+  for (const command of commands) {
+    const script = scripts[command].match(/scripts\/([^\s"]+\.mjs)/)?.[1];
+    assert.ok(script, `${command} points to a script`);
+    const source = await read('scripts/' + script);
+    assert.match(source, /requestLiveAiResponse/, command);
+    assert.doesNotMatch(source, /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i, command);
+  }
+  assert.match(await read('scripts/ai-live-eval.mjs'), /createOpenAiStream/);
 });
 
 void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {

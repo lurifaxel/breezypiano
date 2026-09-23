@@ -51,7 +51,7 @@ function requestedScenarios(args) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  const allCommands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:song-dnd', 'test:e2e:ai-live', 'test:e2e:ai-song-source'].includes(name));
+  const allCommands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && name !== 'test:e2e:song-dnd');
   const commands = selectScenarioCommands(allCommands, requestedScenarios(process.argv.slice(2)));
   if (!commands.length) throw new Error('No browser scenarios registered');
   const concurrency = Number(process.env.BREEZYPIANO_E2E_CONCURRENCY || 4);
