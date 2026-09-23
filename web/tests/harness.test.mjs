@@ -38,10 +38,19 @@ void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser
   );
 });
 
+void test('AI-EVAL-008: song-sequence live eval asserts tool choice and exact notes', async () => {
+  const source = await read('scripts/eval-ai-song-sequence-live.mjs');
+  assert.match(source, /requestLiveAiResponse/);
+  assert.match(source, /add_sequence/);
+  assert.match(source, /\[69, 70, 71, 72\]/);
+  assert.match(source, /split the flourish into separate chord entries/i);
+  assert.doesNotMatch(source, /playwright|document\.|window\./i);
+});
+
 void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and browser-free', async () => {
   const { scripts } = JSON.parse(await read('package.json'));
   const commands = Object.keys(scripts).filter((name) => name.startsWith('eval:ai-')).sort();
-  assert.deepEqual(commands, ['eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-source-live']);
+  assert.deepEqual(commands, ['eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-sequence-live', 'eval:ai-song-source-live']);
   for (const command of commands) {
     const script = scripts[command].match(/scripts\/([^\s"]+\.mjs)/)?.[1];
     assert.ok(script, `${command} points to a script`);

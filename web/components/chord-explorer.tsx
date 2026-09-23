@@ -91,6 +91,7 @@ import { exportAppLogs, logAppEvent } from '@/lib/app-logger';
 import { buildSongNoteTimeline, noteTimelineClusters, projectNoteEventsToChordLabels } from '@/lib/song-note-timeline';
 import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@/lib/ai-capabilities';
 import { createAiActionRejection } from '@/lib/ai-diagnostics';
+import { appendSequenceShardData } from '@/lib/ai-song-sequence';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
 
@@ -2538,6 +2539,18 @@ export function ChordExplorer({
     if (action.type === 'add_chord') {
       if (!song?.sections.some((item) => item.id === action.sectionId)) return fail(`Section ${action.sectionId} was not found`);
       addChordNameToSection(action.songId, action.sectionId, action.chord);
+      return done();
+    }
+    if (action.type === 'add_sequence') {
+      const section = song?.sections.find((item) => item.id === action.sectionId);
+      if (!song || !section) return fail(`Section ${action.sectionId} was not found`);
+      const notes = transposeMidiSequence(action.notes, -(song.transposeOffset ?? 0));
+      const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
+      const sequenceChord: ProgressionChord = { name: sequenceName(notes), midiSequence: notes, mode: 'sequence' };
+      const data = appendSequenceShardData(section, chords.length, serializeProgression(chords), sequenceChord.name, notes);
+      updateSongSection(action.songId, action.sectionId, data);
+      setSelectedSongId(action.songId);
+      setActiveView('songs');
       return done();
     }
     if (action.type === 'pin_chord') {

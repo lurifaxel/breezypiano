@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createOpenAiStream } from '../lib/ai-provider.ts';
 
-export async function requestLiveAiResponse(apiKey, messages, latestUserText, toolOutputs) {
-  const response = await createOpenAiStream({ apiKey, messages, latestUserText, context: {}, ...(toolOutputs ? { toolOutputs } : {}) });
+export async function requestLiveAiResponse(apiKey, messages, latestUserText, toolOutputs, context = {}) {
+  const response = await createOpenAiStream({ apiKey, messages, latestUserText, context, ...(toolOutputs ? { toolOutputs } : {}) });
   const body = await response.text();
   assert.ok(response.ok, `OpenAI returned ${response.status}: ${body.slice(0, 500)}`);
 
