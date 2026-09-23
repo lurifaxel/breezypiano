@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AiVisualCard,
@@ -7,6 +7,8 @@ import {
 import { PianoKeyboard } from '../components/piano-keyboard';
 import { SongNoteTimeline } from '../components/song-note-timeline';
 import { Button } from '../components/ui/button';
+import { SpotifyConnection } from '../components/spotify-connection';
+import { SpotifyTrackControls } from '../components/spotify-track-controls';
 
 afterEach(() => cleanup());
 
@@ -104,5 +106,43 @@ describe('COMPONENT-004: note timeline', () => {
       screen.getByTestId('song-note-timeline').getAttribute('data-guided'),
     ).toBe('true');
     expect(screen.getByLabelText('Note C4')).toBeTruthy();
+  });
+});
+
+describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
+  it('plays the linked song, pauses, seeks five seconds, and exposes device and state', async () => {
+    let isPlaying = false;
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/connection')) return { connected: true };
+      if (!init) return { devices: [{ id: 'device-1', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: { is_playing: isPlaying, progress_ms: 10000, item: { name: 'Current song', duration_ms: 30000 } } };
+      isPlaying = JSON.parse(typeof init.body === 'string' ? init.body : '') .action === 'play';
+      return { ok: true };
+    });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    await screen.findByRole('option', { name: 'Piano Mac · active' });
+    fireEvent.click(screen.getByRole('button', { name: 'Play Autumn Leaves in Spotify' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'play', deviceId: 'device-1', trackUrl: 'https://open.spotify.com/track/track-1' }) })));
+    const pauseButton = await screen.findByRole('button', { name: 'Pause Spotify' });
+    await waitFor(() => expect((pauseButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(pauseButton);
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ body: JSON.stringify({ action: 'pause', deviceId: 'device-1', trackUrl: 'https://open.spotify.com/track/track-1' }) })));
+    fireEvent.click(screen.getByRole('button', { name: 'Rewind Spotify 5 seconds' }));
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ body: JSON.stringify({ action: 'seek', deviceId: 'device-1', positionMs: 5000 }) }));
+    });
+    const forwardButton = screen.getByRole('button', { name: 'Advance Spotify 5 seconds' });
+    await waitFor(() => expect((forwardButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(forwardButton);
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ body: JSON.stringify({ action: 'seek', deviceId: 'device-1', positionMs: 15000 }) })));
+  });
+});
+
+describe('SETTINGS-27: Spotify connection settings', () => {
+  it('disconnects Spotify and confirms saved song links remain', async () => {
+    const request = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'DELETE' ? { connected: false } : { connected: true });
+    render(<SpotifyConnection request={request} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Spotify' }));
+    expect(await screen.findByText('Spotify disconnected. Your song links are unchanged.')).toBeTruthy();
+    expect(request).toHaveBeenCalledWith('/api/spotify/connection', { method: 'DELETE' });
   });
 });

@@ -103,6 +103,7 @@ import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
+import { SpotifyTrackControls } from './spotify-track-controls';
 import type { AccountData } from '@/lib/account-persistence';
 
 type ChordExplorerProps = {
@@ -3239,6 +3240,7 @@ export function ChordExplorer({
                         </div> : null}
                       </div>
                     </CardHeader>
+                    {accountMode === 'account' && song.spotifyTrackUrl ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={() => { setActiveView('settings'); setSidebarOpen(false); }} /> : null}
                     <CardContent className="space-y-3 pt-0">
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>

@@ -7,7 +7,7 @@ const migration = await readFile(new URL('../../supabase/migrations/202609170000
 const tables = [
   'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'pinned_chords',
   'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',
-  'ai_credit_ledger',
+  'ai_credit_ledger', 'spotify_connections',
 ];
 
 void test('ACCOUNT-003/010 and AI-PERSIST-003/004: normalized account tables exist with ownership controls', () => {
@@ -15,10 +15,19 @@ void test('ACCOUNT-003/010 and AI-PERSIST-003/004: normalized account tables exi
     assert.match(migration, new RegExp(`create table (if not exists )?public\\.${table}\\b`), `missing table ${table}`);
     if (table.startsWith('ai_credit_')) assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`), `missing RLS registration for ${table}`);
     else if (table === 'account_entitlements') assert.match(migration, /alter table public\.account_entitlements enable row level security/);
+    else if (table === 'spotify_connections') assert.match(migration, /alter table public\.spotify_connections enable row level security/);
     else assert.match(migration, new RegExp(`'${table}'`), `missing RLS registration for ${table}`);
   }
   assert.match(migration, /alter table public\.%I enable row level security/);
   assert.match(migration, /auth\.uid\(\) = user_id/);
+});
+
+void test('SPOTIFY-CONNECTION-003: Spotify tokens have a service-only persistence boundary', () => {
+  assert.match(migration, /create table public\.spotify_connections/);
+  assert.match(migration, /refresh_token_encrypted text not null/);
+  assert.match(migration, /access_token_encrypted text not null/);
+  assert.match(migration, /alter table public\.spotify_connections enable row level security/);
+  assert.match(migration, /revoke all on public\.spotify_connections from anon, authenticated/);
 });
 
 void test('AI-PERSIST-005/007/008: messages preserve payloads and enforce ordering and idempotency', () => {

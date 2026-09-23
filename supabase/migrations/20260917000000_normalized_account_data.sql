@@ -19,6 +19,14 @@ create table public.account_entitlements (
   updated_at timestamptz not null default now()
 );
 
+create table public.spotify_connections (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  refresh_token_encrypted text not null,
+  access_token_encrypted text not null,
+  access_token_expires_at timestamptz not null,
+  updated_at timestamptz not null default now()
+);
+
 create table public.songs (
   user_id uuid not null references auth.users(id) on delete cascade,
   id text not null,
@@ -157,9 +165,13 @@ begin
 end $$;
 
 alter table public.account_entitlements enable row level security;
+alter table public.spotify_connections enable row level security;
 drop policy if exists "Users own account_entitlements" on public.account_entitlements;
 create policy "Users can read their entitlement" on public.account_entitlements
   for select using (auth.uid() = user_id);
+
+revoke all on public.spotify_connections from anon, authenticated;
+grant all on public.spotify_connections to service_role;
 
 create or replace function public.replace_account_snapshot(p_snapshot jsonb, p_preserve_chats boolean default false)
 returns void

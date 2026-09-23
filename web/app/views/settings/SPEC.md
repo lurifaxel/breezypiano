@@ -46,8 +46,13 @@
 - SETTINGS-24: Settings asks whether to import browser data after a successful sign-in when importable data exists.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.
 - SETTINGS-26: Email account access is labelled Continue with email and explains that first use creates an account.
-- SETTINGS-27: [PENDING, manual] Paid connected users can view and disconnect their Spotify connection from Settings. The current PR provides OAuth helpers; Settings wiring is deferred.
-- SETTINGS-28: [PENDING, manual] Settings preserves the originating app location when returning from Spotify connection flows. The current PR provides OAuth helpers; return-state wiring is deferred.
+- SETTINGS-27: Paid users can connect Spotify from Settings, see the connection state, and disconnect without deleting saved song links.
+- SETTINGS-28: Spotify OAuth returns to the same app location and rejects external or tampered return paths.
+- SPOTIFY-CONNECTION-001: Only authenticated users with a Pianista or Virtuoso entitlement can connect Spotify or control playback.
+- SPOTIFY-CONNECTION-002: OAuth state is unpredictable, tied to the initiating account, and validated before tokens are stored.
+- SPOTIFY-CONNECTION-003: Spotify refresh tokens are encrypted server-side and are never returned to or stored by the browser.
+- SPOTIFY-CONNECTION-004: Disconnecting Spotify removes its stored tokens while preserving the user's song links.
+- SPOTIFY-CONNECTION-005: [manual] With provider credentials configured, a paid account can complete Spotify authorization, return to the original app view, and disconnect.
 
 ## Verification
 

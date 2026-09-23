@@ -96,6 +96,15 @@ try {
     },
   });
   console.log('PASS: real Supabase auth, route, credit RPC, and ledger integration');
+  await command(process.execPath, ['--test', 'integration/spotify-routes.test.mjs'], {
+    env: {
+      ...process.env,
+      BREEZYPIANO_TEST_SUPABASE_URL: url,
+      BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
+      BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
+    },
+  });
+  console.log('PASS: Spotify OAuth callback, encrypted token storage, entitlement, and playback routes');
 } finally {
   try {
     if (started) {
