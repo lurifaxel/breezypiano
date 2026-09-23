@@ -29,17 +29,25 @@ try {
   assert.equal(await middleC.getAttribute('aria-pressed'), 'false', 'GLOBAL-KEYBOARD-006: clicking a global key toggles its note');
   assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), '?', 'GLOBAL-KEYBOARD-012: keyboard marks an incomplete chord as unrecognized');
   const mainRegion = page.getByTestId('main-scroll-region');
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const region = document.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect();
+    return region && Math.abs(region.x + region.width - innerWidth) <= 1;
+  });
   const closedRegionBounds = await mainRegion.boundingBox();
   assert.ok(closedRegionBounds && Math.abs(closedRegionBounds.x + closedRegionBounds.width - 1440) <= 1, `LAYOUT-004: closed middle pane does not reach the viewport (${JSON.stringify(closedRegionBounds)})`);
   const closedMargin = await mainRegion.evaluate((element) => getComputedStyle(element).marginRight);
   await page.getByLabel('Open AI coach').click();
   const coach = page.getByRole('complementary', { name: 'AI coach' });
   await coach.waitFor();
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const region = document.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect();
+    const coach = document.querySelector('[aria-label="AI coach"]')?.getBoundingClientRect();
+    return Boolean(region && coach && coach.width > 1 && region.right <= coach.left && coach.left - region.right <= 16);
+  });
   const openRegionBounds = await mainRegion.boundingBox();
   const coachBounds = await coach.boundingBox();
   assert.ok(openRegionBounds && coachBounds && openRegionBounds.x + openRegionBounds.width <= coachBounds.x && coachBounds.x - (openRegionBounds.x + openRegionBounds.width) <= 16, `LAYOUT-004: open middle pane does not end beside chat (${JSON.stringify({ openRegionBounds, coachBounds })})`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/layout-chat-open.png`, fullPage: true });
   const openMargin = await mainRegion.evaluate((element) => getComputedStyle(element).marginRight);
   assert.notEqual(openMargin, closedMargin, 'LAYOUT-001/002: middle pane gives space to the open AI coach');
   assert.ok(Number.parseFloat(openMargin) > Number.parseFloat(closedMargin), `LAYOUT-002: middle pane shrinks when AI coach opens (${closedMargin} -> ${openMargin})`);

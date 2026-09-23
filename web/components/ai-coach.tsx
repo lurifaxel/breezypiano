@@ -313,8 +313,10 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
 
 const readStoredPaneWidth = (fallback: number) => {
   if (typeof window === 'undefined') return fallback;
-  const stored = Number(window.localStorage.getItem(paneWidthStorageKey));
-  return Number.isFinite(stored) ? stored : fallback;
+  const value = window.localStorage.getItem(paneWidthStorageKey);
+  if (value === null) return fallback;
+  const stored = Number(value);
+  return Number.isFinite(stored) && stored > 0 ? stored : fallback;
 };
 
 const persistPaneWidth = (width: number) => {

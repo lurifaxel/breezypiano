@@ -46,10 +46,15 @@ is an alias. It runs harness/spec checks, unit tests, type-aware lint, a build,
 every registered browser flow, and explorer screenshots once. The browser runner discovers
 all `test:e2e:<feature>` commands and reports every failing scenario before exiting nonzero.
 
+- VERIFICATION-001: `npm run test:e2e:smoke` runs the landing, views, and account journeys.
+- VERIFICATION-002: The full browser command remains unchanged and excludes the smoke alias.
+- VERIFICATION-003: Browser runs print elapsed time for every scenario.
+
 For UI-only work, use the shortest relevant loop first:
 
 ```sh
 npm run verify:quick
+npm run test:e2e:smoke
 npm run test:e2e -- --scenario views
 ```
 

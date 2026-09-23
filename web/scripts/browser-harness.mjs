@@ -139,7 +139,7 @@ export async function managedService(command, args, { cwd = webRoot, env = {}, u
   }
 }
 
-export async function startHarnessServer(logPath) {
+export async function startHarnessServer(logPath, { stateDirectory = process.env.BREEZYPIANO_STATE_DIR } = {}) {
   const port = await availablePort();
   const baseUrl = 'http://127.0.0.1:' + port;
   const runId = randomUUID();
@@ -150,7 +150,7 @@ export async function startHarnessServer(logPath) {
       BREEZYPIANO_HARNESS_ID: runId,
       NEXT_PUBLIC_ENABLE_CLASSIC_NOTES: process.env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES ?? '1',
       NEXT_PUBLIC_ENABLE_FALLING_NOTES: process.env.NEXT_PUBLIC_ENABLE_FALLING_NOTES ?? '1',
-      ...(process.env.BREEZYPIANO_STATE_DIR ? { BREEZYPIANO_STATE_DIR: process.env.BREEZYPIANO_STATE_DIR } : {}),
+      ...(stateDirectory ? { BREEZYPIANO_STATE_DIR: stateDirectory } : {}),
     }),
     url: baseUrl + '/__breezypiano_harness', expectedHeader: runId, logPath,
   });

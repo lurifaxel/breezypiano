@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { availablePort, createHarnessDevServerEnv, managedService } from '../scripts/browser-harness.mjs';
-import { runWithConcurrency, selectScenarioCommands } from '../scripts/run-e2e.mjs';
+import { SMOKE_SCENARIOS, defaultConcurrency, runWithConcurrency, selectScenarioCommands } from '../scripts/run-e2e.mjs';
 
 void test('E2E runner limits concurrent scenarios', async () => {
   let active = 0;
@@ -32,6 +32,33 @@ void test('E2E runner selects only requested scenarios', () => {
     'test:e2e:sidebar',
   ]);
   assert.throws(() => selectScenarioCommands(commands, ['missing']), /Unknown E2E scenario: missing/);
+});
+
+void test('VERIFICATION-001: smoke verification selects the critical browser journeys', () => {
+  assert.deepEqual(SMOKE_SCENARIOS, ['landing', 'views', 'account']);
+  assert.deepEqual(selectScenarioCommands([
+    'test:e2e:landing',
+    'test:e2e:views',
+    'test:e2e:account',
+    'test:e2e:ai-coach',
+  ], SMOKE_SCENARIOS.map((name) => name)), [
+    'test:e2e:landing',
+    'test:e2e:views',
+    'test:e2e:account',
+  ]);
+});
+
+void test('VERIFICATION-002: smoke verification defaults to reliable serial execution', () => {
+  const configured = process.env.BREEZYPIANO_E2E_CONCURRENCY;
+  delete process.env.BREEZYPIANO_E2E_CONCURRENCY;
+  try {
+    assert.equal(defaultConcurrency(true), 1);
+    assert.equal(defaultConcurrency(false), 4);
+  } finally {
+    if (configured === undefined) delete process.env.BREEZYPIANO_E2E_CONCURRENCY;
+    else process.env.BREEZYPIANO_E2E_CONCURRENCY = configured;
+  }
+  assert.equal(defaultConcurrency(true, '2'), 2);
 });
 
 void test('harness dev servers disable Vinext dev locking without dropping caller environment', () => {
