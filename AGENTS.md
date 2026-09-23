@@ -58,6 +58,12 @@ its stories with important states, interaction assertions, and accessibility che
 `npm run test:storybook` and `npm run screenshot:storybook` separate from `npm run verify`
 until the pilot proves stable.
 
+Keep Storybook visually aligned with the running app at all times. Its shared preview must
+load the app's fonts, theme, and global styles. Stories should use app components and tokens;
+when layout or surrounding chrome affects the behavior, show the component inside the real
+app shell or a faithful view-level frame. Inspect Storybook screenshots against the app and
+fix visible differences before considering the story complete.
+
 The report under `web/artifacts/verify-*/report.json` records source fingerprints,
 stage exit codes, artifact hashes, and pending visual inspection. It does not certify
 visual quality, complete product coverage, production-runtime behavior, or real hardware.
