@@ -107,6 +107,11 @@ async function runStage(command) {
           cwd: webRoot,
           env: {
             ...process.env,
+            NEXT_PUBLIC_SUPABASE_URL: undefined,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined,
+            SUPABASE_SERVICE_ROLE_KEY: undefined,
+            SUPABASE_ACCESS_TOKEN: undefined,
+            SUPABASE_DB_PASSWORD: undefined,
             BREEZYPIANO_RUN_DIR: runDir,
             BREEZYPIANO_STATE_DIR: stateDirectory,
           },
@@ -187,11 +192,13 @@ try {
       report.error = 'npm run supabase:stop failed (exit ' + cleanup.exitCode + ')';
       process.exitCode = 1;
     }
+    if (cleanup.exitCode !== 0) report.assertionsPassed = false;
   } catch (error) {
     if (!report.error) {
       report.error = 'npm run supabase:stop failed: ' + error.message;
       process.exitCode = 1;
     }
+    report.assertionsPassed = false;
   }
   if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
   else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });

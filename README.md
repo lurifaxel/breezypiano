@@ -123,6 +123,8 @@ The harness derives a unique project identity and port block from the worktree p
 It records the instance identity and writes local URL and key values to the ignored
 `web/.env.local` file.
 The service-role key remains server-side and is never passed to browser contexts.
+The web app defaults to port 3000. Local Auth also permits localhost redirect ports
+when `BREEZYPIANO_PORT` is set.
 
 Inspect the active worktree stack with:
 

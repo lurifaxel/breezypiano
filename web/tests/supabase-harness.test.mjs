@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -10,6 +11,7 @@ import {
   createSupabaseStatusReport,
   supabaseMetadataPath,
   supabaseStatusArgs,
+  stopAndCleanup,
 } from '../../scripts/supabase-local.mjs';
 
 void test('HARNESS-SUPABASE-001: project identities are deterministic and isolated by worktree', () => {
@@ -29,6 +31,16 @@ void test('HARNESS-SUPABASE-011: verification runs use a distinct project identi
   } finally {
     delete process.env.BREEZYPIANO_SUPABASE_RUN_ID;
   }
+});
+
+void test('HARNESS-SUPABASE-001: temporary reservations are released even when stop fails', async () => {
+  const calls = [];
+  await assert.rejects(stopAndCleanup(
+    async () => { calls.push('stop'); throw new Error('stop failed'); },
+    async () => calls.push('release'),
+    async () => calls.push('remove'),
+  ), /stop failed/);
+  assert.deepEqual(calls, ['stop', 'release', 'remove']);
 });
 
 void test('HARNESS-SUPABASE-002: local environment parsing preserves unrelated settings', () => {
@@ -55,6 +67,12 @@ void test('HARNESS-SUPABASE-001: generated config changes only the project ident
     createWorktreeConfig(source, 'breezypiano-alpha-123'),
     '# comment\nproject_id = "breezypiano-alpha-123"\n[db]\nport = 54322\n',
   );
+});
+
+void test('AUTH-LOCAL-001: local Auth permits redirects on configurable localhost ports', async () => {
+  const config = await readFile(new URL('../../supabase/config.toml', import.meta.url), 'utf8');
+  assert.match(config, /http:\/\/127\.0\.0\.1:\*\/\*\*/);
+  assert.match(config, /http:\/\/localhost:\*\/\*\*/);
 });
 
 void test('HARNESS-SUPABASE-002/005: status output maps safe and server-only environment names', () => {

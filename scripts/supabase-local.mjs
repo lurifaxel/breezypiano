@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
@@ -155,6 +155,14 @@ export function createSupabaseStatusReport({ projectId, instance, ports, running
   return { projectId, instance, ports, running, health: running ? 'healthy' : 'stopped', configured };
 }
 
+export const stopAndCleanup = async (stop, release, remove = async () => {}) => {
+  let failure;
+  try { await stop(); } catch (error) { failure = error; }
+  try { await release(); } catch (error) { failure ??= error; }
+  try { await remove(); } catch (error) { failure ??= error; }
+  if (failure) throw failure;
+};
+
 export function parseSupabaseEnv(output) {
   const aliases = {
     API_URL: 'NEXT_PUBLIC_SUPABASE_URL',
@@ -282,18 +290,18 @@ async function main() {
   }
   if (command === 'stop') {
     const instance = supabaseInstanceDirectory(worktreePath);
-    let stopped = false;
-    try {
-      const args = ['stop', '--workdir', instance];
-      if (isEphemeral()) args.push('--no-backup', '--yes');
-      runSupabase(args, { capture: true });
-      stopped = true;
-    } finally {
-      if (stopped) {
-        await releaseWorktreePorts(worktreePath);
-        if (isEphemeral()) await rm(instance, { recursive: true, force: true });
-      }
-    }
+    const instanceExists = await lstat(instance).then(() => true).catch((error) => error.code === 'ENOENT' ? false : Promise.reject(error));
+    await stopAndCleanup(
+      () => {
+        if (!isEphemeral() || instanceExists) {
+          const args = ['stop', '--workdir', instance];
+          if (isEphemeral()) args.push('--no-backup', '--yes');
+          runSupabase(args, { capture: true });
+        }
+      },
+      () => releaseWorktreePorts(worktreePath),
+      () => isEphemeral() ? rm(instance, { recursive: true, force: true }) : undefined,
+    );
     return;
   }
   const { instance } = await ensureInstance(worktreePath);
