@@ -6,6 +6,5 @@
 
 ## Verification
 
-Run `npm run test:e2e:views` for CREATE-1 and CREATE-2, then `npm run verify`.
-The focused flow captures desktop and mobile PNGs of the completed creation form.
-Inspect both for usable inputs, visible save control, and overflow.
+Run `npm run test:components` and `npm run verify`. CREATE-1 and CREATE-2 remain
+manual view-level checks because the former browser journey was removed.

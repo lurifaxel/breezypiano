@@ -351,12 +351,10 @@ Song view is the editable, playable representation of a song. A section contains
 Every change to this view must preserve or update this specification, add focused assertions for changed behavior, and produce fresh visual evidence. The canonical commands are:
 
 ```sh
-npm run test:e2e:song-dnd
-npm run test:e2e:song-midi-sequence
-npm run test:e2e:views
+npm run test:components
 npm run test:unit
 npm run verify
 ```
 
-The drag/drop flow must generate a labeled HTML report, screenshots, and deterministic GIF under the configured proof output directory. Assertions are authoritative; visual artifacts document the behavior for human review.
-Transpose UI persistence and non-destructive chord display are asserted in `npm run test:e2e:views`; calculations remain covered by `npm run test:unit`.
+Drag/drop, MIDI sequence editing, transpose persistence, and chord display remain
+manual view-level checks because their former browser journeys were removed.

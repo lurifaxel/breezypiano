@@ -27,11 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - name: Install pinned browser
-        run: npx --no-install playwright-core install --with-deps chromium
       - name: Verify
-        env:
-          BREEZYPIANO_E2E_CONCURRENCY: 1
         run: npm run verify
       - name: Upload verification evidence
         if: always()

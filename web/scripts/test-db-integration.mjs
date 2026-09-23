@@ -1,0 +1,109 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+const exec = promisify(execFile);
+const webRoot = fileURLToPath(new URL('../', import.meta.url));
+const repoRoot = resolve(webRoot, '..');
+const sourceSupabase = resolve(repoRoot, 'supabase');
+const workdir = await mkdtemp(join(tmpdir(), 'breezypiano-db-test-'));
+const projectId = 'bp-test-' + randomUUID().slice(0, 8);
+let started = false;
+
+async function command(name, args, options = {}) {
+  try {
+    return await exec(name, args, { cwd: webRoot, timeout: 180_000, maxBuffer: 16 * 1024 * 1024, ...options });
+  } catch (error) {
+    throw new Error(`${name} ${args[0]} failed with ${error.code ?? error.signal ?? 'an unknown error'}`);
+  }
+}
+
+async function freePort() {
+  const { createServer } = await import('node:net');
+  const server = createServer();
+  await new Promise((accept, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', accept);
+  });
+  const { port } = server.address();
+  await new Promise((accept, reject) => server.close((error) => error ? reject(error) : accept()));
+  return port;
+}
+
+function replaceSetting(config, section, name, value) {
+  const start = config.indexOf(`[${section}]`);
+  const end = config.indexOf('\n[', start + 1);
+  if (start < 0) throw new Error(`Missing Supabase config section: ${section}`);
+  const sectionText = config.slice(start, end < 0 ? undefined : end);
+  const setting = new RegExp(`^${name} = \\d+$`, 'm');
+  if (!setting.test(sectionText)) throw new Error(`Missing Supabase config setting: ${section}.${name}`);
+  return config.slice(0, start) + sectionText.replace(setting, `${name} = ${value}`) + config.slice(end < 0 ? config.length : end);
+}
+
+async function prepareProject() {
+  const projectSupabase = resolve(workdir, 'supabase');
+  const migrationDirectory = resolve(projectSupabase, 'migrations');
+  await mkdir(migrationDirectory, { recursive: true });
+  for (const filename of await readdir(resolve(sourceSupabase, 'migrations'))) {
+    await copyFile(resolve(sourceSupabase, 'migrations', filename), resolve(migrationDirectory, filename));
+  }
+  await copyFile(resolve(sourceSupabase, 'seed.sql'), resolve(projectSupabase, 'seed.sql'));
+
+  const [apiPort, dbPort, shadowPort] = await Promise.all([freePort(), freePort(), freePort()]);
+  let config = await readFile(resolve(sourceSupabase, 'config.toml'), 'utf8');
+  config = config.replace(/^project_id = "[^"]+"$/m, `project_id = "${projectId}"`);
+  config = replaceSetting(config, 'api', 'port', apiPort);
+  config = replaceSetting(config, 'db', 'port', dbPort);
+  config = replaceSetting(config, 'db', 'shadow_port', shadowPort);
+  await writeFile(resolve(projectSupabase, 'config.toml'), config);
+}
+
+async function statusValue(status, ...names) {
+  for (const name of names) if (typeof status[name] === 'string') return status[name];
+  throw new Error(`Supabase status omitted ${names[0]}`);
+}
+
+try {
+  await prepareProject();
+  console.log('Starting isolated local Supabase for database integration tests...');
+  started = true;
+  await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+    'start', '--workdir', workdir,
+    '--exclude', 'realtime,storage-api,imgproxy,studio,mailpit,edge-runtime,logflare,vector,supavisor',
+  ]);
+  await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+    'db', 'reset', '--workdir', workdir, '--local', '--no-seed',
+  ]);
+  const { stdout } = await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+    'status', '--workdir', workdir, '--output', 'json',
+  ]);
+  const status = JSON.parse(stdout);
+  const url = await statusValue(status, 'API_URL', 'api_url', 'apiUrl');
+  const anonKey = await statusValue(status, 'ANON_KEY', 'anon_key', 'anonKey');
+  const serviceKey = await statusValue(status, 'SERVICE_ROLE_KEY', 'service_role_key', 'serviceRoleKey');
+
+  console.log('Running the AI route against local Auth and PostgreSQL...');
+  await command(process.execPath, ['--test', 'integration/ai-credit.test.mjs'], {
+    env: {
+      ...process.env,
+      BREEZYPIANO_TEST_SUPABASE_URL: url,
+      BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
+      BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
+    },
+  });
+  console.log('PASS: real Supabase auth, route, credit RPC, and ledger integration');
+} finally {
+  try {
+    if (started) {
+      await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+        'stop', '--workdir', workdir, '--project-id', projectId, '--no-backup',
+      ]);
+    }
+  } finally {
+    await rm(workdir, { recursive: true, force: true });
+  }
+}

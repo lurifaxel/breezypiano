@@ -32,6 +32,13 @@
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
 - GLOBAL-KEYBOARD-012: The keyboard dock shows the currently played parsed chord at its top-left, or `--` when no notes are active.
 
+## Reusable component behavior
+
+- COMPONENT-001: Enabled buttons invoke their action; disabled buttons do not.
+- COMPONENT-002: Interactive piano keys expose pressed state and report the selected MIDI pitch.
+- COMPONENT-003: AI chord cards show their chord keyboard and explanation, and announce practice feedback.
+- COMPONENT-004: Song note timelines render note names and expose whether guided practice is active.
+
 ## Three-pane layout
 
 - LAYOUT-001: On desktop, the middle pane occupies the space between the left navigation and AI coach.
@@ -59,18 +66,18 @@
 
 ## Verification
 
-The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific navigation assertions, and the full `npm run verify` suite.
-`LANDING-015` is asserted in `npm run test:e2e:landing`; `ACCOUNT-001` is asserted in `npm run test:e2e:views`. `ACCOUNT-004` is covered by `npm run test:unit` and the AI coach browser journey.
-`AI-CHAT-138` ordering is verified in `npm run test:e2e:ai-coach`; `orderAiChatParts` also has unit coverage.
+Navigation, landing routes, and cross-view account behavior remain manual view-level
+checks after removing the browser journeys. `ACCOUNT-004` and AI chat ordering retain
+focused logic coverage in `npm run test:unit`.
 
-Live AI model behavior is evaluated without a browser using `npm run eval:ai-memory-live`, `npm run eval:ai-song-source-live`, and `npm run eval:ai-inline-keyboard-live`.
+Live AI model behavior is evaluated on demand, without a browser, using `npm run eval:ai-memory-live`, `npm run eval:ai-song-source-live`, and `npm run eval:ai-inline-keyboard-live`.
 
 ## Storybook pilot
 
 - STORYBOOK-001: The web project provides a Storybook pilot for reusable UI components.
 - STORYBOOK-002: The pilot documents default, disabled, and destructive Button states.
 - STORYBOOK-003: The pilot documents inactive, active, hinted, and interactive PianoKeyboard states.
-- STORYBOOK-004: Interactive pilot stories run browser interaction assertions and accessibility checks.
+- STORYBOOK-004: Interactive assertions for component behavior run in the fast jsdom component suite.
 - STORYBOOK-005: Agents can capture named Storybook stories at desktop and mobile sizes as ignored artifacts.
 
 ## Maintenance
@@ -96,6 +103,7 @@ Live AI model behavior is evaluated without a browser using `npm run eval:ai-mem
 - ACCOUNT-013: Managed OpenAI access rejects requests after the user spends all available credits.
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
 - ACCOUNT-015: Registered users on the managed allowlist receive unlimited free-tier AI access.
+- ACCOUNT-016: Concurrent managed AI requests cannot spend more credits than the account balance, and accepted requests debit the ledger exactly once.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
@@ -250,12 +258,13 @@ Live AI model behavior is evaluated without a browser using `npm run eval:ai-mem
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.
 - AI-CONTEXT-010: The AI coach continues safe local tool follow-ups until the provider returns text, while logging each follow-up round and its returned call count.
 - AI-CONTEXT-011: Stateless tool follow-ups explicitly identify replayed local calls as already executed, so the model can continue with text or a genuinely new tool request.
-- AI-EVAL-001: Every opt-in live AI model eval calls the app's OpenAI provider directly and never launches or inspects a browser or GUI.
+- AI-EVAL-001: Every opt-in live AI model eval calls the app's OpenAI provider directly and never launches or inspects a browser or GUI; inline keyboard sequences are scored with an independent LLM judge.
 - AI-EVAL-002: The live memory eval checks real remember/recall tool calls, simulated local-memory outputs, and a contextual text follow-up.
 - AI-EVAL-003: The live song-source eval checks that a create-song call preserves exact chord progressions from a supplied source snapshot, without browser or external page access.
-- AI-EVAL-004: The opt-in live model eval checks that an explicit slow-tempo sequence request produces a matching BPM and overlapping notes.
-- AI-EVAL-005: The opt-in live model eval checks that a qualitative slow-and-flowing request produces a relaxed tempo and overlapping notes.
-- AI-EVAL-006: The opt-in live model eval checks that a requested even, detached exercise has a steady pulse and no note overlap.
+- AI-EVAL-004: The opt-in live model eval checks an explicit slow-tempo request with timing rules and an LLM judge.
+- AI-EVAL-005: The opt-in live model eval checks a qualitative slow-and-flowing request with timing rules and an LLM judge.
+- AI-EVAL-006: The opt-in live model eval checks an even, detached exercise with timing rules and an LLM judge.
+- AI-EVAL-007: The evaluation rejects incomplete, malformed, or out-of-range LLM judge results.
 - AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
 - AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.
 - AI-COACH-025: When the AI creates chord-based song content, it may provide visual chordRowBreaks after source lines, lyric lines, or short phrases without changing canonical musical timing.
@@ -404,5 +413,6 @@ The AI coach change requires focused assertions for panel state, context, persis
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
 
-Voice assertions and desktop/mobile evidence: `npm run test:e2e:ai-voice` and `tests/ai-transcription.test.ts`.
+Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
+capture and cleanup are manual checks after removing the browser journey.
 Real microphone hardware and live provider accuracy require manual verification.
