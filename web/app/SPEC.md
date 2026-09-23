@@ -63,7 +63,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 `LANDING-015` is asserted in `npm run test:e2e:landing`; `ACCOUNT-001` is asserted in `npm run test:e2e:views`. `ACCOUNT-004` is covered by `npm run test:unit` and the AI coach browser journey.
 `AI-CHAT-138` ordering is verified in `npm run test:e2e:ai-coach`; `orderAiChatParts` also has unit coverage.
 
-Inline keyboard model behavior is evaluated without a browser using `npm run eval:ai-inline-keyboard-live`.
+Live AI model behavior is evaluated without a browser using `npm run eval:ai-memory-live`, `npm run eval:ai-song-source-live`, and `npm run eval:ai-inline-keyboard-live`.
 
 ## Storybook pilot
 
@@ -250,10 +250,9 @@ Inline keyboard model behavior is evaluated without a browser using `npm run eva
 - AI-CONTEXT-009: Tool follow-ups retain the coach instructions, compact app pulse, and current chat messages before local function-call items and outputs.
 - AI-CONTEXT-010: The AI coach continues safe local tool follow-ups until the provider returns text, while logging each follow-up round and its returned call count.
 - AI-CONTEXT-011: Stateless tool follow-ups explicitly identify replayed local calls as already executed, so the model can continue with text or a genuinely new tool request.
-- AI-E2E-001: An opt-in live OpenAI browser suite uses `OPENAI_API_KEY` from `.env` to verify a real tool follow-up retains context and returns non-generic text; the default E2E suite never runs it.
-- AI-E2E-002: The opt-in live OpenAI browser suite verifies a conversation that writes and recalls a browser-local memory before returning text.
-- AI-E2E-003: The opt-in live OpenAI browser suite verifies that a source-linked song request inspects the supplied tab URL and saves exact Intro, Verse 1, and Chorus 1 chord progressions from the pinned source snapshot.
-- AI-EVAL-001: Inline keyboard live evals call the app's OpenAI provider directly and never launch or inspect a browser or GUI.
+- AI-EVAL-001: Every opt-in live AI model eval calls the app's OpenAI provider directly and never launches or inspects a browser or GUI.
+- AI-EVAL-002: The live memory eval checks real remember/recall tool calls, simulated local-memory outputs, and a contextual text follow-up.
+- AI-EVAL-003: The live song-source eval checks that a create-song call preserves exact chord progressions from a supplied source snapshot, without browser or external page access.
 - AI-EVAL-004: The opt-in live model eval checks that an explicit slow-tempo sequence request produces a matching BPM and overlapping notes.
 - AI-EVAL-005: The opt-in live model eval checks that a qualitative slow-and-flowing request produces a relaxed tempo and overlapping notes.
 - AI-EVAL-006: The opt-in live model eval checks that a requested even, detached exercise has a steady pulse and no note overlap.

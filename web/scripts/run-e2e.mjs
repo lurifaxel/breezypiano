@@ -58,7 +58,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const smoke = args.includes('--smoke');
   const scenarioArgs = args.filter((argument) => argument !== '--smoke');
   if (smoke && scenarioArgs.length) throw new Error('--smoke cannot be combined with --scenario');
-  const allCommands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:smoke', 'test:e2e:song-dnd', 'test:e2e:ai-live', 'test:e2e:ai-song-source'].includes(name));
+  const allCommands = Object.keys(scripts).filter((name) => name.startsWith('test:e2e:') && !['test:e2e:smoke', 'test:e2e:song-dnd'].includes(name));
   const commands = selectScenarioCommands(allCommands, smoke ? SMOKE_SCENARIOS : requestedScenarios(scenarioArgs));
   if (!commands.length) throw new Error('No browser scenarios registered');
   const concurrency = defaultConcurrency(smoke);
