@@ -249,6 +249,9 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-E2E-001: An opt-in live OpenAI browser suite uses `OPENAI_API_KEY` from `.env` to verify a real tool follow-up retains context and returns non-generic text; the default E2E suite never runs it.
 - AI-E2E-002: The opt-in live OpenAI browser suite verifies a conversation that writes and recalls a browser-local memory before returning text.
 - AI-E2E-003: The opt-in live OpenAI browser suite verifies that a source-linked song request inspects the supplied tab URL and saves exact Intro, Verse 1, and Chorus 1 chord progressions from the pinned source snapshot.
+- AI-E2E-004: The opt-in live OpenAI browser suite checks that an explicit slow-tempo sequence request produces a matching BPM and overlapping notes.
+- AI-E2E-005: The opt-in live OpenAI browser suite checks that a qualitative slow-and-flowing request produces a relaxed tempo and overlapping notes.
+- AI-E2E-006: The opt-in live OpenAI browser suite checks that a requested even, detached exercise has a steady pulse and no note overlap.
 - AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
 - AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.
 - AI-COACH-025: When the AI creates chord-based song content, it may provide visual chordRowBreaks after source lines, lyric lines, or short phrases without changing canonical musical timing.
@@ -272,7 +275,7 @@ The navigation behavior is covered by `npm run test:e2e:sidebar`, song-specific 
 - AI-CHAT-108: Sequence visual playback uses one timing source for audio and keyboard highlights.
 - AI-CHAT-109: Sequence visual validation rejects empty, out-of-range, negative-time, and non-positive-duration notes.
 - AI-CHAT-110: AI sequence visuals normalize compact beat-based timings to playable millisecond timings.
-- AI-CHAT-135: AI sequence visuals accept an optional BPM and convert compact beat timings using that tempo.
+- AI-CHAT-137: AI sequence visuals accept an optional BPM and convert compact beat timings using that tempo.
 - AI-CHAT-111: AI visual playback highlights only its inline keyboard, never the global keyboard.
 - AI-CHAT-113: Inline visual keyboards preview-highlight every note that will be played, while currently sounding notes receive the full active highlight.
 - AI-CHAT-114: Inline visual keyboards omit raw note and timing chips and ready status, showing a useful explanation instead.
