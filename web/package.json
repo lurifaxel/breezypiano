@@ -18,6 +18,7 @@
     "test:view-specs": "node scripts/check-view-specs.mjs",
     "test:unit": "node --test tests/*.test.ts",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "test:e2e:smoke": "node scripts/run-e2e.mjs --smoke",
     "screenshot": "node scripts/capture-ui.mjs",
     "screenshot:storybook": "node scripts/capture-storybook.mjs",
     "proof:e2e": "BREEZYPIANO_E2E_PROOF=1 npm run test:e2e",
@@ -29,12 +30,10 @@
     "test:e2e:song-dnd-regressions": "node scripts/test-song-dnd.mjs --shard regressions",
     "test:e2e:song-guide": "node scripts/test-song-guide.mjs",
     "test:e2e:song-midi-sequence": "node scripts/test-song-midi-sequence.mjs",
-    "test:e2e:song-transpose": "node scripts/test-e2e-song-transpose.mjs",
     "test:e2e:spotify": "node scripts/test-e2e-spotify.mjs",
     "test:e2e:sidebar": "node scripts/test-e2e-sidebar.mjs",
     "test:e2e:ai-voice": "node scripts/test-e2e-ai-voice.mjs",
     "test:e2e:ai-coach": "node scripts/test-e2e-ai-coach.mjs",
-    "test:e2e:ai-visual-order": "node scripts/test-e2e-ai-visual-order.mjs",
     "test:e2e:ai-context": "node scripts/test-e2e-ai-context.mjs",
     "eval:ai-memory-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-memory-live.mjs",
     "eval:ai-inline-keyboard-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-inline-keyboard-live.mjs",
@@ -44,9 +43,7 @@
     "test:harness": "node --test tests/*.test.mjs",
     "proof": "node scripts/capture-proof.mjs",
     "test:e2e:views": "node scripts/test-e2e-views.mjs",
-    "test:e2e:landing": "node scripts/test-e2e-landing.mjs",
-    "test:e2e:app-route": "node scripts/test-e2e-app-route.mjs",
-    "test:e2e:account": "node scripts/test-e2e-account.mjs"
+    "test:e2e:landing": "node scripts/test-e2e-landing.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

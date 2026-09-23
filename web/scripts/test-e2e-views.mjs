@@ -29,17 +29,25 @@ try {
   assert.equal(await middleC.getAttribute('aria-pressed'), 'false', 'GLOBAL-KEYBOARD-006: clicking a global key toggles its note');
   assert.equal(await page.getByTestId('global-keyboard-chord').locator('strong').textContent(), '?', 'GLOBAL-KEYBOARD-012: keyboard marks an incomplete chord as unrecognized');
   const mainRegion = page.getByTestId('main-scroll-region');
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const region = document.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect();
+    return region && Math.abs(region.x + region.width - innerWidth) <= 1;
+  });
   const closedRegionBounds = await mainRegion.boundingBox();
   assert.ok(closedRegionBounds && Math.abs(closedRegionBounds.x + closedRegionBounds.width - 1440) <= 1, `LAYOUT-004: closed middle pane does not reach the viewport (${JSON.stringify(closedRegionBounds)})`);
   const closedMargin = await mainRegion.evaluate((element) => getComputedStyle(element).marginRight);
   await page.getByLabel('Open AI coach').click();
   const coach = page.getByRole('complementary', { name: 'AI coach' });
   await coach.waitFor();
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const region = document.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect();
+    const coach = document.querySelector('[aria-label="AI coach"]')?.getBoundingClientRect();
+    return Boolean(region && coach && coach.width > 1 && region.right <= coach.left && coach.left - region.right <= 16);
+  });
   const openRegionBounds = await mainRegion.boundingBox();
   const coachBounds = await coach.boundingBox();
   assert.ok(openRegionBounds && coachBounds && openRegionBounds.x + openRegionBounds.width <= coachBounds.x && coachBounds.x - (openRegionBounds.x + openRegionBounds.width) <= 16, `LAYOUT-004: open middle pane does not end beside chat (${JSON.stringify({ openRegionBounds, coachBounds })})`);
+  if (process.env.BREEZYPIANO_E2E_PROOF === '1') await page.screenshot({ path: `${outputDir}/layout-chat-open.png`, fullPage: true });
   const openMargin = await mainRegion.evaluate((element) => getComputedStyle(element).marginRight);
   assert.notEqual(openMargin, closedMargin, 'LAYOUT-001/002: middle pane gives space to the open AI coach');
   assert.ok(Number.parseFloat(openMargin) > Number.parseFloat(closedMargin), `LAYOUT-002: middle pane shrinks when AI coach opens (${closedMargin} -> ${openMargin})`);
@@ -49,6 +57,9 @@ try {
   await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Account', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).first().isVisible(), true, 'SETTINGS-40: Account replaces General as the settings category');
+  const anonymousAccount = page.getByText('Supabase is not configured. The app is using browser-local persistence.', { exact: true });
+  const configuredAccount = page.getByText('Use the app anonymously, or sign in to sync your non-secret data.', { exact: true });
+  assert.equal(await anonymousAccount.count() + await configuredAccount.count(), 1, 'ACCOUNT-001: anonymous browser persistence remains available with or without configured Supabase');
   assert.equal(await page.getByText('Account settings and preferences', { exact: true }).count(), 1, 'SETTINGS-36: Settings header explains the page purpose');
   assert.equal(await page.getByText('Account, appearance, and app preferences', { exact: true }).count(), 0, 'SETTINGS-43: settings section descriptions are removed');
   assert.equal(await page.getByRole('heading', { name: 'Account sync', exact: true }).count(), 1, 'SETTINGS-43: Account sync heading sits above its box');
@@ -114,11 +125,34 @@ try {
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard remains visible after leaving Settings');
 
   await page.evaluate(() => {
-    localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] }]));
-    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' }));
+    localStorage.setItem('breezypiano-songs', JSON.stringify([
+      { id: 'lyrics-song', title: 'Lyrics song', artist: 'Test', sections: [{ id: 'lyrics-section', name: 'Verse', progression: 'C G', lyrics: 'Hello world' }] },
+      { id: 'transpose-song', title: 'Transpose Test', artist: 'Test', sections: [{ id: 'transpose-section', name: 'Verse', progression: 'C C/E', repeats: 1 }] },
+    ]));
+    sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'transpose-song' }));
   });
   await page.reload();
   assert.equal(await page.getByLabel('Global piano keyboard', { exact: true }).count(), 1, 'GLOBAL-KEYBOARD-001: keyboard is visible in Songs');
+  await page.getByTestId('songs-content').waitFor();
+  const transposeSection = page.locator('[data-section-id="transpose-section"]');
+  await page.getByRole('button', { name: 'Transpose song up' }).click();
+  await transposeSection.getByRole('button', { name: 'C#', exact: true }).waitFor();
+  await transposeSection.getByRole('button', { name: 'C#/F', exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => {
+    const song = JSON.parse(localStorage.getItem('breezypiano-songs')).find((item) => item.id === 'transpose-song');
+    return { offset: song.transposeOffset, progression: song.sections[0].progression };
+  }), { offset: 1, progression: 'C C/E' }, 'SONG-TRANSPOSE-002/008/009: displayed root and slash bass transpose without rewriting saved chords');
+  for (let step = 0; step < 11; step += 1) await page.getByRole('button', { name: 'Transpose song up' }).click();
+  await page.getByText(/Transpose \+12 · pc 0 · \+1 oct/).waitFor();
+  await transposeSection.getByRole('button', { name: 'C/E', exact: true }).waitFor();
+  await page.reload();
+  await page.getByTestId('songs-content').waitFor();
+  await page.locator('[data-section-id="transpose-section"]').getByRole('button', { name: 'C/E', exact: true }).waitFor();
+  assert.equal(await page.getByText(/Transpose \+12 · pc 0 · \+1 oct/).count(), 1, 'SONG-TRANSPOSE-005/006/019: octave offset wraps and persists after reload');
+  await page.getByRole('button', { name: 'Reset song transpose' }).click();
+  await page.locator('[data-section-id="transpose-section"]').getByRole('button', { name: 'C/E', exact: true }).waitFor();
+  await page.evaluate(() => sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'lyrics-song' })));
+  await page.reload();
   await page.getByTestId('songs-content').waitFor();
   const songCard = page.getByTestId('song-card');
   const songHeader = page.locator('header').first();

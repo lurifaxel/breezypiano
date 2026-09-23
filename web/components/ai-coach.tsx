@@ -313,8 +313,10 @@ const readStoredChats = (): { chats: ChatConversation[]; activeChatId: string | 
 
 const readStoredPaneWidth = (fallback: number) => {
   if (typeof window === 'undefined') return fallback;
-  const stored = Number(window.localStorage.getItem(paneWidthStorageKey));
-  return Number.isFinite(stored) ? stored : fallback;
+  const value = window.localStorage.getItem(paneWidthStorageKey);
+  if (value === null) return fallback;
+  const stored = Number(value);
+  return Number.isFinite(stored) && stored > 0 ? stored : fallback;
 };
 
 const persistPaneWidth = (width: number) => {
@@ -1357,6 +1359,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
         }
       }
+      const visualsInParts = finalParts?.flatMap((part) => part.type === 'visual' ? [part.visual] : []);
+      if (visualsInParts?.length) finalVisuals = visualsInParts;
       setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : emptyResponseMessage), citations, visuals: finalVisuals, parts: finalParts } : message));
