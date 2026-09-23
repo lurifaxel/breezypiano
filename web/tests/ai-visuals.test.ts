@@ -30,3 +30,8 @@ void test('AI-CHAT-110: compact AI sequence timings become playable beat timings
   const visual = validateAiVisual({ type: 'sequence', name: 'Warmup', notes: [{ pitch: 60, start: 0, duration: 1 }, { pitch: 62, start: 1, duration: 1 }] });
   assert.deepEqual(visual?.type === 'sequence' ? visual.notes : [], [{ pitch: 60, start: 0, duration: 600 }, { pitch: 62, start: 600, duration: 600 }]);
 });
+
+void test('AI-CHAT-137: compact AI sequence timings honor the supplied BPM', () => {
+  const visual = validateAiVisual({ type: 'sequence', bpm: 72, name: 'Imagine intro', notes: [{ pitch: 60, start: 0, duration: 1 }, { pitch: 64, start: 1, duration: 1 }] });
+  assert.deepEqual(visual?.type === 'sequence' ? visual.notes : [], [{ pitch: 60, start: 0, duration: 60000 / 72 }, { pitch: 64, start: 60000 / 72, duration: 60000 / 72 }]);
+});

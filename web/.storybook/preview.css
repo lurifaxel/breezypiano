@@ -1,0 +1,31 @@
+@font-face {
+  font-family: 'Geist Storybook';
+  src: url('../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono Storybook';
+  src: url('../node_modules/next/dist/next-devtools/server/font/geist-mono-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --font-geist-sans: 'Geist Storybook', Arial, Helvetica, sans-serif;
+  --font-geist-mono: 'Geist Mono Storybook', monospace;
+}
+
+html,
+body,
+#storybook-root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
