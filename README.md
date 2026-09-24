@@ -170,6 +170,12 @@ Create a protected GitHub environment named `production` and add these secrets:
 - `SUPABASE_ACCESS_TOKEN`
 - `SUPABASE_PROJECT_REF`
 - `SUPABASE_DB_PASSWORD`
+- `VERCEL_TOKEN`
+
+Add these environment variables to `production`:
+
+- `VERCEL_ORG_ID`
+- `VERCEL_PROJECT_ID`
 
 Require approval for the environment before enabling automatic production releases.
 
