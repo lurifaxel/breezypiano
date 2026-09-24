@@ -11,7 +11,8 @@ void test('DEPLOY-001/002/003/004: migrations gate CLI production deployment and
   const credentials = workflow.indexOf('name: Validate deployment credentials');
   assert.ok(migration >= 0 && deploy > migration && credentials >= 0 && credentials < migration);
   assert.match(workflow, /VERCEL_TOKEN: \$\{\{ secrets\.VERCEL_TOKEN \}\}/);
-  assert.match(workflow, /VERCEL_ORG_ID: \$\{\{ vars\.VERCEL_ORG_ID \}\}/);
-  assert.match(workflow, /VERCEL_PROJECT_ID: \$\{\{ vars\.VERCEL_PROJECT_ID \}\}/);
+  assert.equal((workflow.match(/VERCEL_ORG_ID: \$\{\{ vars\.VERCEL_ORG_ID \}\}/g) ?? []).length, 4);
+  assert.equal((workflow.match(/VERCEL_PROJECT_ID: \$\{\{ vars\.VERCEL_PROJECT_ID \}\}/g) ?? []).length, 4);
+  assert.doesNotMatch(workflow, /secrets\.VERCEL_(?:ORG|PROJECT)_ID/);
   assert.match(vercel.ignoreCommand, /VERCEL_GIT_COMMIT_REF.*main/);
 });
