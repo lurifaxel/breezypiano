@@ -103,15 +103,22 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      - name: Build production deployment
-        run: vercel build --prod --token="$VERCEL_TOKEN"
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       - name: Deploy production after migrations
-        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: vercel deploy --prod --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      - name: Smoke test production routes
+        run: |
+          check_root() {
+            local url="$1"
+            local status
+            status=$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 --output /dev/null --write-out '%{http_code}' "$url") || return 1
+            case "$status" in
+              2??) ;;
+              *) echo "Expected HTTP 2xx from $url, received $status"; return 1 ;;
+            esac
+          }
+          check_root https://breezypiano.com/
+          check_root https://app.breezypiano.com/
