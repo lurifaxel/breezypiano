@@ -109,32 +109,75 @@ See [web/README.md](web/README.md) for focused commands and verification limitat
 
 ## Local Supabase
 
-The local backend uses the Supabase CLI and Docker. Install dependencies, then start
-the local Postgres, Auth, Storage, Studio, and Mailpit services:
+The local backend uses an isolated Supabase CLI project for each worktree.
+Install dependencies, then start the local Postgres, Auth, Storage, and Mailpit services:
 
 ```sh
 cd web
 npm ci
-supabase init
-supabase start
-supabase status
+npm run supabase:start
+npm run supabase:check
 ```
 
-Run these commands from the repository root after the first initialization:
+The harness derives a unique project identity and port block from the worktree path.
+It records the instance identity and writes local URL and key values to the ignored
+`web/.env.local` file.
+The service-role key remains server-side and is never passed to browser contexts.
+The web app defaults to port 3000. Local Auth also permits localhost redirect ports
+when `BREEZYPIANO_PORT` is set.
+
+Inspect the active worktree stack with:
 
 ```sh
-supabase db reset
-cd web
-npm run dev -- --port 3000
+npm run supabase:status
 ```
 
-Copy the local URL and keys from `supabase status` into `web/.env.local`.
-That file is ignored. Never use production service-role keys locally.
+Use this command instead of plain `supabase status`, which reads the tracked template
+configuration rather than the generated worktree instance.
+
+Reset the isolated database before backend tests or after migration changes:
+
+```sh
+cd web
+npm run supabase:reset
+npm run test:integration:supabase
+```
+
+`npm run supabase:check` fails when Docker, the Supabase CLI, the local stack,
+or required local environment variables are unavailable.
 The local Mailpit URL captures magic links.
 
+Stop this worktree's stack when finished:
+
+```sh
+npm run supabase:stop
+```
+
+Full verification uses a temporary isolated stack and stops it automatically.
+
 Create schema changes with `supabase migration new <name>`, then run
-`supabase db reset` before committing the migration. Do not run
-`supabase db reset --linked` against production.
+`npm run supabase:reset` before committing the migration.
+Do not run `supabase db reset --linked` against production.
+
+## Production Supabase deployment
+
+GitHub Actions deploys committed migrations after `verify` succeeds on a push to `main`.
+The job links the production project, previews pending migrations, then runs `supabase db push`.
+It never resets the production database or includes seed data.
+
+Create a protected GitHub environment named `production` and add these secrets:
+
+- `SUPABASE_ACCESS_TOKEN`
+- `SUPABASE_PROJECT_REF`
+- `SUPABASE_DB_PASSWORD`
+- `VERCEL_TOKEN`
+
+Add these environment variables to `production`:
+
+- `VERCEL_ORG_ID`
+- `VERCEL_PROJECT_ID`
+
+Require approval for the environment before enabling automatic production releases.
 
 ## Historical camera work
 

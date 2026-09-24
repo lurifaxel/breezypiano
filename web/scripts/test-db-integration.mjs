@@ -18,7 +18,10 @@ async function command(name, args, options = {}) {
   try {
     return await exec(name, args, { cwd: webRoot, timeout: 180_000, maxBuffer: 16 * 1024 * 1024, ...options });
   } catch (error) {
-    throw new Error(`${name} ${args[0]} failed with ${error.code ?? error.signal ?? 'an unknown error'}`);
+    const diagnostic = typeof error.stderr === 'string' ? error.stderr.trim() : '';
+    throw new Error(
+      `${name} ${args[0]} failed with ${error.code ?? error.signal ?? 'an unknown error'}${diagnostic ? `:\n${diagnostic}` : ''}`,
+    );
   }
 }
 
@@ -96,6 +99,15 @@ try {
     },
   });
   console.log('PASS: real Supabase auth, route, credit RPC, and ledger integration');
+  await command(process.execPath, ['--test', 'integration/spotify-routes.test.mjs'], {
+    env: {
+      ...process.env,
+      BREEZYPIANO_TEST_SUPABASE_URL: url,
+      BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
+      BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
+    },
+  });
+  console.log('PASS: Spotify OAuth callback, encrypted token storage, entitlement, and playback routes');
 } finally {
   try {
     if (started) {

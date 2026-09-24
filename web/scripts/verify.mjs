@@ -8,20 +8,24 @@ import {
   readFile,
   readdir,
   readlink,
+  rm,
   writeFile,
 } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCached } from './verification-cache.mjs';
 import { withDirectoryLock } from './verification-lock.mjs';
+import { createSupabaseProjectId, createWorktreePorts, supabaseContext } from '../../scripts/supabase-local.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const repoRoot = resolve(webRoot, '..');
 const artifactRoot = resolve(webRoot, 'artifacts');
 await mkdir(artifactRoot, { recursive: true });
 const runDir = await mkdtemp(resolve(artifactRoot, 'verify-'));
-const git = (args) =>
-  execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+process.env.BREEZYPIANO_SUPABASE_RUN_ID = runDir;
+const localEnvPath = resolve(webRoot, '.env.local');
+const previousLocalEnv = await readFile(localEnvPath, 'utf8').catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error));
+const git = (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 async function fingerprint() {
   const paths = [
@@ -71,23 +75,16 @@ const report = {
   },
   stages: [],
   assertionsPassed: false,
+  supabase: {
+    required: true, configured: false, projectId: createSupabaseProjectId(repoRoot),
+    ports: createWorktreePorts(repoRoot), migrationReset: false,
+  },
+  artifactsCaptured: false,
 };
 const cacheRoot = resolve(repoRoot, '.cache/breezypiano-verification');
-const cacheableStages = new Set([
-  'test:harness',
-  'test:view-specs',
-  'test:unit',
-  'lint',
-  'build',
-]);
-const commands = [
-  'test:harness',
-  'test:view-specs',
-  'test:unit',
-  'test:integration',
-  'lint',
-  'build',
-];
+const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
+const supabaseCommands = ['supabase:start', 'supabase:reset', 'supabase:check', 'test:integration:supabase'];
+const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build'];
 async function runStage(command) {
   const stage = {
     command: 'npm run ' + command,
@@ -110,6 +107,11 @@ async function runStage(command) {
           cwd: webRoot,
           env: {
             ...process.env,
+            NEXT_PUBLIC_SUPABASE_URL: undefined,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined,
+            SUPABASE_SERVICE_ROLE_KEY: undefined,
+            SUPABASE_ACCESS_TOKEN: undefined,
+            SUPABASE_DB_PASSWORD: undefined,
             BREEZYPIANO_RUN_DIR: runDir,
             BREEZYPIANO_STATE_DIR: stateDirectory,
           },
@@ -161,14 +163,19 @@ async function runStage(command) {
   return stage;
 }
 try {
-  const stages = await Promise.all(commands.map(runStage));
-  const failures = stages.filter(({ exitCode }) => exitCode !== 0);
-  if (failures.length)
-    throw new Error(
-      failures
-        .map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')')
-        .join('\n'),
-    );
+  const fastStages = await Promise.all(commands.map(runStage));
+  const fastFailures = fastStages.filter(({ exitCode }) => exitCode !== 0);
+  if (fastFailures.length) throw new Error(fastFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
+  for (const command of ['test:integration', ...supabaseCommands]) {
+    const stage = await runStage(command);
+    if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
+  }
+  const backendStages = report.stages.filter(({ command }) => supabaseCommands.includes(command.replace('npm run ', '')));
+  report.supabase.migrationReset = backendStages.find(({ command }) => command === 'npm run supabase:reset')?.exitCode === 0;
+  report.supabase.configured = backendStages.every(({ exitCode }) => exitCode === 0);
+  const context = await supabaseContext(repoRoot);
+  report.supabase.projectId = context.projectId;
+  report.supabase.ports = context.ports;
   report.source.finalFingerprint = await fingerprint();
   if (report.source.finalFingerprint !== report.source.fingerprint)
     throw new Error(
@@ -179,6 +186,22 @@ try {
   report.error = error.message;
   process.exitCode = 1;
 } finally {
+  try {
+    const cleanup = await runStage('supabase:stop');
+    if (cleanup.exitCode !== 0 && !report.error) {
+      report.error = 'npm run supabase:stop failed (exit ' + cleanup.exitCode + ')';
+      process.exitCode = 1;
+    }
+    if (cleanup.exitCode !== 0) report.assertionsPassed = false;
+  } catch (error) {
+    if (!report.error) {
+      report.error = 'npm run supabase:stop failed: ' + error.message;
+      process.exitCode = 1;
+    }
+    report.assertionsPassed = false;
+  }
+  if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
+  else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
   report.files = await artifacts(runDir);
   report.finishedAt = new Date().toISOString();
   const reportPath = resolve(runDir, 'report.json');

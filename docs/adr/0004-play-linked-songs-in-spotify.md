@@ -64,3 +64,8 @@ Premium-capable test accounts for live verification.
 The first implementation must include mocked provider tests and an opt-in live
 smoke test. It must not claim real-device support from automated browser tests.
 
+The web server requires `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`,
+`SPOTIFY_TOKEN_ENCRYPTION_KEY` (32 random bytes encoded as base64), and a separate
+`SPOTIFY_OAUTH_STATE_SECRET` (at least 32 random bytes). Configure these only in
+local ignored environment files or the Vercel environment. Register each app
+origin's `/api/spotify/callback` URL in the Spotify developer application.

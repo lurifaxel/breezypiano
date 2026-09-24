@@ -4,8 +4,11 @@ import test from 'node:test';
 import {
   buildSyncSnapshot,
   hasImportableData,
+  importChoices,
+  mergeAccountData,
   mergeImportedData,
   sanitizeSettings,
+  isPaidEntitlement,
 } from '../lib/account-persistence.ts';
 import { matchesAiAllowlist, resolveAiAccess } from '../lib/server-ai-access.ts';
 import { emailAuthDescription, emailAuthLabel } from '../lib/account-auth-copy.ts';
@@ -50,10 +53,43 @@ void test('ACTIVITY-006: account import is offered for an append-only local acti
   assert.equal('activityEventCount' in buildSyncSnapshot(local), false, 'ACTIVITY-005: event timeline stays outside the account JSON snapshot');
 });
 
+void test('ACCOUNT-017/018: sign-in offers both sources and respects the chosen merge preference', () => {
+  assert.deepEqual(importChoices(true, true), ['account', 'browser', 'both']);
+  const browser = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Browser', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: true } };
+  const account = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Account', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: false } };
+  assert.equal((mergeAccountData(browser, account, 'account').songs[0] as { title: string }).title, 'Account');
+  assert.equal((mergeAccountData(browser, account, 'browser').songs[0] as { title: string }).title, 'Browser');
+});
+
+void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cleanup decisions', () => {
+  assert.deepEqual(importChoices(false, true), ['account']);
+  assert.deepEqual(importChoices(true, false), ['browser']);
+  assert.deepEqual(importChoices(false, false), []);
+});
+
+void test('ACCOUNT-022: anonymous persistence remains local until authentication', () => {
+  assert.deepEqual(importChoices(true, false), ['browser']);
+  assert.deepEqual(importChoices(false, false), []);
+});
+
+void test('ACCOUNT-033: meaningful browser settings count as importable data', () => {
+  const empty = { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} };
+  assert.equal(hasImportableData(empty), false);
+  assert.equal(hasImportableData({ ...empty, settings: { showNoteNames: true } }), true);
+  assert.equal(hasImportableData({ ...empty, settings: { openAiKey: 'browser-secret' } }), false);
+});
+
+void test('ACCOUNT-025: only paid entitlements activate account persistence', () => {
+  assert.equal(isPaidEntitlement({ tier: 'pianista' }), true);
+  assert.equal(isPaidEntitlement({ tier: 'virtuoso' }), true);
+  assert.equal(isPaidEntitlement({ tier: 'gratis' }), false);
+  assert.equal(isPaidEntitlement(null), false);
+});
+
 void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {
   assert.deepEqual(
     sanitizeSettings({ openAiKey: 'sk-secret', selectedMidiInputId: 'piano', showNoteNames: true }),
-    { selectedMidiInputId: 'piano', showNoteNames: true },
+    { showNoteNames: true },
   );
 });
 

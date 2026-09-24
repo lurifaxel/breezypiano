@@ -15,6 +15,7 @@
 - The desktop menu toggle uses the same muted icon color as other navigation icons.
 - The collapsed menu header leaves enough spacing for the logo and toggle icon.
 - The collapsed or expanded desktop state persists after reload.
+- NAV-11: The collapsed desktop sidebar preference is stored on the current device and is not synchronized to the account.
 - The mobile menu continues to open and close through its mobile menu controls.
 
 ## Global piano keyboard
@@ -121,6 +122,52 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
 - ACCOUNT-015: Registered users on the managed allowlist receive unlimited free-tier AI access.
 - ACCOUNT-016: Concurrent managed AI requests cannot spend more credits than the account balance, and accepted requests debit the ledger exactly once.
+- ACCOUNT-017: After sign-in, users with browser and account data choose account data, browser data, or both.
+- ACCOUNT-018: When combining browser and account data, users choose which source wins conflicting records.
+- ACCOUNT-019: Successful account synchronization removes browser persistence and uses the account as the sole source.
+- ACCOUNT-020: Failed account synchronization preserves browser data and allows retrying.
+- ACCOUNT-021: Signing out starts a fresh anonymous browser workspace without deleting account data.
+- ACCOUNT-022: Only authenticated paid-tier users synchronize account data; free anonymous users never write domain data to Supabase.
+- ACCOUNT-023: Paid account persistence uses normalized frontend and Supabase domain records for songs, groups, practice results, chats, memories, pins, and account-wide settings; device-specific settings remain local.
+- ACCOUNT-024: Account synchronization reconstructs the same domain data shape after reload without restoring browser-only credentials.
+- ACCOUNT-025: Authenticated users without a paid entitlement remain on browser-local persistence.
+- ACCOUNT-026: Account authentication initializes once per Supabase client, independently of mutable app data.
+- ACCOUNT-027: Successful account activation disables browser persistence before applying remote data.
+- ACCOUNT-028: Replacing an account snapshot commits all normalized records atomically or preserves the previous snapshot.
+- ACCOUNT-029: Account chat saves are serialized, and only the latest pending snapshot is written after an in-flight save.
+- ACCOUNT-030: Browser cleanup attempts every storage backend and failed cleanup keeps account activation in browser mode.
+- ACCOUNT-031: Account-mode memory reads, writes, and deletes use hydrated account memory state.
+- ACCOUNT-032: Account data saves and chat saves serialize per account without stale cross-path overwrites.
+- ACCOUNT-033: Meaningful browser-only settings participate in the account import choice.
+- ACCOUNT-034: Failed account or browser-data choices remain available for retry.
+- ACCOUNT-035: Paid account persistence round-trips each song's versioned canonical score graph and Spotify track URL; display sections are reconstructed from the score graph.
+- ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
+- ACCOUNT-037: MIDI input and output device selections remain on the current device and are never synchronized to the account.
+- ACCOUNT-038: Account hydration applies remote account preferences before account autosaves begin, without replacing local-only MIDI selections.
+- ACCOUNT-039: Account sync failures retain the newest unsaved snapshot and expose an action that retries it.
+- ACCOUNT-040: Browser-only OpenAI credentials remain durable in browser storage during account mode and are excluded from account data.
+- ACCOUNT-041: Paid account readiness survives token refreshes for the same authenticated user.
+- ACCOUNT-042: Account activation uses fully hydrated browser collections when preparing an import snapshot.
+- ACCOUNT-043: Account chat state remains intact while account activation hydrates remote chats.
+- ACCOUNT-044: A failed account chat save remains queued and can be retried without losing the latest transcript.
+- ACCOUNT-045: Signing out resets account-backed preferences to the fresh anonymous workspace but retains device-local MIDI selections.
+- ACCOUNT-046: Normalized account rows use deterministic unique ordering before paginated reads.
+- ACCOUNT-047: Message identity and uniqueness constraints are scoped to the owning user.
+- ACCOUNT-048: Successfully persisted IndexedDB domain data takes precedence over stale legacy localStorage data after reload.
+- ACCOUNT-049: Pending account-recovery snapshots use IndexedDB when available, and storage quota failures never interrupt the sync-failure status.
+- ACCOUNT-050: Recovering a failed domain save retains chat history from the account or browser instead of treating an omitted chat snapshot as empty.
+- ACCOUNT-051: Retrying a saved account snapshot repeats account activation and browser cleanup before reporting success.
+- ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.
+- ACCOUNT-053: Recovering a pending account snapshot clears browser persistence before enabling account readiness.
+- ACCOUNT-054: Incomplete IndexedDB collections fall back to legacy values independently until initialized in IndexedDB.
+- HARNESS-SUPABASE-001: Verification always releases temporary worktree reservations and removes its temporary Supabase instance, even when Supabase stop fails.
+- HARNESS-VERIFY-001: Verification reports failure when required cleanup fails.
+- HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.
+- DEPLOY-001: Production Vercel deployment starts only after production Supabase migrations succeed.
+- DEPLOY-002: A failed production migration prevents production Vercel deployment.
+- DEPLOY-003: Automatic Vercel Git deployments on `main` are ignored; production deploys only through the migration-gated workflow.
+- DEPLOY-004: Every production Vercel CLI step reads organization and project IDs from the protected environment's variables, while its token remains a secret.
+- AUTH-LOCAL-001: Local Supabase Auth accepts localhost redirect URLs on the default or configured development port.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
@@ -158,6 +205,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
 - AI-PROVIDER-010: OpenAI route failures return concise actionable messages and never expose raw provider error details.
 - AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
+- AI-CHAT-074: The open AI coach exposes `aria-busy="false"` only after browser chat storage has hydrated.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
 - AI-CHAT-003: Mobile chat uses the full available screen above the global bottom keyboard.
 - AI-CHAT-004: One conversation continues until the user starts a new chat.
@@ -369,8 +417,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section and canonical musical event.
 - AI-COACH-023: The AI chooses chord input for simple harmonic requests and note-event input for melodies, rhythms, and exact arrangements.
 - AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
-- AI-PERSIST-001: Free-tier chat history persists only in browser storage.
-- AI-PERSIST-002: Paid-tier chat history persists in account-backed storage and recovers across authenticated sessions and devices.
+- AI-PERSIST-001: Anonymous chat history persists only in browser storage.
+- AI-PERSIST-002: Authenticated chat history persists in account-backed storage and recovers across authenticated sessions and devices.
 - AI-PERSIST-003: Each conversation has a stable identifier, name, creation time, and update time.
 - AI-PERSIST-004: Each persisted message has a stable identifier and belongs to exactly one conversation.
 - AI-PERSIST-005: Persisted messages retain their complete message object, including tool inputs and outputs.
@@ -381,7 +429,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-PERSIST-010: Chat history does not expire automatically.
 - AI-PERSIST-011: Persisted message values round-trip without losing supported SDK-shaped values.
 - AI-PERSIST-012: Chat persistence never stores API keys or authorization values.
-- AI-MEMORY-001: AI memories are stored only in browser-local storage.
+- AI-MEMORY-001: Anonymous AI memories are stored only in browser-local storage.
 - AI-MEMORY-002: Memories cover user preferences, piano abilities, and musical goals.
 - AI-MEMORY-003: Memories persist after reload and remain available across chats.
 - AI-MEMORY-004: The AI automatically identifies durable preferences, abilities, goals, and corrections worth remembering.
@@ -392,7 +440,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-009: Memory retrieval returns only records relevant to the current request.
 - AI-MEMORY-010: The AI does not retrieve all memories for every request by default.
 - AI-MEMORY-011: Retrieved memories are sent only to the configured OpenAI request.
-- AI-MEMORY-012: Memory writes and reads never send data to a separate application backend.
+- AI-MEMORY-012: Anonymous memory writes and reads never send data to a separate application backend.
+- AI-MEMORY-022: Authenticated AI memories persist in account-backed storage and recover across authenticated sessions and devices.
 - AI-MEMORY-013: Memory failures never block chat, voice, dictation, or app actions.
 - AI-MEMORY-014: The AI does not claim to remember information unless the memory write succeeds.
 - AI-MEMORY-015: Users can inspect stored memories in Settings.

@@ -59,6 +59,16 @@ void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and
     assert.doesNotMatch(source, /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i, command);
   }
   assert.match(await read('scripts/ai-live-eval.mjs'), /createOpenAiStream/);
+  assert.equal(scripts['verify:all'], 'npm run verify', 'one completion contract');
+  assert.match(scripts.verify, /verify\.mjs/);
+  assert.doesNotMatch(scripts.verify, /playwright|screenshot|eval:ai/);
+  assert.equal(scripts['supabase:check'], 'node ../scripts/supabase-local.mjs check');
+  assert.equal(scripts['supabase:status'], 'node ../scripts/supabase-local.mjs status');
+  assert.equal(scripts['supabase:stop'], 'node ../scripts/supabase-local.mjs stop');
+  assert.equal(scripts['test:integration:supabase'], 'node scripts/test-supabase.mjs');
+  const verify = await read('scripts/verify.mjs');
+  assert.match(verify, /supabase:start.*supabase:reset.*supabase:check.*test:integration:supabase/s);
+  assert.match(verify, /migrationReset/);
 });
 
 void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {
@@ -73,6 +83,75 @@ void test('DEV-PORT-001: local dev starts from the standard port without disabli
     /--port 0(?:\s|$)/,
     'npm run dev should not request an ephemeral port by default',
   );
+});
+
+void test('HARNESS-SUPABASE-002/006: GitHub Actions provisions Supabase before verification', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const verify = workflow.slice(workflow.indexOf('jobs:\n  verify:'), workflow.indexOf('  deploy-production:'));
+  assert.match(workflow, /supabase\/setup-cli@/);
+  assert.match(workflow, /version:\s*2\.117\.0/);
+  assert.match(verify, /permissions:[\s\S]*?packages:\s*read/);
+  assert.match(verify, /docker login ghcr\.io[\s\S]*?GH_TOKEN:\s*\$\{\{ github\.token \}\}/);
+  assert.ok(verify.indexOf('Authenticate Docker to GHCR') < verify.indexOf('name: Verify'));
+  assert.match(workflow, /npm run verify/);
+  assert.ok(workflow.indexOf('Install Supabase CLI') < workflow.indexOf('name: Verify'));
+});
+void test('TEST-ARCH-001: routine CI does not allocate browser-runner concurrency', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const verify = workflow.slice(workflow.indexOf('jobs:\n  verify:'), workflow.indexOf('  deploy-production:'));
+  assert.doesNotMatch(verify, /BREEZYPIANO_E2E_CONCURRENCY/);
+});
+void test('HARNESS-SUPABASE-007/008/009: main deploys reviewed production migrations', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const deployment = workflow.slice(workflow.indexOf('deploy-production:'));
+  assert.match(deployment, /needs:\s*verify/);
+  assert.match(deployment, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(deployment, /environment:\s*\n\s+name:\s*production/);
+  assert.match(deployment, /SUPABASE_ACCESS_TOKEN:\s*\$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/);
+  assert.match(deployment, /SUPABASE_PROJECT_REF:\s*\$\{\{ secrets\.SUPABASE_PROJECT_REF \}\}/);
+  assert.match(deployment, /SUPABASE_DB_PASSWORD:\s*\$\{\{ secrets\.SUPABASE_DB_PASSWORD \}\}/);
+  assert.match(deployment, /supabase db push --linked --dry-run/);
+  assert.match(deployment, /supabase db push --linked --yes/);
+  assert.doesNotMatch(deployment, /db reset --linked|--include-seed/);
+});
+void test('HARNESS-SUPABASE-010: local Supabase starts only required services', async () => {
+  const config = await read('../supabase/config.toml');
+  assert.match(config, /\[studio\][^[]*enabled = false/);
+  assert.match(config, /\[realtime\][^[]*enabled = false/);
+  assert.match(config, /\[edge_runtime\][^[]*enabled = false/);
+  assert.match(config, /\[analytics\][^[]*enabled = false/);
+  assert.match(config, /\[storage\][^[]*enabled = true/);
+  assert.match(config, /\[local_smtp\][^[]*enabled = true/);
+});
+void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configured', async () => {
+  const verify = await read('scripts/verify.mjs');
+  assert.match(verify, /configured: false/);
+  assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
+});
+void test('HARNESS-SUPABASE-008: production credentials remain available to both migration steps', async () => {
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const deployment = workflow.slice(workflow.indexOf('deploy-production:'));
+  assert.match(deployment, /deploy-production:[\s\S]*?env:[\s\S]*?SUPABASE_ACCESS_TOKEN:/);
+  assert.match(deployment, /deploy-production:[\s\S]*?env:[\s\S]*?SUPABASE_DB_PASSWORD:/);
+});
+
+void test('HARNESS-SUPABASE-011/012: verification isolates and cleans up its local stack', async () => {
+  const localHarness = await read('../scripts/supabase-local.mjs');
+  const verify = await read('scripts/verify.mjs');
+  assert.match(localHarness, /BREEZYPIANO_SUPABASE_RUN_ID/);
+  assert.match(localHarness, /command === 'stop'/);
+  assert.match(localHarness, /--no-backup/);
+  assert.match(verify, /BREEZYPIANO_SUPABASE_RUN_ID/);
+  assert.match(verify, /supabase:stop/);
+});
+
+void test('HARNESS-SUPABASE-013/014/015/016: local status uses recorded identity and verification stays ephemeral', async () => {
+  const localHarness = await read('../scripts/supabase-local.mjs');
+  const verify = await read('scripts/verify.mjs');
+  assert.match(localHarness, /instance\.json/);
+  assert.match(localHarness, /command === 'status'/);
+  assert.match(localHarness, /createSupabaseStatusReport/);
+  assert.match(verify, /BREEZYPIANO_SUPABASE_RUN_ID/);
 });
 
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
@@ -97,6 +176,7 @@ void test('TEST-ARCH-002: routine UI behavior runs through rendered component te
   const config = await read('vitest.config.ts');
   const tests = await read('tests/components.test.tsx');
   assert.match(config, /environment:\s*'jsdom'/);
+  assert.match(config, /tests\/account-settings\.test\.tsx/);
   assert.match(tests, /@testing-library\/react/);
   assert.match(tests, /COMPONENT-002/);
   assert.match(tests, /COMPONENT-003/);
