@@ -6,9 +6,21 @@ import {
 } from '../components/ai-visual-card';
 import { PianoKeyboard } from '../components/piano-keyboard';
 import { SongNoteTimeline } from '../components/song-note-timeline';
+import { PracticeActivitySetting } from '../components/practice-activity-setting';
 import { Button } from '../components/ui/button';
 
 afterEach(() => cleanup());
+
+describe('SETTINGS-50: local AI activity context setting', () => {
+  it('exposes its enabled state and reports a toggle', () => {
+    const onEnabledChange = vi.fn();
+    render(<PracticeActivitySetting enabled onEnabledChange={onEnabledChange} />);
+    const setting = screen.getByRole('switch', { name: 'Include activity summary in AI context' });
+    expect(setting.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(setting);
+    expect(onEnabledChange.mock.calls[0]?.[0]).toBe(false);
+  });
+});
 
 describe('COMPONENT-001: button behavior', () => {
   it('calls its action when enabled and blocks clicks when disabled', () => {

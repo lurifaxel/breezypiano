@@ -14,6 +14,9 @@ import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, get
 import { Streamdown } from 'streamdown';
 import { AiVisualCard, AiVisualFeedbackContext, stopActiveAiVisualPlayback } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
+import { activityIntervalForTurn } from '@/lib/ai-chat';
+import { buildActivitySummary } from '@/lib/practice-activity';
+import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
@@ -37,7 +40,9 @@ type AiCoachProps = {
   midiActive: boolean;
   inputNotes: number[];
   onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string }) => AiActionResult;
-  onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
+  onReadCapability: (request: AiReadRequest) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  activityEnabled?: boolean;
+  activityUserId?: string | null;
   leftBoundary?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -323,7 +328,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, activityEnabled = true, activityUserId, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -1018,7 +1023,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const isCurrentRequest = () => requestGeneration === chatRequestGenerationRef.current && attachmentContextRef.current.chatId === chatId;
     const shouldNameChat = allMessages.length === 0 && activeChat?.name === 'New AI chat';
     const retryId = !editingMessageId ? failedUserIdRef.current : null;
-    const userMessage: ChatMessage = { id: editingMessageId ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(attachments.length ? { attachments } : {}) };
+    const existingTurn = (editingMessageId || retryId) ? allMessages.find((message) => message.id === (editingMessageId ?? retryId)) : undefined;
+    const activityWindow = activityEnabled
+      ? activityIntervalForTurn(activeChat, existingTurn?.activityThrough === undefined ? null : { from: existingTurn.activityFrom ?? null, through: existingTurn.activityThrough }, currentTime())
+      : undefined;
+    const userMessage: ChatMessage = { id: editingMessageId ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(activityWindow ? { activityFrom: activityWindow.from, activityThrough: activityWindow.through } : {}), ...(attachments.length ? { attachments } : {}) };
     const nextMessages = editingMessageId
       ? editChatFromMessage(allMessages, editingMessageId, content, attachments)
       : retryId
@@ -1070,7 +1079,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
-    const requestContext = addAiPracticeContext(context, recentPracticeRef.current);
+    let activitySummary: ReturnType<typeof buildActivitySummary> | undefined;
+    if (activityWindow) {
+      try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId), { since: activityWindow.from, through: activityWindow.through }); }
+      catch { activitySummary = buildActivitySummary([], { since: activityWindow.from, through: activityWindow.through }); logAppEvent('activity.read.failed', {}, 'warn'); }
+    }
+    const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}) };
     let phase = 'request';
     let requestCompleted = false;
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
@@ -1254,12 +1268,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       let finalVisuals = visuals;
       let finalParts = orderedParts;
       if ((readCalls.size || memoryCalls.size) && streamStats.responseId) {
-        const buildContextToolItems = (calls: CollectedAiResponse['calls']) => {
+        const buildContextToolItems = async (calls: CollectedAiResponse['calls']) => {
           const toolCalls = calls.map((call) => ({ type: 'function_call' as const, call_id: call.callId, name: call.name, arguments: call.arguments }));
-          const toolOutputs = calls.map((call) => {
+          const toolOutputs = await Promise.all(calls.map(async (call) => {
             if (call.name === 'read_app') {
               try {
-                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify(onReadCapability(JSON.parse(call.arguments) as never)) };
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify(await onReadCapability(JSON.parse(call.arguments) as never)) };
               } catch {
                 return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ error: 'Invalid read request.' }) };
               }
@@ -1281,7 +1295,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             } catch { /* invalid memory calls are reported to the model */ }
             logAppEvent('ai.memory.invalid', { requestId, name: call.name, argumentChars: call.arguments.length });
             return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ error: 'Invalid memory request.' }) };
-          });
+          }));
           return [...toolCalls, ...toolOutputs];
         };
         const isContextCall = (call: CollectedAiResponse['calls'][number]) => call.name === 'read_app' || call.name === 'remember_memory' || call.name === 'recall_memory';
@@ -1289,7 +1303,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ...[...readCalls.entries()].map(([callId, call]) => ({ callId, name: call.name, arguments: call.arguments })),
           ...[...memoryCalls.entries()].map(([callId, call]) => ({ callId, name: call.name, arguments: call.arguments })),
         ];
-        const requestFollowup = async (toolOutputs: ReturnType<typeof buildContextToolItems>, round: number, newCallCount: number) => {
+        type ContextToolItems = Awaited<ReturnType<typeof buildContextToolItems>>;
+        const requestFollowup = async (toolOutputs: ContextToolItems, round: number, newCallCount: number) => {
           logAppEvent('ai.context_followup.started', {
             requestId,
             responseId: streamStats.responseId,
@@ -1299,7 +1314,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             replayedItemCount: toolOutputs.length,
             callNames: [...new Set(toolOutputs.filter((item) => item.type === 'function_call').map((item) => item.name))],
           });
-          const followupRequest = { messages: requestMessages, context, previousResponseId: streamStats.responseId, toolOutputs, latestUserText: content };
+          const followupRequest = { messages: requestMessages, context: requestContext, previousResponseId: streamStats.responseId, toolOutputs, latestUserText: content };
           logLocalAppEvent('ai.context_followup.request_trace', { requestId, round, request: { ...followupRequest, messages: redactProviderMessages(requestMessages) } });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
@@ -1322,14 +1337,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           logLocalAppEvent('ai.context_followup.response_trace', { requestId, round, response: followup });
           return followup;
         };
-        let toolHistory = buildContextToolItems(initialCalls);
+        let toolHistory = await buildContextToolItems(initialCalls);
         let followup = await requestFollowup(toolHistory, 1, initialCalls.length);
         let followupCalls = [...followup.calls];
         let followupRoundCount = 1;
         for (let round = 2; round <= 4; round += 1) {
           const nextCalls = followup.calls.filter(isContextCall);
           if (!nextCalls.length) break;
-          toolHistory = [...toolHistory, ...buildContextToolItems(nextCalls)];
+          toolHistory = [...toolHistory, ...await buildContextToolItems(nextCalls)];
           followup = await requestFollowup(toolHistory, round, nextCalls.length);
           followupCalls = [...followupCalls, ...followup.calls];
           followupRoundCount = round;
@@ -1421,6 +1436,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         removedAttachmentIdsRef.current = [];
       }
       if (isCurrentRequest()) {
+        if (requestCompleted && activityWindow && chatId) {
+          setChats((current) => current.map((chat) => chat.id === chatId ? { ...chat, activityCursor: Math.max(chat.activityCursor ?? 0, activityWindow.through) } : chat));
+        }
         logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
         abortRef.current = null;
         setBusy(false);

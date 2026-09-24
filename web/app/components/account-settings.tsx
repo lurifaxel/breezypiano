@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { emailAuthDescription, emailAuthLabel } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, type AccountData } from '@/lib/account-persistence';
 import { getSupabase } from '@/lib/supabase';
+import { syncPracticeActivity } from '@/lib/practice-activity-store';
 
 type Props = {
   data: AccountData;
@@ -39,6 +40,7 @@ export function AccountSettings({ data, onLoad, showHeading = true }: Props) {
     if (error) { setStatus('Account sync failed. Your browser data remains available.'); return; }
     if (row?.data && hasImportableData(data) && window.confirm('Import this browser data into your account?')) {
       await saveAccount(id, buildSyncSnapshot(data), 'Browser data imported.');
+      try { await syncPracticeActivity(supabase, id, true); } catch { setStatus('Activity history import failed. Retry when connected.'); }
       setAccountReady(true);
       return;
     }
@@ -52,9 +54,11 @@ export function AccountSettings({ data, onLoad, showHeading = true }: Props) {
     }
     if (!row && hasImportableData(data) && window.confirm('Import this browser data into your account?')) {
       await saveAccount(id, buildSyncSnapshot(data), 'Browser data imported.');
+      try { await syncPracticeActivity(supabase, id, true); } catch { setStatus('Activity history import failed. Retry when connected.'); }
       setAccountReady(true);
       return;
     }
+    try { await syncPracticeActivity(supabase, id); } catch { setStatus('Activity history sync failed. Retry when connected.'); }
     setStatus(row ? 'Account data loaded.' : 'Signed in. Your browser data is still available.');
     setAccountReady(true);
   }, [data, onLoad, saveAccount, supabase]);

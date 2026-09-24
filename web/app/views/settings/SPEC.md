@@ -40,6 +40,7 @@
 - SETTINGS-47: Development Settings includes a Diagnostics category.
 - SETTINGS-48: Diagnostics contains Verbose guide logs and Export diagnostics.
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.
+- SETTINGS-50: Local development AI settings provide an enabled-by-default toggle for including practice activity in AI context; the setting is browser-local and absent in production.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.

@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   buildSyncSnapshot,
+  hasImportableData,
   mergeImportedData,
   sanitizeSettings,
 } from '../lib/account-persistence.ts';
@@ -38,6 +39,15 @@ void test('ACCOUNT-006: imported data keeps all supported non-secret collections
   assert.deepEqual(imported.pinnedChords, ['Am']);
   assert.equal((imported.songs[0] as { title?: string } | undefined)?.title, 'Imported');
   assert.deepEqual(imported.settings, { aiVoiceEnabled: true });
+});
+
+void test('ACTIVITY-006: account import is offered for an append-only local activity timeline', () => {
+  const local = {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+    activityEventCount: 4,
+  };
+  assert.equal(hasImportableData(local), true, 'ACTIVITY-006: local activity makes browser data importable');
+  assert.equal('activityEventCount' in buildSyncSnapshot(local), false, 'ACTIVITY-005: event timeline stays outside the account JSON snapshot');
 });
 
 void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {

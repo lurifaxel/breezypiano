@@ -6,6 +6,7 @@ export type AccountData = {
   chats: unknown[];
   memories: unknown[];
   settings: Record<string, unknown>;
+  activityEventCount?: number;
 };
 
 export type SyncSnapshot = AccountData;
@@ -28,6 +29,8 @@ export const buildSyncSnapshot = (data: AccountData): SyncSnapshot => ({
 
 export const mergeImportedData = (data: AccountData): SyncSnapshot => buildSyncSnapshot(data);
 
-export const hasImportableData = (data: AccountData) => Object.values(data)
+export const hasImportableData = (data: AccountData) => (data.activityEventCount ?? 0) > 0 || Object.entries(data)
+  .filter(([key]) => key !== 'activityEventCount')
+  .map(([, value]) => value)
   .filter((value) => Array.isArray(value))
   .some((value) => value.length > 0);
