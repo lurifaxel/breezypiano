@@ -14,6 +14,11 @@ export type NavigationState = {
 export const shouldShowNewSongShortcut = (activeView: AppView) =>
   activeView !== 'settings' && activeView !== 'songs-create';
 
+export const shouldShowAccountSettingsPanel = (
+  activeView: AppView,
+  settingsSection: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics',
+) => activeView === 'settings' && settingsSection === 'general';
+
 const appViews: readonly AppView[] = [
   'chord-explorer',
   'pinned',

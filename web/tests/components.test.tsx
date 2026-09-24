@@ -12,7 +12,7 @@ import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
-import { parseNavigationState, serializeNavigationState, shouldShowNewSongShortcut } from '../lib/navigation-state';
+import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 
 afterEach(() => cleanup());
@@ -54,6 +54,12 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(shouldShowNewSongShortcut('songs')).toBe(true);
     expect(shouldShowNewSongShortcut('songs-create')).toBe(false);
   });
+
+  it('SETTINGS-51: keeps the account sync panel mounted while showing it only in Account settings', () => {
+    expect(shouldShowAccountSettingsPanel('settings', 'general')).toBe(true);
+    expect(shouldShowAccountSettingsPanel('settings', 'ai')).toBe(false);
+    expect(shouldShowAccountSettingsPanel('songs', 'general')).toBe(false);
+  });
 });
 
 describe('SETTINGS-48: diagnostics contains only its own controls', () => {
@@ -66,6 +72,13 @@ describe('SETTINGS-48: diagnostics contains only its own controls', () => {
     expect(screen.queryByLabelText('OpenAI API key')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Export diagnostics' }));
     expect(onExport).toHaveBeenCalledOnce();
+  });
+
+  it('places the Diagnostics heading above its controls', () => {
+    render(<DiagnosticsSettingsPanel title="Diagnostics" verbose={false} onVerboseChange={vi.fn()} onExport={vi.fn()} />);
+    const title = screen.getByRole('heading', { name: 'Diagnostics' });
+    const control = screen.getByRole('switch', { name: 'Verbose guide logs' });
+    expect(title.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

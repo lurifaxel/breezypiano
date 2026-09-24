@@ -11,17 +11,21 @@ const exportDiagnosticsTitle =
   'Downloads recent troubleshooting events. API keys and chat text are excluded.';
 
 export function DiagnosticsSettingsPanel({
+  title,
   verbose,
   onVerboseChange,
   onExport,
 }: {
+  title?: string;
   verbose: boolean;
   onVerboseChange: (enabled: boolean) => void;
   onExport: () => void;
 }) {
   return (
-    <Card data-testid="diagnostics-settings-card" className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-      <CardContent className="space-y-5">
+    <div>
+      {title ? <h1 className="mb-4 text-xl font-medium">{title}</h1> : null}
+      <Card data-testid="diagnostics-settings-card" className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
+        <CardContent className="space-y-5">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-medium">Verbose guide logs</p>
@@ -45,7 +49,8 @@ export function DiagnosticsSettingsPanel({
             Export diagnostics
           </Button>
         </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

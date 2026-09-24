@@ -28,7 +28,7 @@
 - SETTINGS-31: Settings displays only the controls for the active category.
 - SETTINGS-36: The Settings header subheading reads Account settings and preferences.
 - SETTINGS-37: Browser MIDI guidance appears only in the MIDI settings category.
-- SETTINGS-38: AI memory appears only in the AI settings category.
+- SETTINGS-38: [manual] AI memory appears only in the AI settings category.
 - SETTINGS-39: Settings groups use consistent neutral cards and dividers rather than category-specific colors.
 - SETTINGS-40: The Account category does not show AI coach or API key controls.
 - SETTINGS-41: Account sync uses the same neutral settings box styling as other settings.
@@ -41,6 +41,7 @@
 - SETTINGS-48: Diagnostics contains Verbose guide logs and Export diagnostics.
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.
 - SETTINGS-50: Local development AI settings provide an enabled-by-default toggle for including practice activity in AI context; the setting is browser-local and absent in production.
+- SETTINGS-51: [manual] Account authentication and synchronization stay active while navigating other app views and settings categories; the Account panel is only hidden, not unmounted.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
