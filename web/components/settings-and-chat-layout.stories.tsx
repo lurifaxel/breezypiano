@@ -165,7 +165,7 @@ function SettingsMenuStory() {
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
         <div className="mx-auto max-w-3xl">
           <h1 className="text-2xl font-semibold">{title}</h1>
-          <div className="mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl">
+          <div className={section === 'diagnostics' ? 'mt-5' : 'mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl'}>
             {section === 'general' ? (
               <div>
                 <p className="font-medium">Account sync</p>

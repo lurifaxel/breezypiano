@@ -4,8 +4,6 @@ import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 
@@ -23,9 +21,6 @@ export function DiagnosticsSettingsPanel({
 }) {
   return (
     <Card data-testid="diagnostics-settings-card" className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-      <CardHeader>
-        <CardTitle>Diagnostics</CardTitle>
-      </CardHeader>
       <CardContent className="space-y-5">
         <div className="flex items-center justify-between gap-4">
           <div>

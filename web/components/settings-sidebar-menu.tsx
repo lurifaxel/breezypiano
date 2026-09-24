@@ -3,9 +3,9 @@
 import {
   Activity,
   ArrowLeft,
-  Mic,
+  Keyboard,
   Music2,
-  ScanLine,
+  Sparkles,
   Settings,
 } from 'lucide-react';
 
@@ -42,8 +42,8 @@ export function SettingsSidebarButton({
 const categories = [
   ['general', 'Account', Settings],
   ['midi', 'MIDI', Music2],
-  ['ai', 'AI', Mic],
-  ['shortcuts', 'Keyboard', ScanLine],
+  ['ai', 'AI', Sparkles],
+  ['shortcuts', 'Keyboard', Keyboard],
   ['diagnostics', 'Diagnostics', Activity],
 ] as const;
 

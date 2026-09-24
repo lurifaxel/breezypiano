@@ -76,6 +76,16 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
   afterEach(() => cleanup());
 
+  it('SETTINGS-41: keeps account sync neutral and lets the settings view own its heading', () => {
+    mocks.getSupabase.mockReturnValue(null);
+    render(<AccountSettings data={emptyData()} onLoad={() => {}} showHeading={false} />);
+
+    const card = screen.getByTestId('account-settings-card');
+    expect(card.className).toContain('border-white/10');
+    expect(card.className).toContain('bg-white/[0.03]');
+    expect(screen.queryByText('Account sync')).toBeNull();
+  });
+
   it('restores remote chats when an interrupted domain snapshot contains no chats', async () => {
     mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
     const onChats = vi.fn();
