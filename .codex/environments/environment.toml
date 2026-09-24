@@ -1,0 +1,27 @@
+# Proposed local environment configuration.
+version = 1
+name = "Breezy Piano"
+
+[setup]
+script = '''
+set -eu
+cd "$CODEX_WORKTREE_PATH"
+. "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+nvm use
+cd web
+npm ci
+npx --no-install playwright install chromium
+
+if [ -f "$HOME/Dev/pianopal/web/.env" ]; then
+  cp "$HOME/Dev/pianopal/web/.env" "$CODEX_WORKTREE_PATH/web/.env"
+fi'''
+
+[[actions]]
+name = "Quick verification"
+icon = "tool"
+command = "cd \"$CODEX_WORKTREE_PATH/web\" && npm run verify:quick"
+
+[[actions]]
+name = "Run dev server"
+icon = "tool"
+command = "cd \"$CODEX_WORKTREE_PATH/web\" && npm run dev"
