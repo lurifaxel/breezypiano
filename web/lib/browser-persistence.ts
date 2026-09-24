@@ -1,12 +1,14 @@
 import type { AccountData } from './account-persistence';
 
 const databaseName = 'breezypiano-browser-data';
-const databaseVersion = 2;
+const databaseVersion = 3;
 const credentialKey = 'breezypiano-browser-credentials';
 const pendingAccountKey = 'breezypiano-pending-account-snapshot';
 const pendingSnapshotStore = 'pendingAccountSnapshots';
+const initializedCollectionStore = 'initializedCollections';
 const stores = ['pinnedChords', 'songs', 'songGroups', 'guidedResults', 'chats', 'memories', 'settings', 'credentials'] as const;
 type StoreName = typeof stores[number];
+const domainStores = stores.filter((store) => store !== 'credentials');
 
 const legacyKeys = {
   pinnedChords: 'breezypiano-pinned-chords',
@@ -29,6 +31,7 @@ const openDatabase = () => new Promise<IDBDatabase>((resolve, reject) => {
       if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store, { keyPath: 'id' });
     }
     if (!request.result.objectStoreNames.contains(pendingSnapshotStore)) request.result.createObjectStore(pendingSnapshotStore, { keyPath: 'id' });
+    if (!request.result.objectStoreNames.contains(initializedCollectionStore)) request.result.createObjectStore(initializedCollectionStore, { keyPath: 'id' });
   };
 });
 
@@ -40,10 +43,23 @@ const asArray = (value: unknown) => Array.isArray(value) ? value : [];
 const asObject = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const localCredentials = () => asObject(parseLegacy(credentialKey, {}));
 
-export const mergeIndexedBrowserData = (indexed: AccountData, legacy: AccountData, credentials: Record<string, unknown>): AccountData => ({
-  ...indexed,
-  settings: { ...legacy.settings, ...indexed.settings, ...credentials },
-});
+export const mergeIndexedBrowserData = (indexed: AccountData, legacy: AccountData, credentials: Record<string, unknown>, initialized: readonly string[] = []): AccountData => {
+  const complete = new Set(initialized);
+  const collection = <K extends Exclude<keyof AccountData, 'settings'>>(key: K) =>
+    complete.has(key) || indexed[key].length > 0 ? indexed[key] : legacy[key];
+  return {
+    pinnedChords: collection('pinnedChords'),
+    songs: collection('songs'),
+    songGroups: collection('songGroups'),
+    guidedResults: collection('guidedResults'),
+    chats: collection('chats'),
+    memories: collection('memories'),
+    settings: { ...(complete.has('settings') ? {} : legacy.settings), ...indexed.settings, ...credentials },
+  };
+};
+
+export const initializedBrowserCollectionsForWrite = (includeChats: boolean) =>
+  domainStores.filter((store) => store !== 'chats' || includeChats);
 
 export const persistPendingSnapshot = async (writeIndexed: () => Promise<void>, writeFallback: () => Promise<void>): Promise<boolean> => {
   try { await writeIndexed(); return true; } catch {
@@ -79,19 +95,22 @@ export const readBrowserData = async (): Promise<AccountData> => {
   let database: IDBDatabase;
   try { database = await openDatabase(); } catch { return readLegacyBrowserData(); }
   try {
-    const transaction = database.transaction(stores, 'readonly');
+    const transaction = database.transaction([...stores, initializedCollectionStore], 'readonly');
     const read = (store: StoreName) => new Promise<unknown[]>((resolve, reject) => {
       const request = transaction.objectStore(store).getAll();
       request.onsuccess = () => resolve(request.result.map((record: { value: unknown }) => record.value));
       request.onerror = () => reject(request.error ?? new Error(`Could not read ${store}.`));
     });
+    const initializedRead = new Promise<string[]>((resolve, reject) => {
+      const request = transaction.objectStore(initializedCollectionStore).getAll();
+      request.onsuccess = () => resolve(request.result.map((record: { id: string }) => record.id));
+      request.onerror = () => reject(request.error ?? new Error('Could not read initialized browser collections.'));
+    });
     const [pinnedChords, songs, songGroups, guidedResults, chats, memories, settings, credentials] = await Promise.all(stores.map((store) => read(store)));
+    const initialized = await initializedRead;
     const browserData = { pinnedChords, songs, songGroups, guidedResults, chats, memories, settings: { ...asObject(settings[0]), ...asObject(credentials[0]) } };
-    const hasIndexedData = [pinnedChords, songs, songGroups, guidedResults, chats, memories].some((items) => items.length > 0)
-      || Object.keys(browserData.settings).length > 0;
     const legacyData = readLegacyBrowserData();
-    if (!hasIndexedData) return legacyData;
-    return mergeIndexedBrowserData(browserData, legacyData, localCredentials());
+    return mergeIndexedBrowserData(browserData, legacyData, localCredentials(), initialized);
   } catch { return readLegacyBrowserData();
   } finally { database.close(); }
 };
@@ -102,7 +121,10 @@ export const writeBrowserData = async (data: BrowserDataWrite) => {
   if (!available()) return;
   const database = await openDatabase();
   try {
-    const transaction = database.transaction(stores, 'readwrite');
+    const transaction = database.transaction([...stores, initializedCollectionStore], 'readwrite');
+    const initializedCollections = transaction.objectStore(initializedCollectionStore);
+    initializedCollections.clear();
+    initializedBrowserCollectionsForWrite(data.chats !== undefined).forEach((store) => initializedCollections.put({ id: store }));
     const localSettings = data.settings as Record<string, unknown>;
     const values: Partial<Record<StoreName, unknown>> = { ...data, credentials: {
       openAiKey: localSettings.openAiKey,
@@ -128,10 +150,11 @@ export const writeBrowserChats = async (chats: unknown[]) => {
   if (!available()) return;
   const database = await openDatabase();
   try {
-    const transaction = database.transaction(['chats'], 'readwrite');
+    const transaction = database.transaction(['chats', initializedCollectionStore], 'readwrite');
     const objectStore = transaction.objectStore('chats');
     objectStore.clear();
     chats.forEach((chat, index) => objectStore.put(keyed('chats', chat, index)));
+    transaction.objectStore(initializedCollectionStore).put({ id: 'chats' });
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error ?? new Error('Could not write browser chats.'));
@@ -152,9 +175,9 @@ export const clearBrowserPersistence = async () => {
       if (!available()) return;
       const database = await openDatabase();
       try {
-        const domainStores = stores.filter((store) => store !== 'credentials');
-        const transaction = database.transaction(domainStores, 'readwrite');
+        const transaction = database.transaction([...domainStores, initializedCollectionStore], 'readwrite');
         for (const store of domainStores) transaction.objectStore(store).clear();
+        transaction.objectStore(initializedCollectionStore).clear();
         await new Promise<void>((resolve, reject) => {
           transaction.oncomplete = () => resolve();
           transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear browser data.'));

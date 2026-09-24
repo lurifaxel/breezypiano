@@ -123,4 +123,20 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     const saved = mocks.saveAccountData.mock.calls.at(-1)?.[2] as AccountData;
     expect(saved.chats).toEqual([remoteChat]);
   });
+
+  it('ACCOUNT-053: retries browser cleanup before restoring readiness after reload recovery', async () => {
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
+    mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('IndexedDB unavailable'));
+    const onReady = vi.fn();
+    render(<Harness onReady={onReady} />);
+
+    await screen.findByText('Account sync failed. Your browser data remains available. Retry when connected.');
+    const retry = await screen.findByRole('button', { name: 'Retry sync' });
+    expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(1);
+    expect(onReady).not.toHaveBeenCalledWith(true);
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2));
+    expect(onReady).toHaveBeenCalledWith(true);
+  });
 });

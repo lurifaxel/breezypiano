@@ -133,11 +133,7 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
         failedSnapshot.current = { userId: id, data: recovered };
         setHasFailedSnapshot(true);
         setPaidAccount(true);
-        latest.current.onAccountModeChange?.('account');
-        latest.current.onLoad(recovered);
-        latest.current.onLoadChats?.(recovered.chats);
-        setAccountReady(true);
-        latest.current.onAccountReadyChange?.(true);
+        await activateAccount(recovered);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
         return;
       }
