@@ -140,11 +140,13 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-049: Pending account-recovery snapshots use IndexedDB when available, and storage quota failures never interrupt the sync-failure status.
 - ACCOUNT-050: Recovering a failed domain save retains chat history from the account or browser instead of treating an omitted chat snapshot as empty.
 - ACCOUNT-051: Retrying a saved account snapshot repeats account activation and browser cleanup before reporting success.
+- ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.
 - HARNESS-SUPABASE-001: Verification always releases temporary worktree reservations and removes its temporary Supabase instance, even when Supabase stop fails.
 - HARNESS-VERIFY-001: Verification reports failure when required cleanup fails.
 - HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.
 - DEPLOY-001: Production Vercel deployment starts only after production Supabase migrations succeed.
 - DEPLOY-002: A failed production migration prevents production Vercel deployment.
+- DEPLOY-003: Automatic Vercel Git deployments on `main` are ignored; production deploys only through the migration-gated workflow.
 - AUTH-LOCAL-001: Local Supabase Auth accepts localhost redirect URLs on the default or configured development port.
 
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.

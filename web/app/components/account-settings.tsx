@@ -87,6 +87,16 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
     }
   }, [activateAccount, supabase]);
 
+  const retryFailedSnapshot = useCallback(async () => {
+    const failed = failedSnapshot.current;
+    if (!failed || !supabase) return;
+    const [account, browser] = await Promise.all([
+      loadAccountData(supabase, failed.userId),
+      browserSnapshot(),
+    ]);
+    await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.');
+  }, [browserSnapshot, saveAndActivate, supabase]);
+
   const finishChoice = useCallback(async (choice: ImportChoice, preference: MergePreference = 'account') => {
     if (!pending) return;
     if (choice === 'account') {
@@ -220,6 +230,6 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
 
   if (!supabase) return <div className="rounded-xl border border-white/10 bg-black/15 p-4"><p className="font-medium">Account sync</p><p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div className="rounded-xl border border-amber-300/30 bg-amber-300/5 p-4"><p className="font-medium">Choose where to keep your Breezy Piano data</p><p className="mt-1 text-sm text-muted-foreground">We found data in this browser and in your account. Choose which version you want to use.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void finishChoice('account')}>{labels.account}</Button><Button type="button" variant="outline" onClick={() => void finishChoice('browser')}>{labels.browser}</Button><Button type="button" onClick={() => void finishChoice('both', 'account')}>{labels.both} · account wins</Button><Button type="button" variant="outline" onClick={() => void finishChoice('both', 'browser')}>{labels.both} · browser wins</Button></div></div>;
-  if (userId && paidAccount) return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { const failed = failedSnapshot.current; if (!failed || !supabase) return; void saveAndActivate(failed.userId, failed.data, 'Your changes were synced.').catch(() => {}); }}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  if (userId && paidAccount) return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : null}<SpotifyConnection /></div>;
   return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><p className="font-medium">Account sync</p><p className="mt-1 text-sm text-muted-foreground">Use the app anonymously, or sign in to sync your paid account data.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void signIn('google')}>Google</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('azure')}>Microsoft</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('apple')}>Apple</Button></div><div className="mt-3 flex gap-2"><input aria-label="Email for magic link" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm" /><Button type="button" size="sm" onClick={() => void sendMagicLink()}>{emailAuthLabel}</Button></div><p className="mt-2 text-xs text-muted-foreground">{emailAuthDescription}</p>{hasImportableData(data) ? <p className="mt-3 text-xs text-muted-foreground">After signing in, you can choose how to combine this browser&apos;s data with your account.</p> : null}{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
 }

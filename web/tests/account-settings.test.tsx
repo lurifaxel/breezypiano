@@ -109,4 +109,18 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(onReady).toHaveBeenCalledWith(true);
     await waitFor(() => expect(screen.getByText('Your changes were synced.')).toBeTruthy());
   });
+
+  it('ACCOUNT-052: preserves account chats when retrying a domain-only save', async () => {
+    mocks.enqueueAccountDataSave.mockRejectedValueOnce(new Error('offline'));
+    const { rerender } = render(<Harness />);
+    await screen.findByRole('button', { name: 'Sign out' });
+    rerender(<Harness initial={{ ...emptyData(), songs: [song], chats: [] }} />);
+
+    const retry = await screen.findByRole('button', { name: 'Retry sync' }, { timeout: 3000 });
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+    const saved = mocks.saveAccountData.mock.calls.at(-1)?.[2] as AccountData;
+    expect(saved.chats).toEqual([remoteChat]);
+  });
 });
