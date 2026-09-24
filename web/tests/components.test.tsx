@@ -10,9 +10,35 @@ import { PracticeActivitySetting } from '../components/practice-activity-setting
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
+import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 
 afterEach(() => cleanup());
+
+describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', () => {
+  it('shows settings categories and returns from settings', () => {
+    const onSelect = vi.fn();
+    const onBack = vi.fn();
+    render(<SettingsSidebarMenu section="general" onSelect={onSelect} onBack={onBack} />);
+    expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Account' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: 'MIDI' }));
+    expect(onSelect).toHaveBeenCalledWith('midi');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to app' }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the footer control compact and aligned with the category rows', () => {
+    render(<SettingsSidebarButton onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('h-10');
+    expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('px-3');
+  });
+
+  it('keeps the back action vertically compact', () => {
+    render(<SettingsSidebarMenu section="general" onSelect={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Back to app' }).className).toContain('px-3 py-1.5');
+  });
+});
 
 describe('SETTINGS-50: local AI activity context setting', () => {
   it('exposes its enabled state and reports a toggle', () => {

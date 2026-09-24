@@ -2,7 +2,6 @@ import { useState, type CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   Activity,
-  ArrowLeft,
   Keyboard,
   Library,
   Music2,
@@ -10,6 +9,7 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
+import { SettingsSidebarButton, SettingsSidebarMenu } from './settings-sidebar-menu';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -52,13 +52,9 @@ const sidebar = (
         Songs
       </button>
     </nav>
-    <button
-      type="button"
-      className="mt-auto flex w-full items-center gap-3 border-t border-white/8 px-3 pt-4 text-left text-muted-foreground"
-    >
-      <Settings className="size-4" />
-      Settings
-    </button>
+    <div className="mt-auto border-t border-white/8 pt-3">
+      <SettingsSidebarButton onClick={() => {}} />
+    </div>
   </aside>
 );
 
@@ -133,7 +129,7 @@ export const SettingsMenu: Story = {
 };
 
 function SettingsMenuStory() {
-  const [section, setSection] = useState('diagnostics');
+  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('diagnostics');
   const title =
     section === 'general'
       ? 'Account sync'
@@ -159,27 +155,11 @@ function SettingsMenuStory() {
             Breezy Piano
           </span>
         </div>
-        <nav className="space-y-1">
-          {settingItems.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => setSection(id)}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5'}`}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          ))}
-        </nav>
-        <button
-          type="button"
-          className="mt-auto flex items-center gap-3 border-t border-white/8 px-3 pt-2 text-left text-muted-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          Back to app
-        </button>
+        <SettingsSidebarMenu
+          section={section}
+          onSelect={setSection}
+          onBack={() => setSection('general')}
+        />
       </aside>
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
         <div className="mx-auto max-w-3xl">
