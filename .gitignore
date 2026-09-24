@@ -33,3 +33,4 @@ images/
 # Local secrets
 .env*
 !.env.example
+.supabase/

@@ -1,0 +1,142 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountSettings } from '../app/components/account-settings';
+import type { AccountData } from '../lib/account-persistence';
+
+const mocks = vi.hoisted(() => ({
+  getSupabase: vi.fn(),
+  loadAccountData: vi.fn(),
+  loadAccountEntitlement: vi.fn(),
+  saveAccountData: vi.fn(),
+  enqueueAccountDataSave: vi.fn(),
+  clearBrowserPersistence: vi.fn(),
+  clearPendingAccountSnapshot: vi.fn(),
+  readBrowserData: vi.fn(),
+  readPendingAccountSnapshot: vi.fn(),
+  writePendingAccountSnapshot: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
+vi.mock('@/lib/supabase-account', () => ({
+  enqueueAccountDataSave: mocks.enqueueAccountDataSave,
+  loadAccountData: mocks.loadAccountData,
+  loadAccountEntitlement: mocks.loadAccountEntitlement,
+  saveAccountData: mocks.saveAccountData,
+}));
+vi.mock('@/lib/browser-persistence', () => ({
+  clearBrowserPersistence: mocks.clearBrowserPersistence,
+  clearPendingAccountSnapshot: mocks.clearPendingAccountSnapshot,
+  readBrowserData: mocks.readBrowserData,
+  readPendingAccountSnapshot: mocks.readPendingAccountSnapshot,
+  writePendingAccountSnapshot: mocks.writePendingAccountSnapshot,
+}));
+vi.mock('@/components/spotify-connection', () => ({ SpotifyConnection: () => null }));
+
+const emptyData = (): AccountData => ({
+  pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+});
+const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
+const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
+
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn() }: {
+  initial?: AccountData;
+  onReady?: (ready: boolean) => void;
+  onChats?: (chats: unknown[]) => void;
+}) {
+  return <AccountSettings
+    data={initial}
+    onLoad={() => {}}
+    onLoadChats={onChats}
+    onAccountReadyChange={onReady}
+  />;
+}
+
+const supabase = {
+  auth: {
+    getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } } })),
+    onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    signOut: vi.fn(),
+  },
+};
+
+describe('ACCOUNT-050/051: account snapshot recovery', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSupabase.mockReturnValue(supabase);
+    mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'pianista' });
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat] });
+    mocks.readBrowserData.mockResolvedValue(emptyData());
+    mocks.readPendingAccountSnapshot.mockResolvedValue(null);
+    mocks.saveAccountData.mockResolvedValue(undefined);
+    mocks.enqueueAccountDataSave.mockResolvedValue(undefined);
+    mocks.clearBrowserPersistence.mockResolvedValue(undefined);
+    mocks.clearPendingAccountSnapshot.mockResolvedValue(undefined);
+    mocks.writePendingAccountSnapshot.mockResolvedValue(true);
+  });
+
+  afterEach(() => cleanup());
+
+  it('restores remote chats when an interrupted domain snapshot contains no chats', async () => {
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
+    const onChats = vi.fn();
+    render(<Harness onChats={onChats} />);
+
+    await waitFor(() => expect(onChats).toHaveBeenCalledWith([remoteChat]));
+  });
+
+  it('restores browser chats when an interrupted account has no remote snapshot', async () => {
+    const browserChat = { id: 'browser-chat', messages: [{ id: 'message-2', content: 'Keep this too' }] };
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
+    mocks.loadAccountData.mockResolvedValue(null);
+    mocks.readBrowserData.mockResolvedValue({ ...emptyData(), chats: [browserChat] });
+    const onChats = vi.fn();
+    render(<Harness onChats={onChats} />);
+
+    await waitFor(() => expect(onChats).toHaveBeenCalledWith([browserChat]));
+  });
+
+  it('retries account activation after browser cleanup initially fails', async () => {
+    mocks.loadAccountData.mockResolvedValue(null);
+    mocks.readBrowserData.mockResolvedValue({ ...emptyData(), songs: [song] });
+    mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('IndexedDB unavailable'));
+    const onReady = vi.fn();
+    render(<Harness onReady={onReady} />);
+
+    const retry = await screen.findByRole('button', { name: 'Retry sync' });
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2));
+    expect(onReady).toHaveBeenCalledWith(true);
+    await waitFor(() => expect(screen.getByText('Your changes were synced.')).toBeTruthy());
+  });
+
+  it('ACCOUNT-052: preserves account chats when retrying a domain-only save', async () => {
+    mocks.enqueueAccountDataSave.mockRejectedValueOnce(new Error('offline'));
+    const { rerender } = render(<Harness />);
+    await screen.findByRole('button', { name: 'Sign out' });
+    rerender(<Harness initial={{ ...emptyData(), songs: [song], chats: [] }} />);
+
+    const retry = await screen.findByRole('button', { name: 'Retry sync' }, { timeout: 3000 });
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+    const saved = mocks.saveAccountData.mock.calls.at(-1)?.[2] as AccountData;
+    expect(saved.chats).toEqual([remoteChat]);
+  });
+
+  it('ACCOUNT-053: retries browser cleanup before restoring readiness after reload recovery', async () => {
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
+    mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('IndexedDB unavailable'));
+    const onReady = vi.fn();
+    render(<Harness onReady={onReady} />);
+
+    await screen.findByText('Account sync failed. Your browser data remains available. Retry when connected.');
+    const retry = await screen.findByRole('button', { name: 'Retry sync' });
+    expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(1);
+    expect(onReady).not.toHaveBeenCalledWith(true);
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2));
+    expect(onReady).toHaveBeenCalledWith(true);
+  });
+});

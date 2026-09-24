@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
+
+import { supabaseContext } from '../../scripts/supabase-local.mjs';
+
+const context = await supabaseContext();
+const auth = { persistSession: false, autoRefreshToken: false };
+const admin = createClient(context.values.NEXT_PUBLIC_SUPABASE_URL, context.values.SUPABASE_SERVICE_ROLE_KEY, { auth });
+
+const users = [
+  { email: 'harness-one@example.test', password: 'Harness-local-fixture-1' },
+  { email: 'harness-two@example.test', password: 'Harness-local-fixture-2' },
+  { email: 'harness-free@example.test', password: 'Harness-local-fixture-3' },
+];
+const created = [];
+
+try {
+  for (const credentials of users) {
+    const { data, error } = await admin.auth.admin.createUser({ ...credentials, email_confirm: true });
+    if (error) throw error;
+    created.push(data.user.id);
+  }
+
+  const { error: entitlementError } = await admin.from('account_entitlements').insert([
+    { user_id: created[0], tier: 'pianista' },
+    { user_id: created[1], tier: 'virtuoso' },
+  ]);
+  if (entitlementError) throw entitlementError;
+
+  const clients = [];
+  for (const credentials of users) {
+    const client = createClient(context.values.NEXT_PUBLIC_SUPABASE_URL, context.values.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth });
+    const { data, error } = await client.auth.signInWithPassword(credentials);
+    if (error) throw error;
+    assert.ok(data.session, 'HARNESS-SUPABASE-003: local Auth returns a session');
+    clients.push(client);
+  }
+
+  const score = { schemaVersion: 1, ticksPerQuarter: 960, title: 'Local RLS proof', artist: 'Harness', sections: [], measures: [], staves: [], voices: [], notes: [], rests: [], chordAnnotations: [], relations: [], tempoMap: [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
+  const song = { user_id: created[0], id: 'harness-song', title: 'Local RLS proof', artist: 'Harness', score, spotify_track_url: null };
+  const { error: insertError } = await clients[0].from('songs').upsert(song);
+  assert.equal(insertError, null, 'HARNESS-SUPABASE-003: user can write own normalized song');
+
+  const { data: ownData, error: ownReadError } = await clients[0].from('songs').select('title,score,spotify_track_url').eq('id', song.id).single();
+  assert.equal(ownReadError, null, 'HARNESS-SUPABASE-003: user can read own normalized song');
+  assert.equal(ownData.title, song.title, 'HARNESS-SUPABASE-003: normalized song round-trips');
+  assert.deepEqual(ownData.score, score, 'ACCOUNT-035: canonical score graph round-trips');
+  assert.equal(ownData.spotify_track_url, null, 'ACCOUNT-035: optional Spotify track URL round-trips');
+
+  const { error: groupError } = await clients[0].from('song_groups').insert({ user_id: created[0], id: 'harness-group', name: 'Local group' });
+  assert.equal(groupError, null, 'ACCOUNT-023: paid account can write normalized song groups');
+  const { error: memberError } = await clients[0].from('song_group_members').insert({ user_id: created[0], group_id: 'harness-group', song_id: song.id, position: 0 });
+  assert.equal(memberError, null, 'ACCOUNT-023: paid account can write normalized group membership');
+
+  const { error: snapshotError } = await clients[0].rpc('replace_account_snapshot', {
+    p_snapshot: {
+      userSettings: [{ user_id: created[0], show_note_names: true }],
+      songs: [{ ...song, transpose_offset: 0, bpm: 100 }],
+      songGroups: [{ user_id: created[0], id: 'harness-group', name: 'Local group' }],
+      songGroupMembers: [{ user_id: created[0], group_id: 'harness-group', song_id: song.id, position: 0 }],
+      pinnedChords: [], practiceResults: [],
+      conversations: [], messages: [], memories: [],
+    },
+  });
+  assert.equal(snapshotError, null, 'ACCOUNT-028: paid account replacement is atomic');
+
+  const { error: chatSnapshotError } = await clients[0].rpc('replace_account_chats', {
+    p_snapshot: {
+      conversations: [{ user_id: created[0], id: 'harness-chat', name: 'Harness chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+      messages: [{ user_id: created[0], id: 'harness-message', conversation_id: 'harness-chat', sequence_number: 0, role: 'user', payload: { content: 'Hello' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+    },
+  });
+  assert.equal(chatSnapshotError, null, 'ACCOUNT-029: paid account chat replacement is atomic');
+
+  const { error: duplicateIdsError } = await clients[1].rpc('replace_account_chats', {
+    p_snapshot: {
+      conversations: [{ user_id: created[1], id: 'harness-chat', name: 'Another account chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+      messages: [{ user_id: created[1], id: 'harness-message', conversation_id: 'harness-chat', sequence_number: 0, role: 'user', payload: { content: 'Same IDs, different owner' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+    },
+  });
+  assert.equal(duplicateIdsError, null, 'ACCOUNT-047: different users can own matching conversation and message IDs');
+
+  const { data: otherData, error: otherReadError } = await clients[1].from('songs').select('title').eq('id', song.id);
+  assert.equal(otherReadError, null, 'HARNESS-SUPABASE-004: RLS hides another user data');
+  assert.deepEqual(otherData, [], 'HARNESS-SUPABASE-004: RLS returns no other user rows');
+
+  const { error: forbiddenWriteError } = await clients[1].from('songs').insert({ ...song, id: 'harness-cross-user', user_id: created[0] });
+  assert.ok(forbiddenWriteError, 'HARNESS-SUPABASE-004: RLS rejects another user write');
+
+  const { error: freeWriteError } = await clients[2].from('songs').insert({ user_id: created[2], id: 'free-song', title: 'Blocked', artist: 'Harness' });
+  assert.ok(freeWriteError, 'ACCOUNT-022: free authenticated users cannot write normalized data');
+
+  const { error: memoryError } = await clients[0].from('ai_memories').insert({
+    user_id: created[0], id: 'harness-memory', category: 'goal', content: 'Learn piano',
+    created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  });
+  assert.equal(memoryError, null, 'AI-MEMORY-022: authenticated memories persist in Supabase');
+
+  const { data: firstCredit, error: firstCreditError } = await admin.rpc('consume_ai_credits', {
+    p_user_id: created[0], p_monthly_credits: 100, p_cost: 100,
+  });
+  assert.equal(firstCreditError, null, 'HARNESS-SUPABASE-003: credit RPC is available');
+  assert.equal(firstCredit, true, 'HARNESS-SUPABASE-003: initial credit balance is available');
+
+  const { data: secondCredit, error: secondCreditError } = await admin.rpc('consume_ai_credits', {
+    p_user_id: created[0], p_monthly_credits: 100, p_cost: 1,
+  });
+  assert.equal(secondCreditError, null, 'HARNESS-SUPABASE-003: credit exhaustion RPC is available');
+  assert.equal(secondCredit, false, 'HARNESS-SUPABASE-003: exhausted credits reject requests');
+
+  console.log(JSON.stringify({ projectId: context.projectId, configured: true, users: 3, rls: true, credits: true }));
+} finally {
+  await Promise.all(created.map((id) => admin.auth.admin.deleteUser(id)));
+}

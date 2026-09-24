@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
+
+const tables = [
+  'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'pinned_chords',
+  'practice_results', 'conversations', 'messages', 'ai_memories', 'ai_credit_accounts',
+  'ai_credit_ledger', 'spotify_connections',
+];
+
+void test('ACCOUNT-003/010 and AI-PERSIST-003/004: normalized account tables exist with ownership controls', () => {
+  for (const table of tables) {
+    assert.match(migration, new RegExp(`create table (if not exists )?public\\.${table}\\b`), `missing table ${table}`);
+    if (table.startsWith('ai_credit_')) assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`), `missing RLS registration for ${table}`);
+    else if (table === 'account_entitlements') assert.match(migration, /alter table public\.account_entitlements enable row level security/);
+    else if (table === 'spotify_connections') assert.match(migration, /alter table public\.spotify_connections enable row level security/);
+    else assert.match(migration, new RegExp(`'${table}'`), `missing RLS registration for ${table}`);
+  }
+  assert.match(migration, /alter table public\.%I enable row level security/);
+  assert.match(migration, /auth\.uid\(\) = user_id/);
+});
+
+void test('SPOTIFY-CONNECTION-003: Spotify tokens have a service-only persistence boundary', () => {
+  assert.match(migration, /create table public\.spotify_connections/);
+  assert.match(migration, /refresh_token_encrypted text not null/);
+  assert.match(migration, /access_token_encrypted text not null/);
+  assert.match(migration, /alter table public\.spotify_connections enable row level security/);
+  assert.match(migration, /revoke all on public\.spotify_connections from anon, authenticated/);
+});
+
+void test('AI-PERSIST-005/007/008: messages preserve payloads and enforce ordering and idempotency', () => {
+  assert.match(migration, /payload jsonb not null/);
+  assert.match(migration, /unique \(user_id, conversation_id, id\)/);
+  assert.match(migration, /sequence_number integer not null/);
+});
+
+void test('AI-PERSIST-009: credit balances are readable but server-managed', () => {
+  assert.doesNotMatch(migration, /create policy "Users own ai_credit_accounts"[^]*?for all/);
+  assert.match(migration, /create policy "Users can read their own credit balance"[^]*?for select/);
+  assert.match(migration, /create policy "Users can read their own credit ledger"[^]*?for select/);
+  assert.match(migration, /create table if not exists public\.ai_credit_accounts/);
+  assert.doesNotMatch(migration, /drop table if exists public\.ai_credit_accounts/);
+});
+
+void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replacement is atomic', () => {
+  assert.match(migration, /create or replace function public\.has_paid_entitlement/);
+  assert.match(migration, /has_paid_entitlement\(auth\.uid\(\)\)/);
+  assert.match(migration, /create or replace function public\.replace_account_snapshot/);
+  assert.match(migration, /create or replace function public\.replace_account_chats/);
+  assert.match(migration, /jsonb_populate_recordset/);
+});
+
+void test('ACCOUNT-035: songs persist the canonical score and Spotify track URL', () => {
+  assert.match(migration, /score jsonb/);
+  assert.match(migration, /spotify_track_url text/);
+  assert.match(migration, /insert into public\.songs \(user_id, id, title, artist, transpose_offset, bpm, score, spotify_track_url\)/);
+  assert.doesNotMatch(migration, /create table public\.(song_sections|section_chords|section_sequences)\b/);
+});
+
+void test('NAV-11 / ADR-0008: device-local sidebar and undefined practice runs are not persisted', () => {
+  assert.doesNotMatch(migration, /sidebar_collapsed/);
+  assert.doesNotMatch(migration, /practice_runs|run_id/);
+});
+
+void test('ACCOUNT-037: MIDI device selections are absent from account schema', () => {
+  assert.doesNotMatch(migration, /selected_midi_(input|output)_id/);
+});

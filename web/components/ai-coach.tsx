@@ -19,11 +19,13 @@ import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
 import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
-import { addMemory, readStoredMemories, recallMemories, writeStoredMemories, type AiMemoryCategory } from '@/lib/ai-memory';
+import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
+import { enqueueAccountChatSave } from '@/lib/supabase-account';
+import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
 
 type Citation = { url: string; title?: string };
 
@@ -38,10 +40,14 @@ type AiCoachProps = {
   inputNotes: number[];
   onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string }) => AiActionResult;
   onReadCapability: (request: AiReadRequest) => Record<string, unknown>;
+  memories: AiMemory[];
+  onMemoriesChange: (memories: AiMemory[]) => void;
   leftBoundary?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onPaneWidthChange?: (width: number) => void;
+  persistenceMode?: 'browser' | 'account';
+  accountReady?: boolean;
 };
 
 type BrowserRecognition = { continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
@@ -323,7 +329,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -341,6 +347,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [chatNameDraft, setChatNameDraft] = useState('');
   const [resizing, setResizing] = useState(false);
   const [storageHydrated, setStorageHydrated] = useState(false);
+  const [chatSaveFailed, setChatSaveFailed] = useState(false);
   const [draft, setDraft] = useState('');
   const [draftAttachments, setDraftAttachments] = useState<ChatAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
@@ -665,8 +672,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   useEffect(() => {
-    const hydrationTimer = window.setTimeout(() => {
-      const stored = readStoredChats();
+    if (persistenceMode === 'account' || storageHydrated) return;
+    let active = true;
+    const hydrationTimer = window.setTimeout(() => { void (async () => {
+      const browserStored = await readBrowserData().catch(() => null);
+      if (!active) return;
+      const legacy = readStoredChats();
+      const stored = { chats: browserStored?.chats.length ? browserStored.chats as ChatConversation[] : legacy.chats, activeChatId: legacy.activeChatId, paneWidth: legacy.paneWidth };
       const hydratedChats = stored.chats.length ? stored.chats : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
       setChats(hydratedChats);
       setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
@@ -675,9 +687,22 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       onPaneWidthChange?.(storedPaneWidth);
       setStorageHydrated(true);
       logAppEvent('ai.chat.hydrated', { chatCount: stored.chats.length, messageCount: stored.chats.reduce((count, chat) => count + chat.messages.length, 0) });
-    }, 0);
-    return () => window.clearTimeout(hydrationTimer);
-  }, [onPaneWidthChange]);
+    })(); }, 0);
+    return () => { active = false; window.clearTimeout(hydrationTimer); };
+  }, [onPaneWidthChange, persistenceMode, storageHydrated]);
+
+  useEffect(() => {
+    const loadAccountChats = (event: Event) => {
+      const chats = (event as CustomEvent<unknown[]>).detail;
+      if (!Array.isArray(chats)) return;
+      const hydratedChats = chats.length ? chats as ChatConversation[] : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
+      setChats(hydratedChats);
+      setActiveChatId(hydratedChats[0]?.id ?? null);
+      setStorageHydrated(true);
+    };
+    window.addEventListener('breezypiano-account-chat-load', loadAccountChats);
+    return () => window.removeEventListener('breezypiano-account-chat-load', loadAccountChats);
+  }, []);
 
   useEffect(() => {
     const reloadAccountChats = () => {
@@ -697,10 +722,29 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => {
     if (!storageHydrated) return;
-    try { window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth })); logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) }); } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
+    if (persistenceMode === 'account') {
+      if (!accountReady) return;
+      void getSupabase()?.auth.getUser().then(({ data: result }) => {
+        const client = getSupabase();
+        if (client && result.user) void enqueueAccountChatSave(client, result.user.id, chats).then(() => {
+          setChatSaveFailed(false);
+          void writeBrowserChats([]);
+        }).catch(() => {
+          setChatSaveFailed(true);
+          void writeBrowserChats(chats);
+          logAppEvent('ai.chat.persistence_failed', {}, 'warn');
+        });
+      });
+    } else {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth }));
+        void writeBrowserChats(chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
+        logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) });
+      } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
+    }
     window.dispatchEvent(new Event('breezypiano-account-chat-updated'));
     if (followStreamRef.current) endRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [activeChat?.id, activeChatId, chats, paneWidth, storageHydrated]);
+  }, [accountReady, activeChat?.id, activeChatId, chats, paneWidth, persistenceMode, storageHydrated]);
 
   useEffect(() => {
     followStreamRef.current = true;
@@ -1064,9 +1108,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       return;
     }
     const emptyResponseMessage = describeAiEmptyResponse(Boolean(userMessage.attachments?.length));
-    if (shouldNameChat && chatId && currentApiKey) void requestChatTitle(currentApiKey, requestMessages.at(-1)?.content ?? content, context).then((name) => {
+    if (shouldNameChat && currentApiKey) void requestChatTitle(currentApiKey, requestMessages.at(-1)?.content ?? content, context).then((name) => {
       if (!name) return;
-      setChats((current) => current.map((chat) => chat.id === chatId && chat.name === 'New AI chat' ? { ...chat, name } : chat));
+      setChats((current) => {
+        const targetId = current.some((chat) => chat.id === chatId) ? chatId : current.find((chat) => chat.name === 'New AI chat')?.id ?? current[0]?.id;
+        return current.map((chat) => chat.id === targetId && chat.name === 'New AI chat' ? { ...chat, name } : chat);
+      });
     }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
@@ -1267,15 +1314,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             try {
               const request = JSON.parse(call.arguments) as { category?: AiMemoryCategory; content?: string; query?: string; limit?: number };
               if (call.name === 'remember_memory' && request.category && request.content) {
-                const memories = addMemory(readStoredMemories(window.localStorage), { category: request.category, content: request.content });
-                writeStoredMemories(window.localStorage, memories);
-                logAppEvent('ai.memory.write', { requestId, category: request.category, contentChars: request.content.length, itemCount: memories.length });
-                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ ok: memories.length > 0 }) };
+                const nextMemories = addMemory(memories, { category: request.category, content: request.content });
+                onMemoriesChange(nextMemories);
+                logAppEvent('ai.memory.write', { requestId, category: request.category, contentChars: request.content.length, itemCount: nextMemories.length });
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ ok: nextMemories.length > 0 }) };
               }
               if (call.name === 'recall_memory' && typeof request.query === 'string') {
-                const memories = recallMemories(readStoredMemories(window.localStorage), { query: request.query, category: request.category, limit: request.limit });
-                logAppEvent('ai.memory.read', { requestId, category: request.category ?? null, queryChars: request.query.length, itemCount: memories.length });
-                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories }) };
+                const matches = recallMemories(memories, { query: request.query, category: request.category, limit: request.limit });
+                logAppEvent('ai.memory.read', { requestId, category: request.category ?? null, queryChars: request.query.length, itemCount: matches.length });
+                return { type: 'function_call_output' as const, call_id: call.callId, output: JSON.stringify({ memories: matches }) };
               }
               logAppEvent('ai.memory.invalid', { requestId, name: call.name, argumentChars: call.arguments.length, fields: Object.keys(request) });
             } catch { /* invalid memory calls are reported to the model */ }
@@ -1503,8 +1550,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label="Open AI coach" title="Open AI coach"><MessageCircle /></Button>;
 
-  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'}>
-    <div className="relative flex items-center gap-2 border-b border-white/10 px-3 py-3">
+  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={storageHydrated ? 'false' : 'true'}>
+    {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, chats).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch(() => {}) : undefined); }}>Retry chat sync</Button></div> : null}
+    <div className="relative flex items-center gap-2 border-b border-white/10 bg-zinc-950/98 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
       <div className="relative flex min-w-0 flex-1 items-center justify-center gap-1">
         {pendingChatRenameId === activeChat?.id ? <input ref={chatNameInputRef} aria-label="Chat name" className="h-8 w-[min(55vw,260px)] max-w-full min-w-0 rounded-md border border-amber-300 bg-transparent px-2 py-1 text-center font-semibold outline-none" value={chatNameDraft} onChange={(event) => setChatNameDraft(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={saveChatRename} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); saveChatRename(); } if (event.key === 'Escape') { event.preventDefault(); cancelChatRename(); } }} /> : <button type="button" className="max-w-full truncate rounded-md px-2 py-1 font-semibold hover:bg-white/5" onClick={() => activeChat && startChatRename(activeChat)} aria-label={`Rename chat ${activeChat?.name ?? 'New AI chat'}`}>{activeChat?.name ?? 'New AI chat'}</button>}
