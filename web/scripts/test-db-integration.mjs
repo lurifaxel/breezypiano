@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { supabaseContext } from '../../scripts/supabase-local.mjs';
 
 const exec = promisify(execFile);
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -90,24 +91,34 @@ async function statusValue(status, ...names) {
 }
 
 async function main() {
+  const reuseSupabase = process.env.BREEZYPIANO_REUSE_SUPABASE === '1';
   try {
-    await prepareProject();
-    console.log('Starting isolated local Supabase for database integration tests...');
-    started = true;
-    await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-      'start', '--workdir', workdir,
-      '--exclude', 'realtime,storage-api,imgproxy,studio,mailpit,edge-runtime,logflare,vector,supavisor',
-    ]);
-    await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-      'db', 'reset', '--workdir', workdir, '--local', '--no-seed',
-    ]);
-    const { stdout } = await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-      'status', '--workdir', workdir, '--output', 'json',
-    ]);
-    const status = JSON.parse(stdout);
-    const url = await statusValue(status, 'API_URL', 'api_url', 'apiUrl');
-    const anonKey = await statusValue(status, 'ANON_KEY', 'anon_key', 'anonKey');
-    const serviceKey = await statusValue(status, 'SERVICE_ROLE_KEY', 'service_role_key', 'serviceRoleKey');
+    let url;
+    let anonKey;
+    let serviceKey;
+    if (reuseSupabase) {
+      const { values } = await supabaseContext(repoRoot);
+      ({ NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey } = values);
+      console.log('Using verification Supabase stack for database integration tests...');
+    } else {
+      await prepareProject();
+      console.log('Starting isolated local Supabase for database integration tests...');
+      started = true;
+      await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+        'start', '--workdir', workdir,
+        '--exclude', 'realtime,storage-api,imgproxy,studio,mailpit,edge-runtime,logflare,vector,supavisor',
+      ]);
+      await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+        'db', 'reset', '--workdir', workdir, '--local', '--no-seed',
+      ]);
+      const { stdout } = await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+        'status', '--workdir', workdir, '--output', 'json',
+      ]);
+      const status = JSON.parse(stdout);
+      url = await statusValue(status, 'API_URL', 'api_url', 'apiUrl');
+      anonKey = await statusValue(status, 'ANON_KEY', 'anon_key', 'anonKey');
+      serviceKey = await statusValue(status, 'SERVICE_ROLE_KEY', 'service_role_key', 'serviceRoleKey');
+    }
 
     console.log('Running the AI route against local Auth and PostgreSQL...');
     await command(process.execPath, ['--test', 'integration/ai-credit.test.mjs'], {

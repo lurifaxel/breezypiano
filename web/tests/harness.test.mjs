@@ -139,6 +139,16 @@ void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configu
   assert.match(verify, /configured: false/);
   assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
 });
+
+void test('HARNESS-SUPABASE-018: verification reuses its isolated stack for both database test groups', async () => {
+  const verify = await read('scripts/verify.mjs');
+  const integration = await read('scripts/test-db-integration.mjs');
+  const localHarness = await read('../scripts/supabase-local.mjs');
+  assert.match(verify, /supabase:start.*supabase:reset.*supabase:check.*test:integration:supabase.*test:integration/s);
+  assert.match(verify, /BREEZYPIANO_REUSE_SUPABASE/);
+  assert.match(integration, /BREEZYPIANO_REUSE_SUPABASE/);
+  assert.match(localHarness, /streamSupabase/);
+});
 void test('HARNESS-SUPABASE-008: production credentials remain available to both migration steps', async () => {
   const workflow = await read('../.github/workflows/web-verify.yml');
   const deployment = workflow.slice(workflow.indexOf('deploy-production:'));

@@ -203,7 +203,8 @@ try {
   const fastStages = await Promise.all(commands.map(runStage));
   const fastFailures = fastStages.filter(({ exitCode }) => exitCode !== 0);
   if (fastFailures.length) throw new Error(fastFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
-  for (const command of ['test:integration', ...supabaseCommands]) {
+  for (const command of [...supabaseCommands, 'test:integration']) {
+    if (command === 'test:integration') process.env.BREEZYPIANO_REUSE_SUPABASE = '1';
     const stage = await runStage(command);
     if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
   }
