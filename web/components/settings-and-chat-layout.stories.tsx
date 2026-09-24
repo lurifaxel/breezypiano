@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SettingsSidebarButton, SettingsSidebarMenu } from './settings-sidebar-menu';
+import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -279,27 +280,7 @@ function SettingsMenuStory() {
                 </div>
               </div>
             ) : section === 'diagnostics' ? (
-              <div className="divide-y divide-white/8">
-                <div className="flex items-center justify-between py-4">
-                  <div>
-                    <p className="font-medium">Verbose guide logs</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Include raw clicks, keyboard presses, and MIDI events.
-                    </p>
-                  </div>
-                  <span className="h-5 w-9 rounded-full bg-amber-400 p-0.5">
-                    <span className="ml-4 block size-4 rounded-full bg-white" />
-                  </span>
-                </div>
-                <div className="flex justify-end pt-4">
-                  <button
-                    title="Downloads recent troubleshooting events. API keys and chat text are excluded."
-                    className="rounded-lg border border-white/10 px-3 py-2"
-                  >
-                    Export diagnostics
-                  </button>
-                </div>
-              </div>
+              <DiagnosticsSettingsPanel verbose onVerboseChange={() => {}} onExport={() => {}} />
             ) : (
               <div className="divide-y divide-white/8">
                 {[

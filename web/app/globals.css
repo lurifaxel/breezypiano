@@ -210,7 +210,7 @@ body {
   display: none;
 }
 
-[data-settings-section='diagnostics'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:nth-child(8)) {
+[data-settings-section='diagnostics'] [data-testid='settings-card'] {
   display: none;
 }
 

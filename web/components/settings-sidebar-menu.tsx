@@ -51,11 +51,13 @@ export function SettingsSidebarMenu({
   section,
   onSelect,
   onBack,
+  onClose,
   collapsed = false,
 }: {
   section: SettingsSection;
   onSelect: (section: SettingsSection) => void;
   onBack: () => void;
+  onClose?: () => void;
   collapsed?: boolean;
 }) {
   return (
@@ -76,7 +78,10 @@ export function SettingsSidebarMenu({
               aria-current={section === id ? 'page' : undefined}
               aria-label={collapsed ? label : undefined}
               title={collapsed ? label : undefined}
-              onClick={() => onSelect(id)}
+              onClick={() => {
+                onSelect(id);
+                onClose?.();
+              }}
               className={`flex w-full items-center px-3 py-2.5 text-sm ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
             >
               <Icon className="size-4 shrink-0" />
