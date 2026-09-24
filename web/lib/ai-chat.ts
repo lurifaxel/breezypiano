@@ -30,6 +30,8 @@ export type ChatMessage = {
   isError?: boolean;
   failed?: boolean;
   hidden?: boolean;
+  activityFrom?: number | null;
+  activityThrough?: number;
 };
 
 export type ChatConversation = {
@@ -38,7 +40,21 @@ export type ChatConversation = {
   messages: ChatMessage[];
   createdAt: number;
   updatedAt: number;
+  activityCursor?: number;
 };
+
+export type ActivityTurnWindow = { from: number | null; through: number };
+
+export const activityIntervalForTurn = (
+  chat: Pick<ChatConversation, 'activityCursor'> | null | undefined,
+  previousTurn: ActivityTurnWindow | null | undefined,
+  through: number,
+): ActivityTurnWindow => previousTurn
+  ? previousTurn
+  : { from: chat?.activityCursor ?? null, through };
+
+export const advanceActivityCursor = <T extends ChatConversation>(chat: T, through: number, succeeded: boolean): T =>
+  succeeded ? { ...chat, activityCursor: Math.max(chat.activityCursor ?? 0, through) } : chat;
 
 export const getUnreferencedAttachmentIds = (ids: string[], chats: ChatConversation[]) => {
   const referenced = new Set(chats.flatMap((chat) => chat.messages.flatMap((message) => message.attachments?.map(({ id }) => id) ?? [])));

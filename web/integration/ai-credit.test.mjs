@@ -42,6 +42,33 @@ void test('ACCOUNT-016: real AI route enforces monthly credits under concurrent 
   const accessToken = sessionData.session?.access_token;
   assert.ok(accessToken, 'ACCOUNT-016: sign-in returns an access token');
 
+  const activityEvent = {
+    id: randomUUID(),
+    user_id: sessionData.user.id,
+    occurred_at: new Date().toISOString(),
+    kind: 'note_on',
+    song_id: 'song-1',
+    attempt_id: 'attempt-1',
+    event: { pitch: 60, source: 'midi' },
+  };
+  const { data: savedActivity, error: activityError } = await anonymous
+    .from('practice_activity_events')
+    .upsert(activityEvent, { onConflict: 'user_id,id', ignoreDuplicates: true })
+    .select('id')
+    .single();
+  assert.equal(activityError, null, 'ACTIVITY-005: signed-in users can append their activity events');
+  assert.equal(savedActivity.id, activityEvent.id, 'ACTIVITY-005: event identity is preserved');
+  const { error: duplicateActivityError } = await anonymous.from('practice_activity_events')
+    .upsert(activityEvent, { onConflict: 'user_id,id', ignoreDuplicates: true });
+  assert.equal(duplicateActivityError, null, 'ACTIVITY-006: import retry ignores duplicate event IDs under append-only RLS');
+  const { data: ownActivity, error: ownActivityError } = await anonymous.from('practice_activity_events').select('id').eq('id', activityEvent.id);
+  assert.equal(ownActivityError, null, 'ACTIVITY-005: account owner can read their timeline');
+  assert.deepEqual(ownActivity, [{ id: activityEvent.id }], 'ACTIVITY-005: account owner sees their activity events');
+  const unowned = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: invisibleActivity, error: readActivityError } = await unowned.from('practice_activity_events').select('id');
+  assert.equal(readActivityError, null, 'ACTIVITY-005: anonymous reads are allowed by the query');
+  assert.deepEqual(invisibleActivity, [], 'ACTIVITY-005: RLS hides another user\'s timeline');
+
   const originalFetch = globalThis.fetch;
   let providerCalls = 0;
   t.mock.method(globalThis, 'fetch', async (input, init) => {

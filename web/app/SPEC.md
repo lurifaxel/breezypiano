@@ -33,6 +33,17 @@
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
 - GLOBAL-KEYBOARD-012: The keyboard dock shows the currently played parsed chord at its top-left, or `--` when no notes are active.
 
+## Practice activity
+
+- ACTIVITY-001: While Breezy Piano is loaded, the app records MIDI and computer-keyboard note presses and releases with pitch, velocity, source, and timestamps.
+- ACTIVITY-002: On-screen piano key toggles are recorded as note selections, distinct from performed notes.
+- ACTIVITY-003: The timeline records view, song, and chord selections; playback starts and stops; guided outcomes; and song creation, edits, and deletion with concise change details.
+- ACTIVITY-004: App-generated playback is recorded as app activity and never as a player-performed note.
+- ACTIVITY-005: The complete activity timeline persists locally indefinitely and uses a separate append-only account store for authenticated cross-device sync.
+- ACTIVITY-006: Anonymous activity remains local; sign-in offers to import it, and confirmed imports preserve event IDs for safe retries.
+- ACTIVITY-007: Activity capture stores no audio and records no events while the app is closed.
+- ACTIVITY-008: Missing activity is described as `no recorded activity`; inactivity is never described as a confirmed break.
+
 ## Reusable component behavior
 
 - COMPONENT-001: Enabled buttons invoke their action; disabled buttons do not.
@@ -86,6 +97,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - APP-MAINT-001: The production web app contains no unreferenced UI modules, transcription hooks, or legacy transcription routes.
 
 ## AI coach
+
+- AI-ACTIVITY-001: Every AI chat turn receives a hidden summary of activity since the last successful assistant response in that conversation.
+- AI-ACTIVITY-002: A new chat receives a compact all-time summary and recent activity; each turn's activity cutoff is captured when the user sends it.
+- AI-ACTIVITY-003: Failed requests and retries reuse the same activity interval; the conversation cursor advances only after a successful assistant response.
+- AI-ACTIVITY-004: Read-only AI tools return activity summaries, bounded event queries by time or song, and comparisons between explicit guided-practice or playback attempts.
+- AI-ACTIVITY-005: Production always includes activity context; local development provides a browser-local, enabled-by-default setting to toggle it for testing.
 
 ## Accounts and persistence
 

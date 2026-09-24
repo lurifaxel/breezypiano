@@ -8,6 +8,7 @@ import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, 
 import { getSupabase } from '@/lib/supabase';
 import { enqueueAccountDataSave, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 import { SpotifyConnection } from '@/components/spotify-connection';
+import { countPracticeActivity } from '@/lib/practice-activity-store';
 
 type Props = {
   data: AccountData;
@@ -38,9 +39,11 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
 
   const browserSnapshot = useCallback(async () => {
     const stored = await readBrowserData();
+    const activityEventCount = await countPracticeActivity().catch(() => 0);
     const current = latest.current.data;
     return {
       ...current,
+      activityEventCount,
       pinnedChords: current.pinnedChords.length ? current.pinnedChords : stored.pinnedChords,
       songs: current.songs.length ? current.songs : stored.songs,
       songGroups: current.songGroups.length ? current.songGroups : stored.songGroups,

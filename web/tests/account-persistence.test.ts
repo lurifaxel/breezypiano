@@ -44,6 +44,15 @@ void test('ACCOUNT-006: imported data keeps all supported non-secret collections
   assert.deepEqual(imported.settings, { aiVoiceEnabled: true });
 });
 
+void test('ACTIVITY-006: account import is offered for an append-only local activity timeline', () => {
+  const local = {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+    activityEventCount: 4,
+  };
+  assert.equal(hasImportableData(local), true, 'ACTIVITY-006: local activity makes browser data importable');
+  assert.equal('activityEventCount' in buildSyncSnapshot(local), false, 'ACTIVITY-005: event timeline stays outside the account JSON snapshot');
+});
+
 void test('ACCOUNT-017/018: sign-in offers both sources and respects the chosen merge preference', () => {
   assert.deepEqual(importChoices(true, true), ['account', 'browser', 'both']);
   const browser = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Browser', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: true } };
@@ -77,7 +86,7 @@ void test('ACCOUNT-025: only paid entitlements activate account persistence', ()
   assert.equal(isPaidEntitlement(null), false);
 });
 
-void test('ACCOUNT-004/037: sync settings exclude secrets and device-local MIDI selections', () => {
+void test('ACCOUNT-004: settings sanitization removes only the secret key', () => {
   assert.deepEqual(
     sanitizeSettings({ openAiKey: 'sk-secret', selectedMidiInputId: 'piano', showNoteNames: true }),
     { showNoteNames: true },

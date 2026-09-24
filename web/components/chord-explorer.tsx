@@ -91,9 +91,14 @@ import { createAiActionRejection } from '@/lib/ai-diagnostics';
 import { appendSequenceShardData } from '@/lib/ai-song-sequence';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
+import { appendPracticeActivity, readAllPracticeActivity, syncPracticeActivity, flushPracticeActivity, countPracticeActivity } from '@/lib/practice-activity-store';
+import type { PracticeActivityEvent } from '@/lib/practice-activity';
+import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SETTING_KEY } from '@/lib/practice-activity-settings';
+import { getSupabase } from '@/lib/supabase';
 import { readBrowserData, writeBrowserData } from '@/lib/browser-persistence';
 
 import { PianoKeyboard } from './piano-keyboard';
+import { PracticeActivitySetting } from './practice-activity-setting';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
 import { AiCoach } from './ai-coach';
@@ -651,6 +656,7 @@ export function ChordExplorer({
     ? noteNames(selectedKeys)[0] ?? null
     : null;
   const selectedKeysRef = useRef(selectedKeys);
+  const recordActivityRef = useRef<(input: Omit<PracticeActivityEvent, 'id' | 'occurredAt'>, occurredAt?: number) => void>(() => {});
   const applyMidiNotesRef = useRef<(notes: Iterable<number>) => void>(() => undefined);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [midiAnalysis, setMidiAnalysis] = useState<ReturnType<typeof analyzeChord>>(null);
@@ -774,6 +780,7 @@ export function ChordExplorer({
   }, [baseChord, inversions, selectedInversion, selectedKeys]);
 
   const toggleSelectedKey = (midi: number) => {
+    recordActivityRef.current({ kind: 'note_selection', source: 'screen', pitch: midi });
     setMidiAnalysisPending(false);
     const currentKeys = selectedKeysRef.current;
     const nextKeys = currentKeys.includes(midi)
@@ -893,6 +900,15 @@ export function ChordExplorer({
   const handleMidiMessage = (event: MIDIMessageEvent) => {
     const message = parseMidiNoteMessage(event.data ?? []);
     if (!message) return;
+    if (message.type === 'noteoff') {
+      const noteId = midiActivityNotesRef.current.get(message.note);
+      if (noteId) recordActivityRef.current({ kind: 'note_off', source: 'midi', noteId, pitch: message.note, velocity: message.velocity }, performance.timeOrigin + event.timeStamp);
+      midiActivityNotesRef.current.delete(message.note);
+    } else {
+      const noteId = crypto.randomUUID();
+      midiActivityNotesRef.current.set(message.note, noteId);
+      recordActivityRef.current({ kind: 'note_on', source: 'midi', noteId, pitch: message.note, velocity: message.velocity }, performance.timeOrigin + event.timeStamp);
+    }
     logGuideVerboseEvent('midiEvent', { type: message.type, note: message.note, velocity: message.velocity, timestamp: event.timeStamp });
     if (midiSequenceRecordingRef.current) midiSequenceEventsRef.current.push({ ...message, time: event.timeStamp });
     const nextHeldNotes = message.type === 'noteoff'
@@ -1111,11 +1127,17 @@ export function ChordExplorer({
       if (note === null) return;
       event.preventDefault();
       computerHeldNotesRef.current.set(event.code, note);
+      const activityNote = { id: crypto.randomUUID(), pitch: note, velocity: 100 };
+      computerActivityNotesRef.current.set(event.code, activityNote);
+      recordActivityRef.current({ kind: 'note_on', source: 'computer-keyboard', noteId: activityNote.id, pitch: note, velocity: activityNote.velocity }, performance.timeOrigin + event.timeStamp);
       applyMidiNotesRef.current(computerHeldNotesRef.current.values());
     };
     const handleComputerNoteUp = (event: KeyboardEvent) => {
       if (!computerHeldNotesRef.current.has(event.code)) return;
       computerHeldNotesRef.current.delete(event.code);
+      const activityNote = computerActivityNotesRef.current.get(event.code);
+      if (activityNote) recordActivityRef.current({ kind: 'note_off', source: 'computer-keyboard', noteId: activityNote.id, pitch: activityNote.pitch, velocity: 0 }, performance.timeOrigin + event.timeStamp);
+      computerActivityNotesRef.current.delete(event.code);
       applyMidiNotesRef.current(computerHeldNotesRef.current.values());
     };
     window.addEventListener('keydown', handleShortcut);
@@ -1269,6 +1291,14 @@ export function ChordExplorer({
   };
 
   const [activeView, setActiveView] = useState<AppView>('chord-explorer');
+  const [activityUserId, setActivityUserId] = useState<string | null>(null);
+  const [activitySummaryEnabled, setActivitySummaryEnabled] = useState(() => typeof window === 'undefined' || includeActivitySummary(window.localStorage, process.env.NODE_ENV));
+  const [activityEventCount, setActivityEventCount] = useState(0);
+  const activityUserIdRef = useRef<string | null>(null);
+  const midiActivityNotesRef = useRef(new Map<number, string>());
+  const computerActivityNotesRef = useRef(new Map<string, { id: string; pitch: number; velocity: number }>());
+  const activityAttemptsRef = useRef(new Map<string, string>());
+  const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
   const [settingsSection, setSettingsSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts'>('general');
@@ -1301,6 +1331,50 @@ export function ChordExplorer({
   const songHistoryRef = useRef<SongHistory>({ present: null, past: [], future: [], undoTarget: null, redoTarget: null });
   const [songGroups, setSongGroups] = useState<SongGroup[]>([]);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
+  const selectedSongIdRef = useRef<string | null>(null);
+  const suppressSongActivityRef = useRef(false);
+  const recordActivity = useCallback((input: Omit<PracticeActivityEvent, 'id' | 'occurredAt'>, occurredAt = Date.now()) => {
+    const event: PracticeActivityEvent = {
+      ...input,
+      id: crypto.randomUUID(),
+      occurredAt,
+      ...(input.attemptId || !activityAttemptsRef.current.has(input.songId ?? selectedSongIdRef.current ?? '') ? {} : { attemptId: activityAttemptsRef.current.get(input.songId ?? selectedSongIdRef.current ?? '') }),
+      ...(input.songId || !selectedSongIdRef.current ? {} : { songId: selectedSongIdRef.current }),
+      ...(input.songTitle || !selectedSongIdRef.current ? {} : { songTitle: songs.find((song) => song.id === selectedSongIdRef.current)?.title }),
+    };
+    void appendPracticeActivity(event, activityUserIdRef.current)
+      .then(() => {
+        if (!activityUserIdRef.current) setActivityEventCount((count) => count + 1);
+        const client = getSupabase();
+        const userId = activityUserIdRef.current;
+        if (client && userId) {
+          if (activitySyncTimerRef.current !== null) window.clearTimeout(activitySyncTimerRef.current);
+          activitySyncTimerRef.current = window.setTimeout(() => {
+            activitySyncTimerRef.current = null;
+            void flushPracticeActivity(client, userId).catch(() => logAppEvent('activity.sync.failed', {}, 'warn'));
+          }, 1500);
+        }
+      })
+      .catch(() => logAppEvent('activity.persist.failed', { kind: event.kind }, 'warn'));
+  }, [songs]);
+  useEffect(() => { recordActivityRef.current = recordActivity; }, [recordActivity]);
+  useEffect(() => {
+    const client = getSupabase();
+    if (!client) return;
+    let alive = true;
+    const adoptUser = async (userId: string | null) => {
+      if (!alive) return;
+      activityUserIdRef.current = userId;
+      setActivityUserId(userId);
+      if (userId) {
+        try { await syncPracticeActivity(client, userId, true); }
+        catch { logAppEvent('activity.sync.failed', {}, 'warn'); }
+      }
+    };
+    void client.auth.getUser().then(({ data }) => adoptUser(data.user?.id ?? null));
+    const { data: subscription } = client.auth.onAuthStateChange((_event, session) => { void adoptUser(session?.user.id ?? null); });
+    return () => { alive = false; subscription.subscription.unsubscribe(); };
+  }, []);
   const [songMenuOpen, setSongMenuOpen] = useState(false);
   const [draggedSongId, setDraggedSongId] = useState<string | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
@@ -1619,6 +1693,7 @@ export function ChordExplorer({
       if (!active) return;
       setPinnedChords(stored.pinnedChords as string[]);
       const storedSongs = stored.songs as Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>;
+
       setSongs(storedSongs.map((song) => song.score && !song.sections ? { ...song, sections: projectScoreToSongSections(song.score) } as Song : song as Song));
       setSongGroups(stored.songGroups as SongGroup[]);
       setGuidedResults(stored.guidedResults as GuidedResult[]);
@@ -1635,6 +1710,77 @@ export function ChordExplorer({
     });
     return () => { active = false; };
   }, []);
+  useEffect(() => { void countPracticeActivity().then(setActivityEventCount).catch(() => {}); }, []);
+
+  const lastActivityViewRef = useRef<AppView | null>(null);
+  const lastActivitySongsRef = useRef<Song[] | null>(null);
+  const lastActivityResultsRef = useRef<GuidedResult[] | null>(null);
+  const lastActivityPlaybackRef = useRef<Record<string, boolean>>({});
+  const lastActivityChordRef = useRef<string | null>(null);
+  useEffect(() => {
+    const chord = parseChord(chordQuery.trim());
+    if (!storageHydratedRef.current || !chord || chord.name === lastActivityChordRef.current) return;
+    lastActivityChordRef.current = chord.name;
+    recordActivity({ kind: 'chord_selected', source: 'app', details: { chord: chord.name } });
+  }, [chordQuery, recordActivity]);
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    if (lastActivityViewRef.current !== activeView) {
+      if (lastActivityViewRef.current !== null) recordActivity({ kind: 'view_selected', source: 'app', details: { view: activeView } });
+      lastActivityViewRef.current = activeView;
+    }
+  }, [activeView, recordActivity]);
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    if (selectedSongIdRef.current !== selectedSongId) {
+      selectedSongIdRef.current = selectedSongId;
+      if (selectedSongId) recordActivity({ kind: 'song_selected', source: 'app', songId: selectedSongId, songTitle: songs.find((song) => song.id === selectedSongId)?.title });
+    }
+  }, [recordActivity, selectedSongId, songs]);
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    if (suppressSongActivityRef.current) {
+      lastActivitySongsRef.current = songs;
+      suppressSongActivityRef.current = false;
+      return;
+    }
+    const previous = lastActivitySongsRef.current;
+    if (!previous) { lastActivitySongsRef.current = songs; return; }
+    const oldById = new Map(previous.map((song) => [song.id, song]));
+    const newById = new Map(songs.map((song) => [song.id, song]));
+    for (const song of songs) {
+      const old = oldById.get(song.id);
+      if (!old) recordActivity({ kind: 'song_created', source: 'app', songId: song.id, songTitle: song.title, details: { change: 'Song created' } });
+      else if (JSON.stringify(old) !== JSON.stringify(song)) recordActivity({ kind: 'song_edited', source: 'app', songId: song.id, songTitle: song.title, details: { change: 'Song content changed' } });
+    }
+    for (const song of previous) if (!newById.has(song.id)) recordActivity({ kind: 'song_deleted', source: 'app', songId: song.id, songTitle: song.title, details: { change: 'Song deleted' } });
+    lastActivitySongsRef.current = songs;
+  }, [recordActivity, songs]);
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    const previous = lastActivityResultsRef.current;
+    if (!previous) { lastActivityResultsRef.current = guidedResults; return; }
+    const known = new Set(previous.map((result) => result.id));
+    for (const result of guidedResults) if (!known.has(result.id)) recordActivity({ kind: 'guide_result', source: 'app', songId: result.songId, songTitle: songs.find((song) => song.id === result.songId)?.title, attemptId: activityAttemptsRef.current.get(result.songId), details: { guidedResultId: result.id, completed: true } });
+    lastActivityResultsRef.current = guidedResults;
+  }, [guidedResults, recordActivity, songs]);
+  useEffect(() => {
+    if (!storageHydratedRef.current) return;
+    const current = Object.fromEntries(Object.entries(songGuidePlaying).map(([songId, playing]) => [songId, Boolean(playing)]));
+    for (const [songId, playing] of Object.entries(current)) {
+      if (playing === lastActivityPlaybackRef.current[songId]) continue;
+      if (playing) {
+        const attemptId = crypto.randomUUID();
+        activityAttemptsRef.current.set(songId, attemptId);
+        recordActivity({ kind: 'attempt_started', source: 'app', songId, attemptId, songTitle: songs.find((song) => song.id === songId)?.title });
+      } else {
+        const attemptId = activityAttemptsRef.current.get(songId);
+        recordActivity({ kind: 'attempt_ended', source: 'app', songId, attemptId, songTitle: songs.find((song) => song.id === songId)?.title });
+        activityAttemptsRef.current.delete(songId);
+      }
+    }
+    lastActivityPlaybackRef.current = current;
+  }, [recordActivity, songGuidePlaying, songs]);
 
   useEffect(() => {
     const refreshMemories = () => {
@@ -2340,9 +2486,13 @@ export function ChordExplorer({
     const playbackId = sectionPlaybackRef.current + 1;
     sectionPlaybackRef.current = playbackId;
     const song = songs.find((item) => item.sections.some((candidate) => candidate.id === section.id));
+    const attemptId = crypto.randomUUID();
+    if (song) activityAttemptsRef.current.set(song.id, attemptId);
+    recordActivityRef.current({ kind: 'attempt_started', source: 'app', songId: song?.id, songTitle: song?.title, attemptId });
+    recordActivityRef.current({ kind: 'playback_started', source: 'app', songId: song?.id, songTitle: song?.title, attemptId, details: { sectionId: section.id } });
     const chords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, song?.transposeOffset ?? 0, section.chordModes);
     for (const [index, chord] of chords.entries()) {
-      if (sectionPlaybackRef.current !== playbackId) return;
+      if (sectionPlaybackRef.current !== playbackId) break;
       setSongSectionPlayback((current) => ({
         ...current,
         [section.id]: { currentIndex: index, followingIndex: index + 1 < chords.length ? index + 1 : null },
@@ -2367,9 +2517,10 @@ export function ChordExplorer({
       }
       await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
-    if (sectionPlaybackRef.current === playbackId) {
-      setSongSectionPlayback((current) => ({ ...current, [section.id]: null }));
-    }
+    if (sectionPlaybackRef.current === playbackId) setSongSectionPlayback((current) => ({ ...current, [section.id]: null }));
+    recordActivityRef.current({ kind: 'playback_stopped', source: 'app', songId: song?.id, songTitle: song?.title, attemptId, details: { sectionId: section.id } });
+    recordActivityRef.current({ kind: 'attempt_ended', source: 'app', songId: song?.id, songTitle: song?.title, attemptId });
+    if (song) activityAttemptsRef.current.delete(song.id);
   };
 
   const saveSong = () => {
@@ -3144,10 +3295,12 @@ export function ChordExplorer({
     chats: [],
     memories: aiMemories,
     settings: { ...readStored<Record<string, unknown>>(settingsKey, {}), showNoteNames, playMidiSounds, playSpeakerThroughMidi, lenientMidiMatching, verboseGuideLogging, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, aiAutoSendEnabled, selectedMidiInputId, selectedMidiOutputId, openAiKey },
-  }), [aiMemories, aiAutoSendEnabled, aiRealtimeEnabled, aiTranscriptionEnabled, aiVoiceEnabled, guidedResults, lenientMidiMatching, openAiKey, pinnedChords, playMidiSounds, playSpeakerThroughMidi, selectedMidiInputId, selectedMidiOutputId, showNoteNames, songs, songGroups, verboseGuideLogging]);
+    activityEventCount,
+  }), [activityEventCount, aiMemories, aiAutoSendEnabled, aiRealtimeEnabled, aiTranscriptionEnabled, aiVoiceEnabled, guidedResults, lenientMidiMatching, openAiKey, pinnedChords, playMidiSounds, playSpeakerThroughMidi, selectedMidiInputId, selectedMidiOutputId, showNoteNames, songs, songGroups, verboseGuideLogging]);
   const applyAccountData = (remote: Partial<AccountData>) => {
     if (Array.isArray(remote.pinnedChords)) setPinnedChords(remote.pinnedChords as string[]);
     if (Array.isArray(remote.songs)) {
+      suppressSongActivityRef.current = true;
       const remoteSongs = remote.songs as Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>;
       setSongs(remoteSongs.map((song) => song.score && !song.sections ? { ...song, sections: projectScoreToSongSections(song.score) } as Song : song as Song));
     }
@@ -3283,7 +3436,7 @@ export function ChordExplorer({
                 {([['general', 'General settings'], ['midi', 'MIDI settings'], ['ai', 'AI settings'], ['shortcuts', 'Keyboard settings']] as const).map(([id, label]) => <Button key={id} type="button" variant={settingsSection === id ? 'default' : 'outline'} aria-pressed={settingsSection === id} onClick={() => setSettingsSection(id)}>{label}</Button>)}
               </div>
               <div data-testid={`settings-section-${settingsSection}`}>
-                <Card data-testid="settings-card" className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>{settingsSection === 'ai' ? 'AI settings' : settingsSection === 'midi' ? 'MIDI settings' : settingsSection === 'shortcuts' ? 'Keyboard settings' : 'General settings'}</CardTitle><CardDescription>Small preferences for your Chord Explorer.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4"><p className="font-medium text-amber-100">AI coach</p><p className="mt-1 text-sm text-muted-foreground">Add an OpenAI API key to use coaching. It stays in this browser and is sent only with your requests.</p><label htmlFor="openai-api-key" className="mt-4 block text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80">OpenAI API key</label><input id="openai-api-key" aria-label="OpenAI API key" type="password" value={openAiKey} onChange={(event) => { setOpenAiKey(event.target.value); saveSettings({ openAiKey: event.target.value }); }} onInput={(event) => { setOpenAiKey(event.currentTarget.value); saveSettings({ openAiKey: event.currentTarget.value }); }} placeholder="sk-…" className="mt-2 h-10 w-full rounded-lg border border-input bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />{openAiKey ? <Button type="button" variant="ghost" size="sm" className="mt-1 px-0 text-xs text-muted-foreground underline underline-offset-2" onClick={() => { setOpenAiKey(''); saveSettings({ openAiKey: '' }); }} aria-label="Clear OpenAI API key">Clear key</Button> : <p className="mt-2 text-xs text-muted-foreground">No key is configured.</p>}</div><div className="rounded-xl border border-purple-300/20 bg-purple-300/5 p-4"><div className="flex items-center justify-between gap-4"><div><p className="font-medium text-purple-100">AI memory</p><p className="mt-1 text-sm text-muted-foreground">The coach can remember helpful preferences, abilities, and goals in this browser.</p></div>{aiMemories.length ? <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground underline" onClick={clearAiMemories}>Clear all</Button> : null}</div>{aiMemories.length ? <div className="mt-3 space-y-2">{aiMemories.map((memory) => <div key={memory.id} className="flex items-start justify-between gap-3 rounded-lg border border-white/10 bg-black/15 px-3 py-2 text-sm"><div><span className="mr-2 text-xs uppercase tracking-wider text-purple-200/70">{memory.category}</span><span>{memory.content}</span></div><Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete AI memory ${memory.content}`} onClick={() => removeAiMemory(memory.id)}><Trash2 className="size-3.5" /></Button></div>)}</div> : <p className="mt-3 text-xs text-muted-foreground">No memories saved yet.</p>}</div><div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-start justify-between gap-4"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose connected piano inputs and outputs.</p></div><Button type="button" variant="outline" size="sm" onClick={() => setMidiRefreshToken((current) => current + 1)}>Refresh</Button></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="flex flex-col gap-2"><label htmlFor="midi-piano" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected input</label><select id="midi-piano" aria-label="Selected MIDI piano input" value={selectedMidiInputId} onChange={(event) => selectMidiInput(event.target.value)} disabled={!midiInputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiInputs.map((input) => <option key={input.id} value={input.id}>{input.name}</option>)}</select></div><div className="flex flex-col gap-2"><label htmlFor="midi-piano-output" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected output</label><select id="midi-piano-output" aria-label="Selected MIDI piano output" value={selectedMidiOutputId} onChange={(event) => selectMidiOutput(event.target.value)} disabled={!midiOutputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 py-1 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiOutputs.map((output) => <option key={output.id} value={output.id}>{output.name}</option>)}</select></div></div><p className="mt-3 text-xs text-muted-foreground">{midiStatus === 'connected' ? `Connected: ${midiConnectedName || 'MIDI piano'}` : midiStatus === 'none' ? 'No MIDI inputs detected.' : midiStatus === 'denied' ? 'MIDI permission was denied. Allow MIDI access in your browser, then refresh.' : midiStatus === 'unsupported' ? 'This browser does not support Web MIDI. Use Chrome or Edge.' : 'Looking for connected MIDI devices…'}</p></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Prefer connected MIDI piano for playback</p><p className="text-sm text-muted-foreground">Use Breezy Piano&apos;s speakers automatically when no MIDI piano is connected.</p></div><Switch aria-label="Prefer connected MIDI piano for playback" checked={playSpeakerThroughMidi} onCheckedChange={saveMidiOutputSetting} disabled={!midiOutputs.length} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play Breezy Piano&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Verbose guide logs</p><p className="text-sm text-muted-foreground">Include raw clicks, keyboard presses, and MIDI events.</p></div><Switch aria-label="Verbose guide logs" checked={verboseGuideLogging} onCheckedChange={saveVerboseGuideSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">AI voice</p><p className="text-sm text-muted-foreground">Speak coach responses using OpenAI when available.</p></div><Switch aria-label="AI voice" checked={aiVoiceEnabled} onCheckedChange={(enabled) => { setAiVoiceEnabled(enabled); saveAiVoiceSetting(enabled); }} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">OpenAI real-time voice</p><p className="text-sm text-muted-foreground">Have a live, interruptible voice conversation with your piano coach.</p></div><Switch aria-label="OpenAI real-time voice" checked={aiRealtimeEnabled} onCheckedChange={(enabled) => { setAiRealtimeEnabled(enabled); saveAiRealtimeSetting(enabled); }} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">OpenAI transcription</p><p className="text-sm text-muted-foreground">Use OpenAI for microphone dictation instead of browser speech recognition.</p></div><Switch aria-label="OpenAI transcription" checked={aiTranscriptionEnabled} onCheckedChange={(enabled) => { setAiTranscriptionEnabled(enabled); saveAiTranscriptionSetting(enabled); }} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Auto-send dictated messages</p><p className="text-sm text-muted-foreground">Send dictated text after 1.2 seconds of silence. Manual edits cancel the timer.</p></div><Switch aria-label="Auto-send dictated messages" checked={aiAutoSendEnabled} onCheckedChange={(enabled) => { setAiAutoSendEnabled(enabled); saveAiAutoSendSetting(enabled); }} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><p className="mb-3 text-sm text-muted-foreground">Hold Alt/Option and press A W S E D F T G Y H U J K to play notes from C4. Add Shift to raise a note by one semitone.</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ...(process.env.NODE_ENV !== 'production' ? [['L', 'Export guide logs']] : []), ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card>
+                <Card data-testid="settings-card" className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>{settingsSection === 'ai' ? 'AI settings' : settingsSection === 'midi' ? 'MIDI settings' : settingsSection === 'shortcuts' ? 'Keyboard settings' : 'General settings'}</CardTitle><CardDescription>Small preferences for your Chord Explorer.</CardDescription></CardHeader><CardContent className="space-y-7"><div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4"><p className="font-medium text-amber-100">AI coach</p><p className="mt-1 text-sm text-muted-foreground">Add an OpenAI API key to use coaching. It stays in this browser and is sent only with your requests.</p><label htmlFor="openai-api-key" className="mt-4 block text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80">OpenAI API key</label><input id="openai-api-key" aria-label="OpenAI API key" type="password" value={openAiKey} onChange={(event) => { setOpenAiKey(event.target.value); saveSettings({ openAiKey: event.target.value }); }} onInput={(event) => { setOpenAiKey(event.currentTarget.value); saveSettings({ openAiKey: event.currentTarget.value }); }} placeholder="sk-…" className="mt-2 h-10 w-full rounded-lg border border-input bg-transparent px-3 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />{openAiKey ? <Button type="button" variant="ghost" size="sm" className="mt-1 px-0 text-xs text-muted-foreground underline underline-offset-2" onClick={() => { setOpenAiKey(''); saveSettings({ openAiKey: '' }); }} aria-label="Clear OpenAI API key">Clear key</Button> : <p className="mt-2 text-xs text-muted-foreground">No key is configured.</p>}</div>{typeof window !== 'undefined' && showActivitySummarySetting(process.env.NODE_ENV, window.location.hostname) ? <PracticeActivitySetting enabled={activitySummaryEnabled} onEnabledChange={(enabled) => { setActivitySummaryEnabled(enabled); window.localStorage.setItem(ACTIVITY_SUMMARY_SETTING_KEY, String(enabled)); }} /> : null}<div className="rounded-xl border border-purple-300/20 bg-purple-300/5 p-4"><div className="flex items-center justify-between gap-4"><div><p className="font-medium text-purple-100">AI memory</p><p className="mt-1 text-sm text-muted-foreground">The coach can remember helpful preferences, abilities, and goals in this browser.</p></div>{aiMemories.length ? <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground underline" onClick={clearAiMemories}>Clear all</Button> : null}</div>{aiMemories.length ? <div className="mt-3 space-y-2">{aiMemories.map((memory) => <div key={memory.id} className="flex items-start justify-between gap-3 rounded-lg border border-white/10 bg-black/15 px-3 py-2 text-sm"><div><span className="mr-2 text-xs uppercase tracking-wider text-purple-200/70">{memory.category}</span><span>{memory.content}</span></div><Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete AI memory ${memory.content}`} onClick={() => removeAiMemory(memory.id)}><Trash2 className="size-3.5" /></Button></div>)}</div> : <p className="mt-3 text-xs text-muted-foreground">No memories saved yet.</p>}</div><div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-start justify-between gap-4"><div><p className="font-medium">MIDI piano</p><p className="mt-1 text-sm text-muted-foreground">Choose connected piano inputs and outputs.</p></div><Button type="button" variant="outline" size="sm" onClick={() => setMidiRefreshToken((current) => current + 1)}>Refresh</Button></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="flex flex-col gap-2"><label htmlFor="midi-piano" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected input</label><select id="midi-piano" aria-label="Selected MIDI piano input" value={selectedMidiInputId} onChange={(event) => selectMidiInput(event.target.value)} disabled={!midiInputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiInputs.map((input) => <option key={input.id} value={input.id}>{input.name}</option>)}</select></div><div className="flex flex-col gap-2"><label htmlFor="midi-piano-output" className="text-xs font-medium uppercase tracking-[0.14em] text-teal-200/80">Selected output</label><select id="midi-piano-output" aria-label="Selected MIDI piano output" value={selectedMidiOutputId} onChange={(event) => selectMidiOutput(event.target.value)} disabled={!midiOutputs.length} className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 py-1 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"><option value="">Automatic — first available piano</option>{midiOutputs.map((output) => <option key={output.id} value={output.id}>{output.name}</option>)}</select></div></div><p className="mt-3 text-xs text-muted-foreground">{midiStatus === 'connected' ? `Connected: ${midiConnectedName || 'MIDI piano'}` : midiStatus === 'none' ? 'No MIDI inputs detected.' : midiStatus === 'denied' ? 'MIDI permission was denied. Allow MIDI access in your browser, then refresh.' : midiStatus === 'unsupported' ? 'This browser does not support Web MIDI. Use Chrome or Edge.' : 'Looking for connected MIDI devices…'}</p></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Prefer connected MIDI piano for playback</p><p className="text-sm text-muted-foreground">Use Breezy Piano&apos;s speakers automatically when no MIDI piano is connected.</p></div><Switch aria-label="Prefer connected MIDI piano for playback" checked={playSpeakerThroughMidi} onCheckedChange={saveMidiOutputSetting} disabled={!midiOutputs.length} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Show note names</p><p className="text-sm text-muted-foreground">Display note names on the keyboard.</p></div><Switch aria-label="Show note names" checked={showNoteNames} onCheckedChange={saveNoteNameSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Play app sound for MIDI</p><p className="text-sm text-muted-foreground">Play Breezy Piano&apos;s piano when MIDI notes arrive.</p></div><Switch aria-label="Play app sound for MIDI" checked={playMidiSounds} onCheckedChange={saveMidiSoundSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Lenient MIDI chord matching</p><p className="text-sm text-muted-foreground">Match chord tones across octaves and inversions.</p></div><Switch aria-label="Lenient MIDI chord matching" checked={lenientMidiMatching} onCheckedChange={saveLenientMidiMatchSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Verbose guide logs</p><p className="text-sm text-muted-foreground">Include raw clicks, keyboard presses, and MIDI events.</p></div><Switch aria-label="Verbose guide logs" checked={verboseGuideLogging} onCheckedChange={saveVerboseGuideSetting} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">AI voice</p><p className="text-sm text-muted-foreground">Speak coach responses using OpenAI when available.</p></div><Switch aria-label="AI voice" checked={aiVoiceEnabled} onCheckedChange={(enabled) => { setAiVoiceEnabled(enabled); saveAiVoiceSetting(enabled); }} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">OpenAI real-time voice</p><p className="text-sm text-muted-foreground">Have a live, interruptible voice conversation with your piano coach.</p></div><Switch aria-label="OpenAI real-time voice" checked={aiRealtimeEnabled} onCheckedChange={(enabled) => { setAiRealtimeEnabled(enabled); saveAiRealtimeSetting(enabled); }} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">OpenAI transcription</p><p className="text-sm text-muted-foreground">Use OpenAI for microphone dictation instead of browser speech recognition.</p></div><Switch aria-label="OpenAI transcription" checked={aiTranscriptionEnabled} onCheckedChange={(enabled) => { setAiTranscriptionEnabled(enabled); saveAiTranscriptionSetting(enabled); }} /></div><div className="flex items-center justify-between gap-4"><div><p className="font-medium">Auto-send dictated messages</p><p className="text-sm text-muted-foreground">Send dictated text after 1.2 seconds of silence. Manual edits cancel the timer.</p></div><Switch aria-label="Auto-send dictated messages" checked={aiAutoSendEnabled} onCheckedChange={(enabled) => { setAiAutoSendEnabled(enabled); saveAiAutoSendSetting(enabled); }} /></div><div><p className="mb-3 font-medium">Keyboard shortcuts</p><p className="mb-3 text-sm text-muted-foreground">Hold Alt/Option and press A W S E D F T G Y H U J K to play notes from C4. Add Shift to raise a note by one semitone.</p><div className="divide-y divide-white/8 rounded-lg border border-white/8">{[['Space', 'Play the current chord'], ['I', 'Cycle chord inversion'], ['K', 'Toggle note names'], ...(process.env.NODE_ENV !== 'production' ? [['L', 'Export guide logs']] : []), ['Escape', 'Clear the chord or leave an input']].map(([key, description]) => <div key={key} className="flex items-center justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{description}</span><kbd className="rounded border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-foreground">{key}</kbd></div>)}</div></div></CardContent></Card>
               </div>
             </section></>
           ) : null}
@@ -3614,7 +3767,9 @@ export function ChordExplorer({
         memories={aiMemories}
         onMemoriesChange={updateAiMemories}
         onAction={applyAiAction}
-        onReadCapability={(request) => readAiCapability(aiCapabilityState, request)}
+        activityEnabled={typeof window === 'undefined' ? true : includeActivitySummary(window.localStorage, process.env.NODE_ENV)}
+        activityUserId={activityUserId}
+        onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId))}
       />
       <div className={activeView === 'settings' ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}>
         <AccountSettings data={accountData} onLoad={applyAccountData} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} onAccountReadyChange={setAccountReady} onReset={resetAccountData} />

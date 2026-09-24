@@ -45,6 +45,15 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /show_sequence/i);
 });
 
+void test('AI-ACTIVITY-004: the coach has read-only tools for practice history', () => {
+  const readApp = aiTools.find((tool) => tool.name === 'read_app');
+  const parameters = readApp?.parameters as unknown as { properties?: Record<string, { enum?: string[] }> } | undefined;
+  const queries = parameters?.properties?.query?.enum;
+  assert.ok(queries?.includes('activity_summary'), 'AI-ACTIVITY-004: the AI can request activity summaries');
+  assert.ok(queries?.includes('activity_events'), 'AI-ACTIVITY-004: the AI can query detailed activity');
+  assert.ok(queries?.includes('compare_attempts'), 'AI-ACTIVITY-004: the AI can compare explicit attempts');
+});
+
 void test('AI-CHAT-137: show requests use paired inline musical visuals', () => {
   assert.match(aiCoachInstructions, /whenever a user asks to see, hear, demonstrate, or learn how to play a musical example[\s\S]*show_chord[\s\S]*show_sequence/i);
   assert.match(aiCoachInstructions, /each explanation brief and place it beside its matching visual/i);

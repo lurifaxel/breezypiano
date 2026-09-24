@@ -1,6 +1,7 @@
 import type { AiGuidedResult, AiSong, AiTimingAnalysis } from './ai-context';
 import { projectScoreToSongSections } from './score-song-storage.ts';
 import type { ScoreGraph } from './score-graph.ts';
+import { buildActivitySummary, comparePracticeAttempts, queryPracticeActivity, type PracticeActivityEvent } from './practice-activity.ts';
 
 export type AiSongGroup = { id: string; name: string; songIds: string[] };
 
@@ -36,7 +37,10 @@ export type AiReadRequest =
   | { query: 'groups' }
   | { query: 'settings' }
   | { query: 'guided_results'; songId?: string; limit?: number }
-  | { query: 'timing'; songId?: string };
+  | { query: 'timing'; songId?: string }
+  | { query: 'activity_summary'; since: number | null; through: number }
+  | { query: 'activity_events'; from: number | null; to: number | null; songId: string | null; attemptId: string | null; limit: number | null }
+  | { query: 'compare_attempts'; firstAttemptId: string; secondAttemptId: string };
 
 export type AiActionResult = { ok: true; summary: string } | { ok: false; error: string };
 
@@ -72,7 +76,7 @@ export const buildAiContextPulse = (state: AiCapabilityState): AiContextPulse =>
   guidedPractice: state.guidedPractice,
 });
 
-export const readAiCapability = (state: AiCapabilityState, request: AiReadRequest): Record<string, unknown> => {
+export const readAiCapability = (state: AiCapabilityState, request: AiReadRequest, activityEvents: PracticeActivityEvent[] = []): Record<string, unknown> => {
   if (request.query === 'app') return { pulse: buildAiContextPulse(state) };
   if (request.query === 'songs') return {
     songs: limitResults(state.songs, request.limit).map(({ id, title, artist, sections, bpm }) => ({ id, title, artist, sectionCount: sections.length, bpm })),
@@ -91,5 +95,8 @@ export const readAiCapability = (state: AiCapabilityState, request: AiReadReques
   if (request.query === 'timing') {
     return request.songId && request.songId !== state.selectedSongId ? { timingAnalysis: null } : { timingAnalysis: state.timingAnalysis ?? null };
   }
+  if (request.query === 'activity_summary') return { activitySummary: buildActivitySummary(activityEvents, request) };
+  if (request.query === 'activity_events') return { activityEvents: queryPracticeActivity(activityEvents, { ...request, from: request.from ?? undefined, to: request.to ?? undefined, songId: request.songId ?? undefined, attemptId: request.attemptId ?? undefined, limit: request.limit ?? undefined }) };
+  if (request.query === 'compare_attempts') return { attemptComparison: comparePracticeAttempts(activityEvents, request.firstAttemptId, request.secondAttemptId) };
   return { error: 'Unsupported capability query.' };
 };
