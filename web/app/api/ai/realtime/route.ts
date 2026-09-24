@@ -1,6 +1,7 @@
 type RealtimeRequest = { apiKey?: string; sdp?: string; context?: unknown };
 import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
 import { describeAiHttpError } from '../../../../lib/ai-stream.ts';
+import { reportAppError } from '../../../../lib/app-diagnostics.ts';
 
 export async function POST(request: Request) {
   let body: RealtimeRequest;
@@ -45,15 +46,23 @@ export async function POST(request: Request) {
     new Blob([JSON.stringify(session)], { type: 'application/json' }),
     'session.json',
   );
-  const upstream = await fetch('https://api.openai.com/v1/realtime/calls', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${apiKey}` },
-    body: form,
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch('https://api.openai.com/v1/realtime/calls', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}` },
+      body: form,
+    });
+  } catch (error) {
+    const reference = reportAppError(error, { feature: 'ai', operation: 'realtime', stage: 'provider-request' });
+    return Response.json({ error: `Voice request failed. Please try again.${reference ? ` Reference: ${reference}.` : ''}` }, { status: 502 });
+  }
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
+    const reference = upstream.status >= 500 ? reportAppError(new Error('Realtime provider request failed.'), { feature: 'ai', operation: 'realtime', stage: 'provider', status: upstream.status }) : undefined;
+    const message = describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed });
     return Response.json(
-      { error: describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed }) },
+      { error: `${message}${reference ? ` Reference: ${reference}.` : ''}` },
       { status: upstream.status || 502 },
     );
   }

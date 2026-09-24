@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAppErrorReporter, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
+
+void test('LOG-016/017/019: reports safe failure metadata and returns the Sentry reference', () => {
+  const captured: Array<{ error: Error; context: Record<string, unknown> }> = [];
+  const report = createAppErrorReporter((error, context) => {
+    captured.push({ error, context });
+    return 'event-123';
+  });
+
+  const reference = report(new Error('failed for axel@example.com with token secret'), {
+    feature: 'account', operation: 'sync', stage: 'entitlement', provider: 'google',
+    email: 'axel@example.com', userId: 'user-123', token: 'secret', songs: [{ title: 'private' }],
+  });
+
+  assert.equal(reference, 'event-123');
+  const first = captured[0];
+  assert.ok(first);
+  assert.equal(first.context.stage, 'entitlement');
+  assert.equal(first.context.provider, 'google');
+  assert.equal('email' in first.context, false);
+  assert.equal('userId' in first.context, false);
+  assert.equal('token' in first.context, false);
+  assert.equal('songs' in first.context, false);
+  assert.doesNotMatch(first.error.message, /axel@example\.com|secret/);
+});
+
+void test('LOG-017: breadcrumb context only includes allowlisted scalar summaries', () => {
+  assert.deepEqual(sanitizeSentryContext({
+    phase: 'load', status: 503, count: 2, requestId: 'request-1',
+    email: 'axel@example.com', userId: 'user-1', title: 'private song', nested: { status: 200 },
+  }), { phase: 'load', status: 503, count: 2, requestId: 'request-1' });
+});
+
+void test('LOG-004/017: Sentry event scrubbing removes user data, query values, and unsafe breadcrumbs', () => {
+  const event = sanitizeSentryEvent({
+    message: 'private@example.com',
+    logentry: { message: 'private@example.com', params: ['private song'] },
+    server_name: 'private-machine',
+    user: { email: 'private@example.com', id: 'user-1' },
+    extra: { token: 'secret', content: 'private song' },
+    tags: { userId: 'user-1' },
+    threads: { values: [{ stacktrace: { vars: { content: 'private' } } }] },
+    spans: [{ op: 'http.client', description: 'https://openai.test?token=secret', data: { 'http.method': 'POST', url: 'https://openai.test?token=secret', request_body: 'private' } }],
+    request: { method: 'GET', url: 'https://example.test/api/ai/transcribe?code=secret' },
+    exception: { values: [{ type: 'TypeError', value: 'private@example.com', stacktrace: { frames: [{ vars: { user: 'private' }, function: 'save' }] } }] },
+    breadcrumbs: [{ category: 'app', message: 'private song title', data: { email: 'private@example.com', status: 503 } }],
+  });
+
+  assert.equal(event.user, undefined);
+  assert.equal(event.extra, undefined);
+  assert.equal(event.logentry, undefined);
+  assert.equal(event.server_name, undefined);
+  assert.equal(event.threads, undefined);
+  assert.deepEqual(event.spans?.[0]?.data, { 'http.method': 'POST' });
+  assert.equal(event.message, 'Application error details redacted');
+  assert.equal(event.request?.url, 'https://example.test/api/ai/transcribe');
+  assert.deepEqual(event.tags, { feature: 'ai', operation: 'transcribe' });
+  assert.equal(event.exception?.values?.[0]?.value, 'TypeError');
+  assert.deepEqual(event.exception?.values?.[0]?.stacktrace?.frames?.[0], { function: 'save' });
+  assert.deepEqual(event.breadcrumbs?.[0], { category: 'app', message: 'event', timestamp: undefined, level: undefined, data: { status: 503 } });
+});

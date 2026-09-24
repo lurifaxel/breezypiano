@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient, type User } from '@supabase/supabase
 import { refreshSpotifyToken } from './spotify-auth.ts';
 import { SpotifyPlaybackError } from './spotify-playback.ts';
 import { decryptSpotifyToken, encryptSpotifyToken } from './spotify-token-vault.ts';
+import { reportAppError } from './app-diagnostics.ts';
 
 export type SpotifyServerConfig = {
   url: string;
@@ -94,7 +95,10 @@ export const spotifyAccessToken = async ({ admin, user, config }: SpotifyContext
 };
 
 export const spotifyErrorResponse = (error: unknown) => {
-  if (error instanceof SpotifyServerError) return Response.json({ error: error.message }, { status: error.status });
+  const status = error instanceof SpotifyServerError || error instanceof SpotifyPlaybackError ? error.status : 502;
+  const reference = status >= 500 ? reportAppError(error, { feature: 'spotify', operation: 'request', stage: 'server', status, reason: error instanceof SpotifyPlaybackError ? error.code : undefined }) : undefined;
+  const withReference = (message: string) => `${message}${reference ? ` Reference: ${reference}.` : ''}`;
+  if (error instanceof SpotifyServerError) return Response.json({ error: withReference(error.message) }, { status: error.status });
   if (error instanceof SpotifyPlaybackError) {
     const messages = {
       auth_required: 'Spotify authorization expired. Reconnect Spotify.',
@@ -103,7 +107,7 @@ export const spotifyErrorResponse = (error: unknown) => {
       rate_limited: 'Spotify is receiving too many requests. Wait a moment and try again.',
       spotify_api_error: 'Spotify playback is temporarily unavailable. Try again.',
     };
-    return Response.json({ error: messages[error.code] }, { status: error.status });
+    return Response.json({ error: withReference(messages[error.code]) }, { status: error.status });
   }
-  return Response.json({ error: 'Spotify playback is temporarily unavailable. Try again.' }, { status: 502 });
+  return Response.json({ error: withReference('Spotify playback is temporarily unavailable. Try again.') }, { status: 502 });
 };

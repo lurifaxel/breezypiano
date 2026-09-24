@@ -1,3 +1,5 @@
+import { addAppBreadcrumb, sanitizeSentryContext } from './app-diagnostics.ts';
+
 export type AppLogLevel = 'info' | 'debug' | 'warn' | 'error';
 export type AppLogContext = Record<string, unknown>;
 export type AppLogEntry = {
@@ -117,6 +119,12 @@ export const logAppEvent = (event: string, context: AppLogContext = {}, level: A
   if (level !== 'debug' || verbose) {
     const consoleMethod = level === 'error' ? console.error : level === 'warn' ? console.warn : level === 'debug' ? console.debug : console.info;
     consoleMethod(`[${namespace}] ${event}`, entry.context);
+    addAppBreadcrumb({
+      category: namespace,
+      message: event,
+      level: level === 'debug' ? 'debug' : level === 'warn' ? 'warning' : level,
+      data: sanitizeSentryContext(entry.context),
+    });
     pending.push(entry);
     if (pending.length > MAX_ENTRIES) pending.splice(0, pending.length - MAX_ENTRIES);
     queueFlush();

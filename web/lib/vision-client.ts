@@ -1,3 +1,6 @@
+import { reportAppError } from './app-diagnostics.ts';
+import { logAppEvent } from './app-logger.ts';
+
 export type VisionResult = {
   notes: number[];
   confidence: number;
@@ -27,20 +30,28 @@ export async function inferFrames(
     });
   } catch (error) {
     logAppEvent('vision.request.failed', { requestId, errorName: (error as Error).name }, 'error');
+    if (!(error instanceof Error && error.name === 'AbortError')) reportAppError(error, { feature: 'vision', operation: 'infer', stage: 'request', requestId });
     throw error;
   }
   logAppEvent('vision.response.received', { requestId, status: response.status });
-  const payload = (await response.json()) as VisionResult | { error?: string };
+  let payload: VisionResult | { error?: string };
+  try { payload = (await response.json()) as VisionResult | { error?: string }; }
+  catch (error) {
+    reportAppError(error, { feature: 'vision', operation: 'infer', stage: 'parse', requestId, status: response.status });
+    throw error;
+  }
   if (!response.ok) {
     const message = 'error' in payload ? payload.error : null;
     logAppEvent('vision.response.invalid', { requestId, status: response.status }, 'warn');
+    if (response.status >= 500) reportAppError(new Error('Vision service request failed.'), { feature: 'vision', operation: 'infer', stage: 'response', status: response.status, requestId });
     throw new Error(message || `Vision service returned ${response.status}`);
   }
   if (!('notes' in payload) || !Array.isArray(payload.notes)) {
     logAppEvent('vision.response.invalid', { requestId, status: response.status, reason: 'schema' }, 'warn');
-    throw new Error('Vision service returned an invalid response');
+    const error = new Error('Vision service returned an invalid response');
+    reportAppError(error, { feature: 'vision', operation: 'infer', stage: 'parse', requestId });
+    throw error;
   }
   logAppEvent('vision.response.completed', { requestId, noteCount: payload.notes.length });
   return payload;
 }
-import { logAppEvent } from './app-logger.ts';

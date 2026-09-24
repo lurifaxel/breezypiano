@@ -129,8 +129,15 @@ export const SettingsMenu: Story = {
   render: () => <SettingsMenuStory />,
 };
 
-function SettingsMenuStory() {
-  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('diagnostics');
+export const SignedInWithSyncFailure: Story = {
+  render: () => <SettingsMenuStory initialSection="general" accountSyncFailed />,
+};
+
+function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed = false }: {
+  initialSection?: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
+  accountSyncFailed?: boolean;
+}) {
+  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
   const title =
     section === 'general'
       ? 'Account sync'
@@ -165,9 +172,21 @@ function SettingsMenuStory() {
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
         <div className="mx-auto max-w-3xl">
           <h1 className="text-2xl font-semibold">{title}</h1>
-          <div className={section === 'diagnostics' ? 'mt-5' : 'mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl'}>
+          <div className={section === 'diagnostics' || section === 'general' ? 'mt-5' : 'mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl'}>
             {section === 'general' ? (
-              <div>
+              accountSyncFailed ? (
+                <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">Signed in</p>
+                      <p className="mt-1 text-sm text-muted-foreground">Paid account sync is available for eligible accounts.</p>
+                    </div>
+                    <button type="button" className="rounded-lg border border-white/10 px-3 py-2">Sign out</button>
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">Account sync failed. Your browser data remains available. Retry when connected. Reference: 1a2b3c4d.</p>
+                  <button type="button" className="mt-2 rounded-lg border border-white/10 px-3 py-2">Retry sync</button>
+                </div>
+              ) : <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                 <p className="font-medium">Account sync</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Use the app anonymously, or sign in to sync your non-secret

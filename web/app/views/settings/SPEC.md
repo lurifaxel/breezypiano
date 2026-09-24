@@ -56,6 +56,7 @@
 - SPOTIFY-CONNECTION-004: Disconnecting Spotify removes its stored tokens while preserving the user's song links.
 - SPOTIFY-CONNECTION-005: [manual] With provider credentials configured, a paid account can complete Spotify authorization, return to the original app view, and disconnect.
 - SPOTIFY-CONNECTION-006: Every Spotify OAuth callback clears its state cookie with a valid name/value pair.
+- SPOTIFY-CONNECTION-007: Spotify OAuth outcomes are shown in Settings, with a support reference for reported failures.
 
 ## Verification
 
