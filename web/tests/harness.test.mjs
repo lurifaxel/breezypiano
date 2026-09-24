@@ -36,6 +36,17 @@ void test('HARNESS-VERIFY-001: memory-intensive verification stages run sequenti
   assert.match(fastStages, /for \(const command of commands\)\s*\{\s*const stage = await runStage\(command\)/);
 });
 
+void test('HARNESS-SUPABASE-017: interrupted verification still cleans up temporary stacks', async () => {
+  const verify = await read('scripts/verify.mjs');
+  const integration = await read('scripts/test-db-integration.mjs');
+  for (const source of [verify, integration]) {
+    assert.ok(/process\.on\('SIGINT'/.test(source), 'SIGINT handler is installed');
+    assert.ok(/process\.on\('SIGTERM'/.test(source), 'SIGTERM handler is installed');
+  }
+  assert.ok(/finally \{[\s\S]*?runStage\('supabase:stop'\)/.test(verify), 'verification stops its local stack');
+  assert.ok(/finally \{[\s\S]*?--no-backup/.test(integration), 'database integration stops its temporary stack');
+});
+
 void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
   const source = await read('scripts/eval-ai-inline-keyboard-live.mjs');
   assert.match(source, /requestLiveAiResponse/);

@@ -85,7 +85,25 @@ const cacheRoot = resolve(repoRoot, '.cache/breezypiano-verification');
 const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
 const supabaseCommands = ['supabase:start', 'supabase:reset', 'supabase:check', 'test:integration:supabase'];
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build'];
+let interruptedBy;
+let activeChild;
+let activeChildCommand;
+function handleSignal(signal) {
+  if (interruptedBy) return;
+  interruptedBy = signal;
+  if (!activeChild || activeChildCommand === 'supabase:stop') return;
+  try {
+    if (process.platform === 'win32') activeChild.kill(signal);
+    else process.kill(-activeChild.pid, signal);
+  } catch {
+    activeChild.kill(signal);
+  }
+}
+process.on('SIGINT', () => handleSignal('SIGINT'));
+process.on('SIGTERM', () => handleSignal('SIGTERM'));
 async function runStage(command) {
+  if (interruptedBy && command !== 'supabase:stop')
+    throw new Error('Verification interrupted by ' + interruptedBy);
   const stage = {
     command: 'npm run ' + command,
     startedAt: new Date().toISOString(),
@@ -100,6 +118,10 @@ async function runStage(command) {
   );
   const run = () =>
     new Promise((accept, reject) => {
+      if (interruptedBy && command !== 'supabase:stop') {
+        accept(interruptedBy === 'SIGINT' ? 130 : 143);
+        return;
+      }
       const child = spawn(
         process.platform === 'win32' ? 'npm.cmd' : 'npm',
         ['run', command],
@@ -116,8 +138,11 @@ async function runStage(command) {
             BREEZYPIANO_STATE_DIR: stateDirectory,
           },
           stdio: ['ignore', 'pipe', 'pipe'],
+          detached: process.platform !== 'win32',
         },
       );
+      activeChild = child;
+      activeChildCommand = command;
       child.stdout.on('data', (chunk) => {
         process.stdout.write(chunk);
         log.write(chunk);
@@ -126,8 +151,20 @@ async function runStage(command) {
         process.stderr.write(chunk);
         log.write(chunk);
       });
-      child.once('error', reject);
-      child.once('close', (code) => accept(code));
+      child.once('error', (error) => {
+        if (activeChild === child) {
+          activeChild = null;
+          activeChildCommand = null;
+        }
+        reject(error);
+      });
+      child.once('close', (code, signal) => {
+        if (activeChild === child) {
+          activeChild = null;
+          activeChildCommand = null;
+        }
+        accept(code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1));
+      });
     });
   const execute = () =>
     command === 'build'
@@ -200,6 +237,11 @@ try {
       process.exitCode = 1;
     }
     report.assertionsPassed = false;
+  }
+  if (interruptedBy) {
+    report.error = 'Verification interrupted by ' + interruptedBy;
+    report.assertionsPassed = false;
+    process.exitCode = interruptedBy === 'SIGINT' ? 130 : 143;
   }
   if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
   else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
