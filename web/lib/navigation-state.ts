@@ -11,6 +11,9 @@ export type NavigationState = {
   settingsReturnView: Exclude<AppView, 'settings'>;
 };
 
+export const shouldShowNewSongShortcut = (activeView: AppView) =>
+  activeView !== 'settings' && activeView !== 'songs-create';
+
 const appViews: readonly AppView[] = [
   'chord-explorer',
   'pinned',

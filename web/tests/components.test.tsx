@@ -12,7 +12,7 @@ import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
-import { parseNavigationState, serializeNavigationState } from '../lib/navigation-state';
+import { parseNavigationState, serializeNavigationState, shouldShowNewSongShortcut } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 
 afterEach(() => cleanup());
@@ -47,6 +47,12 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     const saved = serializeNavigationState({ activeView: 'settings', selectedSongId: 'song-1', settingsReturnView: 'songs' });
     expect(parseNavigationState(saved)).toMatchObject({ activeView: 'settings', selectedSongId: 'song-1', settingsReturnView: 'songs' });
     expect(parseNavigationState(JSON.stringify({ activeView: 'settings' }))?.settingsReturnView).toBe('chord-explorer');
+  });
+
+  it('SETTINGS-29: hides the New song shortcut while Settings replaces app navigation', () => {
+    expect(shouldShowNewSongShortcut('settings')).toBe(false);
+    expect(shouldShowNewSongShortcut('songs')).toBe(true);
+    expect(shouldShowNewSongShortcut('songs-create')).toBe(false);
   });
 });
 
