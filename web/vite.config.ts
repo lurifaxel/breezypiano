@@ -114,6 +114,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       build: { sourcemap: 'hidden' },
       plugins: [
         vinext(),
+        vinextBrowserGlobals,
         tailwindVite(),
         nitro({
           vercel: { functions: { runtime: 'nodejs22.x' } },
