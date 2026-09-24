@@ -163,9 +163,10 @@ async function runStage(command) {
   return stage;
 }
 try {
-  const fastStages = await Promise.all(commands.map(runStage));
-  const fastFailures = fastStages.filter(({ exitCode }) => exitCode !== 0);
-  if (fastFailures.length) throw new Error(fastFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
+  for (const command of commands) {
+    const stage = await runStage(command);
+    if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
+  }
   for (const command of ['test:integration', ...supabaseCommands]) {
     const stage = await runStage(command);
     if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');

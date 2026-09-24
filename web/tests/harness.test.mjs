@@ -27,6 +27,15 @@ void test('TEST-ARCH-001: routine verification uses fast logic and jsdom tests',
   );
 });
 
+void test('HARNESS-VERIFY-001: memory-intensive verification stages run sequentially', async () => {
+  const verify = await read('scripts/verify.mjs');
+  const fastStagesStart = verify.indexOf('try {\n  for (const command of commands)');
+  const integrationStagesStart = verify.indexOf("for (const command of ['test:integration'");
+  const fastStages = verify.slice(fastStagesStart, integrationStagesStart);
+  assert.doesNotMatch(fastStages, /Promise\.all/);
+  assert.match(fastStages, /for \(const command of commands\)\s*\{\s*const stage = await runStage\(command\)/);
+});
+
 void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
   const source = await read('scripts/eval-ai-inline-keyboard-live.mjs');
   assert.match(source, /requestLiveAiResponse/);
