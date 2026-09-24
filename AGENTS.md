@@ -96,6 +96,8 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-017: Interrupted verification attempts stack cleanup and reports cleanup failures alongside the interruption.
 - HARNESS-SUPABASE-018: Full verification runs every database assertion against one isolated stack after one migration reset.
 - HARNESS-SUPABASE-019: Supabase startup and reset output streams live while credential values are redacted.
+- HARNESS-DEPLOY-001: Production app deployment follows successful migrations and builds checked-out source through Vercel's remote builder.
+- HARNESS-DEPLOY-002: Production deployment is accepted only after the marketing and app root routes return successful responses.
 
 Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from

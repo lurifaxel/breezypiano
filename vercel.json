@@ -3,5 +3,9 @@
   "installCommand": "npm --prefix web ci",
   "buildCommand": "npm --prefix web run build:vercel && mkdir -p .vercel && cp -R web/.vercel/output .vercel/output",
   "outputDirectory": ".vercel/output",
-  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"main\" ]; then exit 0; else exit 1; fi"
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
 }
