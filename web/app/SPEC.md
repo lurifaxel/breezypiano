@@ -165,7 +165,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.
 - DEPLOY-001: Production Vercel deployment starts only after production Supabase migrations succeed.
 - DEPLOY-002: A failed production migration prevents production Vercel deployment.
-- DEPLOY-003: Automatic Vercel Git deployments on `main` are ignored; production deploys only through the migration-gated workflow.
+- DEPLOY-003: Automatic Vercel Git deployments from `main` are disabled; production deploys only through the migration-gated workflow.
 - DEPLOY-004: Every production Vercel CLI step reads organization and project IDs from the protected environment's variables, while its token remains a secret.
 - AUTH-LOCAL-001: Local Supabase Auth accepts localhost redirect URLs on the default or configured development port.
 

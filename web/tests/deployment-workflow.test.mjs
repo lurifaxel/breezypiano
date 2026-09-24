@@ -5,7 +5,7 @@ import test from 'node:test';
 const workflow = await readFile(new URL('../../.github/workflows/web-verify.yml', import.meta.url), 'utf8');
 const vercel = JSON.parse(await readFile(new URL('../../vercel.json', import.meta.url), 'utf8'));
 
-void test('HARNESS-DEPLOY-001/002: migrations gate remote Vercel source deployment and both production roots are smoke-tested', () => {
+void test('DEPLOY-001/002/003/004 and HARNESS-DEPLOY-001/002: migrations gate CLI deployment, Git main deploys stay disabled, and production roots are smoke-tested', () => {
   const migration = workflow.indexOf('name: Apply production migrations');
   const deploy = workflow.indexOf('name: Deploy production after migrations');
   const smoke = workflow.indexOf('name: Smoke test production routes');
@@ -21,5 +21,6 @@ void test('HARNESS-DEPLOY-001/002: migrations gate remote Vercel source deployme
   assert.match(workflow, /check_root https:\/\/app\.breezypiano\.com\//);
   assert.match(workflow, /--location/);
   assert.match(workflow, /case "\$status" in\s+2\?\?\)/);
-  assert.match(vercel.ignoreCommand, /VERCEL_GIT_COMMIT_REF.*main/);
+  assert.equal(vercel.git.deploymentEnabled.main, false);
+  assert.equal(vercel.ignoreCommand, undefined);
 });
