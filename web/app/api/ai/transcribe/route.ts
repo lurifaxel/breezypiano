@@ -1,5 +1,6 @@
 import { createAiTranscription } from '../../../../lib/ai-provider.ts';
 import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
+import { reportAppError } from '../../../../lib/app-diagnostics.ts';
 
 const json = (body: { text: string } | { error: string }, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -20,12 +21,14 @@ export async function POST(request: Request) {
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) return json({ error: 'Check your OpenAI API key and access in Settings.' }, 401);
       if (response.status === 429) return json({ error: 'OpenAI transcription is unavailable. Check your quota or try again shortly.' }, 429);
-      return json({ error: 'Transcription failed. Please try recording again.' }, 502);
+      const reference = response.status >= 500 ? reportAppError(new Error('Transcription provider request failed.'), { feature: 'ai', operation: 'transcription', stage: 'provider', status: response.status }) : undefined;
+      return json({ error: `Transcription failed. Please try recording again.${reference ? ` Reference: ${reference}.` : ''}` }, 502);
     }
     const result = await response.json() as { text?: unknown };
     if (typeof result.text !== 'string' || !result.text.trim()) return json({ error: 'No speech was detected. Please try again.' }, 422);
     return json({ text: result.text.trim() });
-  } catch {
-    return json({ error: 'Could not reach transcription. Please try again.' }, 502);
+  } catch (error) {
+    const reference = reportAppError(error, { feature: 'ai', operation: 'transcription', stage: 'request' });
+    return json({ error: `Could not reach transcription. Please try again.${reference ? ` Reference: ${reference}.` : ''}` }, 502);
   }
 }

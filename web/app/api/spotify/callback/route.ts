@@ -1,5 +1,6 @@
 import { exchangeSpotifyCode, verifySpotifyOAuthState } from '../../../../lib/spotify-auth.ts';
-import { requirePaidSpotifyUser, spotifyServerConfig, storeSpotifyTokens } from '../../../../lib/server-spotify.ts';
+import { requirePaidSpotifyUser, spotifyServerConfig, SpotifyServerError, storeSpotifyTokens } from '../../../../lib/server-spotify.ts';
+import { reportAppError } from '../../../../lib/app-diagnostics.ts';
 
 export const runtime = 'nodejs';
 
@@ -10,13 +11,16 @@ const redirect = (url: URL, cookie: string) => new Response(null, { status: 303,
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
-  const config = (() => { try { return spotifyServerConfig(); } catch { return null; } })();
+  let config: ReturnType<typeof spotifyServerConfig> | null = null;
+  try { config = spotifyServerConfig(); }
+  catch (error) { reportAppError(error, { feature: 'spotify', operation: 'connect', stage: 'configuration' }); }
   const state = requestUrl.searchParams.get('state') ?? '';
   const verified = config ? verifySpotifyOAuthState(state, config.stateSecret) : null;
   const cookie = cookieValue(request, stateCookieName);
   const fallback = new URL('/app?spotify=error', requestUrl.origin);
   const destination = verified ? new URL(verified.returnTo, requestUrl.origin) : fallback;
   const clearCookie = `${stateCookieName}=; Max-Age=0; Path=/api/spotify/callback; HttpOnly; SameSite=Lax${requestUrl.protocol === 'https:' ? '; Secure' : ''}`;
+  let reference: string | undefined;
 
   try {
     if (!config || !verified || !cookie || cookie !== state) throw new Error('Spotify authorization state was invalid.');
@@ -33,8 +37,16 @@ export async function GET(request: Request) {
       destination.searchParams.set('spotify', 'connected');
     }
     return redirect(destination, clearCookie);
-  } catch {
+  } catch (error) {
+    const expected = error instanceof Error && [
+      'Spotify authorization state was invalid.',
+      'Spotify authorization did not return a code.',
+    ].includes(error.message);
+    if (!expected && (!(error instanceof SpotifyServerError) || error.status >= 500)) {
+      reference = reportAppError(error, { feature: 'spotify', operation: 'connect', stage: 'callback' });
+    }
     destination.searchParams.set('spotify', 'error');
+    if (reference) destination.searchParams.set('spotify_ref', reference);
     return redirect(destination, clearCookie);
   }
 }

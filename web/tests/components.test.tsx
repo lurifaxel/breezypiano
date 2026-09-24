@@ -245,6 +245,14 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
 });
 
 describe('SETTINGS-27: Spotify connection settings', () => {
+  it('SPOTIFY-CONNECTION-007: shows callback failures with their support reference', async () => {
+    window.history.replaceState({}, '', '/app?spotify=error&spotify_ref=event-123');
+    const request = vi.fn(async () => ({ connected: false }));
+    render(<SpotifyConnection request={request} />);
+
+    expect(await screen.findByText('Spotify connection failed. Reference: event-123.')).toBeTruthy();
+  });
+
   it('disconnects Spotify and confirms saved song links remain', async () => {
     const request = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'DELETE' ? { connected: false } : { connected: true });
     render(<SpotifyConnection request={request} />);

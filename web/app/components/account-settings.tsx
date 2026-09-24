@@ -9,6 +9,8 @@ import { getSupabase } from '@/lib/supabase';
 import { enqueueAccountDataSave, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 import { SpotifyConnection } from '@/components/spotify-connection';
 import { countPracticeActivity } from '@/lib/practice-activity-store';
+import { logAppEvent } from '@/lib/app-logger';
+import { reportAppError } from '@/lib/app-diagnostics';
 
 type Props = {
   data: AccountData;
@@ -29,6 +31,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const [paidAccount, setPaidAccount] = useState(false);
   const [pending, setPending] = useState<PendingChoice | null>(null);
   const [accountReady, setAccountReady] = useState(false);
+  const [accountSyncFailed, setAccountSyncFailed] = useState(false);
   const [status, setStatus] = useState('');
   const [hasFailedSnapshot, setHasFailedSnapshot] = useState(false);
   const supabase = getSupabase();
@@ -78,15 +81,18 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setHasFailedSnapshot(false);
       await clearPendingAccountSnapshot(id);
       await activateAccount(account);
+      setAccountSyncFailed(false);
       setStatus(message);
     } catch (error) {
+      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'save' });
       failedSnapshot.current = { userId: id, data: account };
       setHasFailedSnapshot(true);
+      setAccountSyncFailed(true);
       const saved = await writePendingAccountSnapshot(id, buildSyncSnapshot(account));
       latest.current.onAccountModeChange?.('browser');
-      setStatus(saved
+      setStatus(`${saved
         ? 'Account sync failed. Your browser data remains available. Retry when connected.'
-        : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.');
+        : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.'}${reference ? ` Reference: ${reference}.` : ''}`);
       throw error;
     }
   }, [activateAccount, supabase]);
@@ -94,11 +100,17 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const retryFailedSnapshot = useCallback(async () => {
     const failed = failedSnapshot.current;
     if (!failed || !supabase) return;
-    const [account, browser] = await Promise.all([
-      loadAccountData(supabase, failed.userId),
-      browserSnapshot(),
-    ]);
-    await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.');
+    try {
+      const [account, browser] = await Promise.all([
+        loadAccountData(supabase, failed.userId),
+        browserSnapshot(),
+      ]);
+      await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.');
+    } catch (error) {
+      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'retry' });
+      setStatus(`Account sync retry failed. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
+      throw error;
+    }
   }, [browserSnapshot, saveAndActivate, supabase]);
 
   const finishChoice = useCallback(async (choice: ImportChoice, preference: MergePreference = 'account') => {
@@ -108,7 +120,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         await activateAccount(pending.account);
         setPending(null);
         setStatus('Account data loaded.');
-      } catch { /* Keep the choice open so the user can retry. */ }
+      } catch (error) {
+        const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'activate' });
+        setStatus(`Account data could not be loaded. Retry the choice.${reference ? ` Reference: ${reference}.` : ''}`);
+      }
       return;
     }
     const freshBrowser = await browserSnapshot();
@@ -116,22 +131,29 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     try {
       await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.');
       setPending(null);
-    } catch { /* Keep the choice open so the user can retry. */ }
+    } catch { /* saveAndActivate records the sync failure and keeps the choice open. */ }
   }, [activateAccount, browserSnapshot, pending, saveAndActivate]);
 
   const loadAccount = useCallback(async (id: string) => {
     if (!supabase) return;
+    setAccountSyncFailed(false);
+    let stage = 'entitlement';
+    logAppEvent('account.sync.started', { feature: 'account', operation: 'sync', stage });
     try {
       const entitlement = await loadAccountEntitlement(supabase, id);
       const eligible = isPaidEntitlement(entitlement);
       setPaidAccount(eligible);
       if (!eligible) {
         latest.current.onAccountModeChange?.('browser');
+        setAccountSyncFailed(false);
         setStatus('Account sync is available for paid accounts. Your browser data remains local.');
+        logAppEvent('account.sync.not_eligible', { feature: 'account', operation: 'sync', stage: 'entitlement' });
         return;
       }
+      stage = 'pending-snapshot';
       const interrupted = await readPendingAccountSnapshot(id);
       if (interrupted) {
+        stage = 'load-account';
         const [account, browser] = await Promise.all([loadAccountData(supabase, id), browserSnapshot()]);
         const recovered = { ...interrupted, chats: account?.chats ?? browser.chats };
         failedSnapshot.current = { userId: id, data: recovered };
@@ -139,22 +161,32 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setPaidAccount(true);
         await activateAccount(recovered);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
+        logAppEvent('account.sync.recovered', { feature: 'account', operation: 'sync', stage: 'activate' });
         return;
       }
+      stage = 'load-account';
       const [account, browser] = await Promise.all([loadAccountData(supabase, id), browserSnapshot()]);
       if (account && hasImportableData(browser)) {
         setPending({ userId: id, browser, account });
+        logAppEvent('account.sync.choice_required', { feature: 'account', operation: 'sync', stage: 'merge-choice' });
         return;
       }
       if (account) {
+        stage = 'activate';
         await activateAccount(account);
         setStatus('Account data loaded.');
+        logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'activate' });
         return;
       }
+      stage = 'save';
       await saveAndActivate(id, browser, hasImportableData(browser) ? 'Browser data was synced to your account.' : 'Account ready.');
-    } catch {
+      logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'save' });
+    } catch (error) {
+      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage });
       latest.current.onAccountModeChange?.('browser');
-      setStatus('Account sync failed. Your browser data remains available. Retry when connected.');
+      setAccountSyncFailed(true);
+      logAppEvent('account.sync.failed', { feature: 'account', operation: 'sync', stage, errorName: error instanceof Error ? error.name : 'Error' }, 'error');
+      setStatus(`Account sync failed. Your browser data remains available. Retry when connected.${reference ? ` Reference: ${reference}.` : ''}`);
     }
   }, [activateAccount, browserSnapshot, saveAndActivate, supabase]);
 
@@ -171,6 +203,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setUserId(result.user?.id ?? null);
         if (result.user) void loadAccountRef.current(result.user.id);
       }
+    }).catch((error: unknown) => {
+      if (!active) return;
+      const reference = reportAppError(error, { feature: 'account', operation: 'session', stage: 'initialize' });
+      setStatus(`Could not check your sign-in session.${reference ? ` Reference: ${reference}.` : ''}`);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
@@ -202,13 +238,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         await clearPendingAccountSnapshot(userId);
         failedSnapshot.current = null;
         setHasFailedSnapshot(false);
-      }).catch(() => {
+      }).catch((error: unknown) => {
+        const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'autosave' });
         failedSnapshot.current = { userId, data };
         setHasFailedSnapshot(true);
         void writePendingAccountSnapshot(userId, snapshot).then((saved) => {
-          setStatus(saved
+          setStatus(`${saved
             ? 'Account sync failed. Your latest changes are saved here. Retry when connected.'
-            : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.');
+            : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.'}${reference ? ` Reference: ${reference}.` : ''}`);
         });
       });
     }, 400);
@@ -218,18 +255,38 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const signIn = async (provider: 'google' | 'azure' | 'apple') => {
     if (!supabase) return;
     setStatus('Opening sign-in…');
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
-    if (error) setStatus(error.message);
+    logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'oauth', provider });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
+      if (!error) return;
+      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth', provider });
+      setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
+    } catch (error) {
+      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth', provider });
+      setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
+    }
   };
 
   const sendMagicLink = async () => {
     if (!supabase || !email.trim()) return;
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin } });
-    setStatus(error ? error.message : 'Magic link sent. Check your email.');
+    logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'magic-link' });
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+      if (!error) {
+        setStatus('Magic link sent. Check your email.');
+        return;
+      }
+      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'magic-link' });
+      setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
+    } catch (error) {
+      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'magic-link' });
+      setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
+    }
   };
 
   if (!supabase) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><p className="font-medium">Choose where to keep your Breezy Piano data</p><p className="mt-1 text-sm text-muted-foreground">We found data in this browser and in your account. Choose which version you want to use.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void finishChoice('account')}>{labels.account}</Button><Button type="button" variant="outline" onClick={() => void finishChoice('browser')}>{labels.browser}</Button><Button type="button" onClick={() => void finishChoice('both', 'account')}>{labels.both} · account wins</Button><Button type="button" variant="outline" onClick={() => void finishChoice('both', 'browser')}>{labels.both} · browser wins</Button></div></div>;
-  if (userId && paidAccount) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  if (userId && paidAccount) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  if (userId) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p><p className="mt-1 text-sm text-muted-foreground">Paid account sync is available for eligible accounts.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
   return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Use the app anonymously, or sign in to sync your paid account data.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void signIn('google')}>Google</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('azure')}>Microsoft</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('apple')}>Apple</Button></div><div className="mt-3 flex gap-2"><input aria-label="Email for magic link" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm" /><Button type="button" size="sm" onClick={() => void sendMagicLink()}>{emailAuthLabel}</Button></div><p className="mt-2 text-xs text-muted-foreground">{emailAuthDescription}</p>{hasImportableData(data) ? <p className="mt-3 text-xs text-muted-foreground">After signing in, you can choose how to combine this browser&apos;s data with your account.</p> : null}{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
 }

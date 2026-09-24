@@ -143,6 +143,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-035: Paid account persistence round-trips each song's versioned canonical score graph and Spotify track URL; display sections are reconstructed from the score graph.
 - ACCOUNT-036: Anonymous users persist non-secret app data in separate browser-local IndexedDB collections.
 - ACCOUNT-037: MIDI input and output device selections remain on the current device and are never synchronized to the account.
+- ACCOUNT-038: An authenticated session remains visibly signed in when paid account sync is unavailable or fails.
+- ACCOUNT-039: Authenticated users can retry a failed account sync without signing in again.
 - ACCOUNT-038: Account hydration applies remote account preferences before account autosaves begin, without replacing local-only MIDI selections.
 - ACCOUNT-039: Account sync failures retain the newest unsaved snapshot and expose an action that retries it.
 - ACCOUNT-040: Browser-only OpenAI credentials remain durable in browser storage during account mode and are excluded from account data.
@@ -476,6 +478,10 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
 - LOG-014: AI action rejection diagnostics record safe request correlation, action type, validation rule, expected result, and violation details without raw content or tool arguments.
 - LOG-015: Local development logs include complete AI request messages, app context, tool arguments and outputs, and provider response traces, while still excluding API keys, authorization values, cookies, and credentials.
+- LOG-016: Unexpected handled failures across browser and server operations are reported to Sentry with feature, operation, stage, safe error metadata, and a support reference.
+- LOG-017: Sentry failure events include recent app event breadcrumbs with allowlisted context and exclude account identifiers, email, credentials, and user content.
+- LOG-018: Expected outcomes such as validation failures and user cancellations do not create Sentry error events.
+- LOG-019: User-visible unexpected failures include a reference ID when Sentry provides one.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
 

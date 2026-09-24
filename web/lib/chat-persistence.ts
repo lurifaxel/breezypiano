@@ -1,3 +1,5 @@
+import { reportAppError } from './app-diagnostics.ts';
+
 export const createLatestSaveQueue = <T>(save: (value: T) => Promise<void>) => {
   let pending: T | undefined;
   let running: Promise<void> | null = null;
@@ -9,7 +11,10 @@ export const createLatestSaveQueue = <T>(save: (value: T) => Promise<void>) => {
       try {
         await save(next);
       } catch (error) {
-        if (pending === undefined) throw error;
+        if (pending === undefined) {
+          reportAppError(error, { feature: 'persistence', operation: 'save', stage: 'queue' });
+          throw error;
+        }
       }
     }
   };
@@ -37,6 +42,7 @@ export const createCoalescingSaveQueue = () => {
       try { await save(); } catch (error) {
         pending.set(key, save);
         failure = error;
+        reportAppError(error, { feature: 'persistence', operation: 'save', stage: 'queue' });
         break;
       }
     }

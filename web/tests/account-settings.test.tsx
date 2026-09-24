@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   readBrowserData: vi.fn(),
   readPendingAccountSnapshot: vi.fn(),
   writePendingAccountSnapshot: vi.fn(),
+  reportAppError: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
@@ -22,6 +23,10 @@ vi.mock('@/lib/supabase-account', () => ({
   loadAccountData: mocks.loadAccountData,
   loadAccountEntitlement: mocks.loadAccountEntitlement,
   saveAccountData: mocks.saveAccountData,
+}));
+vi.mock('@/lib/app-diagnostics', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../lib/app-diagnostics')>(),
+  reportAppError: mocks.reportAppError,
 }));
 vi.mock('@/lib/browser-persistence', () => ({
   clearBrowserPersistence: mocks.clearBrowserPersistence,
@@ -72,6 +77,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.clearBrowserPersistence.mockResolvedValue(undefined);
     mocks.clearPendingAccountSnapshot.mockResolvedValue(undefined);
     mocks.writePendingAccountSnapshot.mockResolvedValue(true);
+    mocks.reportAppError.mockReturnValue('event-123');
   });
 
   afterEach(() => cleanup());
@@ -140,7 +146,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     const onReady = vi.fn();
     render(<Harness onReady={onReady} />);
 
-    await screen.findByText('Account sync failed. Your browser data remains available. Retry when connected.');
+    await screen.findByText(/Account sync failed\. Your browser data remains available\. Retry when connected\./);
     const retry = await screen.findByRole('button', { name: 'Retry sync' });
     expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(1);
     expect(onReady).not.toHaveBeenCalledWith(true);
@@ -148,5 +154,26 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2));
     expect(onReady).toHaveBeenCalledWith(true);
+  });
+
+  it('ACCOUNT-038/LOG-018: keeps an authenticated free account visibly signed in without reporting expected ineligibility', async () => {
+    mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'free' });
+    render(<Harness />);
+
+    await screen.findByText('Paid account sync is available for eligible accounts.');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(mocks.reportAppError).not.toHaveBeenCalled();
+  });
+
+  it('ACCOUNT-038/LOG-016/019: identifies a signed-in session when entitlement lookup fails and shows its reference', async () => {
+    mocks.loadAccountEntitlement.mockRejectedValue(new Error('private@example.com'));
+    render(<Harness />);
+
+    await screen.findByText('Paid account sync is available for eligible accounts.');
+    await screen.findByText(/Reference: event-123\./);
+    expect(screen.getByRole('button', { name: 'Retry sync' })).toBeTruthy();
+    expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), {
+      feature: 'account', operation: 'sync', stage: 'entitlement',
+    });
   });
 });
