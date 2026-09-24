@@ -86,17 +86,26 @@ const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit',
 const supabaseCommands = ['supabase:start', 'supabase:reset', 'supabase:check', 'test:integration:supabase'];
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build'];
 let interruptedBy;
-let activeChild;
-let activeChildCommand;
+const activeChildren = new Set();
+function noteInterruption() {
+  if (!interruptedBy) return;
+  const message = 'Verification interrupted by ' + interruptedBy;
+  if (!report.error?.includes(message)) report.error = [report.error, message].filter(Boolean).join('; ');
+  report.assertionsPassed = false;
+  process.exitCode = interruptedBy === 'SIGINT' ? 130 : 143;
+}
 function handleSignal(signal) {
   if (interruptedBy) return;
   interruptedBy = signal;
-  if (!activeChild || activeChildCommand === 'supabase:stop') return;
-  try {
-    if (process.platform === 'win32') activeChild.kill(signal);
-    else process.kill(-activeChild.pid, signal);
-  } catch {
-    activeChild.kill(signal);
+  noteInterruption();
+  for (const { child, command } of activeChildren) {
+    if (command === 'supabase:stop') continue;
+    try {
+      if (process.platform === 'win32') child.kill(signal);
+      else process.kill(-child.pid, signal);
+    } catch {
+      child.kill(signal);
+    }
   }
 }
 process.on('SIGINT', () => handleSignal('SIGINT'));
@@ -141,8 +150,7 @@ async function runStage(command) {
           detached: process.platform !== 'win32',
         },
       );
-      activeChild = child;
-      activeChildCommand = command;
+      activeChildren.add({ child, command });
       child.stdout.on('data', (chunk) => {
         process.stdout.write(chunk);
         log.write(chunk);
@@ -152,17 +160,11 @@ async function runStage(command) {
         log.write(chunk);
       });
       child.once('error', (error) => {
-        if (activeChild === child) {
-          activeChild = null;
-          activeChildCommand = null;
-        }
+        for (const active of activeChildren) if (active.child === child) activeChildren.delete(active);
         reject(error);
       });
       child.once('close', (code, signal) => {
-        if (activeChild === child) {
-          activeChild = null;
-          activeChildCommand = null;
-        }
+        for (const active of activeChildren) if (active.child === child) activeChildren.delete(active);
         accept(code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1));
       });
     });
@@ -238,17 +240,15 @@ try {
     }
     report.assertionsPassed = false;
   }
-  if (interruptedBy) {
-    report.error = 'Verification interrupted by ' + interruptedBy;
-    report.assertionsPassed = false;
-    process.exitCode = interruptedBy === 'SIGINT' ? 130 : 143;
-  }
+  noteInterruption();
   if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
   else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
   report.files = await artifacts(runDir);
   report.finishedAt = new Date().toISOString();
+  noteInterruption();
   const reportPath = resolve(runDir, 'report.json');
   await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
+  noteInterruption();
   console.log('\nVerification report: ' + reportPath);
   console.log(
     report.assertionsPassed

@@ -36,6 +36,13 @@ void test('HARNESS-SUPABASE-017: interrupted verification still cleans up tempor
   }
   assert.ok(/finally \{[\s\S]*?runStage\('supabase:stop'\)/.test(verify), 'verification stops its local stack');
   assert.ok(/finally \{[\s\S]*?--no-backup/.test(integration), 'database integration stops its temporary stack');
+  assert.match(integration, /activeChildCommand === 'stop'/, 'interruption leaves stack cleanup running');
+  assert.match(verify, /activeChildren = new Set/);
+  assert.match(verify, /for \(const \{ child, command \} of activeChildren\)/);
+  assert.match(verify, /function noteInterruption\(\)/);
+  assert.match(verify, /report\.error = \[report\.error, message\]/);
+  assert.match(verify, /process\.exitCode = interruptedBy === 'SIGINT' \? 130 : 143/);
+  assert.match(verify, /report\.files = await artifacts\(runDir\);[\s\S]*?noteInterruption\(\);/);
 });
 
 void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {

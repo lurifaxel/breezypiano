@@ -178,6 +178,7 @@ export function parseSupabaseEnv(output) {
 export function redactSupabaseOutput(output) {
   return output
     .replace(/(["']?(?:[A-Z][A-Z0-9_]*(?:KEY(?:_ID)?|SECRET|PASSWORD|TOKEN)|DB_URL|DATABASE_URL)["']?\s*[:=]\s*["']?)[^,"'\s}]+["']?/g, '$1[redacted]')
+    .replace(/^(\s*(?:DB URL|Publishable key|Secret key|S3 Access Key(?: ID)?|S3 Secret Key|JWT secret|Anon key|Service role key)\s*:\s*).+$/gim, '$1[redacted]')
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted]');
 }
 

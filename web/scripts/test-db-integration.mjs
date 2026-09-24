@@ -16,9 +16,11 @@ const projectId = 'bp-test-' + randomUUID().slice(0, 8);
 let started = false;
 let interruptedBy;
 let activeChild;
+let activeChildCommand;
 function handleSignal(signal) {
   if (interruptedBy) return;
   interruptedBy = signal;
+  if (activeChildCommand === 'stop') return;
   try {
     activeChild?.kill(signal);
   } catch {
@@ -33,6 +35,7 @@ async function command(name, args, options = {}) {
     throw new Error('Database integration interrupted by ' + interruptedBy);
   const task = exec(name, args, { cwd: webRoot, timeout: 180_000, maxBuffer: 16 * 1024 * 1024, ...options });
   activeChild = task.child;
+  activeChildCommand = args[0];
   try {
     return await task;
   } catch (error) {
@@ -41,7 +44,10 @@ async function command(name, args, options = {}) {
       `${name} ${args[0]} failed with ${error.code ?? error.signal ?? 'an unknown error'}${diagnostic ? `:\n${diagnostic}` : ''}`,
     );
   } finally {
-    if (activeChild === task.child) activeChild = null;
+    if (activeChild === task.child) {
+      activeChild = null;
+      activeChildCommand = null;
+    }
   }
 }
 
