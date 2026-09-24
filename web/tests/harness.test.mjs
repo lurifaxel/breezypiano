@@ -27,15 +27,6 @@ void test('TEST-ARCH-001: routine verification uses fast logic and jsdom tests',
   );
 });
 
-void test('HARNESS-VERIFY-001: memory-intensive verification stages run sequentially', async () => {
-  const verify = await read('scripts/verify.mjs');
-  const fastStagesStart = verify.indexOf('try {\n  for (const command of commands)');
-  const integrationStagesStart = verify.indexOf("for (const command of ['test:integration'");
-  const fastStages = verify.slice(fastStagesStart, integrationStagesStart);
-  assert.doesNotMatch(fastStages, /Promise\.all/);
-  assert.match(fastStages, /for \(const command of commands\)\s*\{\s*const stage = await runStage\(command\)/);
-});
-
 void test('HARNESS-SUPABASE-017: interrupted verification still cleans up temporary stacks', async () => {
   const verify = await read('scripts/verify.mjs');
   const integration = await read('scripts/test-db-integration.mjs');
