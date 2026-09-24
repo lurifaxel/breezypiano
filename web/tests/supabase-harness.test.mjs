@@ -8,11 +8,30 @@ import {
   mergeLocalEnv,
   mergeLocalEnvText,
   parseSupabaseEnv,
+  createSupabaseOutputForwarder,
+  redactSupabaseOutput,
   createSupabaseStatusReport,
   supabaseMetadataPath,
   supabaseStatusArgs,
   stopAndCleanup,
 } from '../../scripts/supabase-local.mjs';
+
+void test('HARNESS-SUPABASE-019: streamed CLI output redacts credentials', () => {
+  const output = redactSupabaseOutput('{"PUBLISHABLE_KEY":"publishable","SECRET_KEY":"secret","JWT_SECRET":"jwt","S3_PROTOCOL_ACCESS_KEY_ID":"id","DB_URL":"postgresql://postgres:postgres@localhost:5432/postgres","ANON_KEY":"eyJabc.def.ghi"}\nDB URL: postgresql://postgres:postgres@localhost:5432/postgres\nS3 Access Key: storage-id\nS3 Secret Key: storage-secret\nPublishable key: publishable\nSecret key: secret');
+  assert.doesNotMatch(output, /publishable|secret|jwt|"id"|eyJabc|postgres:postgres|storage-id/);
+  assert.equal((output.match(/\[redacted\]/g) ?? []).length, 11);
+  const stdout = [];
+  const stderr = [];
+  const forwardStdout = createSupabaseOutputForwarder((line) => stdout.push(line));
+  const forwardStderr = createSupabaseOutputForwarder((line) => stderr.push(line));
+  forwardStdout.write('Secret ');
+  forwardStderr.write('warning\n');
+  forwardStdout.write('key: hidden-secret\n');
+  forwardStdout.flush();
+  forwardStderr.flush();
+  assert.doesNotMatch(stdout.join(''), /hidden-secret/);
+  assert.equal(stderr.join(''), 'warning\n');
+});
 
 void test('HARNESS-SUPABASE-001: project identities are deterministic and isolated by worktree', () => {
   const first = createSupabaseProjectId('/worktrees/alpha');

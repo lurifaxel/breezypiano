@@ -93,6 +93,9 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-014: Local Supabase commands target the same recorded instance for a worktree.
 - HARNESS-SUPABASE-015: `npm run supabase:status` reports the active project identity, instance path, ports, health, and environment match without exposing secrets.
 - HARNESS-SUPABASE-016: Verification uses a temporary instance and does not replace the persistent local development instance or its environment.
+- HARNESS-SUPABASE-017: Interrupted verification attempts stack cleanup and reports cleanup failures alongside the interruption.
+- HARNESS-SUPABASE-018: Full verification runs every database assertion against one isolated stack after one migration reset.
+- HARNESS-SUPABASE-019: Supabase startup and reset output streams live while credential values are redacted.
 
 Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from

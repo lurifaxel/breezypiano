@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { supabaseContext } from '../../scripts/supabase-local.mjs';
 
 const exec = promisify(execFile);
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -13,15 +14,40 @@ const sourceSupabase = resolve(repoRoot, 'supabase');
 const workdir = await mkdtemp(join(tmpdir(), 'breezypiano-db-test-'));
 const projectId = 'bp-test-' + randomUUID().slice(0, 8);
 let started = false;
+let interruptedBy;
+let activeChild;
+let activeChildCommand;
+function handleSignal(signal) {
+  if (interruptedBy) return;
+  interruptedBy = signal;
+  if (activeChildCommand === 'stop') return;
+  try {
+    activeChild?.kill(signal);
+  } catch {
+    // The child may have exited as the signal arrived.
+  }
+}
+process.on('SIGINT', () => handleSignal('SIGINT'));
+process.on('SIGTERM', () => handleSignal('SIGTERM'));
 
 async function command(name, args, options = {}) {
+  if (interruptedBy && args[0] !== 'stop')
+    throw new Error('Database integration interrupted by ' + interruptedBy);
+  const task = exec(name, args, { cwd: webRoot, timeout: 180_000, maxBuffer: 16 * 1024 * 1024, ...options });
+  activeChild = task.child;
+  activeChildCommand = args[0];
   try {
-    return await exec(name, args, { cwd: webRoot, timeout: 180_000, maxBuffer: 16 * 1024 * 1024, ...options });
+    return await task;
   } catch (error) {
     const diagnostic = typeof error.stderr === 'string' ? error.stderr.trim() : '';
     throw new Error(
       `${name} ${args[0]} failed with ${error.code ?? error.signal ?? 'an unknown error'}${diagnostic ? `:\n${diagnostic}` : ''}`,
     );
+  } finally {
+    if (activeChild === task.child) {
+      activeChild = null;
+      activeChildCommand = null;
+    }
   }
 }
 
@@ -70,52 +96,69 @@ async function statusValue(status, ...names) {
   throw new Error(`Supabase status omitted ${names[0]}`);
 }
 
-try {
-  await prepareProject();
-  console.log('Starting isolated local Supabase for database integration tests...');
-  started = true;
-  await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-    'start', '--workdir', workdir,
-    '--exclude', 'realtime,storage-api,imgproxy,studio,mailpit,edge-runtime,logflare,vector,supavisor',
-  ]);
-  await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-    'db', 'reset', '--workdir', workdir, '--local', '--no-seed',
-  ]);
-  const { stdout } = await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-    'status', '--workdir', workdir, '--output', 'json',
-  ]);
-  const status = JSON.parse(stdout);
-  const url = await statusValue(status, 'API_URL', 'api_url', 'apiUrl');
-  const anonKey = await statusValue(status, 'ANON_KEY', 'anon_key', 'anonKey');
-  const serviceKey = await statusValue(status, 'SERVICE_ROLE_KEY', 'service_role_key', 'serviceRoleKey');
-
-  console.log('Running the AI route against local Auth and PostgreSQL...');
-  await command(process.execPath, ['--test', 'integration/ai-credit.test.mjs'], {
-    env: {
-      ...process.env,
-      BREEZYPIANO_TEST_SUPABASE_URL: url,
-      BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
-      BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
-    },
-  });
-  console.log('PASS: real Supabase auth, route, credit RPC, and ledger integration');
-  await command(process.execPath, ['--test', 'integration/spotify-routes.test.mjs'], {
-    env: {
-      ...process.env,
-      BREEZYPIANO_TEST_SUPABASE_URL: url,
-      BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
-      BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
-    },
-  });
-  console.log('PASS: Spotify OAuth callback, encrypted token storage, entitlement, and playback routes');
-} finally {
+async function main() {
+  const reuseSupabase = process.env.BREEZYPIANO_REUSE_SUPABASE === '1';
   try {
-    if (started) {
+    let url;
+    let anonKey;
+    let serviceKey;
+    if (reuseSupabase) {
+      const { values } = await supabaseContext(repoRoot);
+      ({ NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey } = values);
+      console.log('Using verification Supabase stack for database integration tests...');
+    } else {
+      await prepareProject();
+      console.log('Starting isolated local Supabase for database integration tests...');
+      started = true;
       await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
-        'stop', '--workdir', workdir, '--project-id', projectId, '--no-backup',
+        'start', '--workdir', workdir,
+        '--exclude', 'realtime,storage-api,imgproxy,studio,mailpit,edge-runtime,logflare,vector,supavisor',
       ]);
+      await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+        'db', 'reset', '--workdir', workdir, '--local', '--no-seed',
+      ]);
+      const { stdout } = await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+        'status', '--workdir', workdir, '--output', 'json',
+      ]);
+      const status = JSON.parse(stdout);
+      url = await statusValue(status, 'API_URL', 'api_url', 'apiUrl');
+      anonKey = await statusValue(status, 'ANON_KEY', 'anon_key', 'anonKey');
+      serviceKey = await statusValue(status, 'SERVICE_ROLE_KEY', 'service_role_key', 'serviceRoleKey');
     }
+
+    console.log('Running the AI route against local Auth and PostgreSQL...');
+    await command(process.execPath, ['--test', 'integration/ai-credit.test.mjs'], {
+      env: {
+        ...process.env,
+        BREEZYPIANO_TEST_SUPABASE_URL: url,
+        BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
+        BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
+      },
+    });
+    console.log('PASS: real Supabase auth, route, credit RPC, and ledger integration');
+    await command(process.execPath, ['--test', 'integration/spotify-routes.test.mjs'], {
+      env: {
+        ...process.env,
+        BREEZYPIANO_TEST_SUPABASE_URL: url,
+        BREEZYPIANO_TEST_SUPABASE_ANON_KEY: anonKey,
+        BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey,
+      },
+    });
+    console.log('PASS: Spotify OAuth callback, encrypted token storage, entitlement, and playback routes');
   } finally {
-    await rm(workdir, { recursive: true, force: true });
+    try {
+      if (started) {
+        await command(resolve(webRoot, 'node_modules/.bin/supabase'), [
+          'stop', '--workdir', workdir, '--project-id', projectId, '--no-backup',
+        ]);
+      }
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
   }
 }
+await main().catch((error) => {
+  if (interruptedBy) console.error('Database integration interrupted by ' + interruptedBy);
+  else console.error(error);
+  process.exitCode = interruptedBy === 'SIGINT' ? 130 : interruptedBy === 'SIGTERM' ? 143 : 1;
+});

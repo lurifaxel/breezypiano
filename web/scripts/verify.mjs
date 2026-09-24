@@ -85,7 +85,34 @@ const cacheRoot = resolve(repoRoot, '.cache/breezypiano-verification');
 const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
 const supabaseCommands = ['supabase:start', 'supabase:reset', 'supabase:check', 'test:integration:supabase'];
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build'];
+let interruptedBy;
+const activeChildren = new Set();
+function noteInterruption() {
+  if (!interruptedBy) return;
+  const message = 'Verification interrupted by ' + interruptedBy;
+  if (!report.error?.includes(message)) report.error = [report.error, message].filter(Boolean).join('; ');
+  report.assertionsPassed = false;
+  process.exitCode = interruptedBy === 'SIGINT' ? 130 : 143;
+}
+function handleSignal(signal) {
+  if (interruptedBy) return;
+  interruptedBy = signal;
+  noteInterruption();
+  for (const { child, command } of activeChildren) {
+    if (command === 'supabase:stop') continue;
+    try {
+      if (process.platform === 'win32') child.kill(signal);
+      else process.kill(-child.pid, signal);
+    } catch {
+      child.kill(signal);
+    }
+  }
+}
+process.on('SIGINT', () => handleSignal('SIGINT'));
+process.on('SIGTERM', () => handleSignal('SIGTERM'));
 async function runStage(command) {
+  if (interruptedBy && command !== 'supabase:stop')
+    throw new Error('Verification interrupted by ' + interruptedBy);
   const stage = {
     command: 'npm run ' + command,
     startedAt: new Date().toISOString(),
@@ -100,6 +127,10 @@ async function runStage(command) {
   );
   const run = () =>
     new Promise((accept, reject) => {
+      if (interruptedBy && command !== 'supabase:stop') {
+        accept(interruptedBy === 'SIGINT' ? 130 : 143);
+        return;
+      }
       const child = spawn(
         process.platform === 'win32' ? 'npm.cmd' : 'npm',
         ['run', command],
@@ -116,8 +147,10 @@ async function runStage(command) {
             BREEZYPIANO_STATE_DIR: stateDirectory,
           },
           stdio: ['ignore', 'pipe', 'pipe'],
+          detached: process.platform !== 'win32',
         },
       );
+      activeChildren.add({ child, command });
       child.stdout.on('data', (chunk) => {
         process.stdout.write(chunk);
         log.write(chunk);
@@ -126,8 +159,14 @@ async function runStage(command) {
         process.stderr.write(chunk);
         log.write(chunk);
       });
-      child.once('error', reject);
-      child.once('close', (code) => accept(code));
+      child.once('error', (error) => {
+        for (const active of activeChildren) if (active.child === child) activeChildren.delete(active);
+        reject(error);
+      });
+      child.once('close', (code, signal) => {
+        for (const active of activeChildren) if (active.child === child) activeChildren.delete(active);
+        accept(code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1));
+      });
     });
   const execute = () =>
     command === 'build'
@@ -166,7 +205,8 @@ try {
   const fastStages = await Promise.all(commands.map(runStage));
   const fastFailures = fastStages.filter(({ exitCode }) => exitCode !== 0);
   if (fastFailures.length) throw new Error(fastFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
-  for (const command of ['test:integration', ...supabaseCommands]) {
+  for (const command of [...supabaseCommands, 'test:integration']) {
+    if (command === 'test:integration') process.env.BREEZYPIANO_REUSE_SUPABASE = '1';
     const stage = await runStage(command);
     if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
   }
@@ -200,12 +240,18 @@ try {
     }
     report.assertionsPassed = false;
   }
+  noteInterruption();
   if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
   else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
   report.files = await artifacts(runDir);
   report.finishedAt = new Date().toISOString();
+  noteInterruption();
   const reportPath = resolve(runDir, 'report.json');
+  const interruptedBeforeReportWrite = interruptedBy;
   await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
+  noteInterruption();
+  if (!interruptedBeforeReportWrite && interruptedBy)
+    await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
   console.log('\nVerification report: ' + reportPath);
   console.log(
     report.assertionsPassed

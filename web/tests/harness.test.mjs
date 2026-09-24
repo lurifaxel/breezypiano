@@ -27,6 +27,25 @@ void test('TEST-ARCH-001: routine verification uses fast logic and jsdom tests',
   );
 });
 
+void test('HARNESS-SUPABASE-017: interrupted verification still cleans up temporary stacks', async () => {
+  const verify = await read('scripts/verify.mjs');
+  const integration = await read('scripts/test-db-integration.mjs');
+  for (const source of [verify, integration]) {
+    assert.ok(/process\.on\('SIGINT'/.test(source), 'SIGINT handler is installed');
+    assert.ok(/process\.on\('SIGTERM'/.test(source), 'SIGTERM handler is installed');
+  }
+  assert.ok(/finally \{[\s\S]*?runStage\('supabase:stop'\)/.test(verify), 'verification stops its local stack');
+  assert.ok(/finally \{[\s\S]*?--no-backup/.test(integration), 'database integration stops its temporary stack');
+  assert.match(integration, /activeChildCommand === 'stop'/, 'interruption leaves stack cleanup running');
+  assert.match(verify, /activeChildren = new Set/);
+  assert.match(verify, /for \(const \{ child, command \} of activeChildren\)/);
+  assert.match(verify, /function noteInterruption\(\)/);
+  assert.match(verify, /report\.error = \[report\.error, message\]/);
+  assert.match(verify, /process\.exitCode = interruptedBy === 'SIGINT' \? 130 : 143/);
+  assert.match(verify, /report\.files = await artifacts\(runDir\);[\s\S]*?noteInterruption\(\);/);
+  assert.match(verify, /interruptedBeforeReportWrite[\s\S]*?await writeFile\(reportPath, JSON\.stringify\(report/);
+});
+
 void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
   const source = await read('scripts/eval-ai-inline-keyboard-live.mjs');
   assert.match(source, /requestLiveAiResponse/);
@@ -127,6 +146,16 @@ void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configu
   const verify = await read('scripts/verify.mjs');
   assert.match(verify, /configured: false/);
   assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
+});
+
+void test('HARNESS-SUPABASE-018: verification reuses its isolated stack for both database test groups', async () => {
+  const verify = await read('scripts/verify.mjs');
+  const integration = await read('scripts/test-db-integration.mjs');
+  const localHarness = await read('../scripts/supabase-local.mjs');
+  assert.match(verify, /supabase:start.*supabase:reset.*supabase:check.*test:integration:supabase.*test:integration/s);
+  assert.match(verify, /BREEZYPIANO_REUSE_SUPABASE/);
+  assert.match(integration, /BREEZYPIANO_REUSE_SUPABASE/);
+  assert.match(localHarness, /streamSupabase/);
 });
 void test('HARNESS-SUPABASE-008: production credentials remain available to both migration steps', async () => {
   const workflow = await read('../.github/workflows/web-verify.yml');

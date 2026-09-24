@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmod, lstat, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -175,6 +175,29 @@ export function parseSupabaseEnv(output) {
   }));
 }
 
+export function redactSupabaseOutput(output) {
+  return output
+    .replace(/(["']?(?:[A-Z][A-Z0-9_]*(?:KEY(?:_ID)?|SECRET|PASSWORD|TOKEN)|DB_URL|DATABASE_URL)["']?\s*[:=]\s*["']?)[^,"'\s}]+["']?/g, '$1[redacted]')
+    .replace(/^(\s*(?:DB URL|Publishable key|Secret key|S3 Access Key(?: ID)?|S3 Secret Key|JWT secret|Anon key|Service role key)\s*:\s*).+$/gim, '$1[redacted]')
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted]');
+}
+
+export function createSupabaseOutputForwarder(write) {
+  let pending = '';
+  return {
+    write(chunk) {
+      pending += chunk.toString();
+      const lines = pending.split(/\r?\n/);
+      pending = lines.pop();
+      for (const line of lines) write(redactSupabaseOutput(line) + '\n');
+    },
+    flush() {
+      if (pending) write(redactSupabaseOutput(pending) + '\n');
+      pending = '';
+    },
+  };
+}
+
 export function supabaseStatusArgs(workdir) {
   return [
     '--workdir', workdir, 'status', '-o', 'env',
@@ -209,6 +232,23 @@ function runSupabase(args, { capture = false } = {}) {
     throw new Error(`supabase ${args.join(' ')} failed${detail ? `: ${detail}` : ''}`);
   }
   return capture ? result.stdout : '';
+}
+
+function streamSupabase(args) {
+  return new Promise((accept, reject) => {
+    const child = spawn('supabase', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+    const stdout = createSupabaseOutputForwarder((line) => process.stdout.write(line));
+    const stderr = createSupabaseOutputForwarder((line) => process.stderr.write(line));
+    child.stdout.on('data', (chunk) => stdout.write(chunk));
+    child.stderr.on('data', (chunk) => stderr.write(chunk));
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      stdout.flush();
+      stderr.flush();
+      if (code === 0) accept();
+      else reject(new Error(`supabase ${args.join(' ')} failed with ${code ?? signal ?? 'an unknown error'}`));
+    });
+  });
 }
 
 async function readLocalEnv(worktreePath) {
@@ -306,14 +346,14 @@ async function main() {
   }
   const { instance } = await ensureInstance(worktreePath);
   if (command === 'start') {
-    runSupabase(['--workdir', instance, 'start'], { capture: true });
+    await streamSupabase(['--workdir', instance, 'start']);
     const context = await supabaseContext(worktreePath);
     await writeLocalEnv(worktreePath, context.values);
     console.log(JSON.stringify({ projectId: context.projectId, ports: context.ports, envFile: 'web/.env.local' }, null, 2));
     return;
   }
   if (command === 'reset') {
-    runSupabase(['--workdir', instance, 'db', 'reset', '--local', '--yes']);
+    await streamSupabase(['--workdir', instance, 'db', 'reset', '--local', '--yes']);
     console.log(JSON.stringify({ projectId: createSupabaseProjectId(worktreePath), migration: (await migrations()).at(-1) }, null, 2));
     return;
   }
