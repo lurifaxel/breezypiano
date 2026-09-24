@@ -14,6 +14,7 @@ import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settin
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
+import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 
 afterEach(() => cleanup());
 
@@ -178,6 +179,22 @@ describe('COMPONENT-003: AI chord visual', () => {
     );
 
     expect(screen.getByRole('status').textContent).toContain('Nice playing.');
+  });
+});
+
+describe('AI-CHAT-135: restored inline practice visual state', () => {
+  it('highlights played notes after chat visuals survive JSON persistence', () => {
+    const restored = JSON.parse(JSON.stringify({
+      id: 'assistant-1',
+      visuals: [{ type: 'chord', chord: 'C' }],
+      parts: [{ type: 'visual', visual: { type: 'chord', chord: 'C' } }],
+    })) as { id: string; visuals: unknown[]; parts: Array<{ type: string; visual: { type: 'chord'; chord: string } }> };
+    expect(restored.visuals[0]).not.toBe(restored.parts[0]!.visual);
+    const state = { [chatVisualKey(restored.id, 0)]: [60] };
+    const activeNotes = chatVisualState(state, restored.id, 0) ?? [];
+    const { container } = render(<AiVisualCard visual={restored.parts[0]!.visual} userActiveNotes={activeNotes} />);
+
+    expect(container.querySelector('[data-midi="60"][data-active="true"]')).toBeTruthy();
   });
 });
 

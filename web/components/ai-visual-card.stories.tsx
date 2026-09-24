@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { AiVisualCard, AiVisualFeedbackContext } from './ai-visual-card';
 import type { AiPracticeFeedback } from '@/lib/ai-practice';
+import { chatVisualKey, chatVisualState } from '@/lib/ai-chat';
 import type { AiVisual } from '@/lib/ai-visuals';
 
 const chord: AiVisual = {
@@ -47,6 +48,13 @@ const slowIntro: AiVisual = {
   benefit: 'It helps your accompaniment feel flowing instead of rushed.',
 };
 
+const restoredPracticeMessage = JSON.parse(JSON.stringify({
+  id: 'saved-message',
+  visuals: [warmup],
+  parts: [{ type: 'visual', visual: warmup }],
+})) as { id: string; parts: Array<{ type: 'visual'; visual: AiVisual }> };
+const restoredPracticeNotes = { [chatVisualKey(restoredPracticeMessage.id, 0)]: [60] };
+
 const feedback = (
   kind: AiPracticeFeedback['kind'],
   text: string,
@@ -89,7 +97,10 @@ export const SlowTempoSequence: Story = {
 };
 
 export const UserPlayingSequence: Story = {
-  render: () => <AiVisualCard visual={warmup} userActiveNotes={[60]} />,
+  render: () => <AiVisualCard
+    visual={restoredPracticeMessage.parts[0]!.visual}
+    userActiveNotes={chatVisualState(restoredPracticeNotes, restoredPracticeMessage.id, 0) ?? []}
+  />,
 };
 
 export const FailedAttemptCleared: Story = {

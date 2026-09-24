@@ -43,6 +43,10 @@ export type ChatConversation = {
   activityCursor?: number;
 };
 
+export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
+export const chatVisualState = <T,>(state: Record<string, T>, messageId: string, visualIndex: number) =>
+  state[chatVisualKey(messageId, visualIndex)];
+
 export type ActivityTurnWindow = { from: number | null; through: number };
 
 export const activityIntervalForTurn = (
