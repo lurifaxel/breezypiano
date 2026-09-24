@@ -1,9 +1,10 @@
 import type { AccountData } from './account-persistence';
 
 const databaseName = 'breezypiano-browser-data';
-const databaseVersion = 1;
+const databaseVersion = 2;
 const credentialKey = 'breezypiano-browser-credentials';
 const pendingAccountKey = 'breezypiano-pending-account-snapshot';
+const pendingSnapshotStore = 'pendingAccountSnapshots';
 const stores = ['pinnedChords', 'songs', 'songGroups', 'guidedResults', 'chats', 'memories', 'settings', 'credentials'] as const;
 type StoreName = typeof stores[number];
 
@@ -27,6 +28,7 @@ const openDatabase = () => new Promise<IDBDatabase>((resolve, reject) => {
     for (const store of stores) {
       if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store, { keyPath: 'id' });
     }
+    if (!request.result.objectStoreNames.contains(pendingSnapshotStore)) request.result.createObjectStore(pendingSnapshotStore, { keyPath: 'id' });
   };
 });
 
@@ -36,9 +38,18 @@ const parseLegacy = (key: string, fallback: unknown) => {
 
 const asArray = (value: unknown) => Array.isArray(value) ? value : [];
 const asObject = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const hasLegacyDomainData = () => [legacyKeys.pinnedChords, legacyKeys.songs, legacyKeys.songGroups, legacyKeys.guidedResults, legacyKeys.chats, legacyKeys.memories]
-  .some((key) => asArray(key === legacyKeys.chats ? asObject(parseLegacy(key, {})).chats : parseLegacy(key, [])).length > 0);
 const localCredentials = () => asObject(parseLegacy(credentialKey, {}));
+
+export const mergeIndexedBrowserData = (indexed: AccountData, legacy: AccountData, credentials: Record<string, unknown>): AccountData => ({
+  ...indexed,
+  settings: { ...legacy.settings, ...indexed.settings, ...credentials },
+});
+
+export const persistPendingSnapshot = async (writeIndexed: () => Promise<void>, writeFallback: () => Promise<void>): Promise<boolean> => {
+  try { await writeIndexed(); return true; } catch {
+    try { await writeFallback(); return true; } catch { return false; }
+  }
+};
 
 export const readLegacyBrowserData = (): AccountData => {
   const chatValue = asObject(parseLegacy(legacyKeys.chats, {}));
@@ -79,9 +90,8 @@ export const readBrowserData = async (): Promise<AccountData> => {
     const hasIndexedData = [pinnedChords, songs, songGroups, guidedResults, chats, memories].some((items) => items.length > 0)
       || Object.keys(browserData.settings).length > 0;
     const legacyData = readLegacyBrowserData();
-    if (hasLegacyDomainData()) return legacyData;
     if (!hasIndexedData) return legacyData;
-    return { ...browserData, settings: { ...browserData.settings, ...legacyData.settings, ...localCredentials() } };
+    return mergeIndexedBrowserData(browserData, legacyData, localCredentials());
   } catch { return readLegacyBrowserData();
   } finally { database.close(); }
 };
@@ -161,20 +171,68 @@ export const writeBrowserCredentials = (credentials: Record<string, unknown>) =>
 };
 
 const pendingKeyForUser = (userId: string) => `${pendingAccountKey}:${encodeURIComponent(userId)}`;
-export const writePendingAccountSnapshot = (userId: string, data: AccountData) => {
-  if (typeof window !== 'undefined') window.localStorage.setItem(pendingKeyForUser(userId), JSON.stringify(data));
+export const writePendingAccountSnapshot = async (userId: string, data: AccountData): Promise<boolean> => {
+  if (typeof window === 'undefined') return false;
+  const key = pendingKeyForUser(userId);
+  return persistPendingSnapshot(async () => {
+    if (!available()) throw new Error('IndexedDB is unavailable.');
+    const database = await openDatabase();
+    try {
+      const transaction = database.transaction([pendingSnapshotStore], 'readwrite');
+      transaction.objectStore(pendingSnapshotStore).put({ id: userId, value: data });
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error('Could not write the pending account snapshot.'));
+      });
+      try { window.localStorage.removeItem(key); } catch { /* IndexedDB is the authoritative copy. */ }
+    } finally { database.close(); }
+  }, async () => { window.localStorage.setItem(key, JSON.stringify(data)); });
 };
 
-export const readPendingAccountSnapshot = (userId: string): AccountData | null => {
+export const readPendingAccountSnapshot = async (userId: string): Promise<AccountData | null> => {
   if (typeof window === 'undefined') return null;
+  if (available()) {
+    try {
+      const database = await openDatabase();
+      try {
+        const transaction = database.transaction([pendingSnapshotStore], 'readonly');
+        const value = await new Promise<AccountData | null>((resolve, reject) => {
+          const request = transaction.objectStore(pendingSnapshotStore).get(userId);
+          request.onsuccess = () => resolve(request.result?.value ?? null);
+          request.onerror = () => reject(request.error ?? new Error('Could not read the pending account snapshot.'));
+        });
+        if (value && Array.isArray(value.songs)) return value;
+      } finally { database.close(); }
+    } catch { /* Try the older localStorage copy below. */ }
+  }
   try {
     const value = JSON.parse(window.localStorage.getItem(pendingKeyForUser(userId)) ?? 'null') as AccountData | null;
-    return value && Array.isArray(value.songs) ? value : null;
-  } catch { return null; }
+    if (value && Array.isArray(value.songs)) {
+      await writePendingAccountSnapshot(userId, value);
+      return value;
+    }
+  } catch { /* Storage may be unavailable or over quota. */ }
+  return null;
 };
 
-export const clearPendingAccountSnapshot = (userId: string) => {
-  if (typeof window !== 'undefined') window.localStorage.removeItem(pendingKeyForUser(userId));
+export const clearPendingAccountSnapshot = async (userId: string) => {
+  if (typeof window === 'undefined') return;
+  let failure: unknown;
+  if (available()) {
+    try {
+      const database = await openDatabase();
+      try {
+        const transaction = database.transaction([pendingSnapshotStore], 'readwrite');
+        transaction.objectStore(pendingSnapshotStore).delete(userId);
+        await new Promise<void>((resolve, reject) => {
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear the pending account snapshot.'));
+        });
+      } finally { database.close(); }
+    } catch (error) { failure = error; }
+  }
+  try { window.localStorage.removeItem(pendingKeyForUser(userId)); } catch (error) { failure ??= error; }
+  if (failure) throw failure;
 };
 
 export const browserPersistenceStores = stores;

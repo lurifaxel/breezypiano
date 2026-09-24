@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cleanupBrowserBackends } from '../lib/browser-persistence.ts';
+import {
+  cleanupBrowserBackends,
+  mergeIndexedBrowserData,
+  persistPendingSnapshot,
+} from '../lib/browser-persistence.ts';
 
 void test('ACCOUNT-030: browser cleanup attempts legacy storage after IndexedDB failure', async () => {
   let legacyCleanup = false;
@@ -13,4 +17,23 @@ void test('ACCOUNT-030: browser cleanup attempts legacy storage after IndexedDB 
     /IndexedDB unavailable/,
   );
   assert.equal(legacyCleanup, true);
+});
+
+void test('ACCOUNT-048: indexed collections take precedence over stale legacy values', () => {
+  const indexed = { pinnedChords: [], songs: [{ id: 'new' }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { tempo: 90 } };
+  const legacy = { pinnedChords: [], songs: [{ id: 'old' }], songGroups: [], guidedResults: [], chats: [{ id: 'legacy-chat' }], memories: [], settings: { tempo: 60 } };
+  assert.deepEqual(mergeIndexedBrowserData(indexed, legacy, { openAiKey: 'local-key' }), {
+    ...indexed,
+    settings: { tempo: 90, openAiKey: 'local-key' },
+  });
+});
+
+void test('ACCOUNT-049: pending snapshot storage falls back without throwing on quota errors', async () => {
+  const calls: string[] = [];
+  const saved = await persistPendingSnapshot(
+    async () => { calls.push('indexed'); throw new Error('IndexedDB unavailable'); },
+    async () => { calls.push('fallback'); throw new Error('QuotaExceededError'); },
+  );
+  assert.equal(saved, false);
+  assert.deepEqual(calls, ['indexed', 'fallback']);
 });

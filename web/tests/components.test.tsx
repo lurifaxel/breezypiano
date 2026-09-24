@@ -16,13 +16,13 @@ afterEach(() => cleanup());
 describe('ACCOUNT-039/040/037: recoverable account sync and local-only credentials', () => {
   it('retains a failed account snapshot by user and keeps credentials across domain cleanup', async () => {
     const snapshot = { pinnedChords: [], songs: [{ id: 'song', title: 'Local', artist: '', sections: [] }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} };
-    writePendingAccountSnapshot('user-1', snapshot);
-    expect(readPendingAccountSnapshot('user-1')?.songs).toEqual(snapshot.songs);
-    expect(readPendingAccountSnapshot('user-2')).toBeNull();
+    await writePendingAccountSnapshot('user-1', snapshot);
+    expect((await readPendingAccountSnapshot('user-1'))?.songs).toEqual(snapshot.songs);
+    expect(await readPendingAccountSnapshot('user-2')).toBeNull();
     writeBrowserCredentials({ openAiKey: 'local-key', selectedMidiInputId: 'device-1' });
     await clearBrowserPersistence();
     expect((await readBrowserData()).settings).toMatchObject({ openAiKey: 'local-key', selectedMidiInputId: 'device-1' });
-    clearPendingAccountSnapshot('user-1');
+    await clearPendingAccountSnapshot('user-1');
     window.localStorage.removeItem('breezypiano-browser-credentials');
   });
 });

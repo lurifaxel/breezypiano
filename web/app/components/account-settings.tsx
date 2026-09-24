@@ -72,15 +72,17 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
       await saveAccountData(supabase, id, buildSyncSnapshot(account));
       failedSnapshot.current = null;
       setHasFailedSnapshot(false);
-      clearPendingAccountSnapshot(id);
+      await clearPendingAccountSnapshot(id);
       await activateAccount(account);
       setStatus(message);
     } catch (error) {
       failedSnapshot.current = { userId: id, data: account };
       setHasFailedSnapshot(true);
-      writePendingAccountSnapshot(id, buildSyncSnapshot(account));
+      const saved = await writePendingAccountSnapshot(id, buildSyncSnapshot(account));
       latest.current.onAccountModeChange?.('browser');
-      setStatus('Account sync failed. Your browser data remains available. Retry when connected.');
+      setStatus(saved
+        ? 'Account sync failed. Your browser data remains available. Retry when connected.'
+        : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.');
       throw error;
     }
   }, [activateAccount, supabase]);
@@ -114,14 +116,16 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
         setStatus('Account sync is available for paid accounts. Your browser data remains local.');
         return;
       }
-      const interrupted = readPendingAccountSnapshot(id);
+      const interrupted = await readPendingAccountSnapshot(id);
       if (interrupted) {
-        failedSnapshot.current = { userId: id, data: interrupted };
+        const [account, browser] = await Promise.all([loadAccountData(supabase, id), browserSnapshot()]);
+        const recovered = { ...interrupted, chats: account?.chats ?? browser.chats };
+        failedSnapshot.current = { userId: id, data: recovered };
         setHasFailedSnapshot(true);
         setPaidAccount(true);
         latest.current.onAccountModeChange?.('account');
-        latest.current.onLoad(interrupted);
-        latest.current.onLoadChats?.(interrupted.chats);
+        latest.current.onLoad(recovered);
+        latest.current.onLoadChats?.(recovered.chats);
         setAccountReady(true);
         latest.current.onAccountReadyChange?.(true);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
@@ -184,15 +188,18 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
     if (!supabase || !userId || pending || !accountReady) return;
     const timer = window.setTimeout(() => {
       const snapshot = buildSyncSnapshot(data);
-      void enqueueAccountDataSave(supabase, userId, snapshot, true).then(() => {
-        clearPendingAccountSnapshot(userId);
+      void enqueueAccountDataSave(supabase, userId, snapshot, true).then(async () => {
+        await clearPendingAccountSnapshot(userId);
         failedSnapshot.current = null;
         setHasFailedSnapshot(false);
       }).catch(() => {
         failedSnapshot.current = { userId, data };
         setHasFailedSnapshot(true);
-        writePendingAccountSnapshot(userId, snapshot);
-        setStatus('Account sync failed. Your latest changes are saved here. Retry when connected.');
+        void writePendingAccountSnapshot(userId, snapshot).then((saved) => {
+          setStatus(saved
+            ? 'Account sync failed. Your latest changes are saved here. Retry when connected.'
+            : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.');
+        });
       });
     }, 400);
     return () => window.clearTimeout(timer);
@@ -213,6 +220,6 @@ export function AccountSettings({ data, onLoad, onLoadChats, onAccountModeChange
 
   if (!supabase) return <div className="rounded-xl border border-white/10 bg-black/15 p-4"><p className="font-medium">Account sync</p><p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div className="rounded-xl border border-amber-300/30 bg-amber-300/5 p-4"><p className="font-medium">Choose where to keep your Breezy Piano data</p><p className="mt-1 text-sm text-muted-foreground">We found data in this browser and in your account. Choose which version you want to use.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void finishChoice('account')}>{labels.account}</Button><Button type="button" variant="outline" onClick={() => void finishChoice('browser')}>{labels.browser}</Button><Button type="button" onClick={() => void finishChoice('both', 'account')}>{labels.both} · account wins</Button><Button type="button" variant="outline" onClick={() => void finishChoice('both', 'browser')}>{labels.both} · browser wins</Button></div></div>;
-  if (userId && paidAccount) return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { const failed = failedSnapshot.current; if (!failed || !supabase) return; void enqueueAccountDataSave(supabase, failed.userId, buildSyncSnapshot(failed.data), true).then(() => { failedSnapshot.current = null; setHasFailedSnapshot(false); clearPendingAccountSnapshot(failed.userId); setStatus('Your changes were synced.'); }).catch(() => setStatus('Account sync is still unavailable. Your changes are safely saved here.')); }}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  if (userId && paidAccount) return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p><p className="mt-1 text-sm text-muted-foreground">Your paid account is the source of truth across devices.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { const failed = failedSnapshot.current; if (!failed || !supabase) return; void saveAndActivate(failed.userId, failed.data, 'Your changes were synced.').catch(() => {}); }}>Retry sync</Button> : null}<SpotifyConnection /></div>;
   return <div className="rounded-xl border border-teal-300/20 bg-teal-300/5 p-4"><p className="font-medium">Account sync</p><p className="mt-1 text-sm text-muted-foreground">Use the app anonymously, or sign in to sync your paid account data.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void signIn('google')}>Google</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('azure')}>Microsoft</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('apple')}>Apple</Button></div><div className="mt-3 flex gap-2"><input aria-label="Email for magic link" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm" /><Button type="button" size="sm" onClick={() => void sendMagicLink()}>{emailAuthLabel}</Button></div><p className="mt-2 text-xs text-muted-foreground">{emailAuthDescription}</p>{hasImportableData(data) ? <p className="mt-3 text-xs text-muted-foreground">After signing in, you can choose how to combine this browser&apos;s data with your account.</p> : null}{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
 }

@@ -136,6 +136,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-045: Signing out resets account-backed preferences to the fresh anonymous workspace but retains device-local MIDI selections.
 - ACCOUNT-046: Normalized account rows use deterministic unique ordering before paginated reads.
 - ACCOUNT-047: Message identity and uniqueness constraints are scoped to the owning user.
+- ACCOUNT-048: Successfully persisted IndexedDB domain data takes precedence over stale legacy localStorage data after reload.
+- ACCOUNT-049: Pending account-recovery snapshots use IndexedDB when available, and storage quota failures never interrupt the sync-failure status.
+- ACCOUNT-050: Recovering a failed domain save retains chat history from the account or browser instead of treating an omitted chat snapshot as empty.
+- ACCOUNT-051: Retrying a saved account snapshot repeats account activation and browser cleanup before reporting success.
 - HARNESS-SUPABASE-001: Verification always releases temporary worktree reservations and removes its temporary Supabase instance, even when Supabase stop fails.
 - HARNESS-VERIFY-001: Verification reports failure when required cleanup fails.
 - HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.

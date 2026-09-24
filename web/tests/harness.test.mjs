@@ -167,6 +167,7 @@ void test('TEST-ARCH-002: routine UI behavior runs through rendered component te
   const config = await read('vitest.config.ts');
   const tests = await read('tests/components.test.tsx');
   assert.match(config, /environment:\s*'jsdom'/);
+  assert.match(config, /tests\/account-settings\.test\.tsx/);
   assert.match(tests, /@testing-library\/react/);
   assert.match(tests, /COMPONENT-002/);
   assert.match(tests, /COMPONENT-003/);
