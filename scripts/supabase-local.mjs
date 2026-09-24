@@ -151,6 +151,15 @@ export function supabaseMetadataPath(worktreePath) {
   return resolve(supabaseInstanceDirectory(worktreePath), 'instance.json');
 }
 
+export async function syncSupabaseEnvironment(worktreePath, instance) {
+  const source = resolve(worktreePath, 'web', '.env');
+  const contents = await readFile(source, 'utf8').catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error));
+  if (contents === null) return;
+  const destination = resolve(instance, '.env');
+  await writeFile(destination, contents, { mode: 0o600 });
+  await chmod(destination, 0o600);
+}
+
 export function createSupabaseStatusReport({ projectId, instance, ports, running, configured }) {
   return { projectId, instance, ports, running, health: running ? 'healthy' : 'stopped', configured };
 }
@@ -213,6 +222,7 @@ async function ensureInstance(worktreePath) {
   const instanceSupabaseRoot = resolve(instance, 'supabase');
   const ports = await allocateWorktreePorts(worktreePath);
   await mkdir(instanceSupabaseRoot, { recursive: true });
+  await syncSupabaseEnvironment(worktreePath, instance);
   const source = await readFile(resolve(supabaseRoot, 'config.toml'), 'utf8');
   await writeFile(resolve(instanceSupabaseRoot, 'config.toml'), createWorktreeConfig(source, projectId, ports));
   await writeFile(supabaseMetadataPath(worktreePath), JSON.stringify({ projectId, instance, ports, mode: isEphemeral() ? 'ephemeral' : 'persistent' }, null, 2) + '\n', { mode: 0o600 });
