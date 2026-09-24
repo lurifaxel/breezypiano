@@ -182,6 +182,22 @@ export function redactSupabaseOutput(output) {
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted]');
 }
 
+export function createSupabaseOutputForwarder(write) {
+  let pending = '';
+  return {
+    write(chunk) {
+      pending += chunk.toString();
+      const lines = pending.split(/\r?\n/);
+      pending = lines.pop();
+      for (const line of lines) write(redactSupabaseOutput(line) + '\n');
+    },
+    flush() {
+      if (pending) write(redactSupabaseOutput(pending) + '\n');
+      pending = '';
+    },
+  };
+}
+
 export function supabaseStatusArgs(workdir) {
   return [
     '--workdir', workdir, 'status', '-o', 'env',
@@ -221,18 +237,14 @@ function runSupabase(args, { capture = false } = {}) {
 function streamSupabase(args) {
   return new Promise((accept, reject) => {
     const child = spawn('supabase', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'] });
-    let pending = '';
-    const forward = (chunk, target) => {
-      pending += chunk.toString();
-      const lines = pending.split(/\r?\n/);
-      pending = lines.pop();
-      for (const line of lines) target.write(redactSupabaseOutput(line) + '\n');
-    };
-    child.stdout.on('data', (chunk) => forward(chunk, process.stdout));
-    child.stderr.on('data', (chunk) => forward(chunk, process.stderr));
+    const stdout = createSupabaseOutputForwarder((line) => process.stdout.write(line));
+    const stderr = createSupabaseOutputForwarder((line) => process.stderr.write(line));
+    child.stdout.on('data', (chunk) => stdout.write(chunk));
+    child.stderr.on('data', (chunk) => stderr.write(chunk));
     child.once('error', reject);
     child.once('close', (code, signal) => {
-      if (pending) process.stdout.write(redactSupabaseOutput(pending) + '\n');
+      stdout.flush();
+      stderr.flush();
       if (code === 0) accept();
       else reject(new Error(`supabase ${args.join(' ')} failed with ${code ?? signal ?? 'an unknown error'}`));
     });

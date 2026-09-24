@@ -247,8 +247,11 @@ try {
   report.finishedAt = new Date().toISOString();
   noteInterruption();
   const reportPath = resolve(runDir, 'report.json');
+  const interruptedBeforeReportWrite = interruptedBy;
   await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
   noteInterruption();
+  if (!interruptedBeforeReportWrite && interruptedBy)
+    await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
   console.log('\nVerification report: ' + reportPath);
   console.log(
     report.assertionsPassed

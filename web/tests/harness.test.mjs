@@ -43,6 +43,7 @@ void test('HARNESS-SUPABASE-017: interrupted verification still cleans up tempor
   assert.match(verify, /report\.error = \[report\.error, message\]/);
   assert.match(verify, /process\.exitCode = interruptedBy === 'SIGINT' \? 130 : 143/);
   assert.match(verify, /report\.files = await artifacts\(runDir\);[\s\S]*?noteInterruption\(\);/);
+  assert.match(verify, /interruptedBeforeReportWrite[\s\S]*?await writeFile\(reportPath, JSON\.stringify\(report/);
 });
 
 void test('AI-EVAL-001: inline keyboard live eval is direct-provider and browser-free', async () => {
