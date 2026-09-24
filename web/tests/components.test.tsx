@@ -10,9 +10,77 @@ import { PracticeActivitySetting } from '../components/practice-activity-setting
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
+import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
+import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
+import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 
 afterEach(() => cleanup());
+
+describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', () => {
+  it('shows settings categories and returns from settings', () => {
+    const onSelect = vi.fn();
+    const onBack = vi.fn();
+    const onClose = vi.fn();
+    render(<SettingsSidebarMenu section="general" onSelect={onSelect} onBack={onBack} onClose={onClose} />);
+    expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Account' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: 'MIDI' }));
+    expect(onSelect).toHaveBeenCalledWith('midi');
+    expect(onClose).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to app' }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the footer control compact and aligned with the category rows', () => {
+    render(<SettingsSidebarButton onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('h-10');
+    expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('px-3');
+  });
+
+  it('keeps the back action vertically compact', () => {
+    render(<SettingsSidebarMenu section="general" onSelect={vi.fn()} onBack={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Back to app' }).className).toContain('px-3 py-1.5');
+  });
+
+  it('restores the origin view after a page reload', () => {
+    const saved = serializeNavigationState({ activeView: 'settings', selectedSongId: 'song-1', settingsReturnView: 'songs' });
+    expect(parseNavigationState(saved)).toMatchObject({ activeView: 'settings', selectedSongId: 'song-1', settingsReturnView: 'songs' });
+    expect(parseNavigationState(JSON.stringify({ activeView: 'settings' }))?.settingsReturnView).toBe('chord-explorer');
+  });
+
+  it('SETTINGS-29: hides the New song shortcut while Settings replaces app navigation', () => {
+    expect(shouldShowNewSongShortcut('settings')).toBe(false);
+    expect(shouldShowNewSongShortcut('songs')).toBe(true);
+    expect(shouldShowNewSongShortcut('songs-create')).toBe(false);
+  });
+
+  it('SETTINGS-51: keeps the account sync panel mounted while showing it only in Account settings', () => {
+    expect(shouldShowAccountSettingsPanel('settings', 'general')).toBe(true);
+    expect(shouldShowAccountSettingsPanel('settings', 'ai')).toBe(false);
+    expect(shouldShowAccountSettingsPanel('songs', 'general')).toBe(false);
+  });
+});
+
+describe('SETTINGS-48: diagnostics contains only its own controls', () => {
+  it('shows verbose logging and export diagnostics', () => {
+    const onVerboseChange = vi.fn();
+    const onExport = vi.fn();
+    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={onVerboseChange} onExport={onExport} />);
+    expect(screen.getByRole('switch', { name: 'Verbose guide logs' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Export diagnostics' })).toBeTruthy();
+    expect(screen.queryByLabelText('OpenAI API key')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export diagnostics' }));
+    expect(onExport).toHaveBeenCalledOnce();
+  });
+
+  it('places the Diagnostics heading above its controls', () => {
+    render(<DiagnosticsSettingsPanel title="Diagnostics" verbose={false} onVerboseChange={vi.fn()} onExport={vi.fn()} />);
+    const title = screen.getByRole('heading', { name: 'Diagnostics' });
+    const control = screen.getByRole('switch', { name: 'Verbose guide logs' });
+    expect(title.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
 
 describe('SETTINGS-50: local AI activity context setting', () => {
   it('exposes its enabled state and reports a toggle', () => {

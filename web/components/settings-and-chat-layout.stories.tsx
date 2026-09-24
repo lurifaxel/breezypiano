@@ -2,7 +2,6 @@ import { useState, type CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   Activity,
-  ArrowLeft,
   Keyboard,
   Library,
   Music2,
@@ -10,6 +9,8 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
+import { SettingsSidebarButton, SettingsSidebarMenu } from './settings-sidebar-menu';
+import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -52,13 +53,9 @@ const sidebar = (
         Songs
       </button>
     </nav>
-    <button
-      type="button"
-      className="mt-auto flex w-full items-center gap-3 border-t border-white/8 px-3 pt-4 text-left text-muted-foreground"
-    >
-      <Settings className="size-4" />
-      Settings
-    </button>
+    <div className="mt-auto border-t border-white/8 pt-3">
+      <SettingsSidebarButton onClick={() => {}} />
+    </div>
   </aside>
 );
 
@@ -133,7 +130,7 @@ export const SettingsMenu: Story = {
 };
 
 function SettingsMenuStory() {
-  const [section, setSection] = useState('diagnostics');
+  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('diagnostics');
   const title =
     section === 'general'
       ? 'Account sync'
@@ -159,32 +156,16 @@ function SettingsMenuStory() {
             Breezy Piano
           </span>
         </div>
-        <nav className="space-y-1">
-          {settingItems.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => setSection(id)}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5'}`}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          ))}
-        </nav>
-        <button
-          type="button"
-          className="mt-auto flex items-center gap-3 border-t border-white/8 px-3 pt-2 text-left text-muted-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          Back to app
-        </button>
+        <SettingsSidebarMenu
+          section={section}
+          onSelect={setSection}
+          onBack={() => setSection('general')}
+        />
       </aside>
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
         <div className="mx-auto max-w-3xl">
           <h1 className="text-2xl font-semibold">{title}</h1>
-          <div className="mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl">
+          <div className={section === 'diagnostics' ? 'mt-5' : 'mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl'}>
             {section === 'general' ? (
               <div>
                 <p className="font-medium">Account sync</p>
@@ -299,27 +280,7 @@ function SettingsMenuStory() {
                 </div>
               </div>
             ) : section === 'diagnostics' ? (
-              <div className="divide-y divide-white/8">
-                <div className="flex items-center justify-between py-4">
-                  <div>
-                    <p className="font-medium">Verbose guide logs</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Include raw clicks, keyboard presses, and MIDI events.
-                    </p>
-                  </div>
-                  <span className="h-5 w-9 rounded-full bg-amber-400 p-0.5">
-                    <span className="ml-4 block size-4 rounded-full bg-white" />
-                  </span>
-                </div>
-                <div className="flex justify-end pt-4">
-                  <button
-                    title="Downloads recent troubleshooting events. API keys and chat text are excluded."
-                    className="rounded-lg border border-white/10 px-3 py-2"
-                  >
-                    Export diagnostics
-                  </button>
-                </div>
-              </div>
+              <DiagnosticsSettingsPanel verbose onVerboseChange={() => {}} onExport={() => {}} />
             ) : (
               <div className="divide-y divide-white/8">
                 {[

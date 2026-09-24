@@ -200,17 +200,38 @@ body {
   }
 }
 
-[data-settings-section='general'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 1),
-[data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(-n + 2),
-[data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 8),
-[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 3):nth-child(-n + 8),
-[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(13),
-[data-settings-section='shortcuts'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(-n + 8),
-[data-settings-section='shortcuts'] [data-testid='settings-card'] [data-slot='card-content'] > :nth-child(n + 9):nth-child(-n + 12) {
+[data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:has(#midi-piano, [aria-label='Prefer connected MIDI piano for playback'], [aria-label='Show note names'], [aria-label='Play app sound for MIDI'], [aria-label='Lenient MIDI chord matching'])),
+[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:is([class*='border-purple-300/20'], :has(#openai-api-key, [aria-label='Include activity summary in AI context'], [aria-label='AI voice'], [aria-label='OpenAI real-time voice'], [aria-label='OpenAI transcription'], [aria-label='Auto-send dictated messages']))),
+[data-settings-section='shortcuts'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:has(kbd)) {
   display: none;
 }
 
-[data-settings-section='diagnostics'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:nth-child(8)) {
+[data-settings-section] [data-testid='settings-card'] [data-slot='card-header'] {
+  display: none;
+}
+
+[data-settings-section] [data-testid='settings-card'] [data-slot='card-content'] > [class*='border-amber-300/20'],
+[data-settings-section] [data-testid='settings-card'] [data-slot='card-content'] > [class*='border-purple-300/20'],
+[data-settings-section] [data-testid='settings-card'] [data-slot='card-content'] > [class*='border-teal-300/20'] {
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0 1.5rem;
+}
+
+[data-settings-section] [data-testid='settings-card'] .text-amber-100,
+[data-settings-section] [data-testid='settings-card'] .text-purple-100 {
+  color: var(--foreground);
+}
+
+[data-settings-section] [data-testid='settings-card'] .text-amber-200\/80,
+[data-settings-section] [data-testid='settings-card'] .text-purple-200\/70,
+[data-settings-section] [data-testid='settings-card'] .text-teal-200\/80 {
+  color: var(--muted-foreground);
+}
+
+[data-settings-section='diagnostics'] [data-testid='settings-card'] {
   display: none;
 }
 
