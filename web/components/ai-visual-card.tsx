@@ -20,8 +20,9 @@ let activeVisualStop: (() => void) | null = null;
 
 export const stopActiveAiVisualPlayback = () => activeVisualStop?.();
 
-export function AiVisualCard({ visual, userActiveNotes = [] }: { visual: AiVisual; userActiveNotes?: number[] }) {
-  const feedback = useContext(AiVisualFeedbackContext).get(visual);
+export function AiVisualCard({ visual, userActiveNotes = [], feedback: feedbackProp }: { visual: AiVisual; userActiveNotes?: number[]; feedback?: AiPracticeFeedback }) {
+  const contextualFeedback = useContext(AiVisualFeedbackContext).get(visual);
+  const feedback = feedbackProp ?? contextualFeedback;
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [activeNotes, setActiveNotes] = useState<number[]>([]);
