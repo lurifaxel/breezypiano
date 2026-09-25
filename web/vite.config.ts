@@ -6,6 +6,7 @@ import tailwindVite from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import vinext from 'vinext';
+import { fixVinextBrowserProcessAccess } from './lib/vinext-browser-compat.ts';
 import { defineConfig, loadEnv, type Plugin, type PluginOption, type UserConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json' with { type: 'json' };
 
@@ -37,6 +38,13 @@ const localBindingConfig = {
         },
       ]
     : [],
+};
+
+const vinextBrowserGlobals: Plugin = {
+  name: 'breezypiano-vinext-browser-globals',
+  renderChunk(code, chunk) {
+    return fixVinextBrowserProcessAccess(code, chunk.fileName);
+  },
 };
 
 const harnessId = process.env.BREEZYPIANO_HARNESS_ID;
@@ -105,6 +113,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       build: { sourcemap: 'hidden' },
       plugins: [
         vinext(),
+        vinextBrowserGlobals,
         tailwindVite(),
         nitro({
           vercel: { functions: { runtime: 'nodejs22.x' } },
@@ -139,6 +148,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       guideLogSink,
       ...(harnessId ? [harnessIdentity] : []),
       vinext(),
+      vinextBrowserGlobals,
       sites(),
       cloudflare({
         viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },

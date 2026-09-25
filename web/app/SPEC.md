@@ -2,6 +2,8 @@
 
 ## Navigation
 
+- GLOBAL-RUNTIME-001: The production browser starts without requiring the Node `process` global.
+
 - The left menu is expanded by default on desktop.
 - An icon beside the Breezy Piano logo collapses and expands the left menu.
 - The menu toggle is vertically aligned with the Breezy Piano logo and right-aligned within the menu header.
