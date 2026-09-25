@@ -103,6 +103,12 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           project: process.env.SENTRY_PROJECT ?? fileEnv.SENTRY_PROJECT ?? 'breezypiano',
           authToken: sentryAuthToken,
           sourcemaps: {
+            assets: [
+              './dist/**/*.js',
+              './dist/**/*.map',
+              './.vercel/output/functions/**/*.mjs',
+              './.vercel/output/functions/**/*.mjs.map',
+            ],
             filesToDeleteAfterUpload: ['./dist/**/*.map'],
           },
         }) as unknown as PluginOption[])
@@ -116,6 +122,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         vinextBrowserGlobals,
         tailwindVite(),
         nitro({
+          sourcemap: true,
           vercel: { functions: { runtime: 'nodejs22.x' } },
         }),
         ...sentryPlugins,
