@@ -79,31 +79,34 @@ The local Supabase stack is required for backend and account verification.
 
 - HARNESS-SUPABASE-001: Each worktree uses a deterministic, isolated local Supabase project identity.
 - HARNESS-SUPABASE-002: Backend verification fails when Docker, Supabase, or required local environment variables are unavailable.
-- HARNESS-SUPABASE-003: Database verification resets the local migrations before running account and RLS assertions.
-- HARNESS-SUPABASE-004: Configured account tests use a deterministic local Auth fixture and never use production credentials.
+- HARNESS-SUPABASE-003: Local verification applies pending migrations without resetting development data; CI resets a disposable database before account and RLS assertions.
+- HARNESS-SUPABASE-004: Configured account tests use run-scoped local Auth fixtures and never use production credentials.
 - HARNESS-SUPABASE-005: Browser tests receive only publishable Supabase values; service-role credentials remain server-side.
 - HARNESS-SUPABASE-006: Verification reports the Supabase project identity, migration reset result, and configured test mode.
 - HARNESS-SUPABASE-007: Production migrations deploy only after verification succeeds on a push to `main`.
 - HARNESS-SUPABASE-008: Production deployment uses the protected `production` environment and its Supabase secrets.
 - HARNESS-SUPABASE-009: Production deployment previews migrations and never resets the database or includes seed data.
 - HARNESS-SUPABASE-010: Local Supabase starts only the database, API, Auth, Storage, and SMTP services required by the app.
-- HARNESS-SUPABASE-011: Full verification uses an isolated temporary Supabase stack and always stops it before finishing.
+- HARNESS-SUPABASE-011: Local verification reuses its worktree's persistent Supabase stack; CI uses an isolated temporary stack and always stops it before finishing.
 - HARNESS-SUPABASE-012: Developers can stop one worktree's Supabase stack without affecting another worktree.
 - HARNESS-SUPABASE-013: Normal local Supabase commands use one deterministic instance per worktree, independent of verification run IDs.
 - HARNESS-SUPABASE-014: Local Supabase commands target the same recorded instance for a worktree.
 - HARNESS-SUPABASE-015: `npm run supabase:status` reports the active project identity, instance path, ports, health, and environment match without exposing secrets.
-- HARNESS-SUPABASE-016: Verification uses a temporary instance and does not replace the persistent local development instance or its environment.
+- HARNESS-SUPABASE-016: Local verification shares the worktree's development instance and preserves its database and environment; CI verification uses a temporary instance.
 - HARNESS-SUPABASE-017: Interrupted verification attempts stack cleanup and reports cleanup failures alongside the interruption.
-- HARNESS-SUPABASE-018: Full verification runs every database assertion against one isolated stack after one migration reset.
+- HARNESS-SUPABASE-018: Full verification runs every database assertion against the same worktree stack after local migration-up or a CI migration reset.
 - HARNESS-SUPABASE-019: Supabase startup and reset output streams live while credential values are redacted.
 - HARNESS-SUPABASE-020: Local `web/.env` values are copied into the matching generated Supabase instance before CLI commands run.
+- HARNESS-SUPABASE-021: Integration tests use unique fixture identifiers and clean up created records and Auth users even when assertions fail.
+- HARNESS-SUPABASE-022: Verification reports elapsed time and sampled Supabase container memory and CPU for ongoing comparisons.
 - HARNESS-DEPLOY-001: Production app deployment follows successful migrations and builds checked-out source through Vercel's remote builder.
 - HARNESS-DEPLOY-002: Production deployment is accepted only after the marketing and app root routes return successful responses.
 
-Before backend work, run `npm run supabase:start`, `npm run supabase:reset`, and
+Before local backend work, run `npm run supabase:start`, `npm run supabase:migrate`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from
 the generated worktree instance. Use `npm run supabase:status` to inspect it.
-Do not stop or reset another worktree's Supabase project.
+Do not stop or reset another worktree's Supabase project. CI verification uses its own
+temporary project and resets it before backend assertions.
 
 Production migrations deploy through GitHub Actions after `verify` succeeds on `main`.
 The protected `production` environment requires `SUPABASE_ACCESS_TOKEN`,

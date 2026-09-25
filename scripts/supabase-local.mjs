@@ -367,6 +367,11 @@ async function main() {
     console.log(JSON.stringify({ projectId: createSupabaseProjectId(worktreePath), migration: (await migrations()).at(-1) }, null, 2));
     return;
   }
+  if (command === 'migrate') {
+    await streamSupabase(['--workdir', instance, 'migration', 'up', '--local']);
+    console.log(JSON.stringify({ projectId: createSupabaseProjectId(worktreePath), migration: (await migrations()).at(-1) }, null, 2));
+    return;
+  }
   if (command === 'check') {
     const context = await supabaseContext(worktreePath);
     const localEnv = await readLocalEnv(worktreePath);
@@ -381,7 +386,7 @@ async function main() {
     console.log(Object.entries(context.values).map(([name, value]) => `${name}=${JSON.stringify(value)}`).join('\n'));
     return;
   }
-  throw new Error('Usage: node scripts/supabase-local.mjs <start|stop|reset|check|status|env>');
+  throw new Error('Usage: node scripts/supabase-local.mjs <start|stop|reset|migrate|check|status|env>');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -1,6 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
+import http from 'node:http';
 import {
   lstat,
   mkdir,
@@ -15,6 +16,7 @@ import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCached } from './verification-cache.mjs';
 import { withDirectoryLock } from './verification-lock.mjs';
+import { parseDockerStats, recordDockerStats } from './verification-metrics.mjs';
 import { createSupabaseProjectId, createWorktreePorts, supabaseContext } from '../../scripts/supabase-local.mjs';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -22,9 +24,14 @@ const repoRoot = resolve(webRoot, '..');
 const artifactRoot = resolve(webRoot, 'artifacts');
 await mkdir(artifactRoot, { recursive: true });
 const runDir = await mkdtemp(resolve(artifactRoot, 'verify-'));
-process.env.BREEZYPIANO_SUPABASE_RUN_ID = runDir;
+const isCi = process.env.CI === 'true';
+const fixtureId = randomUUID();
+if (isCi) process.env.BREEZYPIANO_SUPABASE_RUN_ID = runDir;
+else delete process.env.BREEZYPIANO_SUPABASE_RUN_ID;
 const localEnvPath = resolve(webRoot, '.env.local');
-const previousLocalEnv = await readFile(localEnvPath, 'utf8').catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error));
+const previousLocalEnv = isCi
+  ? await readFile(localEnvPath, 'utf8').catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error))
+  : null;
 const git = (args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 async function fingerprint() {
@@ -77,15 +84,20 @@ const report = {
   assertionsPassed: false,
   supabase: {
     required: true, configured: false, projectId: createSupabaseProjectId(repoRoot),
-    ports: createWorktreePorts(repoRoot), migrationReset: false,
+    ports: createWorktreePorts(repoRoot), migrationReset: false, migrationUp: false,
+    migrationRevision: null, fixtureId, testMode: isCi ? 'ephemeral-ci' : 'persistent-worktree',
+    resources: { sampleCount: 0, containerNames: [], peakContainerCount: 0, peakMemoryMiB: 0, peakCpuPercent: 0 },
   },
   artifactsCaptured: false,
 };
 const cacheRoot = resolve(repoRoot, '.cache/breezypiano-verification');
 const cacheableStages = new Set(['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build']);
-const supabaseCommands = ['supabase:start', 'supabase:reset', 'supabase:check', 'test:integration:supabase'];
+const supabaseCommands = ['supabase:start', isCi ? 'supabase:reset' : 'supabase:migrate', 'supabase:check', 'test:integration:supabase'];
 const commands = ['test:harness', 'test:view-specs', 'test:unit', 'lint', 'build'];
 let interruptedBy;
+let resourceTimer;
+let resourceSampleInFlight;
+let dockerSocketPath;
 const activeChildren = new Set();
 function noteInterruption() {
   if (!interruptedBy) return;
@@ -110,6 +122,57 @@ function handleSignal(signal) {
 }
 process.on('SIGINT', () => handleSignal('SIGINT'));
 process.on('SIGTERM', () => handleSignal('SIGTERM'));
+function dockerGet(path) {
+  return new Promise((accept, reject) => {
+    const request = http.get({ socketPath: dockerSocketPath, path: '/v1.43' + path, timeout: 5000 }, (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => { body += chunk; });
+      response.once('end', () => {
+        if (response.statusCode !== 200) reject(new Error(`Docker API returned ${response.statusCode}: ${body.slice(0, 200)}`));
+        else {
+          try { accept(JSON.parse(body)); }
+          catch (error) { reject(error); }
+        }
+      });
+    });
+    request.once('timeout', () => request.destroy(new Error('Docker API request timed out')));
+    request.once('error', reject);
+  });
+}
+async function sampleSupabaseResources() {
+  if (resourceSampleInFlight) return resourceSampleInFlight;
+  resourceSampleInFlight = (async () => {
+    if (!dockerSocketPath) {
+      const host = execFileSync('docker', ['context', 'inspect', '--format', '{{(index .Endpoints "docker").Host}}'], { encoding: 'utf8', timeout: 5000 }).trim();
+      if (!host.startsWith('unix://')) throw new Error(`Unsupported Docker socket: ${host}`);
+      dockerSocketPath = host.slice('unix://'.length);
+    }
+    const containers = await dockerGet('/containers/json?all=false');
+    const stack = containers.filter(({ Names }) => Names.some((name) => name.endsWith(report.supabase.projectId)));
+    const samples = await Promise.all(stack.map(async ({ Id, Names }) => {
+      const stats = await dockerGet(`/containers/${Id}/stats?stream=false`);
+      return parseDockerStats(Names[0].slice(1), stats);
+    }));
+    recordDockerStats(report.supabase.resources, samples);
+    delete report.supabase.resources.sampleError;
+  })().catch((error) => {
+    report.supabase.resources.sampleError = error.message;
+  }).finally(() => { resourceSampleInFlight = undefined; });
+  return resourceSampleInFlight;
+}
+function startSupabaseResourceSampling() {
+  void sampleSupabaseResources();
+  resourceTimer = setInterval(() => { void sampleSupabaseResources(); }, 1500);
+  resourceTimer.unref();
+}
+async function stopSupabaseResourceSampling() {
+  if (!resourceTimer) return;
+  clearInterval(resourceTimer);
+  resourceTimer = undefined;
+  if (resourceSampleInFlight) await resourceSampleInFlight;
+  await sampleSupabaseResources();
+}
 async function runStage(command) {
   if (interruptedBy && command !== 'supabase:stop')
     throw new Error('Verification interrupted by ' + interruptedBy);
@@ -145,6 +208,7 @@ async function runStage(command) {
             SUPABASE_DB_PASSWORD: undefined,
             BREEZYPIANO_RUN_DIR: runDir,
             BREEZYPIANO_STATE_DIR: stateDirectory,
+            BREEZYPIANO_TEST_FIXTURE_ID: fixtureId,
           },
           stdio: ['ignore', 'pipe', 'pipe'],
           detached: process.platform !== 'win32',
@@ -206,12 +270,15 @@ try {
   const fastFailures = fastStages.filter(({ exitCode }) => exitCode !== 0);
   if (fastFailures.length) throw new Error(fastFailures.map((stage) => stage.command + ' failed (exit ' + stage.exitCode + ')').join('\n'));
   for (const command of [...supabaseCommands, 'test:integration']) {
-    if (command === 'test:integration') process.env.BREEZYPIANO_REUSE_SUPABASE = '1';
     const stage = await runStage(command);
     if (stage.exitCode !== 0) throw new Error(stage.command + ' failed (exit ' + stage.exitCode + ')');
+    if (command === 'supabase:start') startSupabaseResourceSampling();
   }
   const backendStages = report.stages.filter(({ command }) => supabaseCommands.includes(command.replace('npm run ', '')));
   report.supabase.migrationReset = backendStages.find(({ command }) => command === 'npm run supabase:reset')?.exitCode === 0;
+  report.supabase.migrationUp = backendStages.find(({ command }) => command === 'npm run supabase:migrate')?.exitCode === 0;
+  report.supabase.migrationRevision = (await readdir(resolve(repoRoot, 'supabase/migrations')))
+    .filter((name) => name.endsWith('.sql')).sort().at(-1);
   report.supabase.configured = backendStages.every(({ exitCode }) => exitCode === 0);
   const context = await supabaseContext(repoRoot);
   report.supabase.projectId = context.projectId;
@@ -226,13 +293,16 @@ try {
   report.error = error.message;
   process.exitCode = 1;
 } finally {
+  await stopSupabaseResourceSampling();
   try {
-    const cleanup = await runStage('supabase:stop');
-    if (cleanup.exitCode !== 0 && !report.error) {
-      report.error = 'npm run supabase:stop failed (exit ' + cleanup.exitCode + ')';
-      process.exitCode = 1;
+    if (isCi) {
+      const cleanup = await runStage('supabase:stop');
+      if (cleanup.exitCode !== 0 && !report.error) {
+        report.error = 'npm run supabase:stop failed (exit ' + cleanup.exitCode + ')';
+        process.exitCode = 1;
+      }
+      if (cleanup.exitCode !== 0) report.assertionsPassed = false;
     }
-    if (cleanup.exitCode !== 0) report.assertionsPassed = false;
   } catch (error) {
     if (!report.error) {
       report.error = 'npm run supabase:stop failed: ' + error.message;
@@ -241,10 +311,13 @@ try {
     report.assertionsPassed = false;
   }
   noteInterruption();
-  if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
-  else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
+  if (isCi) {
+    if (previousLocalEnv === null) await rm(localEnvPath, { force: true });
+    else await writeFile(localEnvPath, previousLocalEnv, { mode: 0o600 });
+  }
   report.files = await artifacts(runDir);
   report.finishedAt = new Date().toISOString();
+  report.elapsedSeconds = (Date.parse(report.finishedAt) - Date.parse(report.startedAt)) / 1000;
   noteInterruption();
   const reportPath = resolve(runDir, 'report.json');
   const interruptedBeforeReportWrite = interruptedBy;

@@ -18,6 +18,7 @@ import {
   syncSupabaseEnvironment,
   stopAndCleanup,
 } from '../../scripts/supabase-local.mjs';
+import { parseDockerStats, recordDockerStats } from '../scripts/verification-metrics.mjs';
 
 void test('HARNESS-SUPABASE-020: worktree OAuth environment reaches its generated Supabase instance', async () => {
   const worktree = await mkdtemp(resolve(tmpdir(), 'breezypiano-env-test-'));
@@ -68,6 +69,13 @@ void test('HARNESS-SUPABASE-011: verification runs use a distinct project identi
   } finally {
     delete process.env.BREEZYPIANO_SUPABASE_RUN_ID;
   }
+});
+
+void test('HARNESS-SUPABASE-011/016: local verification and development share a stable project identity', () => {
+  delete process.env.BREEZYPIANO_SUPABASE_RUN_ID;
+  const local = createSupabaseProjectId('/worktrees/alpha');
+  assert.equal(local, createSupabaseProjectId('/worktrees/alpha'));
+  assert.notEqual(local, createSupabaseProjectId('/worktrees/beta'));
 });
 
 void test('HARNESS-SUPABASE-001: temporary reservations are released even when stop fails', async () => {
@@ -157,4 +165,24 @@ void test('HARNESS-SUPABASE-015: status reports health without exposing keys', (
     configured: true,
   });
   assert.doesNotMatch(JSON.stringify(report), /ANON_KEY|SERVICE_ROLE|eyJ/);
+});
+
+void test('HARNESS-SUPABASE-022: Docker API samples track peak stack memory and CPU', () => {
+  const metrics = { sampleCount: 0, containerNames: [], peakContainerCount: 0, peakMemoryMiB: 0, peakCpuPercent: 0 };
+  const sample = (container, usage, cpu, system, cpus = 5) => parseDockerStats(container, {
+    memory_stats: { usage, stats: { inactive_file: 0 } },
+    cpu_stats: { cpu_usage: { total_usage: cpu }, system_cpu_usage: system, online_cpus: cpus },
+    precpu_stats: { cpu_usage: { total_usage: 0 }, system_cpu_usage: 0 },
+  });
+  const samples = [sample('supabase_db', 1024 * 1048576, 200, 1000), sample('supabase_rest', 512 * 1048576, 75, 1000)];
+  assert.deepEqual(samples, [
+    { container: 'supabase_db', memoryMiB: 1024, cpuPercent: 100 },
+    { container: 'supabase_rest', memoryMiB: 512, cpuPercent: 37.5 },
+  ]);
+  recordDockerStats(metrics, samples);
+  recordDockerStats(metrics, [sample('supabase_db', 900 * 1048576, 40, 1000)]);
+  assert.equal(metrics.sampleCount, 2);
+  assert.equal(metrics.peakContainerCount, 2);
+  assert.equal(metrics.peakMemoryMiB, 1536);
+  assert.equal(metrics.peakCpuPercent, 137.5);
 });

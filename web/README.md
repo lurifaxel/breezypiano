@@ -27,11 +27,11 @@ email addresses to `BREEZYPIANO_AI_ALLOWLIST` for unlimited managed access.
 
 ## Local backend verification
 
-From `web/`, use the harness commands for the isolated Supabase project assigned to this worktree:
+From `web/`, use the persistent Supabase project assigned to this worktree:
 
 ```sh
 npm run supabase:start
-npm run supabase:reset
+npm run supabase:migrate
 npm run supabase:check
 npm run supabase:status
 npm run test:integration:supabase
@@ -39,10 +39,13 @@ npm run test:integration:supabase
 
 The start command creates `web/.env.local` from local Supabase status values.
 The status command reports the generated worktree instance without exposing keys.
-The reset command applies every migration and the deterministic seed.
+The migration command applies only pending migrations and preserves local data.
+Use `npm run supabase:reset` only when you intentionally want to rebuild this database.
 The integration test verifies Auth sessions, account-data RLS, and AI credit exhaustion.
 These commands fail when Docker, the Supabase CLI, or required local credentials are unavailable.
-Full verification uses a temporary Supabase stack and stops it automatically.
+Local full verification reuses the worktree's persistent stack and applies pending
+migrations without resetting data. CI uses a temporary stack and resets it before
+backend assertions, then stops it automatically.
 
 ## Verification
 
@@ -52,7 +55,7 @@ npm run verify
 ```
 
 `verify:quick` runs logic tests and lint. `verify` also checks harness and view specs,
-runs jsdom component tests, starts an isolated local Supabase instance for database
+runs jsdom component tests, checks the worktree Supabase instance, runs its database
 integration tests, and builds the app. Docker is required. Routine verification does
 not launch a browser or call paid AI services.
 
