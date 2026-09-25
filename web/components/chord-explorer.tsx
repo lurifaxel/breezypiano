@@ -1,6 +1,5 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
 import {
   Fragment,
   type CSSProperties,
@@ -15,6 +14,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import { reportAppError } from '@/lib/app-diagnostics';
 import {
   Camera,
   CameraOff,
@@ -2581,25 +2581,11 @@ export function ChordExplorer({
         expectedResult: action.type === 'create_song' ? 'create a song with valid sections and chord groups' : 'apply a valid supported action',
         details,
       });
-      Sentry.withScope((scope) => {
-        scope.setTag('feature', 'ai-coach');
-        scope.setTag('validation_stage', 'domain');
-        scope.setTag('action_type', diagnostic.actionType);
-        scope.setTag('validator', diagnostic.validator);
-        scope.setTag('violation', diagnostic.violation);
-        scope.setContext('ai_action', {
-          purpose: 'apply_ai_action',
-          result: 'rejected',
-          tool_name: diagnostic.actionType,
-          expected_result: diagnostic.expectedResult,
-          request_id: diagnostic.requestId ?? 'unknown',
-          response_id: diagnostic.responseId ?? 'unknown',
-          route: window.location.pathname,
-          details: diagnostic.details,
-        });
       const diagnosticError = new Error('AI action rejected');
       diagnosticError.name = diagnostic.violation;
-      Sentry.captureException(diagnosticError);
+      reportAppError(diagnosticError, {
+        feature: 'ai-coach', operation: 'apply-action', stage: 'domain-validation',
+        errorCode: diagnostic.violation, requestId: diagnostic.requestId,
       });
       return { ok: false as const, error };
     };

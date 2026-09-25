@@ -1,6 +1,5 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
@@ -9,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { chatVisualKey, chatVisualState, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
+import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
@@ -1438,18 +1438,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           draftAttachmentsRef.current = attachments;
           draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setDraftAttachments(attachments);
-          const errorName = error.name || 'Error';
-          const errorStack = error.stack;
-          Sentry.withScope((scope) => {
-            scope.setTag('feature', 'ai-coach');
-            scope.setTag('phase', phase);
-            scope.setContext('ai_request', {
-              request_id: requestId,
-            });
-            const safeError = new Error(errorName);
-            safeError.stack = errorStack;
-            Sentry.captureException(safeError);
-          });
+          reportAppError(error, { feature: 'ai-coach', operation: 'chat', stage: phase, requestId });
           logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
         }
       } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');

@@ -25,7 +25,7 @@ type SentryEventRecord = {
   contexts?: Record<string, Record<string, unknown> | undefined>;
   transaction?: string;
   request?: { method?: string; url?: string };
-  exception?: { values?: Array<{ type?: string; value?: string; mechanism?: unknown; stacktrace?: { frames?: Array<Record<string, unknown>> } }> };
+  exception?: { values?: Array<{ type?: string; value?: string; mechanism?: unknown; stacktrace?: { frames_omitted?: number[]; frames?: Array<Record<string, unknown>> } }> };
   breadcrumbs?: Array<{ category?: string; message?: string; timestamp?: number; level?: string; data?: Record<string, unknown> }>;
 };
 
@@ -44,13 +44,26 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
   if (record.message) record.message = 'Application error details redacted';
   if (record.transaction) record.transaction = record.transaction.split(/[?#]/, 1)[0];
   if (record.tags) record.tags = Object.fromEntries(Object.entries(record.tags).filter(([key, value]) =>
-    ['environment', 'release', 'feature', 'operation', 'stage', 'provider'].includes(key)
+    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode'].includes(key)
     && (typeof value !== 'string' || (value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value)))));
-  record.tags = { ...record.tags, feature: record.tags?.feature ?? inferred.feature, operation: record.tags?.operation ?? inferred.operation };
+  const exceptionType = record.exception?.values?.[0]?.type;
+  const errorName = exceptionType && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(exceptionType) ? exceptionType : 'Error';
+  const feature = String(record.tags?.feature ?? inferred.feature);
+  const operation = String(record.tags?.operation ?? inferred.operation);
+  record.tags = {
+    ...record.tags,
+    feature,
+    operation,
+    stage: record.tags?.stage ?? 'uncaught',
+    errorName: record.tags?.errorName ?? errorName,
+  };
   if (record.contexts) {
-    record.contexts = Object.fromEntries(['browser', 'os', 'device', 'trace'].flatMap((name) => {
+    record.contexts = Object.fromEntries(['browser', 'os', 'device', 'trace', 'diagnostics'].flatMap((name) => {
       const context = record.contexts?.[name];
-      return context ? [[name, Object.fromEntries(Object.entries(context).filter(([key]) => ['name', 'version', 'family', 'model', 'trace_id', 'span_id', 'op', 'status'].includes(key)))]] : [];
+      const keys = name === 'diagnostics'
+        ? Object.keys(sanitizeSentryContext(context ?? {}))
+        : ['name', 'version', 'family', 'model', 'trace_id', 'span_id', 'op', 'status'];
+      return context ? [[name, Object.fromEntries(Object.entries(context).filter(([key]) => keys.includes(key)))]] : [];
     }));
   }
   if (record.spans) {
@@ -71,11 +84,12 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
         ? Object.fromEntries(Object.entries(value.mechanism).filter(([key]) => ['type', 'handled', 'synthetic', 'is_exception_group'].includes(key)))
         : undefined;
       const stacktrace = value.stacktrace ? {
-        ...value.stacktrace,
-        frames: value.stacktrace.frames?.map((frame) => Object.fromEntries(Object.entries(frame).filter(([key]) => key !== 'vars'))),
+        frames_omitted: value.stacktrace.frames_omitted,
+        frames: value.stacktrace.frames?.map((frame) => Object.fromEntries(Object.entries(frame).filter(([key]) =>
+          ['filename', 'function', 'module', 'lineno', 'colno', 'in_app', 'platform'].includes(key)))),
       } : undefined;
-      const type = value.type && /^[A-Za-z][A-Za-z0-9_.]{0,80}$/.test(value.type) ? value.type : 'Error';
-      return { ...value, type, value: type, mechanism, stacktrace };
+      const type = value.type && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(value.type) ? value.type : 'Error';
+      return { ...value, type, value: `${feature}.${operation} failed (${type})`, mechanism, stacktrace };
     });
   }
   if (record.breadcrumbs) {
@@ -92,7 +106,7 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
 
 const sanitizedError = (error: unknown, context: Record<string, unknown>) => {
   const original = error instanceof Error ? error : null;
-  const name = original?.name && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(original.name) ? original.name : 'Error';
+  const name = original?.name && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(original.name) ? original.name : 'Error';
   const feature = typeof context.feature === 'string' ? context.feature : 'app';
   const operation = typeof context.operation === 'string' ? context.operation : 'operation';
   const safe = new Error(`${feature}.${operation} failed (${name})`);
@@ -102,7 +116,18 @@ const sanitizedError = (error: unknown, context: Record<string, unknown>) => {
 };
 
 export const createAppErrorReporter = (capture: (error: Error, context: Record<string, unknown>) => string | undefined) =>
-  (error: unknown, context: Record<string, unknown>) => capture(sanitizedError(error, context), sanitizeSentryContext(context));
+  (error: unknown, context: Record<string, unknown>) => {
+    const original = error instanceof Error ? error : null;
+    let code: unknown;
+    try { code = original ? Reflect.get(original, 'code') : undefined; } catch { /* diagnostic metadata must not break error handling */ }
+    const safeContext = sanitizeSentryContext({
+      feature: 'app', operation: 'operation', stage: 'handled',
+      ...context,
+      errorName: original?.name,
+      errorCode: typeof code === 'string' ? code : undefined,
+    });
+    return capture(sanitizedError(error, safeContext), safeContext);
+  };
 
 export const addAppBreadcrumb = (breadcrumb: Parameters<typeof Sentry.addBreadcrumb>[0]) => sentry.addBreadcrumb(breadcrumb);
 
