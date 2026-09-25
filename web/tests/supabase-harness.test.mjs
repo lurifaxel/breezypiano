@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -13,8 +15,24 @@ import {
   createSupabaseStatusReport,
   supabaseMetadataPath,
   supabaseStatusArgs,
+  syncSupabaseEnvironment,
   stopAndCleanup,
 } from '../../scripts/supabase-local.mjs';
+
+void test('HARNESS-SUPABASE-020: worktree OAuth environment reaches its generated Supabase instance', async () => {
+  const worktree = await mkdtemp(resolve(tmpdir(), 'breezypiano-env-test-'));
+  const instance = resolve(worktree, '.supabase/worktrees/generated-instance');
+  await mkdir(resolve(worktree, 'web'), { recursive: true });
+  await mkdir(instance, { recursive: true });
+  try {
+    await writeFile(resolve(worktree, 'web/.env'), 'SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID=test-client\nSUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET=test-secret\n');
+    await syncSupabaseEnvironment(worktree, instance);
+    assert.equal(await readFile(resolve(instance, '.env'), 'utf8'), 'SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID=test-client\nSUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET=test-secret\n');
+    assert.equal((await stat(resolve(instance, '.env'))).mode & 0o777, 0o600);
+  } finally {
+    await rm(worktree, { recursive: true, force: true });
+  }
+});
 
 void test('HARNESS-SUPABASE-019: streamed CLI output redacts credentials', () => {
   const output = redactSupabaseOutput('{"PUBLISHABLE_KEY":"publishable","SECRET_KEY":"secret","JWT_SECRET":"jwt","S3_PROTOCOL_ACCESS_KEY_ID":"id","DB_URL":"postgresql://postgres:postgres@localhost:5432/postgres","ANON_KEY":"eyJabc.def.ghi"}\nDB URL: postgresql://postgres:postgres@localhost:5432/postgres\nS3 Access Key: storage-id\nS3 Secret Key: storage-secret\nPublishable key: publishable\nSecret key: secret');

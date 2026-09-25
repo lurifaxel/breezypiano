@@ -14,7 +14,10 @@ npx --no-install playwright install chromium
 
 if [ -f "$HOME/Dev/pianopal/web/.env" ]; then
   cp "$HOME/Dev/pianopal/web/.env" "$CODEX_WORKTREE_PATH/web/.env"
-fi'''
+fi
+
+npm run supabase:start
+npm run supabase:check'''
 
 [[actions]]
 name = "Quick verification"
