@@ -5,7 +5,7 @@ const canaryLeaf = (): never => { throw new Error('sentry-stacktrace-canary'); }
 const canaryMiddle = () => canaryLeaf();
 const canaryOuter = () => canaryMiddle();
 
-export const GET = () => {
+export const GET = async () => {
   try {
     canaryOuter();
   } catch (error) {
