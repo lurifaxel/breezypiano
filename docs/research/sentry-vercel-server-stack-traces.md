@@ -67,7 +67,8 @@ do not establish either condition for Vercel Functions.
    `environment`, `release`, `debug_meta`, and raw frame `abs_path` values.
 4. Run `sentry-cli sourcemaps explain <event-id>` or query Sentry's
    [source-map debug endpoint](https://docs.sentry.io/api/events/get-debug-information-related-to-source-maps-for-a-given-event/).
-   Verify source file and map lookups succeed for the frames under investigation.
+   Verify the matching Debug ID has both source and map artifacts. Vercel's
+   `/var/task/...` paths may fail the separate release-path lookup.
 5. For server traces, also inspect the deployed function config and confirm
    runtime source-map support. This is distinct from Sentry's artifact lookup.
 
@@ -75,19 +76,26 @@ do not establish either condition for Vercel Functions.
 
 This repository builds the Vercel app through Vite plus Nitro, targets
 `nodejs22.x`, and configures Sentry's Vite plugin with `filesToDeleteAfterUpload`
-for `dist/**/*.map`. The preview canary uploaded maps but Sentry could not find
-maps for its server frames. The source-map debug response found source files
-for all ten frames, but no matching maps.
+for `dist/**/*.map`. The original preview canary found source files for all ten
+frames, but no matching server maps.
 
 Inspection of the installed Nitro preset explains a likely gap: Nitro defaults
 `sourcemap` to false, and the Vercel preset only writes
 `shouldAddSourcemapSupport` when Nitro sourcemaps are enabled. Vercel's field
 also defaults to false. These are repository dependency findings, rather than
 Sentry or Vercel guidance (verified in `node_modules/nitro/dist/_chunks/nitro.mjs`
-and `_presets.mjs` for the installed Nitro version). Enable server sourcemaps deliberately, then ensure
-their final files are uploaded before deployment and inspect `.vc-config.json`.
-The current Sentry deletion glob covers `dist/**/*.map`; confirm that this
-includes generated function maps before relying on it.
+and `_presets.mjs` for the installed Nitro version).
+
+The fix enabled Nitro sourcemaps and added final
+`.vercel/output/functions/**/*.mjs` bundles and maps to the Sentry upload globs.
+A new Preview build emitted 115 function maps, set
+`shouldAddSourcemapSupport: true`, listed server `.mjs.map` artifacts in its
+Sentry upload log, and completed the upload. Its canary event reported matching
+Debug IDs and uploaded source maps for every route frame; `frames_omitted` was
+empty. The deprecated `sentry-cli sourcemaps explain` command still reported
+an invalid URL for Vercel's `/var/task/_ssr/...` path, while the current
+source-map debug API confirmed Debug ID matches. Use that API to verify this
+runtime path.
 
 Vercel documents runtime source-map support in function config, while Sentry
 documents uploaded artifact matching. The docs do not establish that Vercel's
