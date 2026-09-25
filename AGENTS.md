@@ -99,6 +99,7 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-020: Local `web/.env` values are copied into the matching generated Supabase instance before CLI commands run.
 - HARNESS-SUPABASE-021: Integration tests use unique fixture identifiers and clean up created records and Auth users even when assertions fail.
 - HARNESS-SUPABASE-022: Verification reports elapsed time and sampled Supabase container memory and CPU for ongoing comparisons.
+- HARNESS-CI-001: CI appends a readable verification summary to the GitHub Actions job summary, including stage times and available Supabase resource metrics.
 - HARNESS-DEPLOY-001: Production app deployment follows successful migrations and builds checked-out source through Vercel's remote builder.
 - HARNESS-DEPLOY-002: Production deployment is accepted only after the marketing and app root routes return successful responses.
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { renderVerificationSummary } from '../scripts/verification-summary.mjs';
 
 const webRoot = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, webRoot), 'utf8');
@@ -208,6 +209,39 @@ void test('HARNESS-SUPABASE-022: verification reports elapsed time and sampled c
   assert.ok(/peakMemoryMiB/.test(verify), 'peak Supabase memory is recorded');
   assert.ok(/peakCpuPercent/.test(verify), 'peak Supabase CPU is recorded');
   assert.match(workflow, /Upload verification evidence[\s\S]*?path: web\/artifacts\//, 'CI preserves reports for run-to-run comparison');
+});
+
+void test('HARNESS-CI-001: CI publishes stage timings and resource metrics in its job summary', async () => {
+  const summary = await read('scripts/verification-summary.mjs');
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  assert.match(summary, /GITHUB_STEP_SUMMARY/);
+  assert.match(summary, /peakMemoryMiB/);
+  assert.match(summary, /peakCpuPercent/);
+  assert.match(summary, /elapsedSeconds/);
+  assert.match(summary, /stage\.cached/);
+  assert.match(workflow, /name: Publish verification summary[\s\S]*?if: always\(\)[\s\S]*?verification-summary\.mjs[\s\S]*?Upload verification evidence/);
+});
+
+void test('HARNESS-CI-001: summary renders stage outcomes and missing resource values safely', () => {
+  const markdown = renderVerificationSummary({
+    assertionsPassed: true,
+    elapsedSeconds: 12.5,
+    supabase: {
+      projectId: 'worktree-project',
+      testMode: 'ephemeral-ci',
+      resources: { peakMemoryMiB: 48.25, peakCpuPercent: 12, peakContainerCount: 3, sampleCount: 4 },
+    },
+    stages: [
+      { command: 'npm run test:unit', startedAt: '2026-09-25T10:00:00Z', finishedAt: '2026-09-25T10:00:02Z', exitCode: 0 },
+      { command: 'npm run lint', startedAt: '2026-09-25T10:00:00Z', finishedAt: '2026-09-25T10:00:01Z', exitCode: 0, cached: true },
+    ],
+  });
+  assert.match(markdown, /Result: \*\*PASS\*\*/);
+  assert.match(markdown, /test:unit \| 2\.0 s \| passed/);
+  assert.match(markdown, /lint \| 1\.0 s \| cached/);
+  assert.match(markdown, /48\.3 MiB/);
+  assert.match(markdown, /12\.0%/);
+  assert.match(renderVerificationSummary(null), /Report unavailable/);
 });
 
 void test('registered product specs contain acceptance statements and verification guidance', async () => {
