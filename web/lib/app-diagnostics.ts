@@ -2,6 +2,9 @@ import * as Sentry from '@sentry/nextjs';
 
 const sentry = (Reflect.get(Sentry, 'default') as typeof Sentry | undefined) ?? Sentry;
 
+export const resolveSentryEnvironment = (deploymentEnvironment?: string, nodeEnvironment?: string) =>
+  deploymentEnvironment || nodeEnvironment || 'production';
+
 const sentryContextKeys = new Set([
   'feature', 'operation', 'stage', 'provider', 'phase', 'status', 'statusCode', 'errorName',
   'errorCode', 'reason', 'requestId', 'count', 'length', 'durationMs', 'method', 'route',

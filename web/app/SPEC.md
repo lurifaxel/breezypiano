@@ -485,6 +485,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-018: Expected outcomes such as validation failures and user cancellations do not create Sentry error events.
 - LOG-019: User-visible unexpected failures include a reference ID when Sentry provides one.
 - LOG-020: Handled and automatically captured failures use normalized feature, operation, stage, and error-type metadata; available stack frames remain visible while unsafe message content and frame variables are removed.
+- LOG-021: Sentry events identify preview and production deployments as separate environments.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
 

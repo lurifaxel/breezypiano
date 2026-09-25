@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAppErrorReporter, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
+import { createAppErrorReporter, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
+
+void test('LOG-021: configured deployment environment takes precedence over the production build mode', () => {
+  assert.equal(resolveSentryEnvironment('preview', 'production'), 'preview');
+  assert.equal(resolveSentryEnvironment(undefined, 'production'), 'production');
+});
 
 void test('LOG-016/017/019/020: reports safe failure metadata, preserves stack frames, and returns the Sentry reference', () => {
   const captured: Array<{ error: Error; context: Record<string, unknown> }> = [];
