@@ -42,9 +42,8 @@ const localBindingConfig = {
 
 const vinextBrowserGlobals: Plugin = {
   name: 'breezypiano-vinext-browser-globals',
-  renderChunk(code) {
-    const fixed = fixVinextBrowserProcessAccess(code);
-    return fixed === code ? null : fixed;
+  renderChunk(code, chunk) {
+    return fixVinextBrowserProcessAccess(code, chunk.fileName);
   },
 };
 
