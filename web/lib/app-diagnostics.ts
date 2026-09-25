@@ -85,8 +85,21 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
         : undefined;
       const stacktrace = value.stacktrace ? {
         frames_omitted: value.stacktrace.frames_omitted,
-        frames: value.stacktrace.frames?.map((frame) => Object.fromEntries(Object.entries(frame).filter(([key]) =>
-          ['filename', 'function', 'module', 'lineno', 'colno', 'in_app', 'platform'].includes(key)))),
+        frames: value.stacktrace.frames?.map((frame) => {
+          const absPath = typeof frame.abs_path === 'string' ? frame.abs_path : undefined;
+          let safeAbsPath = absPath?.split(/[?#]/, 1)[0];
+          if (absPath?.startsWith('http')) {
+            try {
+              const url = new URL(absPath);
+              safeAbsPath = `${url.origin}${url.pathname}`;
+            } catch { /* preserve non-URL bundler paths after removing query data */ }
+          }
+          return {
+            ...Object.fromEntries(Object.entries(frame).filter(([key]) =>
+              ['filename', 'function', 'module', 'lineno', 'colno', 'in_app', 'platform'].includes(key))),
+            ...(safeAbsPath ? { abs_path: safeAbsPath } : {}),
+          };
+        }),
       } : undefined;
       const type = value.type && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(value.type) ? value.type : 'Error';
       return { ...value, type, value: `${feature}.${operation} failed (${type})`, mechanism, stacktrace };

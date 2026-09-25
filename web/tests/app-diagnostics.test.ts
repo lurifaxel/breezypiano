@@ -34,7 +34,11 @@ void test('LOG-020: normalizes every Sentry exception and preserves safe stack f
   const event = sanitizeSentryEvent({
     exception: { values: [{
       type: 'TypeError', value: 'failed for axel@example.com',
-      stacktrace: { frames: [{ function: 'saveAccount', filename: 'account-settings.tsx', context_line: 'email value', vars: { email: 'axel@example.com' } }] },
+      stacktrace: { frames: [{
+        function: 'saveAccount', filename: 'account-settings.tsx',
+        abs_path: 'https://app.breezypiano.com/_next/static/chunks/app.js?token=secret#fragment',
+        context_line: 'email value', vars: { email: 'axel@example.com' },
+      }] },
     }] },
     tags: { feature: 'account', operation: 'sync', stage: 'save', userId: 'account-123' },
   });
@@ -43,7 +47,10 @@ void test('LOG-020: normalizes every Sentry exception and preserves safe stack f
     feature: 'account', operation: 'sync', stage: 'save', errorName: 'TypeError',
   });
   assert.equal(event.exception?.values?.[0]?.value, 'account.sync failed (TypeError)');
-  assert.deepEqual(event.exception?.values?.[0]?.stacktrace?.frames?.[0], { function: 'saveAccount', filename: 'account-settings.tsx' });
+  assert.deepEqual(event.exception?.values?.[0]?.stacktrace?.frames?.[0], {
+    function: 'saveAccount', filename: 'account-settings.tsx',
+    abs_path: 'https://app.breezypiano.com/_next/static/chunks/app.js',
+  });
 });
 
 void test('LOG-017: breadcrumb context only includes allowlisted scalar summaries', () => {
