@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { renderVerificationSummary } from '../scripts/verification-summary.mjs';
 
 const webRoot = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, webRoot), 'utf8');
@@ -27,16 +28,13 @@ void test('TEST-ARCH-001: routine verification uses fast logic and jsdom tests',
   );
 });
 
-void test('HARNESS-SUPABASE-017: interrupted verification still cleans up temporary stacks', async () => {
+void test('HARNESS-SUPABASE-017: interrupted CI verification still cleans up temporary stacks', async () => {
   const verify = await read('scripts/verify.mjs');
   const integration = await read('scripts/test-db-integration.mjs');
-  for (const source of [verify, integration]) {
-    assert.ok(/process\.on\('SIGINT'/.test(source), 'SIGINT handler is installed');
-    assert.ok(/process\.on\('SIGTERM'/.test(source), 'SIGTERM handler is installed');
-  }
-  assert.ok(/finally \{[\s\S]*?runStage\('supabase:stop'\)/.test(verify), 'verification stops its local stack');
-  assert.ok(/finally \{[\s\S]*?--no-backup/.test(integration), 'database integration stops its temporary stack');
-  assert.match(integration, /activeChildCommand === 'stop'/, 'interruption leaves stack cleanup running');
+  assert.ok(/process\.on\('SIGINT'/.test(verify), 'SIGINT handler is installed');
+  assert.ok(/process\.on\('SIGTERM'/.test(verify), 'SIGTERM handler is installed');
+  assert.ok(/finally \{[\s\S]*?runStage\('supabase:stop'\)/.test(verify), 'CI verification stops its temporary stack');
+  assert.match(integration, /timeout: 180_000/, 'database test subprocesses have a bounded runtime');
   assert.match(verify, /activeChildren = new Set/);
   assert.match(verify, /for \(const \{ child, command \} of activeChildren\)/);
   assert.match(verify, /function noteInterruption\(\)/);
@@ -82,12 +80,18 @@ void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and
   assert.match(scripts.verify, /verify\.mjs/);
   assert.doesNotMatch(scripts.verify, /playwright|screenshot|eval:ai/);
   assert.equal(scripts['supabase:check'], 'node ../scripts/supabase-local.mjs check');
+  assert.equal(scripts['supabase:migrate'], 'node ../scripts/supabase-local.mjs migrate');
   assert.equal(scripts['supabase:status'], 'node ../scripts/supabase-local.mjs status');
   assert.equal(scripts['supabase:stop'], 'node ../scripts/supabase-local.mjs stop');
   assert.equal(scripts['test:integration:supabase'], 'node scripts/test-supabase.mjs');
   const verify = await read('scripts/verify.mjs');
-  assert.match(verify, /supabase:start.*supabase:reset.*supabase:check.*test:integration:supabase/s);
+  assert.match(verify, /supabase:start.*supabase:migrate.*supabase:check.*test:integration:supabase/s);
+  assert.match(verify, /process\.env\.CI/);
   assert.match(verify, /migrationReset/);
+  assert.match(verify, /migrationUp/);
+  assert.match(verify, /migrationRevision/);
+  assert.match(verify, /fixtureId/);
+  assert.match(verify, /testMode/);
 });
 
 void test('DEV-PORT-001: local dev starts from the standard port without disabling fallback allocation', async () => {
@@ -148,13 +152,14 @@ void test('HARNESS-SUPABASE-002/006: failed backend stages cannot report configu
   assert.match(verify, /report\.supabase\.configured = backendStages\.every\(\(\{ exitCode \}\) => exitCode === 0\)/);
 });
 
-void test('HARNESS-SUPABASE-018: verification reuses its isolated stack for both database test groups', async () => {
+void test('HARNESS-SUPABASE-018: verification reuses its worktree stack for both database test groups', async () => {
   const verify = await read('scripts/verify.mjs');
   const integration = await read('scripts/test-db-integration.mjs');
   const localHarness = await read('../scripts/supabase-local.mjs');
-  assert.match(verify, /supabase:start.*supabase:reset.*supabase:check.*test:integration:supabase.*test:integration/s);
-  assert.match(verify, /BREEZYPIANO_REUSE_SUPABASE/);
-  assert.match(integration, /BREEZYPIANO_REUSE_SUPABASE/);
+  assert.match(verify, /supabase:start.*supabase:migrate.*supabase:check.*test:integration:supabase.*test:integration/s);
+  assert.ok(/supabaseContext\(resolve\(webRoot, '\.\.'\)\)/.test(integration), 'database integration uses the worktree project');
+  assert.doesNotMatch(integration, /supabase', \['start'|db', 'reset'/, 'integration tests do not create or reset a second stack');
+  assert.ok(/command === 'migrate'[\s\S]*?migration', 'up', '--local'/.test(localHarness), 'local verification applies pending migrations');
   assert.match(localHarness, /streamSupabase/);
 });
 void test('HARNESS-SUPABASE-008: production credentials remain available to both migration steps', async () => {
@@ -164,23 +169,79 @@ void test('HARNESS-SUPABASE-008: production credentials remain available to both
   assert.match(deployment, /deploy-production:[\s\S]*?env:[\s\S]*?SUPABASE_DB_PASSWORD:/);
 });
 
-void test('HARNESS-SUPABASE-011/012: verification isolates and cleans up its local stack', async () => {
+void test('HARNESS-SUPABASE-011/012: local verification reuses its stack and CI cleans up its temporary stack', async () => {
   const localHarness = await read('../scripts/supabase-local.mjs');
   const verify = await read('scripts/verify.mjs');
   assert.match(localHarness, /BREEZYPIANO_SUPABASE_RUN_ID/);
   assert.match(localHarness, /command === 'stop'/);
   assert.match(localHarness, /--no-backup/);
-  assert.match(verify, /BREEZYPIANO_SUPABASE_RUN_ID/);
-  assert.match(verify, /supabase:stop/);
+  assert.ok(/if \(isCi\) process\.env\.BREEZYPIANO_SUPABASE_RUN_ID = runDir/.test(verify));
+  assert.ok(/if \(isCi\) \{[\s\S]*?runStage\('supabase:stop'\)/.test(verify));
 });
 
-void test('HARNESS-SUPABASE-013/014/015/016: local status uses recorded identity and verification stays ephemeral', async () => {
+void test('HARNESS-SUPABASE-013/014/015/016: local verification keeps the persistent worktree identity', async () => {
   const localHarness = await read('../scripts/supabase-local.mjs');
   const verify = await read('scripts/verify.mjs');
   assert.match(localHarness, /instance\.json/);
   assert.match(localHarness, /command === 'status'/);
   assert.match(localHarness, /createSupabaseStatusReport/);
-  assert.match(verify, /BREEZYPIANO_SUPABASE_RUN_ID/);
+  assert.ok(/if \(isCi\) process\.env\.BREEZYPIANO_SUPABASE_RUN_ID/.test(verify));
+  assert.match(verify, /persistent-worktree/);
+});
+
+void test('HARNESS-SUPABASE-021: integration fixtures have unique identities and cleanup Auth users', async () => {
+  const account = await read('integration/ai-credit.test.mjs');
+  const spotify = await read('integration/spotify-routes.test.mjs');
+  const rls = await read('scripts/test-supabase.mjs');
+  assert.match(account, /randomUUID\(\)/);
+  assert.match(account, /admin\.auth\.admin\.deleteUser/);
+  assert.match(account, /t\.after\(async/);
+  assert.match(spotify, /randomUUID\(\)/);
+  assert.doesNotMatch(spotify, /id: 'linked-song'/);
+  assert.match(rls, /randomUUID\(\)/);
+  assert.match(rls, /finally[\s\S]*?deleteUser/);
+});
+
+void test('HARNESS-SUPABASE-022: verification reports elapsed time and sampled container resources', async () => {
+  const verify = await read('scripts/verify.mjs');
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  assert.ok(/elapsedSeconds/.test(verify), 'total verification duration is recorded');
+  assert.ok(/peakMemoryMiB/.test(verify), 'peak Supabase memory is recorded');
+  assert.ok(/peakCpuPercent/.test(verify), 'peak Supabase CPU is recorded');
+  assert.match(workflow, /Upload verification evidence[\s\S]*?path: web\/artifacts\//, 'CI preserves reports for run-to-run comparison');
+});
+
+void test('HARNESS-CI-001: CI publishes stage timings and resource metrics in its job summary', async () => {
+  const summary = await read('scripts/verification-summary.mjs');
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  assert.match(summary, /GITHUB_STEP_SUMMARY/);
+  assert.match(summary, /peakMemoryMiB/);
+  assert.match(summary, /peakCpuPercent/);
+  assert.match(summary, /elapsedSeconds/);
+  assert.match(summary, /stage\.cached/);
+  assert.match(workflow, /name: Publish verification summary[\s\S]*?if: always\(\)[\s\S]*?verification-summary\.mjs[\s\S]*?Upload verification evidence/);
+});
+
+void test('HARNESS-CI-001: summary renders stage outcomes and missing resource values safely', () => {
+  const markdown = renderVerificationSummary({
+    assertionsPassed: true,
+    elapsedSeconds: 12.5,
+    supabase: {
+      projectId: 'worktree-project',
+      testMode: 'ephemeral-ci',
+      resources: { peakMemoryMiB: 48.25, peakCpuPercent: 12, peakContainerCount: 3, sampleCount: 4 },
+    },
+    stages: [
+      { command: 'npm run test:unit', startedAt: '2026-09-25T10:00:00Z', finishedAt: '2026-09-25T10:00:02Z', exitCode: 0 },
+      { command: 'npm run lint', startedAt: '2026-09-25T10:00:00Z', finishedAt: '2026-09-25T10:00:01Z', exitCode: 0, cached: true },
+    ],
+  });
+  assert.match(markdown, /Result: \*\*PASS\*\*/);
+  assert.match(markdown, /test:unit \| 2\.0 s \| passed/);
+  assert.match(markdown, /lint \| 1\.0 s \| cached/);
+  assert.match(markdown, /48\.3 MiB/);
+  assert.match(markdown, /12\.0%/);
+  assert.match(renderVerificationSummary(null), /Report unavailable/);
 });
 
 void test('registered product specs contain acceptance statements and verification guidance', async () => {

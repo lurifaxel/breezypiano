@@ -17,6 +17,10 @@ void test('ACCOUNT-016: real AI route enforces monthly credits under concurrent 
     OPENAI_API_KEY: process.env.OPENAI_API_KEY,
     BREEZYPIANO_AI_MONTHLY_CREDITS: process.env.BREEZYPIANO_AI_MONTHLY_CREDITS,
   };
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const anonymous = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const createdUserId = { value: undefined };
+  const fixtureId = process.env.BREEZYPIANO_TEST_FIXTURE_ID ?? randomUUID();
   Object.assign(process.env, {
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey,
@@ -24,19 +28,25 @@ void test('ACCOUNT-016: real AI route enforces monthly credits under concurrent 
     OPENAI_API_KEY: 'integration-test-key',
     BREEZYPIANO_AI_MONTHLY_CREDITS: '2',
   });
-  t.after(() => {
-    for (const [key, value] of Object.entries(env)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+  t.after(async () => {
+    try {
+      if (createdUserId.value) {
+        const { error } = await admin.auth.admin.deleteUser(createdUserId.value);
+        assert.equal(error, null, 'ACCOUNT-016: integration user cleanup succeeds');
+      }
+    } finally {
+      for (const [key, value] of Object.entries(env)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const anonymous = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const email = `credits-${randomUUID()}@example.test`;
+  const email = `credits-${fixtureId}@example.test`;
   const password = `Piano-${randomUUID()}-A1!`;
-  const { error: createError } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  const { data: createdUser, error: createError } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   assert.equal(createError, null, 'ACCOUNT-016: local auth creates the integration user');
+  createdUserId.value = createdUser.user.id;
   const { data: sessionData, error: signInError } = await anonymous.auth.signInWithPassword({ email, password });
   assert.equal(signInError, null, 'ACCOUNT-016: integration user receives a real access token');
   const accessToken = sessionData.session?.access_token;
@@ -47,8 +57,8 @@ void test('ACCOUNT-016: real AI route enforces monthly credits under concurrent 
     user_id: sessionData.user.id,
     occurred_at: new Date().toISOString(),
     kind: 'note_on',
-    song_id: 'song-1',
-    attempt_id: 'attempt-1',
+    song_id: `${fixtureId}-song`,
+    attempt_id: `${fixtureId}-attempt`,
     event: { pitch: 60, source: 'midi' },
   };
   const { data: savedActivity, error: activityError } = await anonymous

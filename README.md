@@ -135,13 +135,18 @@ npm run supabase:status
 Use this command instead of plain `supabase status`, which reads the tracked template
 configuration rather than the generated worktree instance.
 
-Reset the isolated database before backend tests or after migration changes:
+Apply pending migrations before local backend tests:
 
 ```sh
 cd web
-npm run supabase:reset
+npm run supabase:start
+npm run supabase:migrate
+npm run supabase:check
 npm run test:integration:supabase
 ```
+
+Use `npm run supabase:reset` only when you intentionally want to rebuild this
+worktree's development database and replace its data.
 
 `npm run supabase:check` fails when Docker, the Supabase CLI, the local stack,
 or required local environment variables are unavailable.
@@ -153,10 +158,12 @@ Stop this worktree's stack when finished:
 npm run supabase:stop
 ```
 
-Full verification uses a temporary isolated stack and stops it automatically.
+Local full verification reuses this worktree's persistent stack and preserves its
+data. CI verification uses a temporary isolated stack, resets migrations, and stops
+that stack automatically.
 
 Create schema changes with `supabase migration new <name>`, then run
-`npm run supabase:reset` before committing the migration.
+`npm run supabase:migrate` to apply them without clearing development data.
 Do not run `supabase db reset --linked` against production.
 
 ## Production Supabase deployment

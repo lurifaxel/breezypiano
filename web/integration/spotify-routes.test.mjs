@@ -11,6 +11,7 @@ const auth = { persistSession: false, autoRefreshToken: false };
 const admin = createClient(url, serviceKey, { auth });
 const access = createClient(url, anonKey, { auth });
 const password = 'Local-Spotify-integration-1';
+const fixtureId = process.env.BREEZYPIANO_TEST_FIXTURE_ID ?? randomUUID();
 const created = [];
 const originalFetch = globalThis.fetch;
 const spotifyRequests = [];
@@ -96,7 +97,8 @@ try {
   const pause = await controlPlayback(new Request('https://piano.test/api/spotify/playback', { method: 'POST', headers: { ...paidHeaders, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pause', deviceId: 'device-1' }) }));
   assert.equal(pause.status, 200, 'SONG-SPOTIFY-009: pauses Spotify playback');
 
-  const { error: linkError } = await admin.from('songs').insert({ user_id: paidUser.data.user.id, id: 'linked-song', title: 'Linked song', artist: 'Test', score: {}, spotify_track_url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' });
+  const songId = `${fixtureId}-linked-song`;
+  const { error: linkError } = await admin.from('songs').insert({ user_id: paidUser.data.user.id, id: songId, title: 'Linked song', artist: 'Test', score: {}, spotify_track_url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' });
   assert.equal(linkError, null);
 
   const freeResponse = await getPlayback(new Request('https://piano.test/api/spotify/playback', { headers: freeHeaders }));
@@ -107,7 +109,7 @@ try {
   assert.deepEqual(await disconnected.json(), { connected: false }, 'SPOTIFY-CONNECTION-004: disconnect deletes the token row');
   const remaining = await admin.from('spotify_connections').select('user_id').eq('user_id', paidUser.data.user.id);
   assert.deepEqual(remaining.data, []);
-  const retainedSong = await admin.from('songs').select('spotify_track_url').eq('user_id', paidUser.data.user.id).eq('id', 'linked-song').single();
+  const retainedSong = await admin.from('songs').select('spotify_track_url').eq('user_id', paidUser.data.user.id).eq('id', songId).single();
   assert.equal(retainedSong.data.spotify_track_url, 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'SPOTIFY-CONNECTION-004: disconnect retains saved song links');
 } finally {
   globalThis.fetch = originalFetch;
