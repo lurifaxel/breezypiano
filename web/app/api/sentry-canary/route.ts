@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import { reportAppError } from '../../../lib/app-diagnostics.ts';
 
 const canaryLeaf = (): never => { throw new Error('sentry-stacktrace-canary'); };
@@ -14,7 +15,8 @@ export const GET = () => {
       stage: 'preview-canary',
       requestId: 'stacktrace-canary-61d96ab',
     });
-    return Response.json({ eventId });
+    const flushed = await Sentry.flush(5_000);
+    return Response.json({ eventId, flushed });
   }
   return Response.json({ eventId: null }, { status: 500 });
 };
