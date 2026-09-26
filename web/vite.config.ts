@@ -113,6 +113,10 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
             assets: [
               './dist/**/*.js',
               './dist/**/*.map',
+              './node_modules/.nitro/vite/services/rsc/**/*.js',
+              './node_modules/.nitro/vite/services/rsc/**/*.js.map',
+              './node_modules/.nitro/vite/services/ssr/**/*.js',
+              './node_modules/.nitro/vite/services/ssr/**/*.js.map',
               './.vercel/output/functions/**/*.mjs',
               './.vercel/output/functions/**/*.mjs.map',
             ],
@@ -124,6 +128,10 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   if (isVercelBuild) {
     return {
       build: { sourcemap: 'hidden' },
+      environments: {
+        rsc: { build: { sourcemap: true } },
+        ssr: { build: { sourcemap: true } },
+      },
       ...(Object.keys(clientDefines).length ? { define: clientDefines } : {}),
       plugins: [
         vinext(),
@@ -131,6 +139,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         tailwindVite(),
         nitro({
           sourcemap: true,
+          experimental: { sourcemapMinify: false },
           vercel: { functions: { runtime: 'nodejs22.x' } },
         }),
         ...sentryPlugins,
