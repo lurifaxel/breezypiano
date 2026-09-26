@@ -18,15 +18,10 @@ export async function POST(request: Request) {
   const destination = getSentryEnvelopeUrl();
   if (!destination) return new Response(null, { status: 503 });
 
-  const contentType = request.headers.get('content-type') ?? '';
-  if (!contentType.startsWith('application/x-sentry-envelope')) {
-    return new Response(null, { status: 415 });
-  }
-
   try {
     const response = await fetch(destination, {
       method: 'POST',
-      headers: { 'content-type': contentType },
+      headers: { 'content-type': 'application/x-sentry-envelope' },
       body: await request.arrayBuffer(),
     });
     const headers = new Headers();

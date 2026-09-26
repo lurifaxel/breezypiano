@@ -20,7 +20,7 @@ void test('LOG-023: browser Sentry envelopes use a same-origin tunnel without fo
     const response = await POST(new Request('https://app.example/api/sentry-tunnel', {
       method: 'POST',
       headers: {
-        'content-type': 'application/x-sentry-envelope',
+        'content-type': 'text/plain;charset=UTF-8',
         cookie: 'session=private',
         authorization: 'Bearer private',
       },
