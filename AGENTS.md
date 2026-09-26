@@ -25,6 +25,9 @@ Create or update an ADR when a decision is difficult to reverse and affects syst
 For implementation tasks, use `.codex/skills/spec-driven-tdd/SKILL.md`.
 It owns the generic specification review, TDD loop, verification, and completion gate.
 
+When developing a new user-facing feature, ask whether it should be voice-controllable.
+If yes, include voice interaction in its specification and implementation where practical.
+
 Use a task branch from current `main`. If asked to use worktrees, set one up immediately.
 Creating and setting up a new task worktree is always authorized and encouraged; do not ask for approval.
 Keep generated evidence and large assets out of Git. Commit coherent changes and open every PR ready for review.

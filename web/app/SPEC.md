@@ -89,6 +89,9 @@ Navigation, landing routes, and cross-view account behavior remain manual view-l
 checks after removing the browser journeys. `ACCOUNT-004` and AI chat ordering retain
 focused logic coverage in `npm run test:unit`.
 
+Voice command classification and transcript-to-action routing remain manual because
+they require a live AI response. Accessible dialog targeting has focused jsdom tests.
+
 Live AI model behavior is evaluated on demand, without a browser, using `npm run eval:ai-memory-live`, `npm run eval:ai-song-source-live`, and `npm run eval:ai-inline-keyboard-live`.
 
 ## Storybook pilot
@@ -260,6 +263,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-007: Local voice activity detection can capture persistent speech while MIDI notes are held, so users can talk while playing.
 - AI-TRANSCRIBE-008: The dictation control toggles continuous listening on and off.
 - AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; when enabled, a valid dictated draft sends after 1.2 seconds of speech silence and manual edits cancel the pending send.
+- AI-TRANSCRIBE-010: While dictation is active, finalized speech is checked for app commands before entering the draft; commands execute without chat turns, ordinary speech stays in the draft, and mixed speech keeps only its conversational portion there.
+- AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
+- AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-024: Assistant text embedded in a completed Responses API event is rendered when no text delta was streamed.

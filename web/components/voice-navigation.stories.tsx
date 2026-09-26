@@ -1,0 +1,42 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Mic, Send, X } from 'lucide-react';
+
+const meta = {
+  title: 'AI Coach/Voice Navigation',
+  parameters: { layout: 'fullscreen', a11y: { test: 'error' } },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ListeningWithConfirmation: Story = {
+  render: () => (
+    <main className="flex min-h-[720px] items-center justify-center bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] p-6 font-sans text-sm text-foreground">
+      <aside className="flex h-[680px] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-teal-300/20 bg-zinc-950/98 shadow-2xl">
+        <header className="flex items-center gap-2 border-b border-white/10 px-3 py-3">
+          <button type="button" aria-label="Close AI coach" className="rounded p-2 hover:bg-white/5"><X className="size-4" /></button>
+          <h1 className="flex-1 text-center font-semibold">AI coach</h1>
+        </header>
+        <section className="relative flex-1 space-y-3 overflow-y-auto p-4" aria-label="Chat messages">
+          <article className="rounded-xl bg-white/5 p-3">I can update song settings and navigate the app for you.</article>
+          <dialog open aria-label="Confirm song deletion" className="absolute left-1/2 top-1/2 m-0 w-[min(90%,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-4 shadow-2xl">
+            <p className="font-medium">Confirm deletion</p>
+            <p className="mt-2 text-amber-50">Delete “Moonlight”? This cannot be undone.</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="rounded-md bg-amber-300 px-3 py-2 text-zinc-950">Confirm</button>
+              <button type="button" className="rounded-md border border-white/15 px-3 py-2">Cancel</button>
+            </div>
+          </dialog>
+        </section>
+        <output className="block border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">
+          Listening. I’ll follow app commands and keep other speech in your draft.
+        </output>
+        <footer className="flex items-end gap-2 border-t border-white/10 p-3">
+          <div className="flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-3 text-muted-foreground">Ask your coach…</div>
+          <button type="button" aria-label="Stop transcription" className="rounded-lg p-3 text-amber-200"><Mic className="size-4" /></button>
+          <button type="button" aria-label="Send message" className="rounded-lg bg-amber-300 p-3 text-zinc-950"><Send className="size-4" /></button>
+        </footer>
+      </aside>
+    </main>
+  ),
+};

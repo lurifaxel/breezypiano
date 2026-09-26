@@ -154,6 +154,15 @@ void test('AI-COACH-010: provider exposes safe settings actions', () => {
   assert.equal(aiTools.some((tool) => tool.name === 'export_diagnostics'), false);
 });
 
+void test('AI-TRANSCRIBE-010/011 and AI-CHAT-139: provider exposes voice routing and UI actions', () => {
+  for (const name of ['preserve_dictation', 'manage_chat', 'interact_with_dialog']) {
+    assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
+  }
+  assert.match(aiCoachInstructions, /voiceCommandRouting/i);
+  assert.match(aiCoachInstructions, /do not add command turns to chat/i);
+  assert.match(aiCoachInstructions, /interact_with_dialog/i);
+});
+
 void test('AI-COACH-REPEAT-001: provider exposes the semantic repeat action', () => {
   const tool = aiTools.find((candidate) => candidate.name === 'set_repeat_region');
   assert.ok(tool);

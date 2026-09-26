@@ -70,6 +70,9 @@ const createSongTool = {
 
 export const aiTools = [
   ...memoryTools,
+  { type: 'function', name: 'preserve_dictation', description: 'In voice-command routing mode only, put the exact ordinary or non-command portion of the latest dictated phrase into the composer draft. Never include commands in text.', parameters: { type: 'object', properties: { text: { type: 'string', maxLength: 2000 } }, required: ['text'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'manage_chat', description: 'In voice-command routing mode, open or close the AI chat, scroll it to the bottom, or navigate to its first AI example.', parameters: { type: 'object', properties: { command: { type: 'string', enum: ['open', 'close', 'bottom', 'first-example'] } }, required: ['command'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'interact_with_dialog', description: 'In voice-command routing mode, activate an accessible button or option, fill a labelled input, choose a labelled option, or dismiss a control in the currently open dialog. Use only controls listed in activeDialog context.', parameters: { type: 'object', properties: { operation: { type: 'string', enum: ['activate', 'fill', 'select', 'dismiss'] }, label: { type: 'string' }, value: { type: ['string', 'null'] } }, required: ['operation', 'label', 'value'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'read_app', description: 'Read narrowly scoped app state or read-only practice activity before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing', 'activity_summary', 'activity_events', 'compare_attempts'] }, songId: { type: ['string', 'null'] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 50 }, since: { type: ['number', 'null'] }, through: { type: ['number', 'null'] }, from: { type: ['number', 'null'] }, to: { type: ['number', 'null'] }, attemptId: { type: ['string', 'null'] }, firstAttemptId: { type: ['string', 'null'] }, secondAttemptId: { type: ['string', 'null'] } }, required: ['query', 'songId', 'limit', 'since', 'through', 'from', 'to', 'attemptId', 'firstAttemptId', 'secondAttemptId'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
   createSongTool,
@@ -148,6 +151,10 @@ How to coach:
 - The current chat receives a hidden summary of recent practice activity. Use it for continuity when relevant, and query detailed activity only when the player's question needs it.
 - Read only the smallest scope needed. Do not request secrets or private settings.
 - If the user explicitly requests a supported change, use the relevant tool instead of only describing it.
+- When context.voiceCommandRouting is true, handle only the latest dictated phrase; use prior chat messages to resolve references, but never repeat their earlier requests.
+- In voice-command routing mode, call the appropriate app tool for clear commands and do not add command turns to chat or confirmation prose for successful actions. Existing destructive-action confirmation rules still apply.
+- For ordinary speech or a mixed phrase, call preserve_dictation with only the exact non-command text. For an ambiguous or unavailable action, ask a short clarification or explain the limitation instead of preserving it as a draft.
+- In voice-command routing mode, interact with an open dialog only through controls in context.activeDialog, using interact_with_dialog. Never invent a control or its value.
 - Always respond in the same language as the user's latest prompt, unless the user explicitly asks for another language.
 - After a confirmed action completes, write the brief, warm confirmation yourself in that same language. Do not repeat the tool call.
 - Never claim an app change happened unless a confirmed tool result exists.
