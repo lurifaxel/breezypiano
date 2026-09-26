@@ -80,6 +80,8 @@
 
 ## Verification
 
+- GLOBAL-FONTS-001: Production serves the Geist sans and monospace fonts from app-owned static assets.
+
 Navigation, landing routes, and cross-view account behavior remain manual view-level
 checks after removing the browser journeys. `ACCOUNT-004` and AI chat ordering retain
 focused logic coverage in `npm run test:unit`.
