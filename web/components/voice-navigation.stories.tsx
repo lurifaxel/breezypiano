@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Mic, Send, X } from 'lucide-react';
+import { MessageCircle, Mic, Send, X } from 'lucide-react';
 
 const meta = {
   title: 'AI Coach/Voice Navigation',
@@ -37,6 +37,17 @@ export const ListeningWithConfirmation: Story = {
           <button type="button" aria-label="Send message" className="rounded-lg bg-amber-300 p-3 text-zinc-950"><Send className="size-4" /></button>
         </footer>
       </aside>
+    </main>
+  ),
+};
+
+export const MinimizedWhileListening: Story = {
+  render: () => (
+    <main className="relative min-h-[480px] bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] font-sans text-foreground">
+      <button type="button" aria-label="Open AI coach. Dictation is active." title="Open AI coach. Dictation is active." className="fixed bottom-10 right-10 flex size-12 items-center justify-center gap-1 rounded-full border border-purple-300/30 bg-purple-950/90 text-white shadow-xl">
+        <MessageCircle className="size-4" />
+        <Mic className="size-3.5 text-amber-200" aria-hidden="true" />
+      </button>
     </main>
   ),
 };

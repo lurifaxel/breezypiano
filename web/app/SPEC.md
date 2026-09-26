@@ -266,6 +266,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-010: While dictation is active, finalized speech is checked for app commands before entering the draft; commands execute without chat turns, ordinary speech stays in the draft, and mixed speech keeps only its conversational portion there.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
+- AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-024: Assistant text embedded in a completed Responses API event is rendered when no text delta was streamed.
