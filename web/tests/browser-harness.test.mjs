@@ -42,6 +42,19 @@ void test('harness dev servers disable Cloudflare inspector allocation', async (
   assert.match(config, /persistState:\s*\{\s*path:/);
 });
 
+void test('LOG-022: Vercel server bundles generate, upload, and use source maps', async () => {
+  const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /nitro\(\{\s*sourcemap:\s*true,\s*vercel:/);
+  assert.match(config, /assets:\s*\[[\s\S]*?\.\/\.vercel\/output\/functions\/\*\*\/\*\.mjs[\s\S]*?\.\/\.vercel\/output\/functions\/\*\*\/\*\.mjs\.map/);
+});
+
+void test('LOG-021: Vercel deployment environment is injected into browser Sentry config', async () => {
+  const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /const clientSentryEnvironment =[\s\S]*process\.env\.VERCEL_ENV/);
+  assert.match(config, /'process\.env\.NEXT_PUBLIC_SENTRY_ENVIRONMENT': JSON\.stringify\(clientSentryEnvironment\)/);
+  assert.match(config, /define: clientDefines/);
+});
+
 void test('managed service owns its listener and closes it after use', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'breezypiano-harness-'));
   const port = await availablePort();

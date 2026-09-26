@@ -484,8 +484,11 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-017: Sentry failure events include recent app event breadcrumbs with allowlisted context and exclude account identifiers, email, credentials, and user content.
 - LOG-018: Expected outcomes such as validation failures and user cancellations do not create Sentry error events.
 - LOG-019: User-visible unexpected failures include a reference ID when Sentry provides one.
+- LOG-020: Handled and automatically captured failures use normalized feature, operation, stage, and error-type metadata; available stack frames remain visible while unsafe message content and frame variables are removed. Performance transactions do not receive synthetic error metadata.
+- LOG-021: Browser and server Sentry events identify preview and production deployments as separate environments, including browser bundles built with production-mode settings.
+- LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 
-The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite.
+The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings.
 
 Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
 capture and cleanup are manual checks after removing the browser journey.
