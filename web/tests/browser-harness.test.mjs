@@ -44,8 +44,12 @@ void test('harness dev servers disable Cloudflare inspector allocation', async (
 
 void test('LOG-022: Vercel server bundles generate, upload, and use source maps', async () => {
   const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
-  assert.match(config, /nitro\(\{\s*sourcemap:\s*true,\s*vercel:/);
+  assert.match(config, /nitro\(\{\s*sourcemap:\s*true,[\s\S]*?vercel:/);
   assert.match(config, /assets:\s*\[[\s\S]*?\.\/\.vercel\/output\/functions\/\*\*\/\*\.mjs[\s\S]*?\.\/\.vercel\/output\/functions\/\*\*\/\*\.mjs\.map/);
+  assert.match(config, /\.\/node_modules\/\.nitro\/vite\/services\/rsc\/\*\*\/\*\.js\.map/);
+  assert.match(config, /\.\/node_modules\/\.nitro\/vite\/services\/ssr\/\*\*\/\*\.js\.map/);
+  assert.match(config, /experimental:\s*\{\s*sourcemapMinify:\s*false\s*\}/);
+  assert.match(config, /build:\s*\{\s*sourcemap:\s*'hidden'\s*\}[\s\S]*?environments:\s*\{\s*rsc:\s*\{\s*build:\s*\{\s*sourcemap:\s*true/);
 });
 
 void test('LOG-021: Vercel deployment environment is injected into browser Sentry config', async () => {
