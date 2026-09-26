@@ -57,8 +57,10 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
     ...record.tags,
     feature,
     operation,
-    stage: record.tags?.stage ?? 'uncaught',
-    errorName: record.tags?.errorName ?? errorName,
+    ...(record.exception?.values?.length ? {
+      stage: record.tags?.stage ?? 'uncaught',
+      errorName: record.tags?.errorName ?? errorName,
+    } : {}),
   };
   if (record.contexts) {
     record.contexts = Object.fromEntries(['browser', 'os', 'device', 'trace', 'diagnostics'].flatMap((name) => {

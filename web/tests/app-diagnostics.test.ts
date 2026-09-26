@@ -7,6 +7,12 @@ void test('LOG-021: configured deployment environment takes precedence over the 
   assert.equal(resolveSentryEnvironment(undefined, 'production'), 'production');
 });
 
+void test('LOG-020: performance transactions do not receive synthetic error metadata', () => {
+  const event = sanitizeSentryEvent({ type: 'transaction', transaction: '/settings', tags: {} });
+  assert.equal('stage' in (event.tags ?? {}), false);
+  assert.equal('errorName' in (event.tags ?? {}), false);
+});
+
 void test('LOG-016/017/019/020: reports safe failure metadata, preserves stack frames, and returns the Sentry reference', () => {
   const captured: Array<{ error: Error; context: Record<string, unknown> }> = [];
   const report = createAppErrorReporter((error, context) => {

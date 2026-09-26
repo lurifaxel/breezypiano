@@ -93,6 +93,13 @@ const guideLogSink: Plugin = {
 
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const fileEnv = loadEnv(mode, process.cwd(), '');
+  const clientSentryEnvironment = process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT
+    ?? process.env.VERCEL_ENV
+    ?? fileEnv.NEXT_PUBLIC_SENTRY_ENVIRONMENT
+    ?? fileEnv.VERCEL_ENV;
+  const clientDefines = clientSentryEnvironment
+    ? { 'process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT': JSON.stringify(clientSentryEnvironment) }
+    : {};
   const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN ?? fileEnv.SENTRY_AUTH_TOKEN;
   const isVercelBuild =
     process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1' || fileEnv.NITRO_PRESET === 'vercel';
@@ -117,6 +124,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   if (isVercelBuild) {
     return {
       build: { sourcemap: 'hidden' },
+      ...(Object.keys(clientDefines).length ? { define: clientDefines } : {}),
       plugins: [
         vinext(),
         vinextBrowserGlobals,
@@ -144,6 +152,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const { cloudflare } = await import('@cloudflare/vite-plugin');
 
   return {
+    ...(Object.keys(clientDefines).length ? { define: clientDefines } : {}),
     css: { postcss: { plugins: [tailwindcss()] } },
     server: {
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
