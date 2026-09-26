@@ -491,6 +491,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-021: Browser and server Sentry events identify preview and production deployments as separate environments, including browser bundles built with production-mode settings.
 - LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
+- LOG-024: Account sync failures retain structured error messages, details, hints, codes, statuses, and nested causes in Sentry after redacting emails, account identifiers, URLs, and credential values.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 

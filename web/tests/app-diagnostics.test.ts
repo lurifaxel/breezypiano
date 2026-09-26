@@ -33,12 +33,43 @@ void test('LOG-016/017/019/020: reports safe failure metadata, preserves stack f
   assert.equal(first.context.provider, 'google');
   assert.equal(first.context.errorName, 'TypeError');
   assert.equal(first.context.errorCode, 'ECONNRESET');
+  assert.match(String(first.context.errorMessage), /token \[redacted\]/);
+  assert.doesNotMatch(String(first.context.errorMessage), /secret/);
   assert.equal('email' in first.context, false);
   assert.equal('userId' in first.context, false);
   assert.equal('token' in first.context, false);
   assert.equal('songs' in first.context, false);
   assert.doesNotMatch(first.error.message, /axel@example\.com|secret/);
   assert.match(first.error.stack ?? '', /at /);
+});
+
+void test('LOG-024: reports structured error details and nested causes with sensitive values redacted', () => {
+  const captured: Array<{ context: Record<string, unknown> }> = [];
+  const report = createAppErrorReporter((_error, context) => {
+    captured.push({ context });
+    return 'event-456';
+  });
+  const cause = Object.assign(new Error('permission denied for user private@example.com'), { code: '42501', status: 403 });
+  const failure = Object.assign(new Error('request failed for private@example.com; token=secret-value'), {
+    code: 'PGRST301', status: 401,
+    details: 'JWT eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.signature rejected for 550e8400-e29b-41d4-a716-446655440000',
+    hint: 'Check account_entitlements at https://db.example.test/table?apikey=secret',
+    cause,
+  });
+
+  report(failure, { feature: 'account', operation: 'sync', stage: 'entitlement' });
+
+  assert.deepEqual(captured[0]?.context, {
+    feature: 'account', operation: 'sync', stage: 'entitlement',
+    errorName: 'Error', errorCode: 'PGRST301', errorStatus: 401,
+    errorMessage: 'request failed for [email]; token=[redacted]',
+    errorDetails: 'JWT [redacted] rejected for [id]',
+    errorHint: 'Check account_entitlements at [url]',
+    errorCause: 'Error: permission denied for user [email] (42501, 403)',
+  });
+
+  report(new Error('private diagnostic text'), { feature: 'app', operation: 'client', stage: 'uncaught' });
+  assert.equal('errorMessage' in (captured[1]?.context ?? {}), false);
 });
 
 void test('LOG-020: normalizes every Sentry exception and preserves safe stack frames', () => {

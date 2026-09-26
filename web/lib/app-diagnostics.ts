@@ -8,12 +8,27 @@ export const resolveSentryEnvironment = (deploymentEnvironment?: string, nodeEnv
 const sentryContextKeys = new Set([
   'feature', 'operation', 'stage', 'provider', 'phase', 'status', 'statusCode', 'errorName',
   'errorCode', 'reason', 'requestId', 'count', 'length', 'durationMs', 'method', 'route',
+  'errorStatus', 'errorMessage', 'errorDetails', 'errorHint', 'errorCause',
 ]);
+const errorTextKeys = new Set(['errorMessage', 'errorDetails', 'errorHint', 'errorCause']);
+
+const safeErrorText = (value: unknown) => {
+  if (typeof value !== 'string') return undefined;
+  return value.slice(0, 1000)
+    .replace(/https?:\/\/[^\s"'<>]+/gi, '[url]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[redacted]')
+    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[id]')
+    .replace(/\b(token|password|api[_-]?key|authorization|cookie|secret)(\s*[:=]\s*|\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1$2[redacted]');
+};
 
 export const sanitizeSentryContext = (context: Record<string, unknown>) => Object.fromEntries(
   Object.entries(context).filter(([key, value]) => sentryContextKeys.has(key)
     && (typeof value === 'number' || typeof value === 'boolean'
-      || (typeof value === 'string' && value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value)))),
+      || (typeof value === 'string' && (errorTextKeys.has(key)
+        ? Boolean(safeErrorText(value))
+        : value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value))))),
 );
 
 type SentryEventRecord = {
@@ -133,16 +148,42 @@ const sanitizedError = (error: unknown, context: Record<string, unknown>) => {
   return safe;
 };
 
+const field = (error: object, key: string) => {
+  try { return Reflect.get(error, key) as unknown; } catch { return undefined; }
+};
+
+const errorCauseSummary = (error: unknown) => {
+  const causes: string[] = [];
+  let cause = error instanceof Error ? field(error, 'cause') : undefined;
+  for (let depth = 0; depth < 3 && cause && typeof cause === 'object'; depth += 1) {
+    const name = field(cause, 'name');
+    const message = safeErrorText(field(cause, 'message'));
+    const code = field(cause, 'code');
+    const status = field(cause, 'status') ?? field(cause, 'statusCode');
+    const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
+    const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
+    causes.push(`${label}${message ? `: ${message}` : ''}${safeCode ? ` (${safeCode}${typeof status === 'number' ? `, ${status}` : ''})` : ''}`);
+    cause = field(cause, 'cause');
+  }
+  return causes.length ? safeErrorText(causes.join(' <- ')) : undefined;
+};
+
 export const createAppErrorReporter = (capture: (error: Error, context: Record<string, unknown>) => string | undefined) =>
   (error: unknown, context: Record<string, unknown>) => {
     const original = error instanceof Error ? error : null;
-    let code: unknown;
-    try { code = original ? Reflect.get(original, 'code') : undefined; } catch { /* diagnostic metadata must not break error handling */ }
+    const code = original ? field(original, 'code') : undefined;
+    const status = original ? field(original, 'status') ?? field(original, 'statusCode') : undefined;
+    const includeDetails = context.feature === 'account' && context.operation === 'sync';
     const safeContext = sanitizeSentryContext({
       feature: 'app', operation: 'operation', stage: 'handled',
       ...context,
       errorName: original?.name,
       errorCode: typeof code === 'string' ? code : undefined,
+      errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
+      errorMessage: includeDetails ? safeErrorText(original?.message) : undefined,
+      errorDetails: includeDetails && original ? safeErrorText(field(original, 'details')) : undefined,
+      errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
+      errorCause: includeDetails ? errorCauseSummary(error) : undefined,
     });
     return capture(sanitizedError(error, safeContext), safeContext);
   };
