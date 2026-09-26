@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   Activity,
@@ -61,15 +61,7 @@ const sidebar = (
 
 export const UserMessageBubble: Story = {
   render: () => (
-    <main
-      style={
-        {
-          '--font-geist-sans': 'Inter, Arial, sans-serif',
-          '--font-geist-mono': 'ui-monospace, SFMono-Regular, Menlo, monospace',
-        } as CSSProperties
-      }
-      className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] font-sans text-sm text-foreground"
-    >
+    <main className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] font-sans text-sm text-foreground">
       {sidebar}
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center border-b border-white/8 px-8">
@@ -145,15 +137,7 @@ function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed =
         ? 'Diagnostics'
         : `${settingItems.find(([id]) => id === section)?.[1] ?? 'Account'} settings`;
   return (
-    <main
-      style={
-        {
-          '--font-geist-sans': 'Inter, Arial, sans-serif',
-          '--font-geist-mono': 'ui-monospace, SFMono-Regular, Menlo, monospace',
-        } as CSSProperties
-      }
-      className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground"
-    >
+    <main className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4 sm:flex">
         <div className="flex items-center gap-3 px-2 pb-7">
           <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950">

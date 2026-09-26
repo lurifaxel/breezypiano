@@ -1,16 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -40,11 +29,25 @@ export default function RootLayout({
   return (
     // The bootstrap below intentionally adds a localStorage-derived attribute
     // before hydration to prevent sidebar width flashing. Only root attributes
-    // differ; React continues to validate the children normally.
+      // differ; React continues to validate the children normally.
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/geist-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/geist-mono-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
+      <body className="antialiased">
         <script
           dangerouslySetInnerHTML={{
             __html: `try { if (localStorage.getItem('breezypiano-sidebar-collapsed') === 'true') document.documentElement.dataset.breezypianoSidebar = 'collapsed'; } catch {}`,
