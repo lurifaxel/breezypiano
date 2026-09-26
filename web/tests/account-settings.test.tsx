@@ -59,7 +59,7 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn() }
 const supabase = {
   auth: {
     getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } } })),
-    onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    onAuthStateChange: vi.fn((_callback?: (event: string, session: { user: { id: string } }) => void) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     signOut: vi.fn(),
   },
 };
@@ -175,5 +175,24 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), {
       feature: 'account', operation: 'sync', stage: 'entitlement',
     });
+  });
+
+  it('ACCOUNT-055: starts only one sync when session initialization and auth notification overlap', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string } }) => void) | undefined;
+    let finishEntitlement: ((value: { tier: string }) => void) | undefined;
+    mocks.loadAccountEntitlement.mockReturnValue(new Promise((resolve) => { finishEntitlement = resolve; }));
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      notifyAuthState?.('SIGNED_IN', { user: { id: 'user-1' } });
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+
+    render(<Harness />);
+    await waitFor(() => expect(mocks.loadAccountEntitlement).toHaveBeenCalled());
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mocks.loadAccountEntitlement).toHaveBeenCalledTimes(1);
+    finishEntitlement?.({ tier: 'free' });
+    await screen.findByText('Paid account sync is available for eligible accounts.');
   });
 });

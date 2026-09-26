@@ -163,6 +163,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-049: Pending account-recovery snapshots use IndexedDB when available, and storage quota failures never interrupt the sync-failure status.
 - ACCOUNT-050: Recovering a failed domain save retains chat history from the account or browser instead of treating an omitted chat snapshot as empty.
 - ACCOUNT-051: Retrying a saved account snapshot repeats account activation and browser cleanup before reporting success.
+- ACCOUNT-055: Concurrent session initialization notifications start at most one account sync per authenticated user.
 - ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.
 - ACCOUNT-053: Recovering a pending account snapshot clears browser persistence before enabling account readiness.
 - ACCOUNT-054: Incomplete IndexedDB collections fall back to legacy values independently until initialized in IndexedDB.

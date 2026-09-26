@@ -37,6 +37,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const supabase = getSupabase();
   const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onReset });
   const failedSnapshot = useRef<{ userId: string; data: AccountData } | null>(null);
+  const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
     latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onReset };
   }, [data, onAccountModeChange, onAccountReadyChange, onLoad, onLoadChats, onReset]);
@@ -135,7 +136,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   }, [activateAccount, browserSnapshot, pending, saveAndActivate]);
 
   const loadAccount = useCallback(async (id: string) => {
-    if (!supabase) return;
+    if (!supabase || activeSyncs.current.has(id)) return;
+    activeSyncs.current.add(id);
     setAccountSyncFailed(false);
     let stage = 'entitlement';
     logAppEvent('account.sync.started', { feature: 'account', operation: 'sync', stage });
@@ -187,6 +189,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setAccountSyncFailed(true);
       logAppEvent('account.sync.failed', { feature: 'account', operation: 'sync', stage, errorName: error instanceof Error ? error.name : 'Error' }, 'error');
       setStatus(`Account sync failed. Your browser data remains available. Retry when connected.${reference ? ` Reference: ${reference}.` : ''}`);
+    } finally {
+      activeSyncs.current.delete(id);
     }
   }, [activateAccount, browserSnapshot, saveAndActivate, supabase]);
 
