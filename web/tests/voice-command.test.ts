@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 // @ts-expect-error jsdom is a test runtime dependency without bundled declarations.
 import { JSDOM } from 'jsdom';
-import { performVoiceDialogAction, voiceDialogContext } from '../lib/voice-command.ts';
+import { performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '../lib/voice-command.ts';
+
+void test('AI-TRANSCRIBE-012: voice decision telemetry reports nonnegative latency and decision type', () => {
+  assert.deepEqual(voiceDecisionMetric(12.2, 55.8, 'action'), { decision: 'action', decisionLatencyMs: 44 });
+  assert.deepEqual(voiceDecisionMetric(55, 12, 'reply'), { decision: 'reply', decisionLatencyMs: 0 });
+});
 
 void test('AI-TRANSCRIBE-011: voice dialog commands use only accessible active controls', () => {
   const { window } = new JSDOM('<dialog open aria-label="Confirm change"><p>Apply this change?</p><button>Confirm</button><button>Cancel</button></dialog>');

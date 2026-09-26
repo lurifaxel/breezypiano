@@ -1,5 +1,12 @@
 import type { AiAction } from './ai-actions.ts';
 
+export type VoiceDecision = 'action' | 'draft' | 'reply';
+
+export const voiceDecisionMetric = (startedAt: number, completedAt: number, decision: VoiceDecision) => ({
+  decision,
+  decisionLatencyMs: Math.max(0, Math.round(completedAt - startedAt)),
+});
+
 export const activeVoiceDialog = (document: Document) => {
   const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open]')];
   return dialogs.findLast((dialog) => !dialog.hidden && dialog.getAttribute('aria-hidden') !== 'true') ?? null;

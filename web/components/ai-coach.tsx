@@ -29,7 +29,7 @@ import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachment
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
-import { performVoiceDialogAction, voiceDialogContext } from '@/lib/voice-command';
+import { performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '@/lib/voice-command';
 
 type Citation = { url: string; title?: string };
 
@@ -66,6 +66,7 @@ const createEmptyChatPlaceholder = (): ChatConversation => {
   const now = currentTime();
   return { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: now, updatedAt: now, ephemeral: true };
 };
+const monotonicTime = () => performance.now();
 const authHeaders = async (headers: Record<string, string> = {}) => {
   const session = await getSupabase()?.auth.getSession();
   const token = session?.data.session?.access_token;
@@ -1176,6 +1177,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
+    const voiceDecisionStartedAt = voiceRouting ? monotonicTime() : null;
+    const logVoiceDecision = (decision: 'action' | 'draft' | 'reply') => {
+      if (voiceDecisionStartedAt === null) return;
+      logAppEvent('ai.voice.routing.completed', {
+        requestId,
+        ...voiceDecisionMetric(voiceDecisionStartedAt, monotonicTime(), decision),
+      });
+    };
     let activitySummary: ReturnType<typeof buildActivitySummary> | undefined;
     if (activityWindow) {
       try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined), { since: activityWindow.from, through: activityWindow.through }); }
@@ -1251,6 +1260,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           else {
             if (voiceRouting) applyVoiceAction(action, requestId);
             else onAction(action, { requestId });
+          }
+        }
+        if (voiceRouting) {
+          if (action) logVoiceDecision('action');
+          else if (answer) {
+            logVoiceDecision('reply');
+            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: answer }]);
+          } else {
+            logVoiceDecision('draft');
+            appendVoiceTextToDraft(content);
           }
         }
         requestCompleted = true;
@@ -1490,6 +1509,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (preservedDictation) appendVoiceTextToDraft(preservedDictation);
         else if (!action && finalAnswer) setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: finalAnswer }]);
         else if (!action && !finalAnswer) appendVoiceTextToDraft(content);
+        logVoiceDecision(action ? 'action' : preservedDictation || !finalAnswer ? 'draft' : 'reply');
       } else if (action) {
         if (action) {
           if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content }); }
