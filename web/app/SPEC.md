@@ -226,6 +226,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-PROVIDER-008: Every strict OpenAI function schema requires every declared property.
 - AI-PROVIDER-009: On localhost during development, OpenAI routes use `OPENAI_API_KEY` when configured, treating it as the inputted API key.
 - AI-PROVIDER-010: OpenAI route failures return concise actionable messages and never expose raw provider error details.
+- AI-PROVIDER-011: `VOICE_ROUTING_PROVIDER` selects OpenAI or Jev only for dictated command routing; regular AI chat continues through OpenAI.
+- AI-PROVIDER-012: Jev dispatches only supported voice actions when both command intent and action confidence are at least 0.85; uncertain, mixed, or unsupported requests fall back to OpenAI.
+- AI-PROVIDER-013: Missing or rejected Jev credentials show a clear server configuration error; transient Jev failures fall back to OpenAI.
 - AI-CHAT-001: The right-side AI coach is closed by default on desktop and mobile.
 - AI-CHAT-074: The open AI coach exposes `aria-busy="false"` only after browser chat storage has hydrated.
 - AI-CHAT-002: Desktop users can expand and collapse the chat panel.
@@ -266,6 +269,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-010: While dictation is active, finalized speech is checked for app commands before entering the draft; commands execute without chat turns, ordinary speech stays in the draft, and mixed speech keeps only its conversational portion there.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
 - AI-TRANSCRIBE-012: Each completed voice-routing decision records its latency and whether the phrase became an app action, composer draft, or chat reply, without recording dictated text.
+- AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
@@ -516,6 +520,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
 - LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.
 - LOG-028: Raw keyboard diagnostics never include keystrokes entered into password, API-key, token, or credential fields.
+- LOG-023: Capability gaps, unsupported actions, blocking tool failures, and meaningful user frustration can be reported to Sentry with fixed categories, stable grouping, and no user content.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-025 and LOG-027 require manual checks for shutdown retry and credential-header redaction. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 

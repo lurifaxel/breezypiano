@@ -2,6 +2,50 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { POST } from '../app/api/ai/route.ts';
 
+void test('AI-PROVIDER-011/012: voice routing uses Jev on the server without changing regular chat routing', async (t) => {
+  const original = { openAi: process.env.OPENAI_API_KEY, provider: process.env.VOICE_ROUTING_PROVIDER, typesafe: process.env.TYPESAFE_API_KEY };
+  process.env.OPENAI_API_KEY = 'openai-test-key';
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ OPENAI_API_KEY: original.openAi, VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.typesafe })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ answers: {
+    command_intent: { type: 'noul', noul: 0.98 },
+    command: { type: 'choice', choice: 'chat_bottom', confidence: 0.94 },
+  }, usage: { input_tokens: 75, output_tokens: 8 } }));
+
+  const response = await POST(new Request('http://localhost/api/ai', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ latestUserText: 'go to the bottom of the chat', messages: [{ role: 'user', content: 'go to the bottom of the chat' }], context: { voiceCommandRouting: true, activeView: 'songs' } }),
+  }));
+
+  assert.equal(response.headers.get('x-voice-routing-provider'), 'jev');
+  assert.equal(response.headers.get('x-voice-routing-latency-ms') === null, false);
+  assert.match(await response.text(), /"name":"manage_chat"/);
+});
+
+void test('AI-PROVIDER-013: missing Jev credentials return a clear configuration error', async (t) => {
+  const original = { openAi: process.env.OPENAI_API_KEY, provider: process.env.VOICE_ROUTING_PROVIDER, typesafe: process.env.TYPESAFE_API_KEY };
+  process.env.OPENAI_API_KEY = 'openai-test-key';
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  delete process.env.TYPESAFE_API_KEY;
+  t.after(() => {
+    for (const [key, value] of Object.entries({ OPENAI_API_KEY: original.openAi, VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.typesafe })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  const response = await POST(new Request('http://localhost/api/ai', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ latestUserText: 'open settings', messages: [{ role: 'user', content: 'open settings' }], context: { voiceCommandRouting: true } }),
+  }));
+  const result = await response.json() as { error: string };
+  assert.equal(response.status, 503);
+  assert.match(result.error, /TYPESAFE_API_KEY/);
+});
+
 void test('AI-PROVIDER-010: chat route hides raw provider credential errors', async (t) => {
   const originalKey = process.env.OPENAI_API_KEY;
   process.env.OPENAI_API_KEY = 'configured-test-key';

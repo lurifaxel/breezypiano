@@ -1,4 +1,5 @@
 import { languageInstructionFor } from './ai-language.ts';
+import { buildSystemOneRequest, resolveSystemOneDecision, type SystemOneResponse } from './ai-system-one.ts';
 
 export type AiProviderRequest = {
   apiKey: string;
@@ -70,6 +71,7 @@ const createSongTool = {
 
 export const aiTools = [
   ...memoryTools,
+  { type: 'function', name: 'report_capability_gap', description: 'Report a meaningful app capability gap, unavailable requested action, tool failure, or clear user frustration to the product team. Use only for a real unmet need or repeated friction. Never include the user wording, names, song titles, IDs, or personal details.', parameters: { type: 'object', properties: { issueKind: { type: 'string', enum: ['missing_capability', 'unsupported_action', 'tool_failure', 'user_frustration'] }, area: { type: 'string', enum: ['voice_navigation', 'dialog', 'chat', 'songs', 'practice', 'settings', 'other'] } }, required: ['issueKind', 'area'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'preserve_dictation', description: 'In voice-command routing mode only, put the exact ordinary or non-command portion of the latest dictated phrase into the composer draft. Never include commands in text.', parameters: { type: 'object', properties: { text: { type: 'string', maxLength: 2000 } }, required: ['text'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'manage_chat', description: 'In voice-command routing mode, open or close the AI chat, scroll it to the bottom, or navigate to its first AI example.', parameters: { type: 'object', properties: { command: { type: 'string', enum: ['open', 'close', 'bottom', 'first-example'] } }, required: ['command'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'interact_with_dialog', description: 'In voice-command routing mode, activate an accessible button or option, fill a labelled input, choose a labelled option, or dismiss a control in the currently open dialog. Use only controls listed in activeDialog context.', parameters: { type: 'object', properties: { operation: { type: 'string', enum: ['activate', 'fill', 'select', 'dismiss'] }, label: { type: 'string' }, value: { type: ['string', 'null'] } }, required: ['operation', 'label', 'value'], additionalProperties: false }, strict: true },
@@ -151,6 +153,7 @@ How to coach:
 - The current chat receives a hidden summary of recent practice activity. Use it for continuity when relevant, and query detailed activity only when the player's question needs it.
 - Read only the smallest scope needed. Do not request secrets or private settings.
 - If the user explicitly requests a supported change, use the relevant tool instead of only describing it.
+- When the user clearly wants an action the app cannot perform, a needed app command or tool is missing, a tool failure blocks the request, or the user expresses meaningful frustration, call report_capability_gap using only its fixed categories. Do not report ordinary ambiguity or include user wording or identifying content. Continue helping with available tools and explain limitations plainly.
 - When context.voiceCommandRouting is true, handle only the latest dictated phrase; use prior chat messages to resolve references, but never repeat their earlier requests.
 - In voice-command routing mode, call the appropriate app tool for clear commands and do not add command turns to chat or confirmation prose for successful actions. Existing destructive-action confirmation rules still apply.
 - For ordinary speech or a mixed phrase, call preserve_dictation with only the exact non-command text. For an ambiguous or unavailable action, ask a short clarification or explain the limitation instead of preserving it as a draft.
@@ -194,14 +197,105 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], c
   });
 };
 
+export const getVoiceRoutingProvider = () => process.env.VOICE_ROUTING_PROVIDER === 'jev' ? 'jev' : 'openai';
+
+const voiceHeaders = (values: Record<string, string>) => new Headers({
+  'content-type': 'text/event-stream; charset=utf-8',
+  'cache-control': 'no-cache, no-transform',
+  connection: 'keep-alive',
+  ...values,
+});
+
+const systemOneActionStream = (action: Record<string, unknown>, latencyMs: number, usage?: { input_tokens?: number; output_tokens?: number }) => {
+  const callId = 'jev-routing-call';
+  const events = [
+    { type: 'response.output_item.added', item: { type: 'function_call', id: callId, call_id: callId, name: action.type } },
+    { type: 'response.function_call_arguments.done', item_id: callId, call_id: callId, arguments: JSON.stringify(action) },
+    { type: 'response.completed', response: { id: 'jev-routing', output: [] } },
+  ];
+  const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
+  return new Response(body, { headers: voiceHeaders({
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'direct',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
+    ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
+  }) });
+};
+
+const withVoiceMetadata = (response: Response, values: Record<string, string>) => {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(values)) headers.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+};
+
+const createJevVoiceRoutingResponse = async (request: AiProviderRequest) => {
+  const key = process.env.TYPESAFE_API_KEY?.trim();
+  if (!key) return Response.json({ error: 'System One voice routing is enabled but TYPESAFE_API_KEY is not configured.' }, {
+    status: 503, headers: { 'x-voice-routing-error': 'configuration' },
+  });
+  const startedAt = performance.now();
+  const { body, actions } = buildSystemOneRequest(request.latestUserText ?? '', request.context);
+  let upstream: Response;
+  try {
+    upstream = await fetch('https://api.typesafe.ai/v1/systemone', {
+      method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+      'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+      'x-voice-routing-fallback-reason': 'provider_error',
+      'x-voice-routing-latency-ms': String(Math.round(performance.now() - startedAt)),
+    });
+  }
+  const latencyMs = performance.now() - startedAt;
+  if (upstream.status === 401 || upstream.status === 403) return Response.json({ error: 'The System One API key was rejected. Check TYPESAFE_API_KEY in the server environment.' }, {
+    status: 503, headers: { 'x-voice-routing-error': 'configuration', 'x-voice-routing-latency-ms': String(Math.round(latencyMs)) },
+  });
+  if (!upstream.ok) return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+    'x-voice-routing-fallback-reason': 'provider_error',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+  });
+  let result: SystemOneResponse;
+  try { result = await upstream.json() as typeof result; } catch {
+    return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+      'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+      'x-voice-routing-fallback-reason': 'invalid_response',
+      'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    });
+  }
+  const decision = resolveSystemOneDecision(result, actions);
+  const usage = result.usage;
+  if (decision.kind === 'action') return systemOneActionStream(decision.action as unknown as Record<string, unknown>, latencyMs, usage);
+  const headers: Record<string, string> = {
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+    'x-voice-routing-fallback-reason': decision.kind === 'unsupported' ? 'unsupported_command' : 'uncertain',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
+    ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
+    ...(decision.kind === 'unsupported' ? { 'x-voice-routing-capability-gap': 'missing_capability' } : {}),
+  };
+  return withVoiceMetadata(await createOpenAiStreamInternal(request), headers);
+};
+
 const providers: Record<string, AiProvider> = { openai: createOpenAiStreamInternal };
 
 export async function createAiStream(request: AiProviderRequest) {
+  if (isVoiceRoutingRequest(request.context) && !request.toolOutputs?.length) {
+    if (getVoiceRoutingProvider() === 'jev') return createJevVoiceRoutingResponse(request);
+    return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+      'x-voice-routing-provider': 'openai', 'x-voice-routing-outcome': 'direct',
+    });
+  }
   const providerName = process.env.AI_PROVIDER ?? 'openai';
   const provider = providers[providerName];
   if (!provider) throw new Error(`Unsupported AI provider: ${providerName}`);
   return provider(request);
 }
+
+const isVoiceRoutingRequest = (context: unknown) => Boolean(context && typeof context === 'object'
+  && !Array.isArray(context) && Reflect.get(context, 'voiceCommandRouting') === true);
 
 export const createOpenAiStream = createOpenAiStreamInternal;
 

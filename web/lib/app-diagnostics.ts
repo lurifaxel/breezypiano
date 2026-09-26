@@ -7,7 +7,8 @@ export const resolveSentryEnvironment = (deploymentEnvironment?: string, nodeEnv
 
 const sentryContextKeys = new Set([
   'feature', 'operation', 'stage', 'provider', 'phase', 'status', 'statusCode', 'errorName',
-  'errorCode', 'reason', 'requestId', 'count', 'length', 'durationMs', 'method', 'route',
+  'errorCode', 'reason', 'requestId', 'count', 'length', 'durationMs', 'decisionLatencyMs', 'providerLatencyMs', 'inputTokens', 'outputTokens', 'method', 'route',
+  'issueKind', 'area',
   'errorStatus', 'errorMessage', 'errorDetails', 'errorHint', 'errorCause',
 ]);
 const errorTextKeys = new Set(['errorMessage', 'errorDetails', 'errorHint', 'errorCause']);
@@ -21,6 +22,29 @@ const safeErrorText = (value: unknown) => {
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[id]')
     .replace(/\b(token|password|api[_-]?key|authorization|cookie|secret)(\s*[:=]\s*|\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1$2[redacted]');
+};
+
+const capabilityGapKinds = ['missing_capability', 'unsupported_action', 'tool_failure', 'user_frustration'] as const;
+const capabilityGapAreas = ['voice_navigation', 'dialog', 'chat', 'songs', 'practice', 'settings', 'other'] as const;
+export type CapabilityGap = { issueKind: typeof capabilityGapKinds[number]; area: typeof capabilityGapAreas[number] };
+
+export const createCapabilityGapReporter = (capture: (event: {
+  message: string;
+  tags: Record<string, string>;
+  fingerprint: string[];
+  context: Record<string, string>;
+}) => string | undefined) => (value: unknown) => {
+  if (!value || typeof value !== 'object') return undefined;
+  const { issueKind, area } = value as Record<string, unknown>;
+  if (!capabilityGapKinds.includes(issueKind as CapabilityGap['issueKind'])
+    || !capabilityGapAreas.includes(area as CapabilityGap['area'])) return undefined;
+  const safe = { feature: 'ai', operation: 'capability_gap', issueKind: issueKind as string, area: area as string };
+  return capture({
+    message: 'AI capability gap reported',
+    tags: safe,
+    fingerprint: ['ai-capability-gap', safe.issueKind, safe.area],
+    context: safe,
+  });
 };
 
 export const sanitizeSentryContext = (context: Record<string, unknown>) => Object.fromEntries(
@@ -62,7 +86,7 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
   if (record.message) record.message = 'Application error details redacted';
   if (record.transaction) record.transaction = record.transaction.split(/[?#]/, 1)[0];
   if (record.tags) record.tags = Object.fromEntries(Object.entries(record.tags).filter(([key, value]) =>
-    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode'].includes(key)
+    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'issueKind', 'area'].includes(key)
     && (typeof value !== 'string' || (value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value)))));
   const exceptionType = record.exception?.values?.[0]?.type;
   const errorName = exceptionType && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(exceptionType) ? exceptionType : 'Error';
@@ -202,6 +226,19 @@ const captureSanitizedError = createAppErrorReporter((error, context) => {
   });
   return reference;
 });
+
+const captureCapabilityGap = createCapabilityGapReporter((event) => {
+  let reference: string | undefined;
+  sentry.withScope((scope) => {
+    for (const [key, value] of Object.entries(event.tags)) scope.setTag(key, value);
+    scope.setContext('diagnostics', event.context);
+    scope.setFingerprint(event.fingerprint);
+    reference = sentry.captureMessage(event.message, 'info');
+  });
+  return reference;
+});
+
+export const reportCapabilityGap = (value: unknown) => captureCapabilityGap(value);
 
 const reported = new WeakMap<object, string | undefined>();
 

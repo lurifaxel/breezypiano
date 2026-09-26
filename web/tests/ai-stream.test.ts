@@ -67,6 +67,22 @@ void test('AI-PROVIDER-010: streamed provider failures are sanitized before reac
   assert.doesNotMatch(body, /private detail/);
 });
 
+void test('LOG-023: streamed capability reports are captured from categorical tool arguments', async () => {
+  const report: unknown[] = [];
+  const events = [
+    { type: 'response.output_item.added', item: { type: 'function_call', id: 'item-1', call_id: 'call-1', name: 'report_capability_gap' } },
+    { type: 'response.function_call_arguments.done', item_id: 'item-1', arguments: '{"issueKind":"user_frustration","area":"dialog","transcript":"private"}' },
+  ];
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')));
+      controller.close();
+    },
+  });
+  await new Response(sanitizeAiStream(stream, (value) => report.push(value))).text();
+  assert.deepEqual(report, [{ issueKind: 'user_frustration', area: 'dialog', transcript: 'private' }]);
+});
+
 void test('AI-CHAT-087: empty responses explain image recovery', () => {
   assert.match(describeAiEmptyResponse(true), /clearer image/i);
   assert.match(describeAiEmptyResponse(true), /exactly what you want/i);
