@@ -257,7 +257,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-005: Recording and transcription display distinct statuses; recordings stop automatically after one minute.
 - AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
-- AI-TRANSCRIBE-001: The microphone control uses browser speech recognition by default.
+- AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
 - AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and inserts each detected speech segment into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
 - AI-TRANSCRIBE-004: If OpenAI transcription is unavailable or fails, the user sees a non-blocking error and the existing browser dictation remains available.

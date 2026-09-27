@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { canCaptureVoice, isVoiceActive } from '../lib/voice-activity.ts';
+import { canCaptureVoice, isOpenAiTranscriptionEnabled, isVoiceActive } from '../lib/voice-activity.ts';
+
+void test('AI-TRANSCRIBE-001: OpenAI transcription defaults on unless explicitly disabled', () => {
+  assert.equal(isOpenAiTranscriptionEnabled(undefined), true);
+  assert.equal(isOpenAiTranscriptionEnabled(true), true);
+  assert.equal(isOpenAiTranscriptionEnabled(false), false);
+});
 
 void test('AI-TRANSCRIBE-006: detects audio above the local activity threshold', () => {
   assert.equal(isVoiceActive(new Float32Array([0, 0.04, -0.04, 0.02])), true);

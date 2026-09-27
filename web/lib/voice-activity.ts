@@ -1,5 +1,7 @@
 export const VOICE_ACTIVITY_THRESHOLD = 0.015;
 
+export const isOpenAiTranscriptionEnabled = (setting: unknown) => setting !== false;
+
 export const isVoiceActive = (
   samples: ArrayLike<number>,
   threshold = VOICE_ACTIVITY_THRESHOLD,
