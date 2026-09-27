@@ -58,7 +58,7 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn() }
 
 const supabase = {
   auth: {
-    getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } } })),
+    getUser: vi.fn(async () => ({ data: { user: { id: 'user-1', email: 'pianist@example.com' } } })),
     onAuthStateChange: vi.fn((_callback?: (event: string, session: { user: { id: string } }) => void) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     signOut: vi.fn(),
   },
@@ -123,7 +123,17 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2));
     expect(onReady).toHaveBeenCalledWith(true);
-    await waitFor(() => expect(screen.getByText('Your changes were synced.')).toBeTruthy());
+    await waitFor(() => expect(screen.queryByText('Your changes were synced.')).toBeNull());
+  });
+
+  it('SETTINGS-52: shows the authenticated email without routine success or explanatory text', async () => {
+    mocks.loadAccountData.mockResolvedValue(null);
+    render(<Harness />);
+
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(await screen.findByText('pianist@example.com')).toBeTruthy();
+    expect(screen.queryByText('Your paid account is the source of truth across devices.')).toBeNull();
+    expect(screen.queryByText('Account ready.')).toBeNull();
   });
 
   it('ACCOUNT-052: preserves account chats when retrying a domain-only save', async () => {
@@ -133,6 +143,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     rerender(<Harness initial={{ ...emptyData(), songs: [song], chats: [] }} />);
 
     const retry = await screen.findByRole('button', { name: 'Retry sync' }, { timeout: 3000 });
+    expect(await screen.findByText(/Account sync failed\. Your latest changes are saved here\./)).toBeTruthy();
     fireEvent.click(retry);
 
     await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
@@ -160,7 +171,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'free' });
     render(<Harness />);
 
-    await screen.findByText('Paid account sync is available for eligible accounts.');
+    await screen.findByText('pianist@example.com');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(mocks.reportAppError).not.toHaveBeenCalled();
   });
@@ -169,7 +180,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.loadAccountEntitlement.mockRejectedValue(new Error('private@example.com'));
     render(<Harness />);
 
-    await screen.findByText('Paid account sync is available for eligible accounts.');
+    await screen.findByText('pianist@example.com');
     await screen.findByText(/Reference: event-123\./);
     expect(screen.getByRole('button', { name: 'Retry sync' })).toBeTruthy();
     expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), {
@@ -193,6 +204,6 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await Promise.resolve();
     expect(mocks.loadAccountEntitlement).toHaveBeenCalledTimes(1);
     finishEntitlement?.({ tier: 'free' });
-    await screen.findByText('Paid account sync is available for eligible accounts.');
+    await screen.findByText('pianist@example.com');
   });
 });

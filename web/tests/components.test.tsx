@@ -284,11 +284,21 @@ describe('SETTINGS-27: Spotify connection settings', () => {
     expect(await screen.findByText('Spotify connection failed. Reference: event-123.')).toBeTruthy();
   });
 
-  it('disconnects Spotify and confirms saved song links remain', async () => {
+  it('SPOTIFY-CONNECTION-007: shows when Spotify authorization is cancelled', async () => {
+    window.history.replaceState({}, '', '/app?spotify=denied');
+    const request = vi.fn(async () => ({ connected: false }));
+    render(<SpotifyConnection request={request} />);
+
+    expect(await screen.findByText('Spotify sign-in was cancelled.')).toBeTruthy();
+  });
+
+  it('SETTINGS-53: disconnects Spotify without routine status text', async () => {
     const request = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'DELETE' ? { connected: false } : { connected: true });
     render(<SpotifyConnection request={request} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Spotify' }));
-    expect(await screen.findByText('Spotify disconnected. Your song links are unchanged.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Spotify disconnected. Your song links are unchanged.')).toBeNull());
+    expect(screen.queryByText('Spotify is connected.')).toBeNull();
+    expect(screen.queryByText('Connect Spotify to control playback on your devices.')).toBeNull();
     expect(request).toHaveBeenCalledWith('/api/spotify/connection', { method: 'DELETE' });
   });
 });

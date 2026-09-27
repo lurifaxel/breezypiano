@@ -37,6 +37,15 @@ export const OtherTrackPlaying: Story = {
 };
 
 export const AccountConnection = {
-  render: () => <div className="w-[min(42rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-zinc-950 p-5 text-white"><h2 className="font-medium">Account connected</h2><p className="mt-1 text-sm text-zinc-400">Your paid account is the source of truth across devices.</p><SpotifyConnection request={request} /></div>,
+  render: () => <div className="w-[min(42rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-zinc-950 p-5 text-white"><div className="flex items-center justify-between"><div><h2 className="font-medium">Account connected</h2><p className="mt-1 text-sm text-zinc-400">pianist@example.com</p></div><button type="button" className="rounded-md border border-white/15 px-3 py-1.5">Sign out</button></div><SpotifyConnection request={request} /></div>,
   parameters: { a11y: { test: 'error' } },
 } satisfies Story;
+
+export const OAuthCancelled: Story = {
+  beforeEach: () => {
+    const search = window.location.search;
+    window.history.replaceState({}, '', `${window.location.pathname}?spotify=denied`);
+    return () => window.history.replaceState({}, '', `${window.location.pathname}${search}`);
+  },
+  render: () => <SpotifyConnection request={request} />,
+};
