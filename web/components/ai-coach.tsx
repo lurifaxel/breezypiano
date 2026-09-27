@@ -757,7 +757,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }, [pendingChatRenameId]);
 
   const newChat = () => {
-    const chat = { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: currentTime(), updatedAt: currentTime() } satisfies ChatConversation;
+    const chat = { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: currentTime(), updatedAt: currentTime(), ephemeral: false } satisfies ChatConversation;
     setChats((current) => [...current, chat]);
     setActiveChatId(chat.id);
     setSwitcherOpen(false);

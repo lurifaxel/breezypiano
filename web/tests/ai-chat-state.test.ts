@@ -22,7 +22,7 @@ void test('AI-CHAT-070/071: emptying a placeholder message preserves the convers
   const started = updateChatMessages([placeholder], 'chat-1', () => [{ id: 'u1', role: 'user', content: 'Practice' }]);
   const emptied = updateChatMessages(started, 'chat-1', () => []);
   assert.equal(persistableChats(emptied).length, 1);
-  assert.equal(emptied[0]?.ephemeral, undefined);
+  assert.equal(emptied[0]?.ephemeral, false);
 });
 
 void test('AI-CHAT-017/018/019: editing a message rewinds only the current chat', () => {
@@ -58,7 +58,7 @@ void test('AI-CHAT-056: renaming a chat updates only the selected chat', () => {
 void test('AI-CHAT-056: renaming an empty placeholder makes it persistent', () => {
   const placeholder = { id: 'chat-1', name: 'New AI chat', messages: [], createdAt: 1, updatedAt: 1, ephemeral: true };
   const [renamed] = renameChat([placeholder], 'chat-1', 'My blank notes');
-  assert.deepEqual(persistableChats([renamed!]), [{ id: 'chat-1', name: 'My blank notes', messages: [], createdAt: 1, updatedAt: 1 }]);
+  assert.deepEqual(persistableChats([renamed!]), [{ id: 'chat-1', name: 'My blank notes', messages: [], createdAt: 1, updatedAt: 1, ephemeral: false }]);
 });
 
 void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () => {

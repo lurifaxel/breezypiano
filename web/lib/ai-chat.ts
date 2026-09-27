@@ -44,11 +44,15 @@ export type ChatConversation = {
   ephemeral?: boolean;
 };
 
-export const persistableChats = <T extends object>(chats: T[]) => chats.filter((chat) => (chat as { ephemeral?: boolean }).ephemeral !== true);
+export const persistableChats = <T extends object>(chats: T[]) => chats.filter((chat) => {
+  const candidate = chat as Partial<ChatConversation>;
+  const legacyDefault = chats.length === 1 && candidate.ephemeral === undefined && candidate.name === 'New AI chat' && candidate.messages?.length === 0;
+  return candidate.ephemeral !== true && !legacyDefault;
+});
 export const updateChatMessages = (chats: ChatConversation[], chatId: string, update: (messages: ChatMessage[]) => ChatMessage[]) => chats.map((chat) => {
   if (chat.id !== chatId) return chat;
   const { ephemeral: _ephemeral, ...updated } = chat;
-  return { ...updated, messages: update(chat.messages), updatedAt: Date.now() };
+  return { ...updated, ...(chat.ephemeral !== undefined ? { ephemeral: false } : {}), messages: update(chat.messages), updatedAt: Date.now() };
 });
 
 export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
@@ -106,7 +110,7 @@ export const renameChat = (chats: ChatConversation[], chatId: string, name: stri
   return chats.map((chat) => {
     if (chat.id !== chatId) return chat;
     const { ephemeral: _ephemeral, ...renamed } = chat;
-    return { ...renamed, name: trimmedName };
+    return { ...renamed, ...(chat.ephemeral !== undefined ? { ephemeral: false } : {}), name: trimmedName };
   });
 };
 
