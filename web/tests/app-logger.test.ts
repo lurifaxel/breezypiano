@@ -41,6 +41,8 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
     memories: [{ content: 'private saved preference' }],
     memoryTrace: { name: 'recall_memory', arguments: '{"query":"private saved preference"}' },
     toolOutput: { type: 'function_call_output', output: '{"memories":[{"content":"private saved preference"}]}' },
+    action: { type: 'interact_with_dialog', operation: 'fill', label: 'Password', value: 'raw-password' },
+    response: { output: [{ type: 'function_call', name: 'interact_with_dialog', arguments: '{"operation":"fill","label":"API key","value":"raw-api-key"}' }] },
     note: 'Bearer super-secret-token and access_token=another-secret',
     openAiKey: 'sk-example-secret',
     apiKey: 'sk-secret',
@@ -52,6 +54,8 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
     memories: Array<{ content: string }>;
     memoryTrace: { arguments: string };
     toolOutput: { output: string };
+    action: { value: string };
+    response: { output: Array<{ arguments: string }> };
   };
 
   assert.equal(context.request.messages[0].content, 'Create Imagine by John Lennon.');
@@ -62,6 +66,8 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
   assert.equal(context.memories[0].content, 'private saved preference');
   assert.equal(context.memoryTrace.arguments, '{"query":"private saved preference"}');
   assert.match(context.toolOutput.output, /private saved preference/);
+  assert.equal(context.action.value, '[redacted]');
+  assert.equal(JSON.parse(context.response.output[0].arguments).value, '[redacted]');
   assert.equal((entry.context.note as string).includes('super-secret-token'), false);
   assert.equal((entry.context.note as string).includes('another-secret'), false);
 });

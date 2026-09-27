@@ -16,6 +16,23 @@ export const voiceDecisionMetric = (startedAt: number, completedAt: number, deci
   decisionLatencyMs: Math.max(0, Math.round(completedAt - startedAt)),
 });
 
+export const voiceRoutingTrace = (input: {
+  requestId: string;
+  transcript: string;
+  decisionLatencyMs: number;
+  decision: VoiceDecision;
+  action?: AiAction;
+}) => ({ ...input, ...(input.action ? { action: voiceActionForLocalTrace(input.action) } : {}) });
+
+export const voiceActionForLocalTrace = (action: AiAction): AiAction =>
+  action.type === 'interact_with_dialog' && action.operation === 'fill'
+    && /\b(password|passcode|api[\s_-]*key|access[\s_-]*key|token|secret|credential)\b/i.test(action.label)
+    ? { ...action, value: '[redacted]' }
+    : action;
+
+export const voiceCommandSucceeded = (result: unknown) =>
+  !result || typeof result !== 'object' || !('ok' in result) || result.ok === true;
+
 export const activeVoiceDialog = (document: Document) => {
   const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open]')];
   return dialogs.findLast((dialog) => !dialog.hidden && dialog.getAttribute('aria-hidden') !== 'true') ?? null;

@@ -29,7 +29,7 @@ import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachment
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
-import { dispatchAiCoachAction, performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext, type VoiceDecision } from '@/lib/voice-command';
+import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
 
 type Citation = { url: string; title?: string };
 
@@ -1092,6 +1092,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const applyVoiceAction = (action: AiAction, requestId: string) => {
     if (action.type === 'manage_chat') {
+      let succeeded = true;
       if (action.command === 'open' || action.command === 'close') {
         const nextOpen = action.command === 'open';
         if (onOpenChange) onOpenChange(nextOpen);
@@ -1103,29 +1104,60 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       } else if (action.command === 'first-example') {
         const example = messagesScrollRef.current?.querySelector<HTMLElement>('[data-testid="ai-chord-visual"], [data-testid="ai-sequence-visual"]');
         if (example) example.scrollIntoView({ block: 'center' });
-        else setError('There are no AI examples in this chat yet.');
+        else { succeeded = false; setError('There are no AI examples in this chat yet.'); }
       } else if (action.command === 'example' && Number.isInteger(action.exampleIndex)) {
         const examples = messagesScrollRef.current?.querySelectorAll<HTMLElement>('[data-testid="ai-chord-visual"], [data-testid="ai-sequence-visual"]');
         const example = examples?.[action.exampleIndex!];
         if (example) example.scrollIntoView({ block: 'center' });
-        else setError('I could not find that AI example in this chat.');
+        else { succeeded = false; setError('I could not find that AI example in this chat.'); }
+      } else if (action.command === 'bottom') {
+        succeeded = false;
       }
-      return;
+      return { ok: succeeded };
     }
     if (action.type === 'interact_with_dialog') {
-      if (!performVoiceDialogAction(document, action)) setError(`I could not find “${action.label}” in the open dialog.`);
-      return;
+      const succeeded = performVoiceDialogAction(document, action);
+      if (!succeeded) setError(`I could not find “${action.label}” in the open dialog.`);
+      return { ok: succeeded };
     }
     const result = onAction(action, { requestId });
     if (!result.ok) setError(result.error);
+    return result;
   };
 
-  const dispatchAction = (action: AiAction, requestId: string, responseId?: string, voiceRouting = false) => dispatchAiCoachAction(
-    action,
-    voiceRouting,
-    () => applyVoiceAction(action, requestId),
-    () => onAction(action, { requestId, ...(responseId ? { responseId } : {}) }),
-  );
+  const dispatchAction = (action: AiAction, requestId: string, responseId?: string, voiceRouting = false) => {
+    if (voiceRouting) {
+      logAppEvent('ai.voice.command.started', { requestId, actionType: action.type });
+      logLocalAppEvent('ai.voice.command.request_trace', { requestId, action: voiceActionForLocalTrace(action) });
+    }
+    let result: unknown;
+    try {
+      result = dispatchAiCoachAction(
+        action,
+        voiceRouting,
+        () => applyVoiceAction(action, requestId),
+        () => onAction(action, { requestId, ...(responseId ? { responseId } : {}) }),
+      );
+    } catch (error) {
+      if (voiceRouting) {
+        logAppEvent('ai.voice.command.failed', { requestId, actionType: action.type, errorName: error instanceof Error ? error.name : 'Error' }, 'warn');
+        logLocalAppEvent('ai.voice.command.result_trace', { requestId, action: voiceActionForLocalTrace(action), error: { name: error instanceof Error ? error.name : 'Error', message: error instanceof Error ? error.message : String(error) } }, 'warn');
+      }
+      throw error;
+    }
+    if (voiceRouting) {
+      const succeeded = voiceCommandSucceeded(result);
+      logAppEvent('ai.voice.command.completed', { requestId, actionType: action.type, succeeded });
+      logLocalAppEvent('ai.voice.command.result_trace', { requestId, action: voiceActionForLocalTrace(action), succeeded, result });
+    }
+    return result;
+  };
+
+  const logVoiceConfirmationRequested = (action: AiAction, requestId: string, voiceRouting: boolean) => {
+    if (!voiceRouting) return;
+    logAppEvent('ai.voice.command.confirmation_requested', { requestId, actionType: action.type });
+    logLocalAppEvent('ai.voice.command.request_trace', { requestId, action: voiceActionForLocalTrace(action), confirmationRequired: true });
+  };
 
   const send = async (submittedContent = '', voiceRouting = false) => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
@@ -1207,12 +1239,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
     const voiceDecisionStartedAt = voiceRouting ? monotonicTime() : null;
-    const logVoiceDecision = (decision: VoiceDecision) => {
+    const logVoiceDecision = (decision: VoiceDecision, action?: AiAction) => {
       if (voiceDecisionStartedAt === null) return;
-      logAppEvent('ai.voice.routing.completed', {
-        requestId,
-        ...voiceDecisionMetric(voiceDecisionStartedAt, monotonicTime(), decision),
-      });
+      const metric = voiceDecisionMetric(voiceDecisionStartedAt, monotonicTime(), decision);
+      logAppEvent('ai.voice.routing.completed', { requestId, ...metric });
+      logLocalAppEvent('ai.voice.routing.trace', voiceRoutingTrace({ requestId, transcript: content, ...metric, ...(action ? { action } : {}) }));
     };
     let activitySummary: ReturnType<typeof buildActivitySummary> | undefined;
     if (activityWindow) {
@@ -1307,13 +1338,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : emptyResponseMessage), citations: payload.citations, visuals } : message));
         if (action) {
-          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting }); }
+          if (requiresAiConfirmation(action)) { logVoiceConfirmationRequested(action, requestId, voiceRouting); setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting }); }
           else {
             dispatchAction(action, requestId, undefined, voiceRouting);
           }
         }
         if (voiceRouting) {
-          if (action) logVoiceDecision('action');
+          if (action) logVoiceDecision('action', action);
           else if (answer) {
             logVoiceDecision('reply');
             setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: answer }]);
@@ -1575,13 +1606,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       if (voiceRouting) {
         if (action && requiresAiConfirmation(action)) {
+          logVoiceConfirmationRequested(action, requestId, true);
           setPendingAction(action);
           setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting: true });
         } else if (action) dispatchAction(action, requestId, streamStats.responseId, true);
         if (preservedDictation) appendVoiceTextToDraft(preservedDictation);
         else if (!action && finalAnswer) setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: finalAnswer }]);
         else if (!action && !finalAnswer) appendVoiceTextToDraft(content);
-        logVoiceDecision(action ? 'action' : preservedDictation || !finalAnswer ? 'draft' : 'reply');
+        logVoiceDecision(action ? 'action' : preservedDictation || !finalAnswer ? 'draft' : 'reply', action ?? undefined);
       } else if (action) {
         if (action) {
           if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content }); }
@@ -1627,7 +1659,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           reportAppError(error, { feature: 'ai-coach', operation: 'chat', stage: phase, requestId });
           logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
         }
-      } else logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
+      } else {
+        logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
+        if (voiceRouting) logLocalAppEvent('ai.voice.routing.cancelled_trace', { requestId, phase, transcript: content }, 'warn');
+      }
       if (error.name !== 'AbortError' && voiceRouting) logVoiceDecision('draft');
     } finally {
       if (isCurrentRequest() && requestCompleted) {
@@ -1664,12 +1699,23 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setPendingAction(null);
     setPendingActionContext({});
     if (actionContext.voiceRouting) {
+      logAppEvent('ai.voice.command.completed', { requestId: actionContext.requestId, actionType: action.type, succeeded: result.ok, confirmed: true });
+      logLocalAppEvent('ai.voice.command.result_trace', { requestId: actionContext.requestId, action: voiceActionForLocalTrace(action), result, confirmed: true });
       if (!result.ok) setError(result.error);
       return;
     }
     void requestAiActionReply({ apiKey: actionContext.apiKey ?? apiKey, messages: actionContext.messages ?? [], context, action, result, latestUserText: actionContext.latestUserText, signal: abortRef.current?.signal }).then((reply) => {
       setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: reply || (result.ok ? 'The change was applied.' : result.error) }]);
     });
+  };
+
+  const cancelPendingAction = () => {
+    if (pendingAction && pendingActionContext.voiceRouting) {
+      logAppEvent('ai.voice.command.cancelled', { requestId: pendingActionContext.requestId, actionType: pendingAction.type });
+      logLocalAppEvent('ai.voice.command.result_trace', { requestId: pendingActionContext.requestId, action: voiceActionForLocalTrace(pendingAction), cancelled: true });
+    }
+    setPendingAction(null);
+    setPendingActionContext({});
   };
 
   const startEdit = (message: ChatMessage) => {
@@ -1761,7 +1807,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {imagePreview ? <ImagePreviewDialog preview={imagePreview} onClose={closeImagePreview} onNavigate={(index) => setImagePreview((current) => current ? { ...current, index } : current)} /> : null}
-      {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingAction(null)}>Cancel</Button></div></dialog> : null}
+      {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={cancelPendingAction}>Cancel</Button></div></dialog> : null}
       {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
       <div ref={endRef} />
     </div>

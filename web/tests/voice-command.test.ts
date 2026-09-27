@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 // @ts-expect-error jsdom is a test runtime dependency without bundled declarations.
 import { JSDOM } from 'jsdom';
-import { dispatchAiCoachAction, performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '../lib/voice-command.ts';
+import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace } from '../lib/voice-command.ts';
 
 void test('AI-CHAT-143: text chat dispatches chat and dialog controls locally while app actions use the app handler', () => {
   const calls: string[] = [];
@@ -22,6 +22,18 @@ void test('AI-TRANSCRIBE-012: voice decision telemetry reports nonnegative laten
   assert.deepEqual(voiceDecisionMetric(12.2, 55.8, 'action'), { decision: 'action', decisionLatencyMs: 44 });
   assert.deepEqual(voiceDecisionMetric(55, 12, 'reply'), { decision: 'reply', decisionLatencyMs: 0 });
   assert.deepEqual(voiceDecisionMetric(10, 40, 'discarded_noise'), { decision: 'discarded_noise', decisionLatencyMs: 30 });
+});
+
+void test('AI-TRANSCRIBE-015: local voice traces correlate transcript, decision, and command outcome', () => {
+  const action = { type: 'manage_chat', command: 'close' } as const;
+  assert.deepEqual(voiceRoutingTrace({ requestId: 'request-1', transcript: 'close the chat', decisionLatencyMs: 42, decision: 'action', action }), {
+    requestId: 'request-1', transcript: 'close the chat', decisionLatencyMs: 42, decision: 'action', action,
+  });
+  assert.equal(voiceCommandSucceeded({ ok: true, summary: 'Chat closed' }), true);
+  assert.equal(voiceCommandSucceeded({ ok: false, error: 'No example found' }), false);
+  assert.deepEqual(voiceActionForLocalTrace({ type: 'interact_with_dialog', operation: 'fill', label: 'API key', value: 'sk-secret' }), {
+    type: 'interact_with_dialog', operation: 'fill', label: 'API key', value: '[redacted]',
+  });
 });
 
 void test('AI-TRANSCRIBE-011: voice dialog commands use only accessible active controls', () => {
