@@ -92,6 +92,11 @@ try {
   });
   assert.equal(snapshotError, null, 'ACCOUNT-028: paid account replacement is atomic');
 
+  for (const table of ['user_settings', 'songs', 'song_groups', 'song_group_members', 'pinned_chords', 'practice_results', 'conversations', 'messages', 'ai_memories']) {
+    const { error } = await clients[0].from(table).select('*').eq('user_id', created[0]);
+    assert.equal(error, null, `ACCOUNT-057: paid account can hydrate ${table}`);
+  }
+
   const { error: chatSnapshotError } = await clients[0].rpc('replace_account_chats', {
     p_snapshot: {
       conversations: [{ user_id: created[0], id: `${fixtureId}-chat`, name: 'Harness chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],

@@ -52,10 +52,22 @@ void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replace
   assert.match(migration, /jsonb_populate_recordset/);
 });
 
-void test('ACCOUNT-056/ACTIVITY-009: authenticated clients have table privileges required by account sync', async () => {
+void test('ACCOUNT-056/057/ACTIVITY-009: authenticated clients have privileges required by account sync', async () => {
   const grants = await readFile(new URL('../../supabase/migrations/20260927000000_account_sync_api_grants.sql', import.meta.url), 'utf8');
+  const accountDataGrants = await readFile(new URL('../../supabase/migrations/20260927000001_paid_account_data_api_grants.sql', import.meta.url), 'utf8');
+  const schema = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
   assert.match(grants, /grant select on public\.account_entitlements to authenticated/i, 'ACCOUNT-056: authenticated users can read their own entitlement');
+  const normalizedGrant = accountDataGrants.match(/grant select, insert, update, delete on([\s\S]+?)to authenticated;/i);
+  assert.ok(normalizedGrant, 'ACCOUNT-057: authenticated clients have the table privileges used by account sync');
+  assert.deepEqual(normalizedGrant[1].split(',').map((table) => table.trim()).sort(), [
+    'public.ai_memories', 'public.conversations', 'public.messages', 'public.pinned_chords',
+    'public.practice_results', 'public.songs', 'public.song_group_members', 'public.song_groups', 'public.user_settings',
+  ].sort(), 'ACCOUNT-057: grants cover every normalized account table and no unrelated table');
+  assert.doesNotMatch(accountDataGrants, /grant [^;]*public\.spotify_connections/i, 'SPOTIFY-CONNECTION-003: Spotify tokens remain service-only');
   assert.match(grants, /grant select, insert on public\.practice_activity_events to authenticated/i, 'ACTIVITY-009: authenticated clients can read and append their own activity');
+  for (const signature of ['has_paid_entitlement(uuid)', 'replace_account_snapshot(jsonb, boolean)', 'replace_account_chats(jsonb)']) {
+    assert.match(schema, new RegExp(`grant execute on function public\\.${signature.replace(/[()]/g, '\\$&')} to authenticated`, 'i'), `authenticated sync needs ${signature}`);
+  }
 });
 
 void test('ACCOUNT-035: songs persist the canonical score and Spotify track URL', () => {
