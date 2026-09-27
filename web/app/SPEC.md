@@ -331,6 +331,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-151: Request progress, action results, and failures are announced near the composer; minimized chat shows busy and brief result feedback.
 - AI-CHAT-152: While a voice-controllable dialog is open, listening, progress, and action results are announced inside it near its controls.
 - AI-CHAT-153: Failed requested actions explain the failure and preserve the request in the draft for editing or retry.
+- AI-CHAT-154: Text and voice commands can scroll the chat to its top or bottom, by one page up or down, or to a visible AI example.
+- AI-TRANSCRIBE-018: Transcription failures show a friendly retry prompt in the chat and minimized status without exposing provider error details.
+- AI-CHAT-155: Continuous dictation does not show a redundant listening banner inside the open chat.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.

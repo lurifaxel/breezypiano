@@ -4,7 +4,7 @@ export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeaker
 
 export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
-  | { type: 'manage_chat'; command: 'open' | 'close' | 'bottom' | 'first-example' | 'example'; exampleIndex?: number }
+  | { type: 'manage_chat'; command: 'open' | 'close' | 'top' | 'up' | 'down' | 'bottom' | 'first-example' | 'example'; exampleIndex?: number }
   | { type: 'interact_with_dialog'; operation: 'activate' | 'fill' | 'select' | 'dismiss'; label: string; value?: string }
   | { type: 'create_song'; title: string; artist: string; spotifyTrackUrl?: string; sections?: AiCreatedSongSection[] }
   | { type: 'set_song_spotify'; songId: string; spotifyTrackUrl: string }
@@ -116,7 +116,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return null;
   const action = value as Record<string, unknown>;
   if (action.type === 'navigate' && typeof action.view === 'string') return value as AiAction;
-  if (action.type === 'manage_chat' && ['open', 'close', 'bottom', 'first-example'].includes(action.command as string)) return value as AiAction;
+  if (action.type === 'manage_chat' && ['open', 'close', 'top', 'up', 'down', 'bottom', 'first-example'].includes(action.command as string)) return value as AiAction;
   if (action.type === 'manage_chat' && action.command === 'example' && Number.isInteger(action.exampleIndex) && (action.exampleIndex as number) >= 0) return value as AiAction;
   if (action.type === 'interact_with_dialog' && ['activate', 'fill', 'select', 'dismiss'].includes(action.operation as string) && typeof action.label === 'string' && action.label.length > 0 && (action.value === undefined || action.value === null || typeof action.value === 'string') && (action.operation !== 'fill' || typeof action.value === 'string')) return { ...value, ...(action.value === null ? { value: undefined } : {}) } as AiAction;
   if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string' && (action.spotifyTrackUrl === undefined || normalizeSpotifyTrackUrl(action.spotifyTrackUrl) !== null) && (action.sections === undefined || (Array.isArray(action.sections) && action.sections.every((section) => {

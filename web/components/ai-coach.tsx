@@ -7,7 +7,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { chatVisualKey, chatVisualState, createVoiceReply, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { chatVisualKey, chatVisualState, createVoiceReply, editChatFromMessage, getChatScrollTop, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, transcriptionRetryMessage, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -1066,8 +1066,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (!response.ok) throw new Error(payload.error || 'OpenAI transcription failed.');
           appendTranscript(payload.text?.trim() ?? '');
         } catch (error) {
-      setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
-          showRequestStatus('Transcription failed. Open chat for details.', 5000);
+          setError(transcriptionRetryMessage);
+          showRequestStatus(transcriptionRetryMessage, 5000);
           logAppEvent('ai.transcription.failed', { provider: 'openai', stage: failureStage, ...(responseStatus === undefined ? {} : { status: responseStatus }), errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
         }
       })();
@@ -1096,8 +1096,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (aiTranscriptionEnabled) {
       void transcribeWithOpenAi().catch((error: unknown) => {
         setListening(false);
-        setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
-        showRequestStatus('Transcription failed. Open chat for details.', 5000);
+        setError(transcriptionRetryMessage);
+        showRequestStatus(transcriptionRetryMessage, 5000);
         logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
       });
       return;
@@ -1140,20 +1140,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const nextOpen = action.command === 'open';
         if (onOpenChange) onOpenChange(nextOpen);
         else setOpen(nextOpen);
-      } else if (action.command === 'bottom' && messagesScrollRef.current) {
+      } else if (['top', 'up', 'down', 'bottom'].includes(action.command) && messagesScrollRef.current) {
         const element = messagesScrollRef.current;
-        element.scrollTop = element.scrollHeight;
-        followStreamRef.current = true;
+        element.scrollTo({ top: getChatScrollTop(action.command as 'top' | 'up' | 'down' | 'bottom', element), behavior: 'smooth' });
+        followStreamRef.current = action.command === 'bottom';
       } else if (action.command === 'first-example') {
         const example = messagesScrollRef.current?.querySelector<HTMLElement>('[data-testid="ai-chord-visual"], [data-testid="ai-sequence-visual"]');
-        if (example) example.scrollIntoView({ block: 'center' });
+        if (example) example.scrollIntoView({ block: 'center', behavior: 'smooth' });
         else { succeeded = false; setError('There are no AI examples in this chat yet.'); }
       } else if (action.command === 'example' && Number.isInteger(action.exampleIndex)) {
         const examples = messagesScrollRef.current?.querySelectorAll<HTMLElement>('[data-testid="ai-chord-visual"], [data-testid="ai-sequence-visual"]');
         const example = examples?.[action.exampleIndex!];
-        if (example) example.scrollIntoView({ block: 'center' });
+        if (example) example.scrollIntoView({ block: 'center', behavior: 'smooth' });
         else { succeeded = false; setError('I could not find that AI example in this chat.'); }
-      } else if (action.command === 'bottom') {
+      } else if (['top', 'up', 'down', 'bottom'].includes(action.command)) {
         succeeded = false;
       }
       return { ok: succeeded };
@@ -1918,7 +1918,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
       <div ref={endRef} />
     </div>
-    {listening && <output className="block px-3 py-2 text-sm text-amber-200">Listening. I’ll follow app commands and keep other speech in your draft.</output>}
     {requestStatus && !voiceDialogTarget ? <output className="block px-3 py-2 text-xs text-amber-100" aria-live="polite">{requestStatus}</output> : null}
     <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>{!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}{attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}<div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} /><input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} /><Button type="button" variant="ghost" size="icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}>{<ImagePlus />}</Button><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={(busy && !listening) || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={busy || voiceActive || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>{busy ? <Button type="button" variant="ghost" size="icon" onClick={() => abortRef.current?.abort()} aria-label="Cancel AI request" title="Cancel AI request"><Square /></Button> : null}</div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
   </aside>

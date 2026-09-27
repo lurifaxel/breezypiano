@@ -30,9 +30,6 @@ export const ListeningWithConfirmation: Story = {
             </div>
           </dialog>
         </section>
-        <output className="block border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">
-          Listening. I’ll follow app commands and keep other speech in your draft.
-        </output>
         <output className="border-t border-amber-300/10 px-3 py-2 text-amber-100" aria-live="polite">Checking your request…</output>
         <footer className="flex items-end gap-2 border-t border-white/10 p-3">
           <textarea aria-label="Message AI coach" placeholder="Ask your coach…" className="min-h-16 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-3" />
@@ -56,7 +53,7 @@ export const NavigatingToNamedExercise: Story = {
             <AiVisualCard visual={{ type: 'sequence', name: 'Finger warmup', bpm: 90, notes: [60, 62, 64, 65, 67].map((pitch, index) => ({ pitch, start: index * 1.1, duration: 0.8 })), description: 'Play C, D, E, F, and G at an even pace.', benefit: 'Build steady finger movement.' }} />
           </div>
         </section>
-        <output className="border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">Listening. Navigated to Finger warmup.</output>
+        <output className="border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">Navigated to Finger warmup.</output>
         <footer className="border-t border-white/10 p-3 text-muted-foreground">Ask your coach…</footer>
       </aside>
     </main>

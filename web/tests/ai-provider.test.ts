@@ -161,6 +161,10 @@ void test('AI-TRANSCRIBE-010/011 and AI-CHAT-139: provider exposes voice routing
   assert.match(aiCoachInstructions, /voiceCommandRouting/i);
   assert.match(aiCoachInstructions, /voice command turns do not/i);
   assert.match(aiCoachInstructions, /interact_with_dialog/i);
+  const chatTool = aiTools.find((tool) => tool.name === 'manage_chat');
+  const properties = chatTool?.parameters as { properties?: { command?: { enum?: string[] } } };
+  assert.deepEqual(properties.properties?.command?.enum, ['open', 'close', 'top', 'up', 'down', 'bottom', 'first-example', 'example']);
+  assert.match(chatTool?.description ?? '', /top.*up.*down.*bottom/i);
 });
 
 void test('AI-TRANSCRIBE-013: voice routing provider is environment-selectable and defaults to OpenAI', (t) => {

@@ -14,6 +14,9 @@ export type SystemOneResponse = {
 const chatCommands = [
   ['chat_open', 'Open the AI chat', { type: 'manage_chat', command: 'open' }],
   ['chat_close', 'Close the AI chat', { type: 'manage_chat', command: 'close' }],
+  ['chat_top', 'Scroll the chat to the top', { type: 'manage_chat', command: 'top' }],
+  ['chat_up', 'Scroll the chat up one page', { type: 'manage_chat', command: 'up' }],
+  ['chat_down', 'Scroll the chat down one page', { type: 'manage_chat', command: 'down' }],
   ['chat_bottom', 'Scroll the chat to the bottom', { type: 'manage_chat', command: 'bottom' }],
   ['chat_first_example', 'Go to the first example shown by the AI in chat', { type: 'manage_chat', command: 'first-example' }],
 ] as const;

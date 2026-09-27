@@ -132,6 +132,10 @@ void test('AI-TRANSCRIBE-011/AI-CHAT-139: validates voice chat and dialog comman
   assert.deepEqual(validateAiAction(closeChat), closeChat);
   assert.deepEqual(validateAiAction(firstExample), firstExample);
   assert.deepEqual(validateAiAction(namedExample), namedExample);
+  for (const command of ['top', 'up', 'down'] as const) {
+    const scrollAction = { type: 'manage_chat', command } as const;
+    assert.deepEqual(validateAiAction(scrollAction), scrollAction);
+  }
   assert.equal(validateAiAction({ ...namedExample, exampleIndex: -1 }), null);
   assert.deepEqual(validateAiAction(dialogAction), dialogAction);
   assert.deepEqual(validateAiAction({ ...dialogAction, value: null }), { ...dialogAction, value: undefined });

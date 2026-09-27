@@ -31,6 +31,13 @@ void test('AI-CHAT-141: System One can choose a named exercise from the current 
   assert.deepEqual(decision, { kind: 'action', action: { type: 'manage_chat', command: 'example', exampleIndex: 2 }, commandConfidence: 0.98, actionConfidence: 0.94 });
 });
 
+void test('AI-CHAT-154: System One exposes chat position and page-scroll commands', () => {
+  const built = buildSystemOneRequest('scroll up in the chat', { activeView: 'songs' });
+  for (const id of ['chat_top', 'chat_up', 'chat_down', 'chat_bottom']) {
+    assert.ok(built.actions.some((action) => action.id === id), `${id} is available`);
+  }
+});
+
 void test('AI-TRANSCRIBE-013: System One only dispatches confident, supported commands', () => {
   const built = buildSystemOneRequest('open settings', { activeView: 'songs' });
   const confident = resolveSystemOneDecision({ answers: {

@@ -1,6 +1,19 @@
 import type { ChatAttachment } from './ai-attachments';
 import { validateAiVisual, type AiVisual } from './ai-visuals.ts';
 
+export const transcriptionRetryMessage = "I didn't quite catch that. Please try again.";
+
+export const getChatScrollTop = (
+  command: 'top' | 'up' | 'down' | 'bottom',
+  { scrollTop, scrollHeight, clientHeight }: { scrollTop: number; scrollHeight: number; clientHeight: number },
+) => {
+  const max = Math.max(0, scrollHeight - clientHeight);
+  if (command === 'top') return 0;
+  if (command === 'bottom') return max;
+  const page = clientHeight * 0.8;
+  return Math.max(0, Math.min(max, scrollTop + (command === 'up' ? -page : page)));
+};
+
 export type AiChatPart = { type: 'text'; text: string } | { type: 'visual'; visual: AiVisual };
 
 export const orderAiChatParts = (output: Array<{ type?: string; name?: string; arguments?: string; content?: Array<{ type?: string; text?: string }> }>): AiChatPart[] => {

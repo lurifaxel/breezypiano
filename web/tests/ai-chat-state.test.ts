@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, createVoiceReply, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, createVoiceReply, editChatFromMessage, getChatScrollTop, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -103,6 +103,20 @@ void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () 
 void test('AI-CHAT-147: restored chat widths fit the available viewport', () => {
   assert.equal(resizeChatPane(1024, 256, 1800), 752);
   assert.equal(resizeChatPane(700, 400, 1800), 284);
+});
+
+void test('AI-CHAT-154: chat scroll commands stay within the scrollable range', () => {
+  const metrics = { scrollTop: 400, scrollHeight: 1200, clientHeight: 200 };
+  assert.equal(getChatScrollTop('top', metrics), 0);
+  assert.equal(getChatScrollTop('bottom', metrics), 1000);
+  assert.equal(getChatScrollTop('up', metrics), 240);
+  assert.equal(getChatScrollTop('down', metrics), 560);
+  assert.equal(getChatScrollTop('up', { ...metrics, scrollTop: 0 }), 0);
+  assert.equal(getChatScrollTop('down', { ...metrics, scrollTop: 1000 }), 1000);
+});
+
+void test('AI-TRANSCRIBE-018: transcription failures have a friendly retry message', () => {
+  assert.equal(transcriptionRetryMessage, "I didn't quite catch that. Please try again.");
 });
 
 void test('AI-CHAT-051/052: detects whether the reader is still at the chat bottom', () => {
