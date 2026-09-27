@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   ),
   title: 'Breezy Piano Chord Explorer',
   description: 'Recognize piano chords from a camera and learn chord shapes.',
-  icons: { icon: '/favicon.svg' },
+  icons: { icon: '/favicon.ico' },
   openGraph: {
     title: 'Breezy Piano',
     description: 'Breezy Piano Chord Explorer',
