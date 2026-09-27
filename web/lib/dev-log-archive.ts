@@ -22,7 +22,7 @@ async function appendAndPrune(entries: unknown[]) {
     const path = join(directory, name);
     const file = await stat(path);
     const date = /^\d{4}-\d{2}-\d{2}/.exec(name)?.[0];
-    if (date ? date < cutoff : file.mtime < new Date(cutoff).getTime()) {
+    if (date ? date < cutoff : file.mtimeMs < new Date(cutoff).getTime()) {
       await unlink(path);
     } else {
       keep.push({ path, size: file.size, modified: file.mtimeMs });
