@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { emailAuthDescription, emailAuthLabel } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, isPaidEntitlement, mergeAccountData, type AccountData, type ImportChoice, type MergePreference } from '@/lib/account-persistence';
+import { browserImportableChats } from '@/lib/ai-chat';
 import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
 import { enqueueAccountDataSave, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
@@ -54,7 +55,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       songs: current.songs.length ? current.songs : stored.songs,
       songGroups: current.songGroups.length ? current.songGroups : stored.songGroups,
       guidedResults: current.guidedResults.length ? current.guidedResults : stored.guidedResults,
-      chats: current.chats.length ? current.chats : stored.chats,
+      chats: browserImportableChats(current.chats.length ? current.chats : stored.chats),
       memories: current.memories.length ? current.memories : stored.memories,
       settings: { ...stored.settings, ...current.settings },
     } satisfies AccountData;

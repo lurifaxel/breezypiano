@@ -1,4 +1,4 @@
-import { persistableChats } from './ai-chat.ts';
+import { browserImportableChats } from './ai-chat.ts';
 
 export type AccountData = {
   pinnedChords: unknown[];
@@ -70,5 +70,5 @@ export const importChoices = (hasBrowserData: boolean, hasAccountData: boolean):
 export const hasImportableData = (data: AccountData) => (data.activityEventCount ?? 0) > 0 || Object.entries(data)
   .filter(([key]) => key !== 'activityEventCount')
   .some(([key, value]) => Array.isArray(value) && (key === 'chats'
-    ? persistableChats(value as Array<{ ephemeral?: boolean }>).length > 0
+    ? browserImportableChats(value as Array<{ ephemeral?: boolean }>).length > 0
     : value.length > 0)) || Object.keys(sanitizeSettings(data.settings)).length > 0;

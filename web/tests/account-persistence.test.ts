@@ -84,6 +84,7 @@ void test('SETTINGS-54: an automatically created empty chat is not importable br
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'empty', name: 'New AI chat', messages: [], ephemeral: true }] }), false);
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'legacy-empty', name: 'New AI chat', messages: [] }] }), false);
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'intentional-empty', name: 'New AI chat', messages: [], ephemeral: false }] }), true);
+  assert.equal(hasImportableData({ ...empty, chats: [{ id: 'intentional-empty', name: 'New AI chat', messages: [], ephemeral: false }] }), true);
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'saved-empty', name: 'Saved blank chat', messages: [] }] }), true);
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'saved-empty', name: 'New AI chat', messages: [] }, { id: 'saved', name: 'Practice', messages: [] }] }), true);
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'used', name: 'Practice', messages: [{ id: 'user-1', role: 'user', content: 'Help me practice' }] }] }), true);

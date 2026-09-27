@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -13,8 +13,19 @@ const messages: ChatMessage[] = [
 void test('SETTINGS-54: automatically created empty chats are not persisted as browser data', () => {
   const emptyChat = { id: 'empty', messages: [], ephemeral: true };
   const intentionallyEmptyChat = { id: 'saved-empty', messages: [] };
+  const explicitDefaultChat = { id: 'account-empty', name: 'New AI chat', messages: [] };
   const conversation = { id: 'used', messages: [{ id: 'u1', role: 'user', content: 'Help me practice' }] };
-  assert.deepEqual(persistableChats([emptyChat, intentionallyEmptyChat, conversation]), [intentionallyEmptyChat, conversation]);
+  assert.deepEqual(persistableChats([emptyChat, intentionallyEmptyChat, explicitDefaultChat, conversation]), [intentionallyEmptyChat, explicitDefaultChat, conversation]);
+  assert.deepEqual(persistableChats([explicitDefaultChat]), [explicitDefaultChat]);
+});
+
+void test('SETTINGS-54: legacy browser defaults migrate without marking account chats', () => {
+  const legacy = { id: 'legacy', name: 'New AI chat', messages: [] };
+  const [migrated] = migrateLegacyBrowserChats([legacy]);
+  assert.equal(migrated?.ephemeral, true);
+  assert.deepEqual(persistableChats([legacy]), [legacy]);
+  assert.deepEqual(migrateLegacyBrowserChats([{ ...legacy, ephemeral: false }]), [{ ...legacy, ephemeral: false }]);
+  assert.deepEqual(migrateLegacyBrowserChats([legacy, { id: 'other', name: 'Notes', messages: [] }]), [legacy, { id: 'other', name: 'Notes', messages: [] }]);
 });
 
 void test('AI-CHAT-070/071: emptying a placeholder message preserves the conversation', () => {

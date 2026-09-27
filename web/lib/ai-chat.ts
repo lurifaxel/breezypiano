@@ -44,11 +44,20 @@ export type ChatConversation = {
   ephemeral?: boolean;
 };
 
-export const persistableChats = <T extends object>(chats: T[]) => chats.filter((chat) => {
-  const candidate = chat as Partial<ChatConversation>;
-  const legacyDefault = chats.length === 1 && candidate.ephemeral === undefined && candidate.name === 'New AI chat' && candidate.messages?.length === 0;
-  return candidate.ephemeral !== true && !legacyDefault;
-});
+const isEphemeralChat = (chat: unknown) => Boolean(chat && typeof chat === 'object' && (chat as { ephemeral?: boolean }).ephemeral === true);
+const isLegacyDefaultChat = (chat: unknown) => Boolean(chat && typeof chat === 'object'
+  && (chat as Partial<ChatConversation>).ephemeral === undefined
+  && (chat as Partial<ChatConversation>).name === 'New AI chat'
+  && (chat as Partial<ChatConversation>).messages?.length === 0);
+export const persistableChats = <T>(chats: T[]) => chats.filter((chat) => !isEphemeralChat(chat));
+export const migrateLegacyBrowserChats = <T extends object>(chats: T[]): Array<T & { ephemeral?: boolean }> => {
+  const legacy = chats.length === 1 ? chats[0] as Partial<ChatConversation> | undefined : undefined;
+  if (legacy && isLegacyDefaultChat(legacy)) {
+    return [{ ...legacy, ephemeral: true } as T & { ephemeral: boolean }];
+  }
+  return chats;
+};
+export const browserImportableChats = <T>(chats: T[]) => chats.length === 1 && isLegacyDefaultChat(chats[0]) ? [] : persistableChats(chats);
 export const updateChatMessages = (chats: ChatConversation[], chatId: string, update: (messages: ChatMessage[]) => ChatMessage[]) => chats.map((chat) => {
   if (chat.id !== chatId) return chat;
   const { ephemeral: _ephemeral, ...updated } = chat;
