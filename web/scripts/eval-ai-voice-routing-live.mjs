@@ -11,6 +11,7 @@ const cases = [
   ['go to the bottom of the chat', 'chat_bottom'],
   ['go to the first example the AI showed', 'chat_first_example'],
   ['what can you help me with?', 'no_app_command'],
+  ['are you ready for dinner?', 'discard_as_noise', 'no_app_command'],
   ['open the practice list', 'unsupported_app_command'],
 ];
 const provider = process.env.VOICE_ROUTING_PROVIDER === 'jev' ? 'jev' : 'openai';
@@ -61,9 +62,9 @@ const requestJev = async (utterance) => {
   return {
     decision: resolved.kind === 'action'
       ? built.actions.find(({ action }) => JSON.stringify(action) === JSON.stringify(resolved.action))?.id ?? 'no_app_command'
-      : resolved.kind === 'unsupported' ? 'unsupported_app_command' : 'no_app_command',
+      : resolved.kind === 'unsupported' ? 'unsupported_app_command' : resolved.kind === 'discard' ? 'discard_as_noise' : 'no_app_command',
     usage: result.usage,
-    fallback: resolved.kind !== 'action',
+    fallback: resolved.kind !== 'action' && resolved.kind !== 'discard',
     confidence: typeof resolved.commandConfidence === 'number' && typeof resolved.actionConfidence === 'number'
       ? { commandIntent: resolved.commandConfidence, action: resolved.actionConfidence }
       : null,
@@ -75,7 +76,8 @@ const prices = {
   openai: { input: Number(process.env.OPENAI_INPUT_USD_PER_MILLION ?? 0.2), output: Number(process.env.OPENAI_OUTPUT_USD_PER_MILLION ?? 1.2) },
 };
 const samples = [];
-for (const [utterance, expected] of cases) {
+for (const [utterance, jevExpected, openAiExpected = jevExpected] of cases) {
+  const expected = provider === 'jev' ? jevExpected : openAiExpected;
   const start = performance.now();
   const choices = buildSystemOneRequest(utterance, { activeView: 'songs' }).actions;
   const jevResult = provider === 'jev' ? await requestJev(utterance) : null;

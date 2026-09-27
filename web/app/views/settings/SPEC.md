@@ -15,7 +15,7 @@
 - SETTINGS-13: Settings provides an OpenAI API key field with replace and clear controls, and persists the value in browser storage.
 - SETTINGS-14: Development Diagnostics explains that detailed local events and AI traces appear in the console and are archived automatically with credential redaction.
 - SETTINGS-15: Settings provides an AI voice toggle that is off by default and persists after reload.
-- SETTINGS-16: Settings provides an OpenAI transcription toggle that is off by default and persists after reload.
+- SETTINGS-16: Settings provides an OpenAI transcription toggle that is on by default, can be disabled, and persists the preference after reload.
 - SETTINGS-17: Settings explains the computer piano shortcuts, including the Alt/Option key requirement and the Shift semitone modifier.
 - SETTINGS-18: Settings places the AI voice toggle inside the main settings card.
 - SETTINGS-19: Settings places the OpenAI transcription toggle inside the main settings card.

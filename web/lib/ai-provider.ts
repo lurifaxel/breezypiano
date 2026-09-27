@@ -268,6 +268,12 @@ const createJevVoiceRoutingResponse = async (request: AiProviderRequest) => {
   }
   const decision = resolveSystemOneDecision(result, actions);
   const usage = result.usage;
+  if (decision.kind === 'discard') return Response.json({ discardedAsNoise: true }, { headers: {
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'discarded_noise',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
+    ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
+  } });
   if (decision.kind === 'action') return systemOneActionStream(decision.action as unknown as Record<string, unknown>, latencyMs, usage);
   const headers: Record<string, string> = {
     'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',

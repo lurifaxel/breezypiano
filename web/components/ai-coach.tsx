@@ -29,7 +29,7 @@ import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachment
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
-import { dispatchAiCoachAction, performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '@/lib/voice-command';
+import { dispatchAiCoachAction, performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext, type VoiceDecision } from '@/lib/voice-command';
 
 type Citation = { url: string; title?: string };
 
@@ -1190,7 +1190,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const requestId = crypto.randomUUID();
     const startedAt = currentTime();
     const voiceDecisionStartedAt = voiceRouting ? monotonicTime() : null;
-    const logVoiceDecision = (decision: 'action' | 'draft' | 'reply') => {
+    const logVoiceDecision = (decision: VoiceDecision) => {
       if (voiceDecisionStartedAt === null) return;
       logAppEvent('ai.voice.routing.completed', {
         requestId,
@@ -1231,6 +1231,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!response.ok) {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(payload?.error ?? 'The AI request failed.');
+      }
+      if (voiceRouting && response.headers.get('x-voice-routing-outcome') === 'discarded_noise') {
+        logVoiceDecision('discarded_noise');
+        requestCompleted = true;
+        return;
       }
       const decoder = new TextDecoder();
       let buffer = '';

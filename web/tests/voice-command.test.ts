@@ -21,6 +21,7 @@ void test('AI-CHAT-143: text chat dispatches chat and dialog controls locally wh
 void test('AI-TRANSCRIBE-012: voice decision telemetry reports nonnegative latency and decision type', () => {
   assert.deepEqual(voiceDecisionMetric(12.2, 55.8, 'action'), { decision: 'action', decisionLatencyMs: 44 });
   assert.deepEqual(voiceDecisionMetric(55, 12, 'reply'), { decision: 'reply', decisionLatencyMs: 0 });
+  assert.deepEqual(voiceDecisionMetric(10, 40, 'discarded_noise'), { decision: 'discarded_noise', decisionLatencyMs: 30 });
 });
 
 void test('AI-TRANSCRIBE-011: voice dialog commands use only accessible active controls', () => {

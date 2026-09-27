@@ -268,8 +268,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; when enabled, a valid dictated draft sends after 1.2 seconds of speech silence and manual edits cancel the pending send.
 - AI-TRANSCRIBE-010: While dictation is active, finalized speech is checked for app commands before entering the draft; commands execute without chat turns, ordinary speech stays in the draft, and mixed speech keeps only its conversational portion there.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
-- AI-TRANSCRIBE-012: Each completed voice-routing decision records its latency and whether the phrase became an app action, composer draft, or chat reply, without recording dictated text.
+- AI-TRANSCRIBE-012: Each completed voice-routing decision records its latency and whether the phrase became an app action, composer draft, chat reply, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.
+- AI-TRANSCRIBE-014: Jev silently discards speech only when transcript meaning strongly indicates unrelated background conversation; ordinary speech and uncertain cases fall back to OpenAI, with transcripts retained in localhost request traces.
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-141: Voice routing includes every visible AI practice example in the active chat as a selectable choice and scrolls to the selected example.

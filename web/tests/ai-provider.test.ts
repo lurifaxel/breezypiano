@@ -211,6 +211,30 @@ void test('AI-PROVIDER-011/012: Jev routes a confident app command and records u
   assert.doesNotMatch(body, /openai-fallback-key/);
 });
 
+void test('AI-TRANSCRIBE-014: Jev discards confident background speech without calling OpenAI', async (t) => {
+  const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.key })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls += 1;
+    return Response.json({ answers: {
+      command_intent: { type: 'noul', noul: 0.03 },
+      command: { type: 'choice', choice: 'discard_as_noise', confidence: 0.96 },
+    }, usage: { input_tokens: 12, output_tokens: 3 } });
+  });
+  const response = await createAiStream({ apiKey: 'openai-fallback-key', latestUserText: 'are you ready for dinner?', context: { voiceCommandRouting: true } });
+  assert.equal(calls, 1);
+  assert.equal(response.headers.get('x-voice-routing-outcome'), 'discarded_noise');
+  assert.equal(response.headers.get('x-voice-routing-latency-ms') !== null, true);
+  assert.deepEqual(await response.json(), { discardedAsNoise: true });
+});
+
 void test('AI-PROVIDER-012/013: transient Jev failures fall back to OpenAI and missing keys fail clearly', async (t) => {
   const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
   process.env.VOICE_ROUTING_PROVIDER = 'jev';

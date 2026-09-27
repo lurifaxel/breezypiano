@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { canCaptureVoice, isOpenAiTranscriptionEnabled, isVoiceActive } from '../lib/voice-activity.ts';
 
-void test('AI-TRANSCRIBE-001: OpenAI transcription defaults on unless explicitly disabled', () => {
+void test('SETTINGS-16/AI-TRANSCRIBE-001: OpenAI transcription defaults on unless explicitly disabled', () => {
   assert.equal(isOpenAiTranscriptionEnabled(undefined), true);
   assert.equal(isOpenAiTranscriptionEnabled(true), true);
   assert.equal(isOpenAiTranscriptionEnabled(false), false);

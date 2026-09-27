@@ -45,3 +45,28 @@ void test('AI-TRANSCRIBE-013: System One only dispatches confident, supported co
   } }, built.actions);
   assert.deepEqual(uncertainAction, { kind: 'fallback', commandConfidence: 0.97, actionConfidence: 0.72 });
 });
+
+void test('AI-TRANSCRIBE-014: Jev discards only highly confident unrelated background speech', () => {
+  const built = buildSystemOneRequest('are you ready for dinner?', { activeView: 'songs' });
+  assert.ok(Object.hasOwn(built.body.questions.command.criteria, 'discard_as_noise'));
+  const discarded = resolveSystemOneDecision({ answers: {
+    command_intent: { type: 'noul', noul: 0.02 },
+    command: { type: 'choice', choice: 'discard_as_noise', confidence: 0.96 },
+  } }, built.actions);
+  assert.deepEqual(discarded, { kind: 'discard', commandConfidence: 0.02, actionConfidence: 0.96 });
+  const uncertain = resolveSystemOneDecision({ answers: {
+    command_intent: { type: 'noul', noul: 0.02 },
+    command: { type: 'choice', choice: 'discard_as_noise', confidence: 0.72 },
+  } }, built.actions);
+  assert.deepEqual(uncertain, { kind: 'fallback', commandConfidence: 0.02, actionConfidence: 0.72 });
+  const ordinarySpeech = resolveSystemOneDecision({ answers: {
+    command_intent: { type: 'noul', noul: 0.02 },
+    command: { type: 'choice', choice: 'no_app_command', confidence: 0.97 },
+  } }, built.actions);
+  assert.deepEqual(ordinarySpeech, { kind: 'fallback', commandConfidence: 0.02, actionConfidence: 0.97 });
+  const appDirectedSpeech = resolveSystemOneDecision({ answers: {
+    command_intent: { type: 'noul', noul: 0.94 },
+    command: { type: 'choice', choice: 'discard_as_noise', confidence: 0.96 },
+  } }, built.actions);
+  assert.deepEqual(appDirectedSpeech, { kind: 'fallback', commandConfidence: 0.94, actionConfidence: 0.96 });
+});

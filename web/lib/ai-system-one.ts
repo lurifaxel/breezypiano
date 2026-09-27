@@ -73,7 +73,9 @@ export const buildSystemOneRequest = (utterance: string, context: unknown) => {
   }
   const criteria = Object.fromEntries([
     ...actions.map(({ id, description }) => [id, description]),
+    ['no_app_command', 'Ordinary dictation or a question that may be directed to Breezy Piano; do not discard it as noise.'],
     ['unsupported_app_command', 'The user clearly requests an app command that is not listed.'],
+    ['discard_as_noise', 'The transcript meaning clearly shows unrelated background conversation or media, not ordinary dictation or a question to Breezy Piano.'],
   ]);
   const state = { utterance: utterance.slice(0, 2000), app: cleanContext(context) };
   const body = {
@@ -85,7 +87,7 @@ export const buildSystemOneRequest = (utterance: string, context: unknown) => {
         instructions: 'Is the latest utterance asking Breezy Piano to do an action in the app? Count only explicit actions, not questions, conversation, or ordinary dictated text.',
         criteria: { true: 'A clear request to navigate or operate the app.', false: 'Conversation, a question, or ordinary dictated text.' },
       },
-      command: { type: 'choice', instructions: 'Which single app command best matches the latest utterance? Voice examples are literal labels from the current chat.', criteria },
+      command: { type: 'choice', instructions: 'Choose the best handling from transcript meaning. Use no_app_command for ordinary dictation or questions possibly directed to Breezy Piano. Use discard_as_noise only for clearly unrelated background conversation or media. Jev receives no audio or speaker identity. Voice examples are literal labels from the current chat.', criteria },
     },
   };
   return { body, actions };
@@ -96,6 +98,11 @@ export const resolveSystemOneDecision = (response: SystemOneResponse, actions: R
   const command = response.answers?.command;
   if (typeof intent !== 'number' || command?.type !== 'choice' || typeof command.choice !== 'string' || typeof command.confidence !== 'number') return { kind: 'fallback' as const };
   const confidence = { commandConfidence: intent, actionConfidence: command.confidence };
+  if (command.choice === 'discard_as_noise') {
+    return intent <= 1 - threshold && command.confidence >= threshold
+      ? { kind: 'discard' as const, ...confidence }
+      : { kind: 'fallback' as const, ...confidence };
+  }
   if (intent < threshold || command.confidence < threshold) return { kind: 'fallback' as const, ...confidence };
   if (command.choice === 'unsupported_app_command') return { kind: 'unsupported' as const, ...confidence };
   const selected = actions.find((action) => action.id === command.choice);
