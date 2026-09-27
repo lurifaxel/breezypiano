@@ -6,7 +6,7 @@
    style="--breezy-color:#0b1f3a;--mark-color:#fff"
    version="1.1"
    id="svg19646"
-   sodipodi:docname="breezy-piano-mark-circle.svg"
+   sodipodi:docname="favicon.svg"
    inkscape:version="1.2.1 (9c6d41e, 2022-07-14)"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -25,7 +25,7 @@
      inkscape:deskcolor="#d1d1d1"
      showgrid="false"
      inkscape:zoom="0.921875"
-     inkscape:cx="10.305085"
+     inkscape:cx="-99.254237"
      inkscape:cy="133.9661"
      inkscape:window-width="1512"
      inkscape:window-height="779"
@@ -41,7 +41,7 @@
      r="128"
      fill="var(--breezy-color)"
      id="circle19638"
-     style="fill:#fcd34d;fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:9.7;stroke-dasharray:none" />
+     style="fill:#000000;fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:9.7;stroke-dasharray:none" />
   <path
      id="path397"
      style="font-variation-settings:normal;display:inline;vector-effect:none;fill:#ffffff;fill-opacity:1;stroke-width:0.955052;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;stop-color:#000000"
