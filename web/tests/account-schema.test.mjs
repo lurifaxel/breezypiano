@@ -52,6 +52,12 @@ void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replace
   assert.match(migration, /jsonb_populate_recordset/);
 });
 
+void test('ACCOUNT-056/ACTIVITY-009: authenticated clients have table privileges required by account sync', async () => {
+  const grants = await readFile(new URL('../../supabase/migrations/20260927000000_account_sync_api_grants.sql', import.meta.url), 'utf8');
+  assert.match(grants, /grant select on public\.account_entitlements to authenticated/i, 'ACCOUNT-056: authenticated users can read their own entitlement');
+  assert.match(grants, /grant select, insert on public\.practice_activity_events to authenticated/i, 'ACTIVITY-009: authenticated clients can read and append their own activity');
+});
+
 void test('ACCOUNT-035: songs persist the canonical score and Spotify track URL', () => {
   assert.match(migration, /score jsonb/);
   assert.match(migration, /spotify_track_url text/);

@@ -50,6 +50,8 @@ node_modules/.bin/sentry-cli issues list \
   --query 'feature:ai-coach environment:production'
 ```
 
+Always inspect Sentry through the CLI; do not use the Sentry browser UI for issue investigation.
+
 `npm run verify` runs harness/spec checks, logic and jsdom component tests, real
 database integration against an isolated local Supabase project, type-aware lint,
 and a build. Docker is required. `verify:all` is an alias. Keep AI quality

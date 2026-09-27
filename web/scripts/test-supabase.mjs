@@ -38,6 +38,31 @@ try {
     clients.push(client);
   }
 
+  const { data: entitlement, error: entitlementReadError } = await clients[0]
+    .from('account_entitlements').select('tier').eq('user_id', created[0]).single();
+  assert.equal(entitlementReadError, null, 'ACCOUNT-056: authenticated user can read own entitlement');
+  assert.equal(entitlement.tier, 'pianista', 'ACCOUNT-056: own entitlement tier is available');
+  const { data: otherEntitlements, error: otherEntitlementError } = await clients[1]
+    .from('account_entitlements').select('tier').eq('user_id', created[0]);
+  assert.equal(otherEntitlementError, null, 'ACCOUNT-056: reading another entitlement is allowed but scoped by RLS');
+  assert.deepEqual(otherEntitlements, [], 'ACCOUNT-056: another user cannot read entitlement details');
+
+  const activity = {
+    user_id: created[0], id: randomUUID(), occurred_at: new Date().toISOString(),
+    kind: 'view_selected', song_id: null, attempt_id: null, event: { view: 'settings' },
+  };
+  const { error: activityWriteError } = await clients[0]
+    .from('practice_activity_events').upsert(activity, { onConflict: 'user_id,id', ignoreDuplicates: true });
+  assert.equal(activityWriteError, null, 'ACTIVITY-009: authenticated user can append own activity');
+  const { data: activityRows, error: activityReadError } = await clients[0]
+    .from('practice_activity_events').select('event').eq('id', activity.id).single();
+  assert.equal(activityReadError, null, 'ACTIVITY-009: authenticated user can read own activity');
+  assert.deepEqual(activityRows.event, activity.event, 'ACTIVITY-009: own activity round-trips');
+  const { data: otherActivity, error: otherActivityError } = await clients[1]
+    .from('practice_activity_events').select('event').eq('id', activity.id);
+  assert.equal(otherActivityError, null, 'ACTIVITY-009: another user activity query stays within RLS');
+  assert.deepEqual(otherActivity, [], 'ACTIVITY-009: another user cannot read activity details');
+
   const score = { schemaVersion: 1, ticksPerQuarter: 960, title: 'Local RLS proof', artist: 'Harness', sections: [], measures: [], staves: [], voices: [], notes: [], rests: [], chordAnnotations: [], relations: [], tempoMap: [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
   const song = { user_id: created[0], id: `${fixtureId}-song`, title: 'Local RLS proof', artist: 'Harness', score, spotify_track_url: null };
   const { error: insertError } = await clients[0].from('songs').upsert(song);
