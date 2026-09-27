@@ -27,7 +27,7 @@ It owns the generic specification review, TDD loop, verification, and completion
 
 Use a task branch from current `main`. If asked to use worktrees, set one up immediately.
 Creating and setting up a new task worktree is always authorized and encouraged; do not ask for approval.
-Keep generated evidence and large assets out of Git. Commit coherent changes and open a PR.
+Keep generated evidence and large assets out of Git. Commit coherent changes and open every PR ready for review.
 
 After merging to `main`, check the Vercel deployment until it is ready. Inspect deployment
 logs and run a production smoke check for changed behavior. Fix failures on a task branch.
@@ -82,8 +82,8 @@ stage exit codes, and artifact hashes. It does not certify visual quality, compl
 product coverage, production-runtime behavior, or real hardware.
 
 If setup, tests, or inspection are blocked, fix what is in scope and report the exact
-blocker and unverified behavior. Keep the PR draft; do not claim completion or substitute
-a weaker command. A missing tool or dependency is not a passing test.
+blocker and unverified behavior. Keep reviewable PRs ready for review. Do not claim
+completion or substitute a weaker command. A missing tool or dependency is not a passing test.
 
 ## Local backend harness
 
