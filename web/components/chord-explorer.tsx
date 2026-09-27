@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import { SidebarBrand } from '@/components/sidebar-brand';
 import { reportAppError } from '@/lib/app-diagnostics';
 import {
   Camera,
@@ -2978,8 +2979,7 @@ export function ChordExplorer({
     <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
       <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
-          <span className={`grid shrink-0 place-items-center rounded-xl bg-amber-400 text-zinc-950 ${sidebarCollapsed ? 'size-9 lg:size-8' : 'size-9'}`}><Music2 className={sidebarCollapsed ? 'size-5 lg:size-4' : 'size-5'} /></span>
-          <span data-sidebar-label className={`font-heading text-lg font-semibold tracking-tight ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>Breezy Piano</span>
+          <SidebarBrand collapsed={sidebarCollapsed} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button data-testid="sidebar-toggle" type="button" variant="ghost" size="icon-sm" className="hidden !text-muted-foreground hover:bg-white/5 hover:!text-foreground lg:inline-flex" onClick={toggleSidebarCollapsed} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>

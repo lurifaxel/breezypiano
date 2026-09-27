@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SettingsSidebarButton, SettingsSidebarMenu } from './settings-sidebar-menu';
+import { SidebarBrand } from './sidebar-brand';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 
 const meta = {
@@ -23,12 +24,7 @@ type Story = StoryObj<typeof meta>;
 const sidebar = (
   <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-zinc-950/95 p-4 text-sm text-foreground sm:flex">
     <div className="flex items-center gap-3 px-2 pb-7">
-      <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950">
-        <Music2 className="size-5" />
-      </span>
-      <span className="font-heading text-lg font-semibold tracking-tight">
-        Breezy Piano
-      </span>
+      <SidebarBrand collapsed={false} />
     </div>
     <nav className="space-y-1">
       <button
@@ -109,6 +105,29 @@ export const UserMessageBubble: Story = {
   ),
 };
 
+export const SidebarBrandStates: Story = {
+  render: () => (
+    <main className="grid min-h-screen content-start gap-6 bg-background p-6 font-sans text-foreground sm:grid-cols-2">
+      {[false, true].map((collapsed) => (
+        <section key={String(collapsed)}>
+          <h2 className="mb-3 text-sm font-medium">
+            {collapsed ? 'Collapsed' : 'Expanded'} sidebar
+          </h2>
+          <aside
+            className={`w-64 border-r border-white/8 bg-zinc-950/95 p-4 ${collapsed ? 'lg:w-20 lg:px-2' : ''}`}
+          >
+            <div className={`flex items-center gap-3 px-2 pb-7 ${collapsed ? 'justify-between gap-1 lg:px-0' : 'justify-between'}`}>
+              <div className="flex items-center gap-3">
+                <SidebarBrand collapsed={collapsed} />
+              </div>
+            </div>
+          </aside>
+        </section>
+      ))}
+    </main>
+  ),
+};
+
 const settingItems = [
   ['general', 'Account', Settings],
   ['midi', 'MIDI', Music2],
@@ -140,12 +159,7 @@ function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed =
     <main className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4 sm:flex">
         <div className="flex items-center gap-3 px-2 pb-7">
-          <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-zinc-950">
-            <Music2 className="size-5" />
-          </span>
-          <span className="font-heading text-lg font-semibold">
-            Breezy Piano
-          </span>
+          <SidebarBrand collapsed={false} />
         </div>
         <SettingsSidebarMenu
           section={section}
