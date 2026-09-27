@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, createVoiceReply, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -34,6 +34,17 @@ void test('AI-CHAT-070/071: emptying a placeholder message preserves the convers
   const emptied = updateChatMessages(started, 'chat-1', () => []);
   assert.equal(persistableChats(emptied).length, 1);
   assert.equal(emptied[0]?.ephemeral, false);
+});
+
+void test('AI-TRANSCRIBE-016: visual-only voice responses become assistant chat messages', () => {
+  const visual = { type: 'chord' as const, chord: 'C', description: 'C major', benefit: 'Practice harmony' };
+  assert.deepEqual(createVoiceReply({ id: 'reply', content: '', visuals: [visual] }), {
+    id: 'reply', role: 'assistant', content: '', visuals: [visual],
+  });
+  assert.equal(createVoiceReply({ id: 'empty', content: '' }), null);
+  assert.equal(hasAiResponseOutput({ visuals: [visual] }), true);
+  assert.equal(hasAiResponseOutput({ preservedDictation: 'keep this' }), true);
+  assert.equal(hasAiResponseOutput({}), false);
 });
 
 void test('AI-CHAT-141: voice exercise choices follow rendered chat examples and exclude hidden messages', () => {

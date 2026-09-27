@@ -272,6 +272,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.
 - AI-TRANSCRIBE-014: Jev silently discards speech only when transcript meaning strongly indicates unrelated background conversation; ordinary speech and uncertain cases fall back to OpenAI, with transcripts retained in localhost request traces.
 - AI-TRANSCRIBE-015: Local development traces correlate dictated text, routing latency and outcome, selected app command, and command success; standard telemetry excludes dictated text and command arguments.
+- AI-TRANSCRIBE-016: Voice-routed visual-only AI responses appear as assistant chat messages, and response telemetry counts visuals and preserved dictation as output.
+- AI-TRANSCRIBE-017: Transcription failure logs include provider, failure stage, and HTTP status when available, without audio or raw provider messages.
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-141: Voice routing includes every visible AI practice example in the active chat as a selectable choice and scrolls to the selected example.
@@ -323,6 +325,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
 - AI-CHAT-147: The desktop chat pane stays within the viewport after restoring its saved width or resizing the viewport.
+- AI-CHAT-148: The composer remains editable during AI requests; Send is disabled and a separate Cancel control is available.
+- AI-CHAT-149: Cancelling a request restores its text to the draft, while continuous dictation remains active.
+- AI-CHAT-150: Speech transcribed during another request is added to the draft and is not routed or auto-sent.
+- AI-CHAT-151: Request progress, action results, and failures are announced near the composer; minimized chat shows busy and brief result feedback.
+- AI-CHAT-152: While a voice-controllable dialog is open, listening, progress, and action results are announced inside it near its controls.
+- AI-CHAT-153: Failed requested actions explain the failure and preserve the request in the draft for editing or retry.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.

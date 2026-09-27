@@ -23,6 +23,7 @@ export const ListeningWithConfirmation: Story = {
           <dialog open aria-label="Confirm song deletion" className="absolute left-1/2 top-1/2 m-0 w-[min(90%,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-4 shadow-2xl">
             <p className="font-medium">Confirm deletion</p>
             <p className="mt-2 text-amber-50">Delete “Moonlight”? This cannot be undone.</p>
+            <output className="my-3 block rounded-md bg-amber-300/10 px-3 py-2 text-xs text-amber-100" aria-live="polite">Please confirm the action in the dialog.</output>
             <div className="mt-4 flex gap-2">
               <button type="button" className="rounded-md bg-amber-300 px-3 py-2 text-zinc-950">Confirm</button>
               <button type="button" className="rounded-md border border-white/15 px-3 py-2">Cancel</button>
@@ -32,10 +33,12 @@ export const ListeningWithConfirmation: Story = {
         <output className="block border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">
           Listening. I’ll follow app commands and keep other speech in your draft.
         </output>
+        <output className="border-t border-amber-300/10 px-3 py-2 text-amber-100" aria-live="polite">Checking your request…</output>
         <footer className="flex items-end gap-2 border-t border-white/10 p-3">
-          <div className="flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-3 text-muted-foreground">Ask your coach…</div>
+          <textarea aria-label="Message AI coach" placeholder="Ask your coach…" className="min-h-16 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-3" />
           <button type="button" aria-label="Stop transcription" className="rounded-lg p-3 text-amber-200"><Mic className="size-4" /></button>
-          <button type="button" aria-label="Send message" className="rounded-lg bg-amber-300 p-3 text-zinc-950"><Send className="size-4" /></button>
+          <button type="button" aria-label="Send message" disabled className="rounded-lg bg-amber-300 p-3 text-zinc-950 opacity-50"><Send className="size-4" /></button>
+          <button type="button" aria-label="Cancel AI request" className="rounded-lg border border-white/15 p-3"><span aria-hidden="true">■</span></button>
         </footer>
       </aside>
     </main>
@@ -63,9 +66,11 @@ export const NavigatingToNamedExercise: Story = {
 export const MinimizedWhileListening: Story = {
   render: () => (
     <main className="relative min-h-[480px] bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] font-sans text-foreground">
-      <button type="button" aria-label="Open AI coach. Dictation is active." title="Open AI coach. Dictation is active." className="fixed bottom-10 right-10 flex size-12 items-center justify-center gap-1 rounded-full border border-purple-300/30 bg-purple-950/90 text-white shadow-xl">
+      <output className="fixed bottom-24 right-10 rounded-lg border border-amber-300/20 bg-zinc-950 px-3 py-2 text-xs text-amber-100" aria-live="polite">Speech added to your draft. Send it when you’re ready.</output>
+      <button type="button" aria-label="Open AI coach. Dictation is active. AI coach is working." title="Open AI coach. Dictation is active." className="fixed bottom-10 right-10 flex size-12 items-center justify-center gap-1 rounded-full border border-purple-300/30 bg-purple-950/90 text-white shadow-xl">
         <MessageCircle className="size-4" />
         <Mic className="size-3.5 text-amber-200" aria-hidden="true" />
+        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3 animate-spin rounded-full border-2 border-amber-200 border-t-transparent" />
       </button>
     </main>
   ),

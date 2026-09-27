@@ -34,6 +34,14 @@ export type ChatMessage = {
   activityThrough?: number;
 };
 
+export const createVoiceReply = (message: Omit<ChatMessage, 'role'>) =>
+  message.content || message.visuals?.length || message.parts?.length
+    ? { ...message, role: 'assistant' as const }
+    : null;
+
+export const hasAiResponseOutput = (output: { text?: string; action?: unknown; visuals?: unknown[]; parts?: unknown[]; preservedDictation?: string }) =>
+  Boolean(output.text || output.action || output.visuals?.length || output.parts?.length || output.preservedDictation);
+
 export type ChatConversation = {
   id: string;
   name: string;

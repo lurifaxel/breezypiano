@@ -2,11 +2,12 @@
 
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { chatVisualKey, chatVisualState, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { chatVisualKey, chatVisualState, createVoiceReply, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -20,7 +21,7 @@ import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
-import { AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
+import { appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
@@ -29,7 +30,7 @@ import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachment
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
-import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
+import { activeVoiceDialog, dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
 
 type Citation = { url: string; title?: string };
 
@@ -370,6 +371,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [pendingAttachmentUploads, setPendingAttachmentUploads] = useState(0);
   const [imagePreview, setImagePreview] = useState<ImagePreview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [requestStatus, setRequestStatus] = useState('');
+  const [voiceDialogTarget, setVoiceDialogTarget] = useState<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [realtimeListening, setRealtimeListening] = useState(false);
@@ -380,12 +383,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     apiKey?: string;
     messages?: Array<{ role: 'user' | 'assistant'; content: ProviderContent }>;
     latestUserText?: string;
+    userMessageId?: string;
     voiceRouting?: boolean;
   }>({});
   const [autoSendPending, setAutoSendPending] = useState(false);
   const [practiceFeedbacks, setPracticeFeedbacks] = useState<Record<string, AiPracticeFeedback>>({});
   const [practiceActiveNotes, setPracticeActiveNotes] = useState<Record<string, number[]>>({});
   const abortRef = useRef<AbortController | null>(null);
+  const busyRef = useRef(false);
+  const requestStatusTimerRef = useRef<number | null>(null);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const messagesScrollRef = useRef<HTMLDivElement>(null);
@@ -422,6 +428,29 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const realtimeAudioRef = useRef<HTMLAudioElement>(null);
   const vadTimerRef = useRef<number | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
+
+  const showRequestStatus = useCallback((message: string, clearAfterMs = 0) => {
+    if (requestStatusTimerRef.current !== null) window.clearTimeout(requestStatusTimerRef.current);
+    setRequestStatus(message);
+    requestStatusTimerRef.current = clearAfterMs ? window.setTimeout(() => {
+      requestStatusTimerRef.current = null;
+      setRequestStatus('');
+    }, clearAfterMs) : null;
+  }, []);
+
+  useEffect(() => {
+    const updateTarget = () => {
+      const target = activeVoiceDialog(document);
+      setVoiceDialogTarget((current) => current === target ? current : target);
+    };
+    const observer = new MutationObserver(updateTarget);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'aria-hidden'] });
+    updateTarget();
+    return () => {
+      observer.disconnect();
+      if (requestStatusTimerRef.current !== null) window.clearTimeout(requestStatusTimerRef.current);
+    };
+  }, []);
   const lastVoiceAtRef = useRef(0);
   const shouldKeepListeningRef = useRef(false);
   const midiActiveRef = useRef(midiActive);
@@ -568,6 +597,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     abortRef.current?.abort();
     abortRef.current = null;
     setBusy(false);
+    busyRef.current = false;
+    showRequestStatus('');
     discardDraftAttachments([
       ...draftAttachmentIdsRef.current,
       ...draftNewAttachmentIdsRef.current,
@@ -591,7 +622,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     discardedEditAttachmentIdsRef.current = clearedEditAttachmentState.discarded;
     setAttachmentError(null);
     setError(null);
-  }, [discardDraftAttachments]);
+  }, [discardDraftAttachments, showRequestStatus]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -1021,18 +1052,23 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       recordingChunksRef.current = [];
       if (!chunks.length) return;
       void (async () => {
+        let failureStage = 'prepare_upload';
+        let responseStatus: number | undefined;
         try {
           const audio = new File(chunks, `dictation.${recordingFormat.extension}`, { type: recorder.mimeType || recordingFormat.mimeType || 'audio/webm' });
           const form = new FormData();
           form.set('apiKey', apiKey);
           form.set('file', audio);
+          failureStage = 'request';
           const response = await fetch('/api/ai/transcribe', { method: 'POST', headers: await authHeaders(), body: form });
+          responseStatus = response.status;
           const payload = await response.json() as { error?: string; text?: string };
           if (!response.ok) throw new Error(payload.error || 'OpenAI transcription failed.');
           appendTranscript(payload.text?.trim() ?? '');
         } catch (error) {
       setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
-          logAppEvent('ai.transcription.failed', { errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+          showRequestStatus('Transcription failed. Open chat for details.', 5000);
+          logAppEvent('ai.transcription.failed', { provider: 'openai', stage: failureStage, ...(responseStatus === undefined ? {} : { status: responseStatus }), errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
         }
       })();
     };
@@ -1056,12 +1092,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const transcribe = () => {
-    if (listening) { stopTranscription(); return; }
+    if (listening) { stopTranscription(); showRequestStatus('Dictation stopped.', 3000); return; }
     if (aiTranscriptionEnabled) {
       void transcribeWithOpenAi().catch((error: unknown) => {
         setListening(false);
         setError(error instanceof Error ? error.message : 'OpenAI transcription failed.');
-        logAppEvent('ai.transcription.failed', { errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+        showRequestStatus('Transcription failed. Open chat for details.', 5000);
+        logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
       });
       return;
     }
@@ -1084,10 +1121,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => () => stopTranscription(), []);
 
-  const appendVoiceTextToDraft = (text: string) => {
+  const appendVoiceTextToDraft = (text: string, autoSend = true) => {
     if (!text.trim()) return;
-    autoSendEligibleRef.current = true;
-    setDraft((current) => `${current}${current && !/\s$/.test(current) ? ' ' : ''}${text.trim()}`);
+    autoSendEligibleRef.current = autoSend;
+    setDraft((current) => appendVoiceDraftText(current, text));
+  };
+
+  const restoreRequestToDraft = (text: string) => {
+    if (!text.trim()) return;
+    autoSendEligibleRef.current = false;
+    setDraft((current) => appendVoiceDraftText(text, current));
   };
 
   const applyVoiceAction = (action: AiAction, requestId: string) => {
@@ -1125,7 +1168,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     return result;
   };
 
-  const dispatchAction = (action: AiAction, requestId: string, responseId?: string, voiceRouting = false) => {
+  const dispatchAction = (action: AiAction, requestId: string, responseId?: string, voiceRouting = false, transcript = '', userMessageId?: string) => {
+    showRequestStatus(`Doing: ${describeAiAction(action)}`);
     if (voiceRouting) {
       logAppEvent('ai.voice.command.started', { requestId, actionType: action.type });
       logLocalAppEvent('ai.voice.command.request_trace', { requestId, action: voiceActionForLocalTrace(action) });
@@ -1145,8 +1189,15 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       throw error;
     }
+    const succeeded = voiceCommandSucceeded(result);
+    if (!succeeded) {
+      restoreRequestToDraft(transcript);
+      if (!voiceRouting) {
+        if (userMessageId) failedUserIdRef.current = userMessageId;
+      }
+    }
+    showRequestStatus(succeeded ? `Done: ${describeAiAction(action)}` : 'I couldn’t complete that request. It’s in your draft.', 5000);
     if (voiceRouting) {
-      const succeeded = voiceCommandSucceeded(result);
       logAppEvent('ai.voice.command.completed', { requestId, actionType: action.type, succeeded });
       logLocalAppEvent('ai.voice.command.result_trace', { requestId, action: voiceActionForLocalTrace(action), succeeded, result });
     }
@@ -1165,7 +1216,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const autoSendSubmitting = autoSendSubmittingRef.current;
     autoSendSubmittingRef.current = false;
     if (!canSubmitChat(content, attachments) || pendingAttachmentUploadsRef.current || (voiceActive && !autoSendSubmitting && !voiceRouting)) return;
-    if (busy && !voiceRouting) { logAppEvent('ai.request.ignored_busy', { messageLength: content.length }, 'debug'); return; }
+    if (busyRef.current) {
+      if (voiceRouting) {
+        appendVoiceTextToDraft(content, false);
+        showRequestStatus('Speech added to your draft. Send it when you’re ready.', 5000);
+      }
+      logAppEvent('ai.request.ignored_busy', { messageLength: content.length, voiceRouting }, 'debug');
+      return;
+    }
     stopSpeech();
     const chatId = activeChat?.id;
     const requestGeneration = chatRequestGenerationRef.current;
@@ -1202,6 +1260,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }
     setError(null);
     setBusy(true);
+    busyRef.current = true;
+    showRequestStatus(voiceRouting ? 'Checking your request…' : 'Thinking…');
     abortRef.current = new AbortController();
     const currentApiKey = apiKey || readStoredApiKey();
     let assistantId = '';
@@ -1216,15 +1276,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
       }
       if (!voiceRouting) setMessages([...nextMessages.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message), { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
-      if (voiceRouting) appendVoiceTextToDraft(content);
-      else setDraft(content);
+      if (voiceRouting) restoreRequestToDraft(content);
+      else restoreRequestToDraft(content);
       if (!voiceRouting) {
         draftAttachmentsRef.current = attachments;
         draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
         setDraftAttachments(attachments);
       }
       setError(errorMessage);
+      showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
       setBusy(false);
+      busyRef.current = false;
       abortRef.current = null;
       return;
     }
@@ -1263,6 +1325,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         signal: abortRef.current.signal,
       });
       phase = 'response';
+      showRequestStatus(voiceRouting ? 'Checking your request…' : 'Preparing a reply…');
       logAppEvent('ai.response.received', { requestId, status: response.status, contentType: response.headers.get('content-type') ?? 'unknown' });
       const routingProvider = response.headers.get('x-voice-routing-provider');
       if (routingProvider) {
@@ -1333,24 +1396,27 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (!voiceRouting) queueSpeech(answer, true);
         const visuals = payload.visuals?.map(validateAiVisual).filter((visual): visual is AiVisual => Boolean(visual)) ?? [];
         const action = validateAiAction(payload.action);
-        logAppEvent(answer || action ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0, action: Boolean(action) });
+        logAppEvent(hasAiResponseOutput({ text: answer, action, visuals }) ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0, visualCount: visuals.length, action: Boolean(action) });
         if (!voiceRouting) setMessages((current) => action && !answer
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : emptyResponseMessage), citations: payload.citations, visuals } : message));
         if (action) {
-          if (requiresAiConfirmation(action)) { logVoiceConfirmationRequested(action, requestId, voiceRouting); setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting }); }
+          if (requiresAiConfirmation(action)) { logVoiceConfirmationRequested(action, requestId, voiceRouting); setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting }); showRequestStatus('Please confirm the action in the dialog.'); }
           else {
-            dispatchAction(action, requestId, undefined, voiceRouting);
+            dispatchAction(action, requestId, undefined, voiceRouting, content, userMessage.id);
           }
         }
         if (voiceRouting) {
           if (action) logVoiceDecision('action', action);
-          else if (answer) {
+          else if (answer || visuals.length) {
             logVoiceDecision('reply');
-            setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: answer }]);
+            const reply = createVoiceReply({ id: crypto.randomUUID(), content: answer, citations: payload.citations, visuals });
+            if (reply) setMessages((current) => [...current, reply]);
+            showRequestStatus('Reply added to chat.', 5000);
           } else {
             logVoiceDecision('draft');
             appendVoiceTextToDraft(content);
+            showRequestStatus('Speech added to your draft.', 5000);
           }
         }
         requestCompleted = true;
@@ -1608,17 +1674,21 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (action && requiresAiConfirmation(action)) {
           logVoiceConfirmationRequested(action, requestId, true);
           setPendingAction(action);
-          setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting: true });
-        } else if (action) dispatchAction(action, requestId, streamStats.responseId, true);
-        if (preservedDictation) appendVoiceTextToDraft(preservedDictation);
-        else if (!action && finalAnswer) setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: finalAnswer }]);
-        else if (!action && !finalAnswer) appendVoiceTextToDraft(content);
-        logVoiceDecision(action ? 'action' : preservedDictation || !finalAnswer ? 'draft' : 'reply', action ?? undefined);
+          setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting: true });
+          showRequestStatus('Please confirm the action in the dialog.');
+        } else if (action) dispatchAction(action, requestId, streamStats.responseId, true, content, userMessage.id);
+        if (preservedDictation) { appendVoiceTextToDraft(preservedDictation); showRequestStatus('Speech added to your draft.', 5000); }
+        else if (!action && (finalAnswer || finalVisuals.length || finalParts?.length)) {
+          const reply = createVoiceReply({ id: crypto.randomUUID(), content: finalAnswer, citations, visuals: finalVisuals, parts: finalParts });
+          if (reply) setMessages((current) => [...current, reply]);
+          showRequestStatus('Reply added to chat.', 5000);
+        } else if (!action) { appendVoiceTextToDraft(content); showRequestStatus('Speech added to your draft.', 5000); }
+        logVoiceDecision(action ? 'action' : preservedDictation || !finalAnswer && !finalVisuals.length && !finalParts?.length ? 'draft' : 'reply', action ?? undefined);
       } else if (action) {
         if (action) {
-          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content }); }
+          if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id }); showRequestStatus('Please confirm the action in the dialog.'); }
           else {
-            dispatchAction(action, requestId, streamStats.responseId);
+            dispatchAction(action, requestId, streamStats.responseId, false, content, userMessage.id);
           }
         }
       }
@@ -1627,7 +1697,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!voiceRouting) setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : emptyResponseMessage), citations, visuals: finalVisuals, parts: finalParts } : message));
-      logAppEvent(finalAnswer || action ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, action: Boolean(actionName) });
+      logAppEvent(hasAiResponseOutput({ text: finalAnswer, action, visuals: finalVisuals, parts: finalParts, preservedDictation }) ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, visualCount: finalVisuals.length, partCount: finalParts?.length ?? 0, preservedDictation: Boolean(preservedDictation), action: Boolean(actionName) });
       requestCompleted = true;
     } catch (caught) {
       if (!isCurrentRequest()) return;
@@ -1640,17 +1710,21 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ? current.map((message) => message.id === assistantId ? { ...message, content: errorMessage, isError: true } : message)
           : [...current, { id: crypto.randomUUID(), role: 'assistant' as const, content: errorMessage, isError: true }];
         if (errorCode === 'content_filter') {
-          if (!voiceRouting) setMessages(appendErrorMessage);
-          else appendVoiceTextToDraft(content);
+          if (!voiceRouting) {
+            setMessages(appendErrorMessage);
+            failedUserIdRef.current = userMessage.id;
+          }
+          restoreRequestToDraft(content);
           logAppEvent('ai.response.completed', { requestId, textChars: errorMessage.length, contentFilter: true });
           requestCompleted = true;
         } else {
           if (!voiceRouting) setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
-          else appendVoiceTextToDraft(content);
+          else restoreRequestToDraft(content);
           if (!voiceRouting) failedUserIdRef.current = userMessage.id;
           failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setError(error.message || 'The AI request failed.');
-          if (!voiceRouting) setDraft(content);
+          showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
+          if (!voiceRouting) restoreRequestToDraft(content);
           if (!voiceRouting) {
             draftAttachmentsRef.current = attachments;
             draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
@@ -1662,6 +1736,18 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       } else {
         logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
         if (voiceRouting) logLocalAppEvent('ai.voice.routing.cancelled_trace', { requestId, phase, transcript: content }, 'warn');
+        if (!voiceRouting) {
+          failedUserIdRef.current = userMessage.id;
+          setMessages((current) => current.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message).filter((message) => message.id !== assistantId));
+        }
+        restoreRequestToDraft(content);
+        if (attachments.length) {
+          draftAttachmentsRef.current = attachments;
+          draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
+          setDraftAttachments(attachments);
+          failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
+        }
+        showRequestStatus('Request cancelled. Your text is back in the draft.', 5000);
       }
       if (error.name !== 'AbortError' && voiceRouting) logVoiceDecision('draft');
     } finally {
@@ -1687,6 +1773,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         logAppEvent('ai.request.finished', { requestId, durationMs: currentTime() - startedAt, phase }, 'debug');
         abortRef.current = null;
         setBusy(false);
+        busyRef.current = false;
       }
     }
   };
@@ -1701,9 +1788,18 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (actionContext.voiceRouting) {
       logAppEvent('ai.voice.command.completed', { requestId: actionContext.requestId, actionType: action.type, succeeded: result.ok, confirmed: true });
       logLocalAppEvent('ai.voice.command.result_trace', { requestId: actionContext.requestId, action: voiceActionForLocalTrace(action), result, confirmed: true });
-      if (!result.ok) setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        restoreRequestToDraft(actionContext.latestUserText ?? '');
+        showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
+      } else showRequestStatus(`Done: ${describeAiAction(action)}`, 5000);
       return;
     }
+    if (!result.ok) {
+      if (actionContext.userMessageId) failedUserIdRef.current = actionContext.userMessageId;
+      restoreRequestToDraft(actionContext.latestUserText ?? '');
+      showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
+    } else showRequestStatus(`Done: ${describeAiAction(action)}`, 5000);
     void requestAiActionReply({ apiKey: actionContext.apiKey ?? apiKey, messages: actionContext.messages ?? [], context, action, result, latestUserText: actionContext.latestUserText, signal: abortRef.current?.signal }).then((reply) => {
       setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: reply || (result.ok ? 'The change was applied.' : result.error) }]);
     });
@@ -1716,6 +1812,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }
     setPendingAction(null);
     setPendingActionContext({});
+    showRequestStatus('Action cancelled.', 5000);
   };
 
   const startEdit = (message: ChatMessage) => {
@@ -1779,10 +1876,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setError(null);
   };
 
-  if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}</Button>;
+  const visibleDialogStatus = requestStatus || (listening ? 'Listening for speech…' : '');
+  const dialogStatus = visibleDialogStatus && voiceDialogTarget
+    ? createPortal(<output className="my-3 block rounded-md bg-amber-300/10 px-3 py-2 text-xs text-amber-100" aria-live="polite">{visibleDialogStatus}</output>, voiceDialogTarget)
+    : null;
 
-  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px - 16px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={storageHydrated ? 'false' : 'true'}>
-    {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, persistableChats(chats)).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch(() => {}) : undefined); }}>Retry chat sync</Button></div> : null}
+  if (!open) return <>
+    <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label={`${listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}${busy ? ' AI coach is working.' : ''}`} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}{busy ? <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3 animate-spin rounded-full border-2 border-amber-200 border-t-transparent" /> : null}</Button>
+    {requestStatus && !voiceDialogTarget ? <output className="fixed bottom-[calc(13rem+3.5rem)] right-5 z-40 max-w-64 rounded-lg border border-amber-300/20 bg-zinc-950 px-3 py-2 text-xs text-amber-100 shadow-xl" aria-live="polite">{requestStatus}</output> : null}
+    {dialogStatus}
+  </>;
+
+  return <>
+   <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px - 16px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={!storageHydrated || busy}>
+     {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, persistableChats(chats)).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch(() => {}) : undefined); }}>Retry chat sync</Button></div> : null}
     <div className="relative flex items-center gap-2 border-b border-white/10 bg-zinc-950/98 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
       <div className="relative flex min-w-0 flex-1 items-center justify-center gap-1">
@@ -1812,6 +1919,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       <div ref={endRef} />
     </div>
     {listening && <output className="block px-3 py-2 text-sm text-amber-200">Listening. I’ll follow app commands and keep other speech in your draft.</output>}
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>{!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}{attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}<div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={busy || Boolean(editingMessageId)} /><input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} /><Button type="button" variant="ghost" size="icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}>{<ImagePlus />}</Button><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={(busy && !listening) || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={voiceActive || pendingAttachmentUploads > 0} type={busy ? 'button' : 'submit'} size="icon" aria-label={busy ? 'Cancel AI request' : 'Send message'} onClick={busy ? () => abortRef.current?.abort() : undefined}>{busy ? <Square /> : <Send />}</Button></div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
-  </aside>;
+    {requestStatus && !voiceDialogTarget ? <output className="block px-3 py-2 text-xs text-amber-100" aria-live="polite">{requestStatus}</output> : null}
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>{!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}{attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}<div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} /><input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} /><Button type="button" variant="ghost" size="icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}>{<ImagePlus />}</Button><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={(busy && !listening) || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={busy || voiceActive || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>{busy ? <Button type="button" variant="ghost" size="icon" onClick={() => abortRef.current?.abort()} aria-label="Cancel AI request" title="Cancel AI request"><Square /></Button> : null}</div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
+  </aside>
+  {dialogStatus}
+  </>;
 }

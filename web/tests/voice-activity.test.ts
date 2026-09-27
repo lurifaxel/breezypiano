@@ -30,3 +30,9 @@ void test('AI-TRANSCRIBE-009: auto-send accepts a dictated draft after a safe mi
   assert.equal(canAutoSendDraft('Hi'), true);
   assert.equal(AUTO_SEND_SILENCE_MS, 1200);
 });
+
+void test('AI-CHAT-149/150: recovered and queued voice text appends without replacing the current draft', async () => {
+  const { appendVoiceDraftText } = await import('../lib/voice-turn.ts');
+  assert.equal(appendVoiceDraftText('Next question', 'Earlier request'), 'Next question Earlier request');
+  assert.equal(appendVoiceDraftText('', 'Queued speech'), 'Queued speech');
+});
