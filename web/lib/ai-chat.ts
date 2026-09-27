@@ -41,7 +41,28 @@ export type ChatConversation = {
   createdAt: number;
   updatedAt: number;
   activityCursor?: number;
+  ephemeral?: boolean;
 };
+
+const isEphemeralChat = (chat: unknown) => Boolean(chat && typeof chat === 'object' && (chat as { ephemeral?: boolean }).ephemeral === true);
+const isLegacyDefaultChat = (chat: unknown) => Boolean(chat && typeof chat === 'object'
+  && (chat as Partial<ChatConversation>).ephemeral === undefined
+  && (chat as Partial<ChatConversation>).name === 'New AI chat'
+  && (chat as Partial<ChatConversation>).messages?.length === 0);
+export const persistableChats = <T>(chats: T[]) => chats.filter((chat) => !isEphemeralChat(chat));
+export const migrateLegacyBrowserChats = <T extends object>(chats: T[]): Array<T & { ephemeral?: boolean }> => {
+  const legacy = chats.length === 1 ? chats[0] as Partial<ChatConversation> | undefined : undefined;
+  if (legacy && isLegacyDefaultChat(legacy)) {
+    return [{ ...legacy, ephemeral: true } as T & { ephemeral: boolean }];
+  }
+  return chats;
+};
+export const browserImportableChats = <T>(chats: T[]) => chats.length === 1 && isLegacyDefaultChat(chats[0]) ? [] : persistableChats(chats);
+export const updateChatMessages = (chats: ChatConversation[], chatId: string, update: (messages: ChatMessage[]) => ChatMessage[]) => chats.map((chat) => {
+  if (chat.id !== chatId) return chat;
+  const { ephemeral: _ephemeral, ...updated } = chat;
+  return { ...updated, ...(chat.ephemeral !== undefined ? { ephemeral: false } : {}), messages: update(chat.messages), updatedAt: Date.now() };
+});
 
 export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
 export const chatVisualState = <T,>(state: Record<string, T>, messageId: string, visualIndex: number) =>
@@ -95,7 +116,11 @@ export const removeChat = (chats: ChatConversation[], chatId: string) => {
 export const renameChat = (chats: ChatConversation[], chatId: string, name: string) => {
   const trimmedName = name.trim();
   if (!trimmedName) return chats;
-  return chats.map((chat) => chat.id === chatId ? { ...chat, name: trimmedName } : chat);
+  return chats.map((chat) => {
+    if (chat.id !== chatId) return chat;
+    const { ephemeral: _ephemeral, ...renamed } = chat;
+    return { ...renamed, ...(chat.ephemeral !== undefined ? { ephemeral: false } : {}), name: trimmedName };
+  });
 };
 
 export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requestedWidth: number, minimumWidth = 360) => {

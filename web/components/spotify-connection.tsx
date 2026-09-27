@@ -18,7 +18,6 @@ export function SpotifyConnection({ request = spotifyRequest, returnTo }: Props)
       if (!active) return;
       setConnected(result.connected === true);
       const query = new URLSearchParams(window.location.search);
-      if (query.get('spotify') === 'connected') setMessage('Spotify connected.');
       if (query.get('spotify') === 'error') setMessage(`Spotify connection failed.${query.get('spotify_ref') ? ` Reference: ${query.get('spotify_ref')}.` : ''}`);
       if (query.get('spotify') === 'denied') setMessage('Spotify sign-in was cancelled.');
     }).catch((error: unknown) => {
@@ -47,7 +46,7 @@ export function SpotifyConnection({ request = spotifyRequest, returnTo }: Props)
     try {
       await request('/api/spotify/connection', { method: 'DELETE' });
       setConnected(false);
-      setMessage('Spotify disconnected. Your song links are unchanged.');
+      setMessage('');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Spotify could not be disconnected.');
     } finally {
@@ -57,7 +56,7 @@ export function SpotifyConnection({ request = spotifyRequest, returnTo }: Props)
 
   return <section aria-label="Spotify connection" className="space-y-3 border-t border-white/10 pt-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="font-medium">Spotify playback</p><p className="text-sm text-muted-foreground">{loading ? 'Checking connection…' : connected ? 'Spotify is connected.' : 'Connect Spotify to control playback on your devices.'}</p></div>
+      <p className="font-medium">Spotify playback</p>
       {connected ? <Button type="button" variant="outline" size="sm" onClick={() => void disconnect()} disabled={busy}>{busy ? 'Please wait…' : 'Disconnect Spotify'}</Button> : <Button type="button" size="sm" onClick={() => void connect()} disabled={busy || loading}>{busy ? 'Opening Spotify…' : 'Connect Spotify'}</Button>}
     </div>
     {message ? <output className="text-xs text-muted-foreground">{message}</output> : null}

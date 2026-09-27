@@ -1,3 +1,5 @@
+import { browserImportableChats } from './ai-chat.ts';
+
 export type AccountData = {
   pinnedChords: unknown[];
   songs: unknown[];
@@ -67,6 +69,6 @@ export const importChoices = (hasBrowserData: boolean, hasAccountData: boolean):
 
 export const hasImportableData = (data: AccountData) => (data.activityEventCount ?? 0) > 0 || Object.entries(data)
   .filter(([key]) => key !== 'activityEventCount')
-  .map(([, value]) => value)
-  .filter((value) => Array.isArray(value))
-  .some((value) => value.length > 0) || Object.keys(sanitizeSettings(data.settings)).length > 0;
+  .some(([key, value]) => Array.isArray(value) && (key === 'chats'
+    ? browserImportableChats(value as Array<{ ephemeral?: boolean }>).length > 0
+    : value.length > 0)) || Object.keys(sanitizeSettings(data.settings)).length > 0;

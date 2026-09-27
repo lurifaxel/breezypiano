@@ -57,6 +57,9 @@
 - SPOTIFY-CONNECTION-005: [manual] With provider credentials configured, a paid account can complete Spotify authorization, return to the original app view, and disconnect.
 - SPOTIFY-CONNECTION-006: Every Spotify OAuth callback clears its state cookie with a valid name/value pair.
 - SPOTIFY-CONNECTION-007: Spotify OAuth outcomes are shown in Settings, with a support reference for reported failures.
+- SETTINGS-52: Connected account settings show the account email without explanatory or routine success text.
+- SETTINGS-53: Spotify settings show connection state through available controls without explanatory or routine success text; failures remain visible.
+- SETTINGS-54: An automatically created empty AI chat, including a legacy sole default chat, does not count as importable browser data; intentionally empty chats remain available for account import.
 
 ## Verification
 
