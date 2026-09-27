@@ -43,6 +43,9 @@ export type ChatConversation = {
   activityCursor?: number;
 };
 
+export const hasChatMessages = (chat: { messages?: unknown }) => Array.isArray(chat.messages) && chat.messages.length > 0;
+export const chatsWithMessages = <T extends { messages?: unknown }>(chats: T[]) => chats.filter(hasChatMessages);
+
 export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
 export const chatVisualState = <T,>(state: Record<string, T>, messageId: string, visualIndex: number) =>
   state[chatVisualKey(messageId, visualIndex)];

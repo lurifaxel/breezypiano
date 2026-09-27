@@ -6,7 +6,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { chatVisualKey, chatVisualState, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { chatVisualKey, chatVisualState, chatsWithMessages, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -714,24 +714,25 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => {
     if (!storageHydrated) return;
+    const persistableChats = chatsWithMessages(chats);
     if (persistenceMode === 'account') {
       if (!accountReady) return;
       void getSupabase()?.auth.getUser().then(({ data: result }) => {
         const client = getSupabase();
-        if (client && result.user) void enqueueAccountChatSave(client, result.user.id, chats).then(() => {
+        if (client && result.user) void enqueueAccountChatSave(client, result.user.id, persistableChats).then(() => {
           setChatSaveFailed(false);
           void writeBrowserChats([]);
         }).catch(() => {
           setChatSaveFailed(true);
-          void writeBrowserChats(chats);
+          void writeBrowserChats(persistableChats);
           logAppEvent('ai.chat.persistence_failed', {}, 'warn');
         });
       });
     } else {
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify({ chats, activeChatId: activeChat?.id ?? null, paneWidth }));
-        void writeBrowserChats(chats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
-        logAppEvent('ai.chat.persisted', { chatCount: chats.length, messageCount: chats.reduce((count, chat) => count + chat.messages.length, 0) });
+        window.localStorage.setItem(storageKey, JSON.stringify({ chats: persistableChats, activeChatId: persistableChats.some((chat) => chat.id === activeChat?.id) ? activeChat?.id : null, paneWidth }));
+        void writeBrowserChats(persistableChats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
+        logAppEvent('ai.chat.persisted', { chatCount: persistableChats.length, messageCount: persistableChats.reduce((count, chat) => count + chat.messages.length, 0) });
       } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
     }
     window.dispatchEvent(new Event('breezypiano-account-chat-updated'));

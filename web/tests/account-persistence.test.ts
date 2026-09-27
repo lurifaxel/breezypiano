@@ -79,6 +79,12 @@ void test('ACCOUNT-033: meaningful browser settings count as importable data', (
   assert.equal(hasImportableData({ ...empty, settings: { openAiKey: 'browser-secret' } }), false);
 });
 
+void test('SETTINGS-54: an automatically created empty chat is not importable browser data', () => {
+  const empty = { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} };
+  assert.equal(hasImportableData({ ...empty, chats: [{ id: 'empty', name: 'New AI chat', messages: [] }] }), false);
+  assert.equal(hasImportableData({ ...empty, chats: [{ id: 'used', name: 'Practice', messages: [{ id: 'user-1', role: 'user', content: 'Help me practice' }] }] }), true);
+});
+
 void test('ACCOUNT-025: only paid entitlements activate account persistence', () => {
   assert.equal(isPaidEntitlement({ tier: 'pianista' }), true);
   assert.equal(isPaidEntitlement({ tier: 'virtuoso' }), true);

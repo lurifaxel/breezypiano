@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { chatsWithMessages, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -9,6 +9,12 @@ const messages: ChatMessage[] = [
   { id: 'u2', role: 'user', content: 'Second' },
   { id: 'a2', role: 'assistant', content: 'Answer two' },
 ];
+
+void test('SETTINGS-54: automatically created empty chats are not persisted as browser data', () => {
+  const emptyChat = { id: 'empty', messages: [] };
+  const conversation = { id: 'used', messages: [{ id: 'u1', role: 'user', content: 'Help me practice' }] };
+  assert.deepEqual(chatsWithMessages([emptyChat, conversation]), [conversation]);
+});
 
 void test('AI-CHAT-017/018/019: editing a message rewinds only the current chat', () => {
   assert.deepEqual(editChatFromMessage(messages, 'u2', 'Revised'), [
