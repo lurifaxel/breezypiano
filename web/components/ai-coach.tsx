@@ -684,14 +684,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const hydratedChats = migrateLegacyBrowserChats(stored.chats.length ? stored.chats : [createEmptyChatPlaceholder()]);
       setChats(hydratedChats);
       setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
-      const storedPaneWidth = readStoredPaneWidth(stored.paneWidth);
+      const storedPaneWidth = resizeChatPane(window.innerWidth, leftBoundary, readStoredPaneWidth(stored.paneWidth));
       setPaneWidth(storedPaneWidth);
       onPaneWidthChange?.(storedPaneWidth);
       setStorageHydrated(true);
       logAppEvent('ai.chat.hydrated', { chatCount: stored.chats.length, messageCount: stored.chats.reduce((count, chat) => count + chat.messages.length, 0) });
     })(); }, 0);
     return () => { active = false; window.clearTimeout(hydrationTimer); };
-  }, [onPaneWidthChange, persistenceMode, storageHydrated]);
+  }, [leftBoundary, onPaneWidthChange, persistenceMode, storageHydrated]);
 
   useEffect(() => {
     const loadAccountChats = (event: Event) => {
@@ -714,13 +714,30 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const nextActiveChatId = stored.activeChatId ?? stored.chats[0]?.id ?? null;
       setActiveChatId(nextActiveChatId);
       resetTransientChatState(nextActiveChatId);
-      setPaneWidth(stored.paneWidth);
-      onPaneWidthChange?.(stored.paneWidth);
+      const nextPaneWidth = resizeChatPane(window.innerWidth, leftBoundary, stored.paneWidth);
+      setPaneWidth(nextPaneWidth);
+      onPaneWidthChange?.(nextPaneWidth);
       setStorageHydrated(true);
     };
     window.addEventListener('breezypiano-account-chat-change', reloadAccountChats);
     return () => window.removeEventListener('breezypiano-account-chat-change', reloadAccountChats);
-  }, [onPaneWidthChange, resetTransientChatState]);
+  }, [leftBoundary, onPaneWidthChange, resetTransientChatState]);
+
+  useEffect(() => {
+    const constrainPaneWidth = () => {
+      setPaneWidth((current) => {
+        const next = resizeChatPane(window.innerWidth, leftBoundary, current);
+        if (next !== current) {
+          persistPaneWidth(next);
+          onPaneWidthChange?.(next);
+        }
+        return next;
+      });
+    };
+    window.addEventListener('resize', constrainPaneWidth);
+    constrainPaneWidth();
+    return () => window.removeEventListener('resize', constrainPaneWidth);
+  }, [leftBoundary, onPaneWidthChange]);
 
   useEffect(() => {
     if (!storageHydrated) return;
@@ -1718,7 +1735,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   if (!open) return <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}</Button>;
 
-  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={storageHydrated ? 'false' : 'true'}>
+  return <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px - 16px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={storageHydrated ? 'false' : 'true'}>
     {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, persistableChats(chats)).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch(() => {}) : undefined); }}>Retry chat sync</Button></div> : null}
     <div className="relative flex items-center gap-2 border-b border-white/10 bg-zinc-950/98 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>

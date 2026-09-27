@@ -89,6 +89,11 @@ void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () 
   assert.equal(resizeChatPane(1440, 256, 100), 360);
 });
 
+void test('AI-CHAT-147: restored chat widths fit the available viewport', () => {
+  assert.equal(resizeChatPane(1024, 256, 1800), 752);
+  assert.equal(resizeChatPane(700, 400, 1800), 284);
+});
+
 void test('AI-CHAT-051/052: detects whether the reader is still at the chat bottom', () => {
   assert.equal(isChatAtBottom(1000, 700, 300), true);
   assert.equal(isChatAtBottom(1000, 650, 300), false);

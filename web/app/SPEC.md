@@ -321,6 +321,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-044: When the chat is closed, a floating AI coach button appears above the app content.
 - AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
+- AI-CHAT-147: The desktop chat pane stays within the viewport after restoring its saved width or resizing the viewport.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
