@@ -64,6 +64,25 @@ export const updateChatMessages = (chats: ChatConversation[], chatId: string, up
   return { ...updated, ...(chat.ephemeral !== undefined ? { ephemeral: false } : {}), messages: update(chat.messages), updatedAt: Date.now() };
 });
 
+export const getVoiceChatExamples = (messages: ChatMessage[]) => {
+  let index = 0;
+  return messages.flatMap((message) => {
+    if (message.role !== 'assistant' || message.hidden) return [];
+    const visuals = message.parts?.length
+      ? message.parts.flatMap((part) => part.type === 'visual' ? [part.visual] : [])
+      : message.visuals ?? [];
+    return visuals.map((visual) => {
+      const currentIndex = index++;
+      return {
+        index: currentIndex,
+        label: (visual.type === 'sequence' ? visual.name || visual.description : visual.description)
+          ?.replace(/[\r\n\t]+/g, ' ').slice(0, 120)
+          || (visual.type === 'chord' ? `${visual.chord} chord` : `Piano exercise ${currentIndex + 1}`),
+      };
+    });
+  });
+};
+
 export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
 export const chatVisualState = <T,>(state: Record<string, T>, messageId: string, visualIndex: number) =>
   state[chatVisualKey(messageId, visualIndex)];

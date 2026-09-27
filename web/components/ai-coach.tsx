@@ -6,7 +6,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { chatVisualKey, chatVisualState, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { chatVisualKey, chatVisualState, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -1087,6 +1087,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const example = messagesScrollRef.current?.querySelector<HTMLElement>('[data-testid="ai-chord-visual"], [data-testid="ai-sequence-visual"]');
         if (example) example.scrollIntoView({ block: 'center' });
         else setError('There are no AI examples in this chat yet.');
+      } else if (action.command === 'example' && Number.isInteger(action.exampleIndex)) {
+        const examples = messagesScrollRef.current?.querySelectorAll<HTMLElement>('[data-testid="ai-chord-visual"], [data-testid="ai-sequence-visual"]');
+        const example = examples?.[action.exampleIndex!];
+        if (example) example.scrollIntoView({ block: 'center' });
+        else setError('I could not find that AI example in this chat.');
       }
       return;
     }
@@ -1190,7 +1195,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined), { since: activityWindow.from, through: activityWindow.through }); }
       catch { activitySummary = buildActivitySummary([], { since: activityWindow.from, through: activityWindow.through }); logAppEvent('activity.read.failed', {}, 'warn'); }
     }
-    const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}), ...(voiceRouting ? { voiceCommandRouting: true, activeDialog: voiceDialogContext(document) } : {}) };
+    const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}), ...(voiceRouting ? { voiceCommandRouting: true, activeDialog: voiceDialogContext(document), voiceExamples: getVoiceChatExamples(messages) } : {}) };
     let phase = 'request';
     let requestCompleted = false;
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });

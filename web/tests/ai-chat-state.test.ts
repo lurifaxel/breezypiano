@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, getVoiceChatExamples, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -34,6 +34,18 @@ void test('AI-CHAT-070/071: emptying a placeholder message preserves the convers
   const emptied = updateChatMessages(started, 'chat-1', () => []);
   assert.equal(persistableChats(emptied).length, 1);
   assert.equal(emptied[0]?.ephemeral, false);
+});
+
+void test('AI-CHAT-141: voice exercise choices follow rendered chat examples and exclude hidden messages', () => {
+  assert.deepEqual(getVoiceChatExamples([
+    { id: 'user', role: 'user', content: 'show me an exercise' },
+    { id: 'first', role: 'assistant', content: '', visuals: [{ type: 'sequence', name: 'Finger warmup', notes: [{ pitch: 60, start: 0, duration: 100 }] }] },
+    { id: 'hidden', role: 'assistant', content: '', hidden: true, visuals: [{ type: 'sequence', name: 'Hidden exercise', notes: [{ pitch: 60, start: 0, duration: 100 }] }] },
+    { id: 'second', role: 'assistant', content: '', parts: [{ type: 'text', text: 'Try this' }, { type: 'visual', visual: { type: 'chord', chord: 'C', description: 'C major' } }] },
+  ]), [
+    { index: 0, label: 'Finger warmup' },
+    { index: 1, label: 'C major' },
+  ]);
 });
 
 void test('AI-CHAT-017/018/019: editing a message rewinds only the current chat', () => {

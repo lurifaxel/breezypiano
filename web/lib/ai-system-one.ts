@@ -1,6 +1,8 @@
 import type { AiAction } from './ai-actions.ts';
 
 type RoutingChoice = { id: string; action: AiAction; description: string };
+type VoiceExample = { index: number; label: string };
+type CleanContext = { activeView: string; activeDialog?: { controls: Array<{ role: string; label: string }> }; voiceExamples: VoiceExample[] };
 export type SystemOneResponse = {
   answers?: {
     command_intent?: { type?: string; noul?: number };
@@ -24,11 +26,18 @@ const appViews = [
   ['settings', 'Open Settings', 'settings'],
 ] as const;
 
-const cleanContext = (context: unknown) => {
-  if (!context || typeof context !== 'object' || Array.isArray(context)) return { activeView: 'unknown' };
+const cleanContext = (context: unknown): CleanContext => {
+  if (!context || typeof context !== 'object' || Array.isArray(context)) return { activeView: 'unknown', voiceExamples: [] };
   const value = context as Record<string, unknown>;
-  const app: { activeView: string; activeDialog?: { controls: Array<{ role: string; label: string }> } } = {
+  const app: CleanContext = {
     activeView: typeof value.activeView === 'string' ? value.activeView.slice(0, 80) : 'unknown',
+    voiceExamples: Array.isArray(value.voiceExamples) ? value.voiceExamples.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const example = item as { index?: unknown; label?: unknown };
+      return Number.isInteger(example.index) && (example.index as number) >= 0 && typeof example.label === 'string'
+        ? [{ index: example.index as number, label: example.label.replace(/[\r\n\t]+/g, ' ').slice(0, 120) }]
+        : [];
+    }) : [],
   };
   const dialog = value.activeDialog as { controls?: unknown } | null | undefined;
   if (dialog && Array.isArray(dialog.controls)) {
@@ -47,6 +56,11 @@ export const buildSystemOneRequest = (utterance: string, context: unknown) => {
   const actions: RoutingChoice[] = [
     ...appViews.map(([key, description, view]) => ({ id: `navigate_${key}`, description, action: { type: 'navigate', view } as AiAction })),
     ...chatCommands.map(([id, description, action]) => ({ id, description, action: action as AiAction })),
+    ...cleanContext(context).voiceExamples.map(({ index, label }) => ({
+      id: `chat_example_${index}`,
+      description: `Navigate to the AI practice example titled ${label}`,
+      action: { type: 'manage_chat', command: 'example', exampleIndex: index } as AiAction,
+    })),
   ];
   for (const [index, control] of (cleanContext(context).activeDialog?.controls ?? []).entries()) {
     if (control.role === 'input' || control.role === 'textarea' || control.role === 'select') continue;
@@ -71,7 +85,7 @@ export const buildSystemOneRequest = (utterance: string, context: unknown) => {
         instructions: 'Is the latest utterance asking Breezy Piano to do an action in the app? Count only explicit actions, not questions, conversation, or ordinary dictated text.',
         criteria: { true: 'A clear request to navigate or operate the app.', false: 'Conversation, a question, or ordinary dictated text.' },
       },
-      command: { type: 'choice', instructions: 'Which single app command best matches the latest utterance?', criteria },
+      command: { type: 'choice', instructions: 'Which single app command best matches the latest utterance? Voice examples are literal labels from the current chat.', criteria },
     },
   };
   return { body, actions };

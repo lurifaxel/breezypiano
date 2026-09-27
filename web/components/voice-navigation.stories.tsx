@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { MessageCircle, Mic, Send, X } from 'lucide-react';
+import { AiVisualCard } from './ai-visual-card';
 
 const meta = {
   title: 'AI Coach/Voice Navigation',
@@ -36,6 +37,24 @@ export const ListeningWithConfirmation: Story = {
           <button type="button" aria-label="Stop transcription" className="rounded-lg p-3 text-amber-200"><Mic className="size-4" /></button>
           <button type="button" aria-label="Send message" className="rounded-lg bg-amber-300 p-3 text-zinc-950"><Send className="size-4" /></button>
         </footer>
+      </aside>
+    </main>
+  ),
+};
+
+export const NavigatingToNamedExercise: Story = {
+  render: () => (
+    <main className="flex min-h-[720px] items-center justify-center bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] p-6 font-sans text-sm text-foreground">
+      <aside className="flex h-[680px] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-teal-300/20 bg-zinc-950/98 shadow-2xl">
+        <header className="border-b border-white/10 px-4 py-3 text-center font-semibold">AI coach</header>
+        <section className="flex-1 space-y-3 overflow-y-auto p-4" aria-label="Chat messages">
+          <article className="rounded-xl bg-white/5 p-3">Try this warmup to practice steady finger movement.</article>
+          <div className="rounded-xl ring-2 ring-amber-300/50 ring-offset-2 ring-offset-zinc-950">
+            <AiVisualCard visual={{ type: 'sequence', name: 'Finger warmup', bpm: 90, notes: [60, 62, 64, 65, 67].map((pitch, index) => ({ pitch, start: index * 1.1, duration: 0.8 })), description: 'Play C, D, E, F, and G at an even pace.', benefit: 'Build steady finger movement.' }} />
+          </div>
+        </section>
+        <output className="border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">Listening. Navigated to Finger warmup.</output>
+        <footer className="border-t border-white/10 p-3 text-muted-foreground">Ask your coach…</footer>
       </aside>
     </main>
   ),

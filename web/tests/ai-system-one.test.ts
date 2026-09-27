@@ -10,10 +10,25 @@ void test('AI-TRANSCRIBE-013: System One receives only the utterance and state n
   });
   assert.deepEqual(built.body.state, {
     utterance: 'open settings',
-    app: { activeView: 'songs', activeDialog: { controls: [{ role: 'button', label: 'Save' }] } },
+    app: { activeView: 'songs', activeDialog: { controls: [{ role: 'button', label: 'Save' }] }, voiceExamples: [] },
   });
   assert.ok(built.actions.some(({ id }) => id === 'navigate_settings'));
   assert.doesNotMatch(JSON.stringify(built.body), /private|apiKey|dialog text/);
+});
+
+void test('AI-CHAT-141: System One can choose a named exercise from the current chat', () => {
+  const built = buildSystemOneRequest('go to the finger warmup', {
+    activeView: 'songs',
+    voiceExamples: [{ index: 2, label: 'Finger warmup' }],
+  });
+  assert.deepEqual(built.body.state.app.voiceExamples, [{ index: 2, label: 'Finger warmup' }]);
+  assert.ok(built.actions.some(({ id, action }) => id === 'chat_example_2'
+    && action.type === 'manage_chat' && action.command === 'example' && action.exampleIndex === 2));
+  const decision = resolveSystemOneDecision({ answers: {
+    command_intent: { type: 'noul', noul: 0.98 },
+    command: { type: 'choice', choice: 'chat_example_2', confidence: 0.94 },
+  } }, built.actions);
+  assert.deepEqual(decision, { kind: 'action', action: { type: 'manage_chat', command: 'example', exampleIndex: 2 }, commandConfidence: 0.98, actionConfidence: 0.94 });
 });
 
 void test('AI-TRANSCRIBE-013: System One only dispatches confident, supported commands', () => {

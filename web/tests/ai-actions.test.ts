@@ -127,9 +127,12 @@ void test('AI-COACH-010: validates safe device actions', () => {
 void test('AI-TRANSCRIBE-011/AI-CHAT-139: validates voice chat and dialog commands', () => {
   const closeChat = { type: 'manage_chat', command: 'close' } as const;
   const firstExample = { type: 'manage_chat', command: 'first-example' } as const;
+  const namedExample = { type: 'manage_chat', command: 'example', exampleIndex: 2 } as const;
   const dialogAction = { type: 'interact_with_dialog', operation: 'activate', label: 'Continue' } as const;
   assert.deepEqual(validateAiAction(closeChat), closeChat);
   assert.deepEqual(validateAiAction(firstExample), firstExample);
+  assert.deepEqual(validateAiAction(namedExample), namedExample);
+  assert.equal(validateAiAction({ ...namedExample, exampleIndex: -1 }), null);
   assert.deepEqual(validateAiAction(dialogAction), dialogAction);
   assert.deepEqual(validateAiAction({ ...dialogAction, value: null }), { ...dialogAction, value: undefined });
   assert.equal(validateAiAction({ ...dialogAction, label: '' }), null);
