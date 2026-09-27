@@ -148,10 +148,10 @@ void test('AI-PROVIDER-008: every strict function requires every declared proper
 });
 
 void test('AI-COACH-010: provider exposes safe settings actions', () => {
-  for (const name of ['set_midi_device', 'refresh_midi', 'export_diagnostics']) {
+  for (const name of ['set_midi_device', 'refresh_midi']) {
     assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
   }
-  assert.match(aiCoachInstructions, /export redacted diagnostics/i);
+  assert.equal(aiTools.some((tool) => tool.name === 'export_diagnostics'), false);
 });
 
 void test('AI-COACH-REPEAT-001: provider exposes the semantic repeat action', () => {

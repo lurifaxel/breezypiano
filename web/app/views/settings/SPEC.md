@@ -13,7 +13,7 @@
 - SETTINGS-11: The preference remains saved while MIDI is disconnected and applies again when an output reconnects.
 - SETTINGS-12: A MIDI output port with a disconnected state or closed connection is treated as unavailable.
 - SETTINGS-13: Settings provides an OpenAI API key field with replace and clear controls, and persists the value in browser storage.
-- SETTINGS-14: Development Diagnostics provides an Export diagnostics action that downloads recent troubleshooting events without API keys or chat text.
+- SETTINGS-14: Development Diagnostics explains that detailed local events and AI traces appear in the console and are archived automatically with credential redaction.
 - SETTINGS-15: Settings provides an AI voice toggle that is off by default and persists after reload.
 - SETTINGS-16: Settings provides an OpenAI transcription toggle that is off by default and persists after reload.
 - SETTINGS-17: Settings explains the computer piano shortcuts, including the Alt/Option key requirement and the Shift semitone modifier.
@@ -35,10 +35,10 @@
 - SETTINGS-42: The Account, AI, and MIDI categories keep their primary controls within the shared settings card rather than separate colored boxes.
 - SETTINGS-43: Account sync, MIDI settings, AI settings, and Keyboard settings titles appear above their neutral cards without category descriptions.
 - SETTINGS-44: Piano sample attribution appears only in MIDI settings.
-- SETTINGS-45: Export diagnostics appears only in Diagnostics, and its explanation is available as a tooltip.
+- SETTINGS-45: Diagnostics shows the local archive path and retention limits.
 - SETTINGS-46: The Settings and Back to app footer items use compact, balanced vertical spacing.
 - SETTINGS-47: Development Settings includes a Diagnostics category.
-- SETTINGS-48: Diagnostics contains Verbose guide logs and Export diagnostics.
+- SETTINGS-48: Diagnostics contains Verbose guide logs and automatic archive details.
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.
 - SETTINGS-50: Local development AI settings provide an enabled-by-default toggle for including practice activity in AI context; the setting is browser-local and absent in production.
 - SETTINGS-51: [manual] Account authentication and synchronization stay active while navigating other app views and settings categories; the Account panel is only hidden, not unmounted.

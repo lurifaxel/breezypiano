@@ -1,25 +1,19 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 
-const exportDiagnosticsTitle =
-  'Downloads recent troubleshooting events. API keys and chat text are excluded.';
-
 export function DiagnosticsSettingsPanel({
   title,
   verbose,
   onVerboseChange,
-  onExport,
 }: {
   title?: string;
   verbose: boolean;
   onVerboseChange: (enabled: boolean) => void;
-  onExport: () => void;
 }) {
   return (
     <div>
@@ -39,16 +33,12 @@ export function DiagnosticsSettingsPanel({
             onCheckedChange={onVerboseChange}
           />
         </div>
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            title={exportDiagnosticsTitle}
-            onClick={onExport}
-          >
-            Export diagnostics
-          </Button>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Logs appear in the dev console and are saved to web/artifacts/guide-logs for 30 days, up to 50 MB.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Local traces include AI prompts, responses, and saved memories. Known credential fields and common token formats are redacted.
+        </p>
         </CardContent>
       </Card>
     </div>

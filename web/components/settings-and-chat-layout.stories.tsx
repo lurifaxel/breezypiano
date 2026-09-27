@@ -283,7 +283,7 @@ function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed =
                 </div>
               </div>
             ) : section === 'diagnostics' ? (
-              <DiagnosticsSettingsPanel verbose onVerboseChange={() => {}} onExport={() => {}} />
+              <DiagnosticsSettingsPanel verbose onVerboseChange={() => {}} />
             ) : (
               <div className="divide-y divide-white/8">
                 {[

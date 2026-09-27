@@ -117,9 +117,9 @@ void test('AI-COACH-REPEAT-001: validates a semantic non-destructive repeat acti
   assert.deepEqual(validateAiAction(action), action);
 });
 
-void test('AI-COACH-010: validates safe device and diagnostics actions', () => {
+void test('AI-COACH-010: validates safe device actions', () => {
   const midi = { type: 'set_midi_device', kind: 'input', deviceId: 'piano-in' } as const;
   assert.deepEqual(validateAiAction(midi), midi);
   assert.deepEqual(validateAiAction({ type: 'refresh_midi' }), { type: 'refresh_midi' });
-  assert.deepEqual(validateAiAction({ type: 'export_diagnostics' }), { type: 'export_diagnostics' });
+  assert.equal(validateAiAction({ type: 'export_diagnostics' }), null);
 });

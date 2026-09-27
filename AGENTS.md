@@ -9,6 +9,14 @@ Use Node from the root `.nvmrc`. Source `${NVM_DIR:-$HOME/.nvm}/nvm.sh` if neede
 then run `nvm use` at the repository root. In `web/`, install with `npm ci`.
 The web component suite uses jsdom and does not require a browser install.
 
+## Local diagnostics
+
+For local runtime issues, inspect `web/artifacts/guide-logs/*.jsonl` before asking for a manual export.
+Daily JSONL files remain available after the browser closes and are bounded to 30 days or 50 MB.
+Search errors with `rg -n '"level":"(error|warn)"|runtime\.' web/artifacts/guide-logs --glob '*.jsonl'`.
+Set `BREEZYPIANO_GUIDE_LOG_DIR` to override the archive directory.
+Local traces can contain prompts, responses, and saved memories. Treat them as private user data.
+
 Use `adr-tools` for Architecture Decision Records. Store ADRs in `docs/adr/`.
 Create or update an ADR when a decision is difficult to reverse and affects system structure.
 
@@ -19,7 +27,7 @@ It owns the generic specification review, TDD loop, verification, and completion
 
 Use a task branch from current `main`. If asked to use worktrees, set one up immediately.
 Creating and setting up a new task worktree is always authorized and encouraged; do not ask for approval.
-Keep generated evidence and large assets out of Git. Commit coherent changes and open a PR.
+Keep generated evidence and large assets out of Git. Commit coherent changes and open every PR ready for review.
 
 After merging to `main`, check the Vercel deployment until it is ready. Inspect deployment
 logs and run a production smoke check for changed behavior. Fix failures on a task branch.
@@ -38,6 +46,8 @@ requirements or tests to make verification pass.
 For each changed requirement, identify a focused assertion or label the gap as manual.
 Use stable requirement IDs for new statements and include IDs in test failures.
 Existing specs are being migrated incrementally; a spec file's existence does not prove coverage.
+For every feature, ask whether its lifecycle, state transitions, or failures need diagnostic events; add structured logs for any gaps.
+Use detailed local-only traces when extra context materially helps diagnosis, and preserve credential redaction.
 
 ## Verification contract
 
@@ -72,8 +82,8 @@ stage exit codes, and artifact hashes. It does not certify visual quality, compl
 product coverage, production-runtime behavior, or real hardware.
 
 If setup, tests, or inspection are blocked, fix what is in scope and report the exact
-blocker and unverified behavior. Keep the PR draft; do not claim completion or substitute
-a weaker command. A missing tool or dependency is not a passing test.
+blocker and unverified behavior. Keep reviewable PRs ready for review. Do not claim
+completion or substitute a weaker command. A missing tool or dependency is not a passing test.
 
 ## Local backend harness
 

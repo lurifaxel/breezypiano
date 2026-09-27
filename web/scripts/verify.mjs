@@ -176,14 +176,14 @@ async function stopSupabaseResourceSampling() {
 async function runStage(command) {
   if (interruptedBy && command !== 'supabase:stop')
     throw new Error('Verification interrupted by ' + interruptedBy);
+  const logPath = resolve(runDir, command.replaceAll(':', '-') + '.log');
   const stage = {
     command: 'npm run ' + command,
+    logPath: relative(repoRoot, logPath),
     startedAt: new Date().toISOString(),
   };
   report.stages.push(stage);
-  const log = createWriteStream(
-    resolve(runDir, command.replaceAll(':', '-') + '.log'),
-  );
+  const log = createWriteStream(logPath);
   const stateDirectory = resolve(
     runDir,
     command.replaceAll(':', '-') + '-state',
@@ -331,4 +331,10 @@ try {
       ? 'PASS: automated checks.'
       : 'FAIL: ' + report.error,
   );
+  const failedStages = report.stages.filter(({ exitCode }) => exitCode !== 0);
+  if (failedStages.length)
+    console.error(
+      'Stage output logs:\n' +
+        failedStages.map(({ command, logPath }) => `- ${command}: ${logPath}`).join('\n'),
+    );
 }

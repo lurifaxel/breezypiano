@@ -868,6 +868,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const appendTranscript = (transcript: string) => {
     if (!transcript) return;
     logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
+    logLocalAppEvent('ai.transcription.result_trace', { transcript });
     autoSendEligibleRef.current = true;
     setDraft((current) => `${current}${current && !/\s$/.test(current) ? ' ' : ''}${transcript}`.trimStart());
   };
