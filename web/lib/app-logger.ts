@@ -12,13 +12,15 @@ export type AppLogEntry = {
 };
 
 const MAX_ENTRIES = 1000;
+const MAX_BEACON_BYTES = 48 * 1024;
 const storageKey = 'breezypiano-diagnostics';
+const pendingStorageKey = `${storageKey}-pending`;
 const sessionId = `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const sensitiveKey = /^(api.?key|authorization|cookie|credential|password|prompt|secret|token|transcript|content|message|value)$/i;
 const localTraceCredentialKey = /(api.?key|open.?ai.?key|access.?key|private.?key|authorization|cookie|credential|password|secret|token)/i;
 const noisyKey = /^(key|code|x|y|repeat|modifiers)$/i;
 const entries: AppLogEntry[] = readStoredEntries();
-let pending: AppLogEntry[] = [];
+let pending: AppLogEntry[] = readPendingEntries();
 let inFlight: AppLogEntry[] = [];
 let verbose = true;
 let flushTimer: number | null = null;
@@ -33,6 +35,24 @@ function readStoredEntries(): AppLogEntry[] {
   }
 }
 
+function readPendingEntries(): AppLogEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(pendingStorageKey) ?? '[]') as unknown;
+    return Array.isArray(parsed) ? parsed.slice(-MAX_ENTRIES) as AppLogEntry[] : [];
+  } catch {
+    return [];
+  }
+}
+
+const writePendingEntries = (items: AppLogEntry[]) => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (items.length) window.localStorage.setItem(pendingStorageKey, JSON.stringify(items.slice(-MAX_ENTRIES)));
+    else window.localStorage.removeItem(pendingStorageKey);
+  } catch { /* diagnostics never block app actions */ }
+};
+
 const safeContext = (context: unknown): unknown => {
   if (context === null || typeof context === 'string' || typeof context === 'number' || typeof context === 'boolean') return context;
   if (typeof context === 'bigint') return Number(context);
@@ -46,6 +66,9 @@ const safeContext = (context: unknown): unknown => {
 };
 
 const redactLocalSecrets = (value: string) => value
+  .replace(/(["']?authorization["']?\s*[:=]\s*["']?basic\s+)[^"',\s}]+/gi, '$1[redacted]')
+  .replace(/(["']?(?:set-cookie|cookie)["']?\s*:\s*)(["'])(.*?)\2/gi, '$1$2[redacted]$2')
+  .replace(/\b((?:set-cookie|cookie)\s*:\s*)[^\r\n]*/gi, '$1[redacted]')
   .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
   .replace(/\b(?:sk-[A-Za-z0-9_-]{8,}|sk_(?:live|test)_[A-Za-z0-9]{8,}|rk_(?:live|test)_[A-Za-z0-9]{8,})\b/g, '[redacted-api-key]')
   .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, '[redacted-token]')
@@ -120,23 +143,57 @@ const flush = () => {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ sessionId, entries: batch }),
-  }).then(() => { inFlight = []; }).catch(() => {
+  }).then((response) => {
+    if (!response.ok) throw new Error('Diagnostic log upload failed');
+    inFlight = [];
+    writePendingEntries(pending);
+  }).catch(() => {
     pending = [...batch, ...pending].slice(-MAX_ENTRIES);
     inFlight = [];
+    writePendingEntries(pending);
   });
 };
 
 const flushOnPageHide = () => {
-  if ((!pending.length && !inFlight.length) || !isLocalDevelopment() || typeof navigator === 'undefined' || !navigator.sendBeacon) return;
+  if ((!pending.length && !inFlight.length) || !isLocalDevelopment()) return;
   const batch = [...inFlight, ...pending];
   pending = [];
   inFlight = [];
-  try {
-    const sent = navigator.sendBeacon('/api/debug-logs', new Blob([JSON.stringify({ sessionId, entries: batch })], { type: 'application/json' }));
-    if (!sent) pending = [...batch, ...pending].slice(-MAX_ENTRIES);
-  } catch {
-    pending = [...batch, ...pending].slice(-MAX_ENTRIES);
+  if (typeof navigator === 'undefined' || !navigator.sendBeacon) {
+    pending = batch.slice(-MAX_ENTRIES);
+    writePendingEntries(pending);
+    return;
   }
+  const payloadSize = (items: AppLogEntry[]) => new Blob([JSON.stringify({ sessionId, entries: items })]).size;
+  const chunks: AppLogEntry[][] = [];
+  const failed: AppLogEntry[] = [];
+  let chunk: AppLogEntry[] = [];
+  for (const entry of batch) {
+    const candidate = [...chunk, entry];
+    if (chunk.length && payloadSize(candidate) > MAX_BEACON_BYTES) {
+      chunks.push(chunk);
+      chunk = [entry];
+    } else {
+      chunk = candidate;
+    }
+    if (payloadSize(chunk) > MAX_BEACON_BYTES) {
+      failed.push(...chunk);
+      chunk = [];
+    }
+  }
+  if (chunk.length) chunks.push(chunk);
+  for (let index = 0; index < chunks.length; index += 1) {
+    const items = chunks[index];
+    try {
+      const body = JSON.stringify({ sessionId, entries: items });
+      if (!navigator.sendBeacon('/api/debug-logs', new Blob([body], { type: 'application/json' }))) failed.push(...items);
+    } catch {
+      failed.push(...chunks.slice(index).flat());
+      break;
+    }
+  }
+  pending = failed.slice(-MAX_ENTRIES);
+  writePendingEntries(pending);
 };
 
 if (typeof window !== 'undefined') window.addEventListener('pagehide', flushOnPageHide);
@@ -161,6 +218,8 @@ if (isLocalDevelopment() && typeof window !== 'undefined') {
 const queueFlush = () => {
   if (flushTimer === null && typeof window !== 'undefined') flushTimer = window.setTimeout(flush, 250);
 };
+
+if (pending.length && isLocalDevelopment()) queueFlush();
 
 export const setAppLoggerVerbose = (enabled: boolean) => { verbose = enabled; };
 export const isAppLoggerVerbose = () => verbose;

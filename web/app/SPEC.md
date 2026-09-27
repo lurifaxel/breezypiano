@@ -495,11 +495,11 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
 - LOG-024: Account sync failures retain structured error messages, details, hints, codes, statuses, and nested causes in Sentry after redacting emails, account identifiers, URLs, and credential values.
-- LOG-025: Development log batches are flushed during page shutdown so recent events remain inspectable after the browser closes.
-- LOG-027: Local development logs omit recognized credential fields and redact common bearer, JWT, and provider token formats in text.
+- LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
+- LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.
 - LOG-028: Raw keyboard diagnostics never include keystrokes entered into password, API-key, token, or credential fields.
 
-The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
+The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-025 and LOG-027 require manual checks for shutdown retry and credential-header redaction. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 
 Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
 capture and cleanup are manual checks after removing the browser journey.
