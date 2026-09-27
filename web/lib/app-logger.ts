@@ -15,7 +15,7 @@ const MAX_ENTRIES = 1000;
 const storageKey = 'breezypiano-diagnostics';
 const sessionId = `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const sensitiveKey = /^(api.?key|authorization|cookie|credential|password|prompt|secret|token|transcript|content|message|value)$/i;
-const localTraceCredentialKey = /^(api.?key|authorization|cookie|credential|password|secret|.*token)$/i;
+const localTraceCredentialKey = /(api.?key|open.?ai.?key|access.?key|private.?key|authorization|cookie|credential|password|secret|token)/i;
 const noisyKey = /^(key|code|x|y|repeat|modifiers)$/i;
 const entries: AppLogEntry[] = readStoredEntries();
 let pending: AppLogEntry[] = [];
@@ -45,18 +45,28 @@ const safeContext = (context: unknown): unknown => {
   }));
 };
 
-const localTraceContext = (context: unknown, key = '', parentName = ''): unknown => {
+const redactLocalSecrets = (value: string) => value
+  .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+  .replace(/\b(?:sk-[A-Za-z0-9_-]{8,}|sk_(?:live|test)_[A-Za-z0-9]{8,}|rk_(?:live|test)_[A-Za-z0-9]{8,})\b/g, '[redacted-api-key]')
+  .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, '[redacted-token]')
+  .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[redacted-token]')
+  .replace(/(https?:\/\/)[^/@\s:]+:[^/@\s]+@/gi, '$1[redacted]@')
+  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[redacted-private-key]')
+  .replace(/([?&](?:api[_-]?key|openai[_-]?key|access[_-]?key|private[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|secret|authorization)=)[^&#\s]+/gi, '$1[redacted]')
+  .replace(/\b(api[_-]?key|openai[_-]?key|access[_-]?key|private[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|secret|authorization)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, '$1$2[redacted]');
+
+const localTraceContext = (context: unknown, key = ''): unknown => {
   if (key === 'output' && typeof context === 'string') {
-    try { return JSON.stringify(localTraceContext(JSON.parse(context))); } catch { return context; }
+    try { return JSON.stringify(localTraceContext(JSON.parse(context))); } catch { return redactLocalSecrets(context); }
   }
-  if (context === null || typeof context === 'string' || typeof context === 'number' || typeof context === 'boolean') return context;
+  if (typeof context === 'string') return redactLocalSecrets(context);
+  if (context === null || typeof context === 'number' || typeof context === 'boolean') return context;
   if (typeof context === 'bigint') return Number(context);
   if (Array.isArray(context)) return context.map((item) => localTraceContext(item));
   if (typeof context !== 'object') return undefined;
-  const name = typeof (context as Record<string, unknown>).name === 'string' ? (context as Record<string, string>).name : parentName;
   return Object.fromEntries(Object.entries(context).flatMap(([key, value]) => {
-    if (localTraceCredentialKey.test(key) || key === 'memories' || (key === 'arguments' && ['remember_memory', 'recall_memory'].includes(name))) return [];
-    const traceValue = localTraceContext(value, key, name);
+    if (localTraceCredentialKey.test(key)) return [];
+    const traceValue = localTraceContext(value, key);
     return traceValue === undefined ? [] : [[key, traceValue]];
   }));
 };
@@ -131,6 +141,23 @@ const flushOnPageHide = () => {
 
 if (typeof window !== 'undefined') window.addEventListener('pagehide', flushOnPageHide);
 
+if (isLocalDevelopment() && typeof window !== 'undefined') {
+  window.addEventListener('error', (event) => logAppEvent('runtime.error', {
+    message: event.message,
+    filename: event.filename,
+    line: event.lineno,
+    column: event.colno,
+    errorName: event.error instanceof Error ? event.error.name : undefined,
+    stack: event.error instanceof Error ? event.error.stack : undefined,
+  }, 'error', 'breezypiano:runtime'));
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    logAppEvent('runtime.unhandled_rejection', reason instanceof Error
+      ? { errorName: reason.name, message: reason.message, stack: reason.stack }
+      : { reason: typeof reason === 'string' ? reason : Object.prototype.toString.call(reason) }, 'error', 'breezypiano:runtime');
+  });
+}
+
 const queueFlush = () => {
   if (flushTimer === null && typeof window !== 'undefined') flushTimer = window.setTimeout(flush, 250);
 };
@@ -140,11 +167,14 @@ export const isAppLoggerVerbose = () => verbose;
 export const getAppLogs = () => [...entries];
 
 export const logAppEvent = (event: string, context: AppLogContext = {}, level: AppLogLevel = 'info', namespace = 'breezypiano:app') => {
-  const entry = createAppLogEntry(event, context, { level, namespace });
+  const local = isLocalDevelopment();
+  const entry = local
+    ? createLocalAppLogEntry(event, context, { level, namespace })
+    : createAppLogEntry(event, context, { level, namespace });
   entries.push(entry);
   if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
   persist();
-  if (level !== 'debug' || verbose) {
+  if (local || level !== 'debug' || verbose) {
     const consoleMethod = level === 'error' ? console.error : level === 'warn' ? console.warn : level === 'debug' ? console.debug : console.info;
     consoleMethod(`[${namespace}] ${event}`, entry.context);
     addAppBreadcrumb({

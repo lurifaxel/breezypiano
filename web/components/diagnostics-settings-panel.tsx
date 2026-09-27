@@ -36,6 +36,9 @@ export function DiagnosticsSettingsPanel({
         <p className="text-sm text-muted-foreground">
           Logs appear in the dev console and are saved to web/artifacts/guide-logs for 30 days, up to 50 MB.
         </p>
+        <p className="text-sm text-muted-foreground">
+          Local traces include AI prompts, responses, and saved memories. Known credential fields and common token formats are redacted.
+        </p>
         </CardContent>
       </Card>
     </div>

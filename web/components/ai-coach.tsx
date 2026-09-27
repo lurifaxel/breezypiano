@@ -868,6 +868,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const appendTranscript = (transcript: string) => {
     if (!transcript) return;
     logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
+    logLocalAppEvent('ai.transcription.result_trace', { transcript });
     autoSendEligibleRef.current = true;
     setDraft((current) => `${current}${current && !/\s$/.test(current) ? ' ' : ''}${transcript}`.trimStart());
   };
@@ -1294,10 +1295,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const visuals = parseVisualCalls(visualCalls);
       queueSpeech('', true);
       logAppEvent('ai.stream.completed', { requestId, ...streamStats });
-      logLocalAppEvent('ai.response.trace', {
-        requestId,
-        response: memoryCalls.size ? { streamStats, memoryToolEventsOmitted: true } : { streamStats, events: streamTraceEvents },
-      });
+      logLocalAppEvent('ai.response.trace', { requestId, response: { streamStats, events: streamTraceEvents } });
       let action = actionName ? (() => {
         try { return validateAiAction({ type: actionName, ...JSON.parse(actionArguments) }); } catch { return null; }
       })() : null;
@@ -1342,8 +1340,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         ];
         type ContextToolItems = Awaited<ReturnType<typeof buildContextToolItems>>;
         const requestFollowup = async (toolOutputs: ContextToolItems, round: number, newCallCount: number) => {
-          const includesMemoryTool = toolOutputs.some((item) => item.type === 'function_call'
-            && (item.name === 'remember_memory' || item.name === 'recall_memory'));
           logAppEvent('ai.context_followup.started', {
             requestId,
             responseId: streamStats.responseId,
@@ -1354,9 +1350,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             callNames: [...new Set(toolOutputs.filter((item) => item.type === 'function_call').map((item) => item.name))],
           });
           const followupRequest = { messages: requestMessages, context: requestContext, previousResponseId: streamStats.responseId, toolOutputs, latestUserText: content };
-          logLocalAppEvent('ai.context_followup.request_trace', includesMemoryTool
-            ? { requestId, round, memoryToolDetailsOmitted: true }
-            : { requestId, round, request: { ...followupRequest, messages: redactProviderMessages(requestMessages) } });
+          logLocalAppEvent('ai.context_followup.request_trace', { requestId, round, request: { ...followupRequest, messages: redactProviderMessages(requestMessages) } });
           const followupResponse = await fetch('/api/ai', {
             method: 'POST',
             headers: await authHeaders({ 'content-type': 'application/json' }),
@@ -1375,9 +1369,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
           logAppEvent('ai.context_followup.received', { requestId, round, status: followupResponse.status, contentType: followupResponse.headers.get('content-type') ?? 'unknown' });
           const followup = await collectAiResponse(followupResponse);
-          logLocalAppEvent('ai.context_followup.response_trace', includesMemoryTool
-            ? { requestId, round, memoryToolDetailsOmitted: true }
-            : { requestId, round, response: followup });
+          logLocalAppEvent('ai.context_followup.response_trace', { requestId, round, response: followup });
           return followup;
         };
         let toolHistory = await buildContextToolItems(initialCalls);

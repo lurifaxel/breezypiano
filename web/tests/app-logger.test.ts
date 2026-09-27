@@ -41,15 +41,27 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
     memories: [{ content: 'private saved preference' }],
     memoryTrace: { name: 'recall_memory', arguments: '{"query":"private saved preference"}' },
     toolOutput: { type: 'function_call_output', output: '{"memories":[{"content":"private saved preference"}]}' },
+    note: 'Bearer super-secret-token and access_token=another-secret',
+    openAiKey: 'sk-example-secret',
     apiKey: 'sk-secret',
     authorization: 'Bearer secret',
   }, { timestamp: '2026-09-18T12:00:00.000Z', sessionId: 'session-1' });
-  const context = entry.context as { request: { messages: Array<{ content: string }> }; tool: { output: { ok: boolean } } };
+  const context = entry.context as {
+    request: { messages: Array<{ content: string }> };
+    tool: { output: { ok: boolean } };
+    memories: Array<{ content: string }>;
+    memoryTrace: { arguments: string };
+    toolOutput: { output: string };
+  };
 
   assert.equal(context.request.messages[0].content, 'Create Imagine by John Lennon.');
   assert.equal(context.tool.output.ok, true);
   assert.equal('apiKey' in entry.context, false);
+  assert.equal('openAiKey' in entry.context, false);
   assert.equal('authorization' in entry.context, false);
-  assert.equal('memories' in entry.context, false);
-  assert.doesNotMatch(JSON.stringify(entry.context), /private saved preference/);
+  assert.equal(context.memories[0].content, 'private saved preference');
+  assert.equal(context.memoryTrace.arguments, '{"query":"private saved preference"}');
+  assert.match(context.toolOutput.output, /private saved preference/);
+  assert.equal((entry.context.note as string).includes('super-secret-token'), false);
+  assert.equal((entry.context.note as string).includes('another-secret'), false);
 });

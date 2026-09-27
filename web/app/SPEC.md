@@ -458,7 +458,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-017: Users can clear all stored memories after explicit confirmation.
 - AI-MEMORY-018: Deleting memories updates future AI requests immediately.
 - AI-MEMORY-019: Memory storage remains bounded and rejects oversized records.
-- AI-MEMORY-020: Memory data remains browser-local and is excluded from diagnostic logs.
+- AI-MEMORY-020: Stored memory content may appear in local development traces, but remains excluded from standard and remote diagnostics.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
 The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.
@@ -473,7 +473,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-001: The app records structured lifecycle, navigation, persistence, media, MIDI, guided-practice, and AI request events through one browser-local logger.
 - LOG-002: Every event includes an ISO timestamp, session identifier, namespace, level, event name, and structured context.
 - LOG-003: Correlated AI requests include a request identifier and phase-specific events for start, response, stream, completion, and failure.
-- LOG-004: Standard diagnostics context excludes API keys, credentials, raw chat text, prompts, transcripts, cookies, and authorization values.
+- LOG-004: Standard and remote diagnostics context excludes API keys, credentials, raw chat text, prompts, transcripts, cookies, and authorization values.
 - LOG-005: Logger context records safe diagnostic summaries, such as lengths, counts, statuses, identifiers, and error categories.
 - LOG-006: High-frequency input events remain excluded unless verbose diagnostics are explicitly enabled.
 - LOG-007: Recent events persist in browser storage with a bounded size and survive reloads when storage is available.
@@ -484,7 +484,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-012: AI stream diagnostics distinguish a provider response with no text from a transport or parsing failure.
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
 - LOG-014: AI action rejection diagnostics record safe request correlation, action type, validation rule, expected result, and violation details without raw content or tool arguments.
-- LOG-015: Local development logs include AI requests, app context, tool arguments and outputs, and provider traces, while excluding stored memories, API keys, authorization values, cookies, and credentials.
+- LOG-015: Local development logs include AI requests, app context, tool arguments and outputs, stored memories, and provider traces, while redacting secret credentials.
 - LOG-016: Unexpected handled failures across browser and server operations are reported to Sentry with feature, operation, stage, safe error metadata, and a support reference.
 - LOG-017: Sentry failure events include recent app event breadcrumbs with allowlisted context and exclude account identifiers, email, credentials, and user content.
 - LOG-018: Expected outcomes such as validation failures and user cancellations do not create Sentry error events.
@@ -495,7 +495,8 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
 - LOG-024: Account sync failures retain structured error messages, details, hints, codes, statuses, and nested causes in Sentry after redacting emails, account identifiers, URLs, and credential values.
 - LOG-025: Development log batches are flushed during page shutdown so recent events remain inspectable after the browser closes.
-- LOG-027: Local development logs never contain API keys, authorization values, cookies, or credentials.
+- LOG-027: Local development logs omit recognized credential fields and redact common bearer, JWT, and provider token formats in text.
+- LOG-028: Raw keyboard diagnostics never include keystrokes entered into password, API-key, token, or credential fields.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 
