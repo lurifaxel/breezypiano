@@ -19,6 +19,7 @@ const localTraceCredentialKey = /^(api.?key|authorization|cookie|credential|pass
 const noisyKey = /^(key|code|x|y|repeat|modifiers)$/i;
 const entries: AppLogEntry[] = readStoredEntries();
 let pending: AppLogEntry[] = [];
+let inFlight: AppLogEntry[] = [];
 let verbose = true;
 let flushTimer: number | null = null;
 
@@ -44,14 +45,18 @@ const safeContext = (context: unknown): unknown => {
   }));
 };
 
-const localTraceContext = (context: unknown): unknown => {
+const localTraceContext = (context: unknown, key = '', parentName = ''): unknown => {
+  if (key === 'output' && typeof context === 'string') {
+    try { return JSON.stringify(localTraceContext(JSON.parse(context))); } catch { return context; }
+  }
   if (context === null || typeof context === 'string' || typeof context === 'number' || typeof context === 'boolean') return context;
   if (typeof context === 'bigint') return Number(context);
   if (Array.isArray(context)) return context.map((item) => localTraceContext(item));
   if (typeof context !== 'object') return undefined;
+  const name = typeof (context as Record<string, unknown>).name === 'string' ? (context as Record<string, string>).name : parentName;
   return Object.fromEntries(Object.entries(context).flatMap(([key, value]) => {
-    if (localTraceCredentialKey.test(key)) return [];
-    const traceValue = localTraceContext(value);
+    if (localTraceCredentialKey.test(key) || key === 'memories' || (key === 'arguments' && ['remember_memory', 'recall_memory'].includes(name))) return [];
+    const traceValue = localTraceContext(value, key, name);
     return traceValue === undefined ? [] : [[key, traceValue]];
   }));
 };
@@ -86,6 +91,10 @@ export const createLocalAppLogEntry = (
 
 export const serializeAppLogs = (logs: AppLogEntry[]) => logs.map((entry) => JSON.stringify(entry)).join('\n') + (logs.length ? '\n' : '');
 
+const isLocalDevelopment = () => typeof window !== 'undefined'
+  && process.env.NODE_ENV !== 'production'
+  && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+
 const persist = () => {
   if (typeof window === 'undefined') return;
   try { window.localStorage.setItem(storageKey, JSON.stringify(entries.slice(-MAX_ENTRIES))); } catch { /* diagnostics never block app actions */ }
@@ -96,12 +105,31 @@ const flush = () => {
   if (!pending.length || typeof window === 'undefined' || process.env.NODE_ENV === 'production') return;
   const batch = pending;
   pending = [];
+  inFlight = batch;
   void fetch('/api/debug-logs', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ sessionId, entries: batch }),
-  }).catch(() => { pending = [...batch, ...pending].slice(-MAX_ENTRIES); });
+  }).then(() => { inFlight = []; }).catch(() => {
+    pending = [...batch, ...pending].slice(-MAX_ENTRIES);
+    inFlight = [];
+  });
 };
+
+const flushOnPageHide = () => {
+  if ((!pending.length && !inFlight.length) || !isLocalDevelopment() || typeof navigator === 'undefined' || !navigator.sendBeacon) return;
+  const batch = [...inFlight, ...pending];
+  pending = [];
+  inFlight = [];
+  try {
+    const sent = navigator.sendBeacon('/api/debug-logs', new Blob([JSON.stringify({ sessionId, entries: batch })], { type: 'application/json' }));
+    if (!sent) pending = [...batch, ...pending].slice(-MAX_ENTRIES);
+  } catch {
+    pending = [...batch, ...pending].slice(-MAX_ENTRIES);
+  }
+};
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', flushOnPageHide);
 
 const queueFlush = () => {
   if (flushTimer === null && typeof window !== 'undefined') flushTimer = window.setTimeout(flush, 250);
@@ -133,7 +161,7 @@ export const logAppEvent = (event: string, context: AppLogContext = {}, level: A
 };
 
 export const logLocalAppEvent = (event: string, context: AppLogContext = {}, level: AppLogLevel = 'debug', namespace = 'breezypiano:app') => {
-  if (typeof window === 'undefined' || process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) return null;
+  if (!isLocalDevelopment()) return null;
   const entry = createLocalAppLogEntry(event, context, { level, namespace });
   const consoleMethod = level === 'error' ? console.error : level === 'warn' ? console.warn : level === 'debug' ? console.debug : console.info;
   consoleMethod(`[${namespace}] ${event}`, entry.context);
@@ -143,19 +171,8 @@ export const logLocalAppEvent = (event: string, context: AppLogContext = {}, lev
   return entry;
 };
 
-export const exportAppLogs = (logs = getAppLogs()) => {
-  if (typeof window === 'undefined') return false;
-  const blob = new Blob([serializeAppLogs(logs)], { type: 'application/x-ndjson' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `breezypiano-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`;
-  link.click();
-  URL.revokeObjectURL(url);
-  return true;
-};
-
 export const resetAppLogsForTests = () => {
   entries.splice(0, entries.length);
   pending = [];
+  inFlight = [];
 };

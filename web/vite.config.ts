@@ -1,5 +1,4 @@
 import { sites } from '@openai/sites-vite-plugin';
-import { appendFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/postcss';
 import tailwindVite from '@tailwindcss/vite';
@@ -7,6 +6,7 @@ import { nitro } from 'nitro/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import vinext from 'vinext';
 import { fixVinextBrowserProcessAccess } from './lib/vinext-browser-compat.ts';
+import { appendDevLogEntries } from './lib/dev-log-archive.ts';
 import { defineConfig, loadEnv, type Plugin, type PluginOption, type UserConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json' with { type: 'json' };
 
@@ -78,9 +78,7 @@ const guideLogSink: Plugin = {
           response.end(JSON.stringify({ ok: false }));
           return;
         }
-        const directory = resolve(process.env.BREEZYPIANO_GUIDE_LOG_DIR ?? 'artifacts/guide-logs');
-        await mkdir(directory, { recursive: true });
-        await appendFile(resolve(directory, `${session}.jsonl`), `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`, 'utf8');
+        await appendDevLogEntries(entries);
         response.setHeader('content-type', 'application/json');
         response.end(JSON.stringify({ ok: true }));
       } catch {

@@ -64,19 +64,17 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
 });
 
 describe('SETTINGS-48: diagnostics contains only its own controls', () => {
-  it('shows verbose logging and export diagnostics', () => {
+  it('shows verbose logging and automatic local archive details', () => {
     const onVerboseChange = vi.fn();
-    const onExport = vi.fn();
-    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={onVerboseChange} onExport={onExport} />);
+    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={onVerboseChange} />);
     expect(screen.getByRole('switch', { name: 'Verbose guide logs' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Export diagnostics' })).toBeTruthy();
+    expect(screen.getByText(/saved to web\/artifacts\/guide-logs/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export diagnostics' })).toBeNull();
     expect(screen.queryByLabelText('OpenAI API key')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Export diagnostics' }));
-    expect(onExport).toHaveBeenCalledOnce();
   });
 
   it('places the Diagnostics heading above its controls', () => {
-    render(<DiagnosticsSettingsPanel title="Diagnostics" verbose={false} onVerboseChange={vi.fn()} onExport={vi.fn()} />);
+    render(<DiagnosticsSettingsPanel title="Diagnostics" verbose={false} onVerboseChange={vi.fn()} />);
     const title = screen.getByRole('heading', { name: 'Diagnostics' });
     const control = screen.getByRole('switch', { name: 'Verbose guide logs' });
     expect(title.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

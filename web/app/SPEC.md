@@ -314,7 +314,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-COACH-002: The AI can perform every non-destructive action available to the user.
 - AI-COACH-008: AI mutations return structured success or failure results and never report an unconfirmed mutation as complete.
 - AI-COACH-009: The AI can read and change every user-facing safe setting except secret credentials.
-- AI-COACH-010: The AI can select or refresh MIDI devices and export diagnostics without exposing secret credentials or chat text.
+- AI-COACH-010: The AI can select or refresh MIDI devices without accessing credentials.
 - AI-COACH-011: The AI can add or replace the full lyrics text for an existing song section.
 - AI-COACH-012: AI-created and AI-added sections preserve supplied lyrics text.
 - AI-COACH-013: Replacing section lyrics through AI clears chord placements that may no longer match the new text.
@@ -458,7 +458,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-017: Users can clear all stored memories after explicit confirmation.
 - AI-MEMORY-018: Deleting memories updates future AI requests immediately.
 - AI-MEMORY-019: Memory storage remains bounded and rejects oversized records.
-- AI-MEMORY-020: Memory data remains browser-local and is excluded from diagnostics exports.
+- AI-MEMORY-020: Memory data remains browser-local and is excluded from diagnostic logs.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
 The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.
@@ -477,14 +477,14 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-005: Logger context records safe diagnostic summaries, such as lengths, counts, statuses, identifiers, and error categories.
 - LOG-006: High-frequency input events remain excluded unless verbose diagnostics are explicitly enabled.
 - LOG-007: Recent events persist in browser storage with a bounded size and survive reloads when storage is available.
-- LOG-008: Settings provides an Export diagnostics action that downloads recent structured events as JSON Lines.
-- LOG-009: Exported standard diagnostics contain no raw chat text or secrets.
-- LOG-010: Diagnostic export and persistence failures never block the user’s app action.
+- LOG-008: In local development, structured app events appear in the browser console and are archived automatically as JSON Lines.
+- LOG-009: Development log files are retained for at most 30 days and 50 MB under `web/artifacts/guide-logs/`.
+- LOG-010: Browser persistence and automatic archive failures never block the user’s app action.
 - LOG-011: AI stream diagnostics record safe event-type counts, byte counts, text-delta counts, completion status, and response identifiers when provided.
 - LOG-012: AI stream diagnostics distinguish a provider response with no text from a transport or parsing failure.
 - LOG-013: AI stream diagnostics record safe provider failure code, type, status, and response identifier when available.
 - LOG-014: AI action rejection diagnostics record safe request correlation, action type, validation rule, expected result, and violation details without raw content or tool arguments.
-- LOG-015: Local development logs include complete AI request messages, app context, tool arguments and outputs, and provider response traces, while still excluding API keys, authorization values, cookies, and credentials.
+- LOG-015: Local development logs include AI requests, app context, tool arguments and outputs, and provider traces, while excluding stored memories, API keys, authorization values, cookies, and credentials.
 - LOG-016: Unexpected handled failures across browser and server operations are reported to Sentry with feature, operation, stage, safe error metadata, and a support reference.
 - LOG-017: Sentry failure events include recent app event breadcrumbs with allowlisted context and exclude account identifiers, email, credentials, and user content.
 - LOG-018: Expected outcomes such as validation failures and user cancellations do not create Sentry error events.
@@ -494,8 +494,10 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
 - LOG-024: Account sync failures retain structured error messages, details, hints, codes, statuses, and nested causes in Sentry after redacting emails, account identifiers, URLs, and credential values.
+- LOG-025: Development log batches are flushed during page shutdown so recent events remain inspectable after the browser closes.
+- LOG-027: Local development logs never contain API keys, authorization values, cookies, or credentials.
 
-The diagnostics change requires focused assertions for redaction, correlation, persistence, export, and AI failure visibility, plus the full verification suite. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
+The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 
 Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
 capture and cleanup are manual checks after removing the browser journey.

@@ -83,7 +83,6 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 
 - Respect the global `Show note names` setting on keyboards.
 - `K` toggles note names, `I` advances the current chord inversion, `Space` plays the current chord, and `Escape` clears or leaves the active input.
-- `L` exports guide logs in development.
 - CHORD-EXPLORER-PIANO-1: `Alt+A W S E D F T G Y H U J K` plays chromatic notes starting at C.
 - CHORD-EXPLORER-PIANO-2: Holding `Alt+Shift` raises a computer keyboard note by one semitone.
 - CHORD-EXPLORER-PIANO-3: Computer keyboard notes update selected notes, detected chord state, guide matching, audio, and visual feedback like MIDI notes.

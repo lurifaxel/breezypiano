@@ -38,6 +38,9 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
   const entry = createLocalAppLogEntry('ai.trace', {
     request: { messages: [{ role: 'user', content: 'Create Imagine by John Lennon.' }], context: { selectedSong: null } },
     tool: { name: 'create_song', arguments: { title: 'Imagine' }, output: { ok: true } },
+    memories: [{ content: 'private saved preference' }],
+    memoryTrace: { name: 'recall_memory', arguments: '{"query":"private saved preference"}' },
+    toolOutput: { type: 'function_call_output', output: '{"memories":[{"content":"private saved preference"}]}' },
     apiKey: 'sk-secret',
     authorization: 'Bearer secret',
   }, { timestamp: '2026-09-18T12:00:00.000Z', sessionId: 'session-1' });
@@ -47,4 +50,6 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
   assert.equal(context.tool.output.ok, true);
   assert.equal('apiKey' in entry.context, false);
   assert.equal('authorization' in entry.context, false);
+  assert.equal('memories' in entry.context, false);
+  assert.doesNotMatch(JSON.stringify(entry.context), /private saved preference/);
 });

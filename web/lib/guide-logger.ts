@@ -1,7 +1,5 @@
 import {
   createAppLogEntry,
-  exportAppLogs,
-  getAppLogs,
   isAppLoggerVerbose,
   logAppEvent,
   setAppLoggerVerbose,
@@ -36,7 +34,6 @@ export const setGuideLoggerVerbose = setAppLoggerVerbose;
 export const startGuideRun = () => { guideRunId = createGuideRunId(); return guideRunId; };
 export const getGuideRunId = () => guideRunId;
 export const isGuideLoggerVerbose = isAppLoggerVerbose;
-export const getGuideLogs = () => getAppLogs().filter((entry): entry is GuideLogEntry => entry.namespace === namespace);
 
 type GuideRunContextInput = {
   songId: string;
@@ -105,5 +102,3 @@ export const logGuideVerboseEvent = (event: string, context: GuideLogContext = {
   if (isGuideLoggerVerbose()) return logGuideEvent(event, context, 'debug');
   return null;
 };
-
-export const exportGuideLogs = () => exportAppLogs(getGuideLogs());
