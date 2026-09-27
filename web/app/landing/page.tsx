@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Check, Music2, Sparkles } from 'lucide-react';
+import { BreezyPianoLogo } from '@/components/sidebar-brand';
+import { ArrowRight, Check, Sparkles } from 'lucide-react';
 
 export const landingMetadata: Metadata = {
   title: 'Breezy Piano | Find your way around the piano',
@@ -62,7 +63,7 @@ export default function LandingPage() {
         <div className="absolute -right-32 -top-40 -z-10 size-[34rem] rounded-full bg-amber-300/10 blur-3xl" />
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Breezy Piano home">
-            <span className="grid size-9 place-items-center rounded-xl bg-amber-300 text-[#241c0d]"><Music2 className="size-5" /></span>
+            <BreezyPianoLogo />
             Breezy Piano
           </Link>
           <a href="https://app.breezypiano.com" className="text-sm text-amber-100/75 transition hover:text-amber-100">Open the app <ArrowRight className="ml-1 inline size-4" /></a>

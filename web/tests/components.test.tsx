@@ -11,12 +11,28 @@ import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
+import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 
 afterEach(() => cleanup());
+
+describe('NAV-12: sidebar Breezy Piano branding', () => {
+  it('keeps the round mark on mobile and collapsed headers', () => {
+    const { rerender, container } = render(<SidebarBrand collapsed={false} />);
+    const logo = container.querySelector('[data-brand-mark]');
+    expect(logo?.getAttribute('style')).toContain('/brand/breezy-piano-logo-round.svg');
+    expect(screen.getByText('Breezy Piano').className).not.toContain('lg:sr-only');
+
+    rerender(<SidebarBrand collapsed />);
+    expect(container.querySelector('[data-brand-mark]')?.getAttribute('style')).toContain('/brand/breezy-piano-logo-round.svg');
+    expect(container.querySelector('[data-brand-mark]')?.className).toContain('size-9');
+    expect(container.querySelector('[data-brand-mark]')?.className).toContain('lg:size-8');
+    expect(screen.getByText('Breezy Piano').className).toContain('lg:sr-only');
+  });
+});
 
 describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', () => {
   it('shows settings categories and returns from settings', () => {
