@@ -19,6 +19,7 @@ export function SpotifyConnection({ request = spotifyRequest, returnTo }: Props)
       setConnected(result.connected === true);
       const query = new URLSearchParams(window.location.search);
       if (query.get('spotify') === 'error') setMessage(`Spotify connection failed.${query.get('spotify_ref') ? ` Reference: ${query.get('spotify_ref')}.` : ''}`);
+      if (query.get('spotify') === 'denied') setMessage('Spotify sign-in was cancelled.');
     }).catch((error: unknown) => {
       if (active) setMessage(error instanceof Error ? error.message : 'Spotify connection is unavailable.');
     }).finally(() => { if (active) setLoading(false); });

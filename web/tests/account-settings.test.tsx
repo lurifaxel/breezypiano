@@ -143,6 +143,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     rerender(<Harness initial={{ ...emptyData(), songs: [song], chats: [] }} />);
 
     const retry = await screen.findByRole('button', { name: 'Retry sync' }, { timeout: 3000 });
+    expect(await screen.findByText(/Account sync failed\. Your latest changes are saved here\./)).toBeTruthy();
     fireEvent.click(retry);
 
     await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
