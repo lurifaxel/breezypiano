@@ -3,6 +3,7 @@
 ## Navigation
 
 - GLOBAL-RUNTIME-001: The production browser starts without requiring the Node `process` global.
+- BRAND-ICON-001: The app uses the same Breezy Piano favicon artwork as the marketing site.
 
 - The left menu is expanded by default on desktop.
 - An icon beside the Breezy Piano logo collapses and expands the left menu.
