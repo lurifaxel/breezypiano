@@ -172,6 +172,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - HARNESS-SUPABASE-001: Verification always releases temporary worktree reservations and removes its temporary Supabase instance, even when Supabase stop fails.
 - HARNESS-VERIFY-001: Verification reports failure when required cleanup fails.
 - HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.
+- HARNESS-VERIFY-003: Each verification stage's complete output is archived and failed stages identify their log files in the final report.
 - DEPLOY-001: Production Vercel deployment starts only after production Supabase migrations succeed.
 - DEPLOY-002: A failed production migration prevents production Vercel deployment.
 - DEPLOY-003: Automatic Vercel Git deployments from `main` are disabled; production deploys only through the migration-gated workflow.
