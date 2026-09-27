@@ -274,6 +274,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-015: Local development traces correlate dictated text, routing latency and outcome, selected app command, and command success; standard telemetry excludes dictated text and command arguments.
 - AI-TRANSCRIBE-016: Voice-routed visual-only AI responses appear as assistant chat messages, and response telemetry counts visuals and preserved dictation as output.
 - AI-TRANSCRIBE-017: Transcription failure logs include provider, failure stage, and HTTP status when available, without audio or raw provider messages.
+- AI-TRANSCRIBE-019: Local voice activity detection rejects quiet-room audio and detects normal speech and short phrases in the checked-in recording fixtures.
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-141: Voice routing includes every visible AI practice example in the active chat as a selectable choice and scrolls to the selected example.

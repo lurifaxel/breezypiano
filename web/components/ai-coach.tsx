@@ -20,7 +20,7 @@ import { buildActivitySummary } from '@/lib/practice-activity';
 import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
-import { canCaptureVoice, isVoiceActive } from '@/lib/voice-activity';
+import { canCaptureVoice, createVoiceActivityDetector } from '@/lib/voice-activity';
 import { appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
@@ -1076,11 +1076,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setListening(true);
     logAppEvent('ai.transcription.started', { provider: 'openai' });
     const samples = new Float32Array(analyser.fftSize);
+    const voiceActivityDetector = createVoiceActivityDetector();
     const detect = () => {
       if (!shouldKeepListeningRef.current) return;
       analyser.getFloatTimeDomainData(samples);
       const now = performance.now();
-      if (canCaptureVoice(midiActiveRef.current, isVoiceActive(samples))) {
+      if (canCaptureVoice(midiActiveRef.current, voiceActivityDetector.isSpeech(samples))) {
         lastVoiceAtRef.current = now;
         if (recorder.state === 'inactive') recorder.start();
       } else if (recorder.state === 'recording' && now - lastVoiceAtRef.current >= 700) {

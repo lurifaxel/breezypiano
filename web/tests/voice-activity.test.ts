@@ -1,7 +1,38 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-import { canCaptureVoice, isOpenAiTranscriptionEnabled, isVoiceActive } from '../lib/voice-activity.ts';
+import { canCaptureVoice, createVoiceActivityDetector, isOpenAiTranscriptionEnabled, isVoiceActive } from '../lib/voice-activity.ts';
+
+const readPcm16Wav = async (name: string) => {
+  const file = await readFile(new URL(`./fixtures/voice-activity/${name}`, import.meta.url));
+  const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const readText = (start: number, end: number) => new TextDecoder().decode(file.subarray(start, end));
+  assert.equal(readText(0, 4), 'RIFF');
+  let offset = 12;
+  while (offset + 8 <= file.length) {
+    const chunkName = readText(offset, offset + 4);
+    const chunkLength = view.getUint32(offset + 4, true);
+    if (chunkName === 'data') {
+      const samples = new Float32Array(chunkLength / 2);
+      for (let index = 0; index < samples.length; index += 1) {
+        samples[index] = view.getInt16(offset + 8 + index * 2, true) / 32768;
+      }
+      return samples;
+    }
+    offset += 8 + chunkLength + (chunkLength % 2);
+  }
+  throw new Error(`WAV data chunk missing: ${name}`);
+};
+
+const hasActiveFrame = (samples: Float32Array) => {
+  const detector = createVoiceActivityDetector();
+  const frameSize = 320;
+  for (let offset = 0; offset < samples.length; offset += frameSize) {
+    if (detector.isSpeech(samples.subarray(offset, Math.min(offset + frameSize, samples.length)))) return true;
+  }
+  return false;
+};
 
 void test('SETTINGS-16/AI-TRANSCRIBE-001: OpenAI transcription defaults on unless explicitly disabled', () => {
   assert.equal(isOpenAiTranscriptionEnabled(undefined), true);
@@ -15,6 +46,17 @@ void test('AI-TRANSCRIBE-006: detects audio above the local activity threshold',
     isVoiceActive(new Float32Array([0, 0.001, -0.001, 0.002])),
     false,
   );
+});
+
+void test('AI-TRANSCRIBE-019: recordings distinguish quiet room from normal and short speech', async () => {
+  const [quietRoom, normalSpeech, shortPhrase] = await Promise.all([
+    readPcm16Wav('quiet_room.wav'),
+    readPcm16Wav('speech_normal.wav'),
+    readPcm16Wav('speech_short_phrase.wav'),
+  ]);
+  assert.equal(hasActiveFrame(quietRoom), false, 'quiet-room recording must not start dictation');
+  assert.equal(hasActiveFrame(normalSpeech), true, 'normal speech recording must start dictation');
+  assert.equal(hasActiveFrame(shortPhrase), true, 'short phrase recording must start dictation');
 });
 
 void test('AI-TRANSCRIBE-007: allows speech capture while MIDI notes are held', () => {

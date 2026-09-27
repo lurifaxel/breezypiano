@@ -160,6 +160,9 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
 
   return {
     ...(Object.keys(clientDefines).length ? { define: clientDefines } : {}),
+    // Vinext's RSC edge entry can be removed while another dev server sharing
+    // node_modules/.vite refreshes its optimizer cache.
+    optimizeDeps: { exclude: ['react-server-dom-webpack/server.edge'] },
     css: { postcss: { plugins: [tailwindcss()] } },
     server: {
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
