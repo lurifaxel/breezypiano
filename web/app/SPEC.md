@@ -166,6 +166,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-051: Retrying a saved account snapshot repeats account activation and browser cleanup before reporting success.
 - ACCOUNT-055: Concurrent session initialization notifications start at most one account sync per authenticated user.
 - ACCOUNT-056: Authenticated users can read their own paid entitlement to initialize account sync.
+- ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.
 - ACCOUNT-053: Recovering a pending account snapshot clears browser persistence before enabling account readiness.
 - ACCOUNT-054: Incomplete IndexedDB collections fall back to legacy values independently until initialized in IndexedDB.
