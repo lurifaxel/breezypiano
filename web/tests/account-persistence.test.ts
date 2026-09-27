@@ -81,7 +81,8 @@ void test('ACCOUNT-033: meaningful browser settings count as importable data', (
 
 void test('SETTINGS-54: an automatically created empty chat is not importable browser data', () => {
   const empty = { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} };
-  assert.equal(hasImportableData({ ...empty, chats: [{ id: 'empty', name: 'New AI chat', messages: [] }] }), false);
+  assert.equal(hasImportableData({ ...empty, chats: [{ id: 'empty', name: 'New AI chat', messages: [], ephemeral: true }] }), false);
+  assert.equal(hasImportableData({ ...empty, chats: [{ id: 'saved-empty', name: 'Saved blank chat', messages: [] }] }), true);
   assert.equal(hasImportableData({ ...empty, chats: [{ id: 'used', name: 'Practice', messages: [{ id: 'user-1', role: 'user', content: 'Help me practice' }] }] }), true);
 });
 

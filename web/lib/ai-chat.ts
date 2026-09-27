@@ -41,10 +41,15 @@ export type ChatConversation = {
   createdAt: number;
   updatedAt: number;
   activityCursor?: number;
+  ephemeral?: boolean;
 };
 
-export const hasChatMessages = (chat: { messages?: unknown }) => Array.isArray(chat.messages) && chat.messages.length > 0;
-export const chatsWithMessages = <T extends { messages?: unknown }>(chats: T[]) => chats.filter(hasChatMessages);
+export const persistableChats = <T extends object>(chats: T[]) => chats.filter((chat) => (chat as { ephemeral?: boolean }).ephemeral !== true);
+export const updateChatMessages = (chats: ChatConversation[], chatId: string, update: (messages: ChatMessage[]) => ChatMessage[]) => chats.map((chat) => {
+  if (chat.id !== chatId) return chat;
+  const { ephemeral: _ephemeral, ...updated } = chat;
+  return { ...updated, messages: update(chat.messages), updatedAt: Date.now() };
+});
 
 export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
 export const chatVisualState = <T,>(state: Record<string, T>, messageId: string, visualIndex: number) =>
@@ -98,7 +103,11 @@ export const removeChat = (chats: ChatConversation[], chatId: string) => {
 export const renameChat = (chats: ChatConversation[], chatId: string, name: string) => {
   const trimmedName = name.trim();
   if (!trimmedName) return chats;
-  return chats.map((chat) => chat.id === chatId ? { ...chat, name: trimmedName } : chat);
+  return chats.map((chat) => {
+    if (chat.id !== chatId) return chat;
+    const { ephemeral: _ephemeral, ...renamed } = chat;
+    return { ...renamed, name: trimmedName };
+  });
 };
 
 export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requestedWidth: number, minimumWidth = 360) => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chatsWithMessages, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -11,9 +11,18 @@ const messages: ChatMessage[] = [
 ];
 
 void test('SETTINGS-54: automatically created empty chats are not persisted as browser data', () => {
-  const emptyChat = { id: 'empty', messages: [] };
+  const emptyChat = { id: 'empty', messages: [], ephemeral: true };
+  const intentionallyEmptyChat = { id: 'saved-empty', messages: [] };
   const conversation = { id: 'used', messages: [{ id: 'u1', role: 'user', content: 'Help me practice' }] };
-  assert.deepEqual(chatsWithMessages([emptyChat, conversation]), [conversation]);
+  assert.deepEqual(persistableChats([emptyChat, intentionallyEmptyChat, conversation]), [intentionallyEmptyChat, conversation]);
+});
+
+void test('AI-CHAT-070/071: emptying a placeholder message preserves the conversation', () => {
+  const placeholder = { id: 'chat-1', name: 'New AI chat', messages: [], createdAt: 1, updatedAt: 1, ephemeral: true };
+  const started = updateChatMessages([placeholder], 'chat-1', () => [{ id: 'u1', role: 'user', content: 'Practice' }]);
+  const emptied = updateChatMessages(started, 'chat-1', () => []);
+  assert.equal(persistableChats(emptied).length, 1);
+  assert.equal(emptied[0]?.ephemeral, undefined);
 });
 
 void test('AI-CHAT-017/018/019: editing a message rewinds only the current chat', () => {
@@ -44,6 +53,12 @@ void test('AI-CHAT-056: renaming a chat updates only the selected chat', () => {
     chats[0],
     { ...chats[1], name: 'Renamed' },
   ]);
+});
+
+void test('AI-CHAT-056: renaming an empty placeholder makes it persistent', () => {
+  const placeholder = { id: 'chat-1', name: 'New AI chat', messages: [], createdAt: 1, updatedAt: 1, ephemeral: true };
+  const [renamed] = renameChat([placeholder], 'chat-1', 'My blank notes');
+  assert.deepEqual(persistableChats([renamed!]), [{ id: 'chat-1', name: 'My blank notes', messages: [], createdAt: 1, updatedAt: 1 }]);
 });
 
 void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () => {

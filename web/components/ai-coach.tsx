@@ -6,7 +6,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { chatVisualKey, chatVisualState, chatsWithMessages, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { chatVisualKey, chatVisualState, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -61,6 +61,10 @@ const storageKey = 'breezypiano-ai-chat';
 const paneWidthStorageKey = 'breezypiano-ai-pane-width';
 const settingsKey = 'breezypiano-settings';
 const currentTime = () => Date.now();
+const createEmptyChatPlaceholder = (): ChatConversation => {
+  const now = currentTime();
+  return { id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: now, updatedAt: now, ephemeral: true };
+};
 const authHeaders = async (headers: Record<string, string> = {}) => {
   const session = await getSupabase()?.auth.getSession();
   const token = session?.data.session?.access_token;
@@ -660,7 +664,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   useEffect(() => { if (!aiVoiceEnabled) stopSpeech(); }, [aiVoiceEnabled]);
   const setMessages = (updater: ChatMessage[] | ((current: ChatMessage[]) => ChatMessage[])) => {
     if (!activeChat?.id) return;
-    setChats((current) => current.map((chat) => chat.id === activeChat.id ? { ...chat, messages: typeof updater === 'function' ? updater(chat.messages) : updater, updatedAt: Date.now() } : chat));
+    const chatId = activeChat.id;
+    setChats((current) => updateChatMessages(current, chatId, typeof updater === 'function' ? updater : () => updater));
   };
 
   useEffect(() => {
@@ -671,7 +676,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!active) return;
       const legacy = readStoredChats();
       const stored = { chats: browserStored?.chats.length ? browserStored.chats as ChatConversation[] : legacy.chats, activeChatId: legacy.activeChatId, paneWidth: legacy.paneWidth };
-      const hydratedChats = stored.chats.length ? stored.chats : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
+      const hydratedChats = stored.chats.length ? stored.chats : [createEmptyChatPlaceholder()];
       setChats(hydratedChats);
       setActiveChatId(stored.activeChatId ?? hydratedChats[0]?.id ?? null);
       const storedPaneWidth = readStoredPaneWidth(stored.paneWidth);
@@ -687,7 +692,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const loadAccountChats = (event: Event) => {
       const chats = (event as CustomEvent<unknown[]>).detail;
       if (!Array.isArray(chats)) return;
-      const hydratedChats = chats.length ? chats as ChatConversation[] : [{ id: crypto.randomUUID(), name: 'New AI chat', messages: [], createdAt: Date.now(), updatedAt: Date.now() } satisfies ChatConversation];
+      const hydratedChats = chats.length ? chats as ChatConversation[] : [createEmptyChatPlaceholder()];
       setChats(hydratedChats);
       setActiveChatId(hydratedChats[0]?.id ?? null);
       setStorageHydrated(true);
@@ -714,25 +719,25 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   useEffect(() => {
     if (!storageHydrated) return;
-    const persistableChats = chatsWithMessages(chats);
+    const savedChats = persistableChats(chats);
     if (persistenceMode === 'account') {
       if (!accountReady) return;
       void getSupabase()?.auth.getUser().then(({ data: result }) => {
         const client = getSupabase();
-        if (client && result.user) void enqueueAccountChatSave(client, result.user.id, persistableChats).then(() => {
+        if (client && result.user) void enqueueAccountChatSave(client, result.user.id, savedChats).then(() => {
           setChatSaveFailed(false);
           void writeBrowserChats([]);
         }).catch(() => {
           setChatSaveFailed(true);
-          void writeBrowserChats(persistableChats);
+          void writeBrowserChats(savedChats);
           logAppEvent('ai.chat.persistence_failed', {}, 'warn');
         });
       });
     } else {
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify({ chats: persistableChats, activeChatId: persistableChats.some((chat) => chat.id === activeChat?.id) ? activeChat?.id : null, paneWidth }));
-        void writeBrowserChats(persistableChats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
-        logAppEvent('ai.chat.persisted', { chatCount: persistableChats.length, messageCount: persistableChats.reduce((count, chat) => count + chat.messages.length, 0) });
+        window.localStorage.setItem(storageKey, JSON.stringify({ chats: savedChats, activeChatId: savedChats.some((chat) => chat.id === activeChat?.id) ? activeChat?.id : null, paneWidth }));
+        void writeBrowserChats(savedChats).catch(() => logAppEvent('ai.chat.persistence_failed', {}, 'warn'));
+        logAppEvent('ai.chat.persisted', { chatCount: savedChats.length, messageCount: savedChats.reduce((count, chat) => count + chat.messages.length, 0) });
       } catch { logAppEvent('ai.chat.persistence_failed', {}, 'warn'); }
     }
     window.dispatchEvent(new Event('breezypiano-account-chat-updated'));

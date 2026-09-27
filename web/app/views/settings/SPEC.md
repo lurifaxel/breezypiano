@@ -59,7 +59,7 @@
 - SPOTIFY-CONNECTION-007: Spotify OAuth outcomes are shown in Settings, with a support reference for reported failures.
 - SETTINGS-52: Connected account settings show the account email without explanatory or routine success text.
 - SETTINGS-53: Spotify settings show connection state through available controls without explanatory or routine success text; failures remain visible.
-- SETTINGS-54: An automatically created empty AI chat does not count as importable browser data or trigger an account data choice on reload.
+- SETTINGS-54: An automatically created empty AI chat does not count as importable browser data, while intentionally empty chats remain available for account import.
 
 ## Verification
 
