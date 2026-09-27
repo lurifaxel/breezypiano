@@ -273,6 +273,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-141: Voice routing includes every visible AI practice example in the active chat as a selectable choice and scrolls to the selected example.
+- AI-CHAT-142: In text chat, explicit requests for supported app actions execute; the request remains in history, and existing confirmation rules still apply to consequential changes.
+- AI-CHAT-143: Text chat can open or close chat, scroll to the bottom, navigate to a shown AI example, and operate the active dialog through its accessible controls.
+- AI-CHAT-144: Clear mixed requests perform the requested action and answer the question in one turn; ambiguous targets are clarified before acting.
+- AI-CHAT-145: Unsupported or blocked requested actions are reported as capability gaps and explained without claiming success.
 - AI-CHAT-008: The coach parses streamed server-sent events across chunk boundaries and line-ending variants.
 - AI-CHAT-009: A successful response with no assistant text never leaves an unexplained loading placeholder.
 - AI-CHAT-024: Assistant text embedded in a completed Responses API event is rendered when no text delta was streamed.

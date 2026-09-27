@@ -2,6 +2,15 @@ import type { AiAction } from './ai-actions.ts';
 
 export type VoiceDecision = 'action' | 'draft' | 'reply';
 
+export const dispatchAiCoachAction = (
+  action: AiAction,
+  voiceRouting: boolean,
+  applyCoachAction: (action: AiAction) => unknown,
+  applyAppAction: (action: AiAction) => unknown,
+) => voiceRouting || action.type === 'manage_chat' || action.type === 'interact_with_dialog'
+  ? applyCoachAction(action)
+  : applyAppAction(action);
+
 export const voiceDecisionMetric = (startedAt: number, completedAt: number, decision: VoiceDecision) => ({
   decision,
   decisionLatencyMs: Math.max(0, Math.round(completedAt - startedAt)),
@@ -52,6 +61,17 @@ export const performVoiceDialogAction = (document: Document, action: Extract<AiA
     Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, action.value);
     input.dispatchEvent(new view.Event('input', { bubbles: true }));
     input.dispatchEvent(new view.Event('change', { bubbles: true }));
+    return true;
+  }
+  if (action.operation === 'select') {
+    const select = (Array.from(dialog.querySelectorAll('select')) as HTMLSelectElement[]).find((element) => matchesLabel(element as unknown as HTMLElement, action.label));
+    if (!select || action.value === undefined) return false;
+    const option = [...select.options].find((candidate) => candidate.value === action.value || candidate.textContent?.trim().toLocaleLowerCase() === action.value!.trim().toLocaleLowerCase());
+    const view = select.ownerDocument.defaultView;
+    if (!option || !view) return false;
+    Object.getOwnPropertyDescriptor(view.HTMLSelectElement.prototype, 'value')?.set?.call(select, option.value);
+    select.dispatchEvent(new view.Event('input', { bubbles: true }));
+    select.dispatchEvent(new view.Event('change', { bubbles: true }));
     return true;
   }
   const candidates = [...dialog.querySelectorAll<HTMLElement>('button,[role="button"],[role="option"],input[type="submit"]')];

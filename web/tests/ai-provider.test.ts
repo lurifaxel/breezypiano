@@ -78,7 +78,7 @@ void test('AI-COACH-026/027: provider separates advice from explicitly requested
 
 void test('AI-COACH-028: provider matches the latest user prompt language', () => {
   assert.match(aiCoachInstructions, /same language.*latest prompt/i);
-  assert.match(aiCoachInstructions, /confirmed action completes.*same language/i);
+  assert.match(aiCoachInstructions, /completed actions.*brief confirmation.*same language/i);
 });
 
 void test('AI-COACH-023: source-linked song instructions require exact-source verification', () => {
@@ -159,7 +159,7 @@ void test('AI-TRANSCRIBE-010/011 and AI-CHAT-139: provider exposes voice routing
     assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
   }
   assert.match(aiCoachInstructions, /voiceCommandRouting/i);
-  assert.match(aiCoachInstructions, /do not add command turns to chat/i);
+  assert.match(aiCoachInstructions, /voice command turns do not/i);
   assert.match(aiCoachInstructions, /interact_with_dialog/i);
 });
 

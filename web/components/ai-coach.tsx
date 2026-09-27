@@ -29,7 +29,7 @@ import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachment
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
-import { performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '@/lib/voice-command';
+import { dispatchAiCoachAction, performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '@/lib/voice-command';
 
 type Citation = { url: string; title?: string };
 
@@ -1103,6 +1103,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!result.ok) setError(result.error);
   };
 
+  const dispatchAction = (action: AiAction, requestId: string, responseId?: string, voiceRouting = false) => dispatchAiCoachAction(
+    action,
+    voiceRouting,
+    () => applyVoiceAction(action, requestId),
+    () => onAction(action, { requestId, ...(responseId ? { responseId } : {}) }),
+  );
+
   const send = async (submittedContent = '', voiceRouting = false) => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
     const attachments = voiceRouting ? [] : draftAttachments;
@@ -1195,7 +1202,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined), { since: activityWindow.from, through: activityWindow.through }); }
       catch { activitySummary = buildActivitySummary([], { since: activityWindow.from, through: activityWindow.through }); logAppEvent('activity.read.failed', {}, 'warn'); }
     }
-    const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}), ...(voiceRouting ? { voiceCommandRouting: true, activeDialog: voiceDialogContext(document), voiceExamples: getVoiceChatExamples(messages) } : {}) };
+    const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}), activeDialog: voiceDialogContext(document), voiceExamples: getVoiceChatExamples(messages), ...(voiceRouting ? { voiceCommandRouting: true } : {}) };
     let phase = 'request';
     let requestCompleted = false;
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
@@ -1280,8 +1287,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (action) {
           if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting }); }
           else {
-            if (voiceRouting) applyVoiceAction(action, requestId);
-            else onAction(action, { requestId });
+            dispatchAction(action, requestId, undefined, voiceRouting);
           }
         }
         if (voiceRouting) {
@@ -1549,7 +1555,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (action && requiresAiConfirmation(action)) {
           setPendingAction(action);
           setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, voiceRouting: true });
-        } else if (action) applyVoiceAction(action, requestId);
+        } else if (action) dispatchAction(action, requestId, streamStats.responseId, true);
         if (preservedDictation) appendVoiceTextToDraft(preservedDictation);
         else if (!action && finalAnswer) setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'assistant', content: finalAnswer }]);
         else if (!action && !finalAnswer) appendVoiceTextToDraft(content);
@@ -1558,7 +1564,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (action) {
           if (requiresAiConfirmation(action)) { setPendingAction(action); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content }); }
           else {
-            onAction(action, { requestId, responseId: streamStats.responseId });
+            dispatchAction(action, requestId, streamStats.responseId);
           }
         }
       }

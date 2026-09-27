@@ -2,7 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 // @ts-expect-error jsdom is a test runtime dependency without bundled declarations.
 import { JSDOM } from 'jsdom';
-import { performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '../lib/voice-command.ts';
+import { dispatchAiCoachAction, performVoiceDialogAction, voiceDecisionMetric, voiceDialogContext } from '../lib/voice-command.ts';
+
+void test('AI-CHAT-143: text chat dispatches chat and dialog controls locally while app actions use the app handler', () => {
+  const calls: string[] = [];
+  const dispatch = (action: { type: string }) => dispatchAiCoachAction(
+    action as never,
+    false,
+    () => calls.push('coach'),
+    () => calls.push('app'),
+  );
+  dispatch({ type: 'manage_chat' });
+  dispatch({ type: 'interact_with_dialog' });
+  dispatch({ type: 'navigate' });
+  assert.deepEqual(calls, ['coach', 'coach', 'app']);
+});
 
 void test('AI-TRANSCRIBE-012: voice decision telemetry reports nonnegative latency and decision type', () => {
   assert.deepEqual(voiceDecisionMetric(12.2, 55.8, 'action'), { decision: 'action', decisionLatencyMs: 44 });
@@ -32,4 +46,15 @@ void test('AI-TRANSCRIBE-011: voice dialog commands fill only the requested labe
   assert.equal(input.value, 'https://example.test');
   assert.equal(inputEvents, 1);
   assert.equal(performVoiceDialogAction(document, { type: 'interact_with_dialog', operation: 'fill', label: 'Other field', value: 'no' }), false);
+});
+
+void test('AI-TRANSCRIBE-011: voice dialog commands select a requested native option and dispatch change events', () => {
+  const { window } = new JSDOM('<dialog open aria-label="Choose tempo"><label for="tempo">Tempo</label><select id="tempo"><option value="90">Slow</option><option value="120">Fast</option></select></dialog>');
+  const { document } = window;
+  const select = document.querySelector('select')!;
+  let changed = 0;
+  select.addEventListener('change', () => { changed += 1; });
+  assert.equal(performVoiceDialogAction(document, { type: 'interact_with_dialog', operation: 'select', label: 'Tempo', value: 'Fast' }), true);
+  assert.equal(select.value, '120');
+  assert.equal(changed, 1);
 });
