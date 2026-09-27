@@ -81,10 +81,11 @@ export const resolveSystemOneDecision = (response: SystemOneResponse, actions: R
   const intent = response.answers?.command_intent?.noul;
   const command = response.answers?.command;
   if (typeof intent !== 'number' || command?.type !== 'choice' || typeof command.choice !== 'string' || typeof command.confidence !== 'number') return { kind: 'fallback' as const };
-  if (intent < threshold || command.confidence < threshold) return { kind: 'fallback' as const };
-  if (command.choice === 'unsupported_app_command') return { kind: 'unsupported' as const, commandConfidence: intent, actionConfidence: command.confidence };
+  const confidence = { commandConfidence: intent, actionConfidence: command.confidence };
+  if (intent < threshold || command.confidence < threshold) return { kind: 'fallback' as const, ...confidence };
+  if (command.choice === 'unsupported_app_command') return { kind: 'unsupported' as const, ...confidence };
   const selected = actions.find((action) => action.id === command.choice);
   return selected
-    ? { kind: 'action' as const, action: selected.action, commandConfidence: intent, actionConfidence: command.confidence }
-    : { kind: 'fallback' as const };
+    ? { kind: 'action' as const, action: selected.action, ...confidence }
+    : { kind: 'fallback' as const, ...confidence };
 };

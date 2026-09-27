@@ -28,5 +28,5 @@ void test('AI-TRANSCRIBE-013: System One only dispatches confident, supported co
     command_intent: { type: 'noul', noul: 0.97 },
     command: { type: 'choice', choice: 'navigate_settings', confidence: 0.72 },
   } }, built.actions);
-  assert.equal(uncertainAction.kind, 'fallback');
+  assert.deepEqual(uncertainAction, { kind: 'fallback', commandConfidence: 0.97, actionConfidence: 0.72 });
 });

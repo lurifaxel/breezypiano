@@ -361,6 +361,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-EVAL-005: The opt-in live model eval checks a qualitative slow-and-flowing request with timing rules and an LLM judge.
 - AI-EVAL-006: The opt-in live model eval checks an even, detached exercise with timing rules and an LLM judge.
 - AI-EVAL-007: The evaluation rejects incomplete, malformed, or out-of-range LLM judge results.
+- AI-EVAL-009: The live voice-routing eval reports Jev command-intent and action confidence for each case, including fallback cases.
 - AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
 - AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.
 - AI-COACH-025: When the AI creates chord-based song content, it may provide visual chordRowBreaks after source lines, lyric lines, or short phrases without changing canonical musical timing.

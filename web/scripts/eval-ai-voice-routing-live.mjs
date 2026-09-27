@@ -64,6 +64,9 @@ const requestJev = async (utterance) => {
       : resolved.kind === 'unsupported' ? 'unsupported_app_command' : 'no_app_command',
     usage: result.usage,
     fallback: resolved.kind !== 'action',
+    confidence: typeof resolved.commandConfidence === 'number' && typeof resolved.actionConfidence === 'number'
+      ? { commandIntent: resolved.commandConfidence, action: resolved.actionConfidence }
+      : null,
   };
 };
 
@@ -92,6 +95,7 @@ for (const [utterance, expected] of cases) {
     actual: result?.decision ?? 'no_app_command',
     correct: expected === result?.decision,
     fallbackToOpenAi: Boolean(jevResult?.fallback),
+    jevConfidence: jevResult?.confidence ?? null,
     latencyMs: Math.round(performance.now() - start),
     inputTokens,
     outputTokens,

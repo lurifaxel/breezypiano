@@ -76,6 +76,7 @@ void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and
       assert.match(source, /requestJev/);
       assert.match(source, /requestOpenAi/);
       assert.match(source, /estimatedCostUsd/);
+      assert.match(source, /jevConfidence/);
     } else assert.match(source, /requestLiveAiResponse/, command);
     assert.doesNotMatch(source, /browser-harness|playwright|startBrowser|captureResponsive|\bpage\.|document\.|window\./i, command);
   }
