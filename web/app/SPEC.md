@@ -260,14 +260,14 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-002: Clicking the microphone starts or stops continuous recording; routed transcripts never enter the composer draft.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
 - AI-VOICE-004: Permission, recording, and transcription failures preserve the draft and show actionable errors; the microphone remains retryable.
-- AI-VOICE-005: The microphone indicates active recording without routine status text; each recording segment stops after one minute while continuous listening remains active.
+- AI-VOICE-005: The microphone indicates listening without routine status text; speech clips split at 15 seconds while continuous listening remains active.
 - AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
 - AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
 - AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and routes each detected speech segment without inserting it into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
 - AI-TRANSCRIBE-004: If OpenAI transcription is unavailable or fails, the user sees a non-blocking error and the existing browser dictation remains available.
-- AI-TRANSCRIBE-005: Recorded audio uses a browser-supported MIME type and matching filename extension before upload.
+- AI-TRANSCRIBE-005: OpenAI continuous dictation uploads locally encoded mono PCM WAV clips.
 - AI-TRANSCRIBE-006: OpenAI transcription uses local voice activity detection to upload speech segments while listening remains enabled.
 - AI-TRANSCRIBE-007: Local voice activity detection can capture persistent speech while MIDI notes are held, so users can talk while playing.
 - AI-TRANSCRIBE-008: The dictation control toggles continuous listening on and off.
@@ -280,6 +280,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-026: Ordinary-level microphone activity must persist for 200 ms before starting a recording; clear high-level speech starts immediately.
 - AI-TRANSCRIBE-028: Local transcription failure traces include clip duration and the safe server error reason; standard telemetry omits response details, transcripts, and audio payloads.
 - AI-TRANSCRIBE-029: Successfully transcribed speech that receives an assistant reply or app action is shown as a user chat message; discarded noise and no-response speech remain hidden.
+- AI-TRANSCRIBE-030: Continuous dictation buffers audio locally, creates clips only after speech crosses the activity threshold, includes 150 ms before speech onset and after the final speech frame, and trims other leading and trailing silence.
+- AI-TRANSCRIBE-031: A clip ends after 1.2 seconds below the speech threshold; shorter pauses remain inside the clip, and clips split at 15 seconds without stopping microphone listening.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
 - AI-TRANSCRIBE-012: Each voice-routing decision records latency and whether it became an app action, chat reply, no response, failure, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.

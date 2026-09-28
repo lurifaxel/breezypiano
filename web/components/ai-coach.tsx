@@ -18,8 +18,8 @@ import { activityIntervalForTurn } from '@/lib/ai-chat';
 import { buildActivitySummary } from '@/lib/practice-activity';
 import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
-import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
+import { createVoiceClipSegmenter, encodeMonoPcmWav, type VoiceAudioClip } from '@/lib/voice-clip';
 import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, hasVoiceReplyOutput, preservedDictationFromCalls, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
@@ -440,17 +440,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const speechGenerationRef = useRef(0);
   const speechAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserRecognition | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const voiceCaptureNodeRef = useRef<AudioWorkletNode | null>(null);
+  const voiceClipSegmenterRef = useRef<ReturnType<typeof createVoiceClipSegmenter> | null>(null);
+  const submitVoiceClipRef = useRef<((clip: VoiceAudioClip) => void) | null>(null);
   const micLevelAudioContextRef = useRef<AudioContext | null>(null);
   const micLevelTimerRef = useRef<number | null>(null);
   const realtimeConnectionRef = useRef<RTCPeerConnection | null>(null);
   const realtimeStreamRef = useRef<MediaStream | null>(null);
   const realtimeAudioRef = useRef<HTMLAudioElement>(null);
-  const vadTimerRef = useRef<number | null>(null);
-  const transcriptionLimitTimerRef = useRef<number | null>(null);
-  const recordingChunksRef = useRef<Blob[]>([]);
 
   const showRequestStatus = useCallback((message: string, clearAfterMs = 0) => {
     if (requestStatusTimerRef.current !== null) window.clearTimeout(requestStatusTimerRef.current);
@@ -462,7 +461,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }, []);
 
   useEffect(() => () => { if (requestStatusTimerRef.current !== null) window.clearTimeout(requestStatusTimerRef.current); }, []);
-  const lastVoiceAtRef = useRef(0);
   const shouldKeepListeningRef = useRef(false);
   const midiActiveRef = useRef(midiActive);
   const autoSendTimerRef = useRef<number | null>(null);
@@ -1013,28 +1011,30 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setMicInputLevel(0);
   };
 
-  const stopTranscription = () => {
+  const stopTranscription = (reason: 'user' | 'setup_failure' | 'capture_failure' | 'unmount' = 'user') => {
+    const wasListening = shouldKeepListeningRef.current;
     autoSendEligibleRef.current = false;
     clearAutoSendTimer();
     shouldKeepListeningRef.current = false;
-    if (vadTimerRef.current !== null) window.clearTimeout(vadTimerRef.current);
-    vadTimerRef.current = null;
-    if (transcriptionLimitTimerRef.current !== null) window.clearTimeout(transcriptionLimitTimerRef.current);
-    transcriptionLimitTimerRef.current = null;
+    if (voiceCaptureNodeRef.current) {
+      voiceCaptureNodeRef.current.port.onmessage = null;
+      voiceCaptureNodeRef.current.port.close();
+      voiceCaptureNodeRef.current.disconnect();
+    }
+    voiceCaptureNodeRef.current = null;
+    voiceClipSegmenterRef.current = null;
+    submitVoiceClipRef.current = null;
     stopMicLevelMonitor();
     recognitionRef.current?.stop?.();
-    const recorderIsActive = recorderRef.current?.state === 'recording';
-    if (recorderIsActive) recorderRef.current?.stop();
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
     void audioContextRef.current?.close();
     audioContextRef.current = null;
     recognitionRef.current = null;
-    recorderRef.current = null;
     mediaStreamRef.current = null;
-    if (!recorderIsActive) recordingChunksRef.current = [];
     setListening(false);
     setSpeechCandidate(false);
     setRecordingSegment(false);
+    if (wasListening) logAppEvent('ai.transcription.stopped', { reason });
   };
 
   const stopRealtime = () => {
@@ -1086,35 +1086,45 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   useEffect(() => () => stopRealtime(), []);
 
   const transcribeWithOpenAi = async () => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Audio recording is not supported in this browser.');
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Audio recording is not supported in this browser.');
     const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextConstructor) throw new Error('Local voice activity detection is not supported in this browser.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaStreamRef.current = stream;
-    const recordingFormat = chooseVoiceRecordingFormat((mimeType) => MediaRecorder.isTypeSupported(mimeType));
-    const recorder = new MediaRecorder(stream, recordingFormat.mimeType ? { mimeType: recordingFormat.mimeType } : undefined);
     const audioContext = new AudioContextConstructor();
-    const analyser = audioContext.createAnalyser();
-    analyser.fftSize = 1024;
-    audioContext.createMediaStreamSource(stream).connect(analyser);
-    await audioContext.resume();
-    recorderRef.current = recorder;
     audioContextRef.current = audioContext;
-    recordingChunksRef.current = [];
-    let recordingStartedAt: number | null = null;
-    let segmentStopPending = false;
-    recorder.ondataavailable = (event) => { if (event.data.size) recordingChunksRef.current.push(event.data); };
-    recorder.onstop = () => {
-      if (transcriptionLimitTimerRef.current !== null) window.clearTimeout(transcriptionLimitTimerRef.current);
-      transcriptionLimitTimerRef.current = null;
-      segmentStopPending = false;
-      const chunks = recordingChunksRef.current;
-      recordingChunksRef.current = [];
-      setRecordingSegment(false);
-      const durationMs = recordingStartedAt === null ? undefined : Math.max(0, Math.round(performance.now() - recordingStartedAt));
-      recordingStartedAt = null;
-      if (!chunks.length) return;
+    await audioContext.resume();
+    if (!audioContext.audioWorklet) throw new Error('Speech recording is not supported in this browser.');
+    await audioContext.audioWorklet.addModule('/voice-capture-processor.js');
+    const captureNode = new AudioWorkletNode(audioContext, 'voice-capture-processor', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      channelCount: 1,
+      channelCountMode: 'explicit',
+      outputChannelCount: [1],
+    });
+    const silenceGain = audioContext.createGain();
+    silenceGain.gain.value = 0;
+    audioContext.createMediaStreamSource(stream).connect(captureNode);
+    captureNode.connect(silenceGain).connect(audioContext.destination);
+    voiceCaptureNodeRef.current = captureNode;
+    captureNode.onprocessorerror = () => {
+      logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_processor', errorName: 'AudioWorkletError' }, 'warn');
+      stopTranscription('capture_failure');
+      setError(transcriptionRetryMessage);
+    };
+    const voiceActivityDetector = createVoiceActivityDetector(audioContext.sampleRate);
+    const segmenter = createVoiceClipSegmenter(audioContext.sampleRate);
+    voiceClipSegmenterRef.current = segmenter;
+    let lastLevelUpdateAt = 0;
+
+    const submitClip = (clip: VoiceAudioClip) => {
+      const wav = encodeMonoPcmWav(clip.samples, audioContext.sampleRate);
+      const durationMs = Math.round(clip.samples.length / audioContext.sampleRate * 1_000);
+      const audio = new File([wav], 'dictation.wav', { type: wav.type });
       setPendingTranscriptions((count) => count + 1);
+      logAppEvent('ai.transcription.clip.ready', { durationMs, audioBytes: audio.size, endReason: clip.reason });
+      logLocalAppEvent('ai.transcription.clip_trace', { durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
       void (async () => {
         let failureStage = 'prepare_upload';
         let responseStatus: number | undefined;
@@ -1122,7 +1132,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         let audioType: string | undefined;
         let responseError: string | undefined;
         try {
-          const audio = new File(chunks, `dictation.${recordingFormat.extension}`, { type: recorder.mimeType || recordingFormat.mimeType || 'audio/webm' });
           audioBytes = audio.size;
           audioType = audio.type;
           const form = new FormData();
@@ -1148,46 +1157,36 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         }
       })();
     };
+    submitVoiceClipRef.current = submitClip;
     shouldKeepListeningRef.current = true;
     setListening(true);
-    logAppEvent('ai.transcription.started', { provider: 'openai' });
-    const samples = new Float32Array(analyser.fftSize);
-    const voiceActivityDetector = createVoiceActivityDetector(audioContext.sampleRate);
-    const detect = () => {
-      if (!shouldKeepListeningRef.current) return;
-      analyser.getFloatTimeDomainData(samples);
-      setMicInputLevel(getMicInputLevel(samples));
+    logAppEvent('ai.transcription.started', { provider: 'openai', capture: 'local_pcm' });
+    captureNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+      if (!shouldKeepListeningRef.current || voiceCaptureNodeRef.current !== captureNode) return;
+      const samples = event.data instanceof Float32Array ? event.data : new Float32Array(event.data as unknown as ArrayBuffer);
       const now = performance.now();
-      const speechDetected = voiceActivityDetector.isSpeech(samples);
-      setSpeechCandidate(voiceActivityDetector.speechCandidate);
-      if (canCaptureVoice(midiActiveRef.current, speechDetected)) {
-        lastVoiceAtRef.current = now;
-        if (recorder.state === 'inactive' && !segmentStopPending) {
-          recordingStartedAt = performance.now();
-          recorder.start();
-          setRecordingSegment(true);
-          transcriptionLimitTimerRef.current = window.setTimeout(() => {
-            transcriptionLimitTimerRef.current = null;
-            if (recorder.state !== 'recording') return;
-            segmentStopPending = true;
-            logAppEvent('ai.transcription.limit_reached', { limitMs: 60_000, scope: 'segment' });
-            recorder.stop();
-          }, 60_000);
-        }
-      } else if (recorder.state === 'recording' && now - lastVoiceAtRef.current >= 700) {
-        recorder.stop();
-        setRecordingSegment(false);
+      if (now - lastLevelUpdateAt >= 50) {
+        setMicInputLevel(getMicInputLevel(samples));
+        lastLevelUpdateAt = now;
       }
-      vadTimerRef.current = window.setTimeout(detect, 50);
+      const speechDetected = canCaptureVoice(midiActiveRef.current, voiceActivityDetector.isSpeech(samples));
+      setSpeechCandidate(voiceActivityDetector.speechCandidate);
+      const clips = segmenter.push(samples, voiceActivityDetector.speechCandidate, speechDetected);
+      setRecordingSegment(segmenter.isRecording);
+      clips.forEach(submitClip);
     };
-    detect();
   };
 
   const transcribe = () => {
-    if (listening) { stopTranscription(); return; }
+    if (listening) {
+      const finalClip = voiceClipSegmenterRef.current?.finish();
+      if (finalClip) submitVoiceClipRef.current?.(finalClip);
+      stopTranscription();
+      return;
+    }
     if (aiTranscriptionEnabled) {
       void transcribeWithOpenAi().catch((error: unknown) => {
-        stopTranscription();
+        stopTranscription('setup_failure');
         setListening(false);
         setError(transcriptionRetryMessage);
         logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
@@ -1241,7 +1240,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const voiceInputState = !listening ? 'inactive' : recordingSegment ? 'recording' : speechCandidate ? 'speech-detected' : 'listening';
   const composerActivity = busy && (requestStatus.startsWith('Acting') || requestStatus.startsWith('Doing:')) ? 'Acting' : busy ? 'Thinking' : '';
 
-  useEffect(() => () => stopTranscription(), []);
+  useEffect(() => () => stopTranscription('unmount'), []);
 
   const restoreRequestToDraft = (text: string) => {
     if (!text.trim()) return;

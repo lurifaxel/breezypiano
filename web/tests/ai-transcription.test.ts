@@ -30,6 +30,19 @@ void test('AI-VOICE-001/007: forwards audio and BYOK through the server without 
   assert.equal(calls, 1);
 });
 
+void test('AI-VOICE-006/AI-TRANSCRIBE-030: accepts locally segmented PCM WAV speech clips', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const uploaded = (init.body as FormData).get('file') as File;
+    assert.equal(uploaded.name, 'dictation.wav');
+    assert.equal(uploaded.type, 'audio/wav');
+    return Response.json({ text: 'Play C major' });
+  });
+  const wav = new File([new Uint8Array(48)], 'dictation.wav', { type: 'audio/wav' });
+  const response = await POST(request(wav));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { text: 'Play C major' });
+});
+
 void test('AI-TRANSCRIBE-024: rejects malformed transcription language hints', async (t) => {
   t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected provider call'); });
   assert.equal((await POST(request(undefined, 'test-key', 'en-US'))).status, 400);

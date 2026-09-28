@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (language !== null && (typeof language !== 'string' || !/^[a-z]{2}$/i.test(language))) return json({ error: 'Choose a valid transcription language.' }, 400);
   if (!(audio instanceof File) || !audio.size) return json({ error: 'The recording was empty. Please try again.' }, 400);
   if (audio.size > 25_000_000) return json({ error: 'The recording is too large. Please record a shorter message.' }, 413);
-  if (!['audio/webm', 'audio/mp4'].includes(audio.type.split(';')[0])) return json({ error: 'This recording format is not supported.' }, 400);
+  if (!['audio/webm', 'audio/mp4', 'audio/wav'].includes(audio.type.split(';')[0])) return json({ error: 'This recording format is not supported.' }, 400);
   const resolved = await resolveAiAccess(request, typeof key === 'string' ? key : undefined);
   if (resolved.error) return resolved.error;
   try {
