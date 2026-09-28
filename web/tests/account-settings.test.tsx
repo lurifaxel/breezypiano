@@ -202,6 +202,22 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.syncPracticeActivity).not.toHaveBeenCalled();
   });
 
+  it('ACTIVITY-010: keeps anonymous activity when browser cleanup fails during account choice', async () => {
+    let localActivityCount = 3;
+    mocks.countPracticeActivity.mockImplementation(async () => localActivityCount);
+    mocks.clearLocalPracticeActivity.mockImplementation(async () => { localActivityCount = 0; });
+    mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('storage unavailable'));
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
+    await screen.findByText(/Account data could not be loaded\. Retry the choice\./);
+
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+    expect(localActivityCount).toBe(3);
+    expect(screen.getByText('Choose where to keep your Breezy Piano data')).toBeTruthy();
+  });
+
   it('ACTIVITY-006/010: browser choice uploads local activity before clearing its copy', async () => {
     mocks.countPracticeActivity.mockResolvedValue(2);
     render(<Harness />);

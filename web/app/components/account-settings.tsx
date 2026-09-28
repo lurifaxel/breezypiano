@@ -64,8 +64,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const activateAccount = useCallback(async (account: AccountData) => {
     latest.current.onAccountModeChange?.('account');
     try {
-      await clearLocalPracticeActivity();
       await clearBrowserPersistence();
+      await clearLocalPracticeActivity();
     } catch (error) {
       latest.current.onAccountModeChange?.('browser');
       setStatus('We could not clear this browser\'s saved data. Your local data is unchanged. Try again.');
