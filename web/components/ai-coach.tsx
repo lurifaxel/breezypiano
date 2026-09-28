@@ -1102,8 +1102,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     audioContextRef.current = audioContext;
     recordingChunksRef.current = [];
     let recordingStartedAt: number | null = null;
+    let segmentStopPending = false;
     recorder.ondataavailable = (event) => { if (event.data.size) recordingChunksRef.current.push(event.data); };
     recorder.onstop = () => {
+      if (transcriptionLimitTimerRef.current !== null) window.clearTimeout(transcriptionLimitTimerRef.current);
+      transcriptionLimitTimerRef.current = null;
+      segmentStopPending = false;
       const chunks = recordingChunksRef.current;
       recordingChunksRef.current = [];
       setRecordingSegment(false);
@@ -1147,11 +1151,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     shouldKeepListeningRef.current = true;
     setListening(true);
     logAppEvent('ai.transcription.started', { provider: 'openai' });
-    transcriptionLimitTimerRef.current = window.setTimeout(() => {
-      transcriptionLimitTimerRef.current = null;
-      logAppEvent('ai.transcription.limit_reached', { limitMs: 60_000 });
-      stopTranscription();
-    }, 60_000);
     const samples = new Float32Array(analyser.fftSize);
     const voiceActivityDetector = createVoiceActivityDetector(audioContext.sampleRate);
     const detect = () => {
@@ -1163,10 +1162,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       setSpeechCandidate(voiceActivityDetector.speechCandidate);
       if (canCaptureVoice(midiActiveRef.current, speechDetected)) {
         lastVoiceAtRef.current = now;
-        if (recorder.state === 'inactive') {
+        if (recorder.state === 'inactive' && !segmentStopPending) {
           recordingStartedAt = performance.now();
           recorder.start();
           setRecordingSegment(true);
+          transcriptionLimitTimerRef.current = window.setTimeout(() => {
+            transcriptionLimitTimerRef.current = null;
+            if (recorder.state !== 'recording') return;
+            segmentStopPending = true;
+            logAppEvent('ai.transcription.limit_reached', { limitMs: 60_000, scope: 'segment' });
+            recorder.stop();
+          }, 60_000);
         }
       } else if (recorder.state === 'recording' && now - lastVoiceAtRef.current >= 700) {
         recorder.stop();

@@ -260,7 +260,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-002: Clicking the microphone starts or stops continuous recording; routed transcripts never enter the composer draft.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
 - AI-VOICE-004: Permission, recording, and transcription failures preserve the draft and show actionable errors; the microphone remains retryable.
-- AI-VOICE-005: The microphone indicates active recording without adding routine status text; recordings stop automatically after one minute.
+- AI-VOICE-005: The microphone indicates active recording without routine status text; each recording segment stops after one minute while continuous listening remains active.
 - AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
 - AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
