@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, createVoiceReply, editChatFromMessage, getChatScrollTop, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, createVoiceTranscript, createVoiceReply, editChatFromMessage, getChatContextMessages, getChatScrollTop, getVisibleChatMessages, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -45,6 +45,15 @@ void test('AI-TRANSCRIBE-016: visual-only voice responses become assistant chat 
   assert.equal(hasAiResponseOutput({ visuals: [visual] }), true);
   assert.equal(hasAiResponseOutput({ preservedDictation: 'keep this' }), true);
   assert.equal(hasAiResponseOutput({}), false);
+});
+
+void test('AI-TRANSCRIBE-022/023: voice transcripts persist but stay hidden unless local diagnostics show them', () => {
+  const voice = createVoiceTranscript('Open the first song', 'voice-1');
+  const text = { id: 'text-1', role: 'user' as const, content: 'Explain this chord' };
+  assert.deepEqual(voice, { id: 'voice-1', role: 'user', content: 'Open the first song', source: 'voice' });
+  assert.deepEqual(getVisibleChatMessages([text, voice], false), [text]);
+  assert.deepEqual(getVisibleChatMessages([text, voice], true), [text, voice]);
+  assert.deepEqual(getChatContextMessages([text, voice, { ...voice, id: 'noise', excludedFromContext: true }]), [text, voice]);
 });
 
 void test('AI-CHAT-141: voice exercise choices follow rendered chat examples and exclude hidden messages', () => {
@@ -119,7 +128,7 @@ void test('AI-TRANSCRIBE-018: transcription failures have a friendly retry messa
   assert.equal(transcriptionRetryMessage, "I didn't quite catch that. Please try again.");
 });
 
-void test('AI-CHAT-051/052: detects whether the reader is still at the chat bottom', () => {
+void test('AI-CHAT-051/052/157: detects whether the reader is still at the chat bottom', () => {
   assert.equal(isChatAtBottom(1000, 700, 300), true);
   assert.equal(isChatAtBottom(1000, 650, 300), false);
   assert.equal(isChatAtBottom(1000, 675, 300, 25), true);

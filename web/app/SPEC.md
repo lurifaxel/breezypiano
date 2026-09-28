@@ -253,14 +253,14 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-087: When an image request produces no usable answer, the coach explains that the image could not be processed and suggests a clearer image or more specific request.
 - AI-CHAT-088: Image-based song creation preserves visible chords and section structure without reproducing image lyrics unless the user explicitly asks for lyrics.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
-- AI-VOICE-002: Clicking the microphone starts recording; clicking Stop transcribes into the editable draft without sending the message.
+- AI-VOICE-002: Clicking the microphone starts or stops continuous recording; routed transcripts never enter the composer draft.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
 - AI-VOICE-004: Permission, recording, and transcription failures preserve the draft and show actionable errors; the microphone remains retryable.
-- AI-VOICE-005: Recording and transcription display distinct statuses; recordings stop automatically after one minute.
+- AI-VOICE-005: The microphone indicates active recording without adding routine status text; recordings stop automatically after one minute.
 - AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
 - AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
-- AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and inserts each detected speech segment into the composer.
+- AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and routes each detected speech segment without inserting it into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
 - AI-TRANSCRIBE-004: If OpenAI transcription is unavailable or fails, the user sees a non-blocking error and the existing browser dictation remains available.
 - AI-TRANSCRIBE-005: Recorded audio uses a browser-supported MIME type and matching filename extension before upload.
@@ -268,9 +268,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-007: Local voice activity detection can capture persistent speech while MIDI notes are held, so users can talk while playing.
 - AI-TRANSCRIBE-008: The dictation control toggles continuous listening on and off.
 - AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; when enabled, a valid dictated draft sends after 1.2 seconds of speech silence and manual edits cancel the pending send.
-- AI-TRANSCRIBE-010: While dictation is active, finalized speech is checked for app commands before entering the draft; commands execute without chat turns, ordinary speech stays in the draft, and mixed speech keeps only its conversational portion there.
+- AI-TRANSCRIBE-010: While continuous dictation is active, finalized speech is routed for app commands or replies and never enters the composer draft.
+- AI-TRANSCRIBE-022: Every finalized continuous voice transcript is saved as a user chat message, including app commands; Jev-classified noise stays out of later AI context.
+- AI-TRANSCRIBE-023: Voice transcript messages stay hidden in normal chat and appear greyed out only when the local development visibility setting is enabled.
+- AI-TRANSCRIBE-024: Transcription requests use the browser's preferred language as an ISO-639-1 hint when available.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
-- AI-TRANSCRIBE-012: Each completed voice-routing decision records its latency and whether the phrase became an app action, composer draft, chat reply, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
+- AI-TRANSCRIBE-012: Each voice-routing decision records latency and whether it became an app action, chat reply, no response, failure, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.
 - AI-TRANSCRIBE-014: Jev silently discards speech only when transcript meaning strongly indicates unrelated background conversation; ordinary speech and uncertain cases fall back to OpenAI, with transcripts retained in localhost request traces.
 - AI-TRANSCRIBE-015: Local development traces correlate dictated text, routing latency and outcome, selected app command, and command success; standard telemetry excludes dictated text and command arguments.
@@ -278,7 +281,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-017: Transcription failure logs include provider, failure stage, and HTTP status when available, without audio or raw provider messages.
 - AI-TRANSCRIBE-019: Local voice activity detection rejects quiet-room audio and detects normal speech and short phrases in the checked-in recording fixtures.
 - AI-TRANSCRIBE-020: Speech that starts immediately after listening begins is captured instead of learned as background noise.
-- AI-TRANSCRIBE-021: Mixed dictated requests can run an app action while retaining their ordinary text and requested reply.
+- AI-TRANSCRIBE-021: Mixed dictated requests can run an app action and produce a requested reply while retaining the full utterance in hidden voice history.
 - AI-CHAT-151: Voice transcripts use current chat state and wait for any active chat request before routing.
 - AI-CHAT-152: Completed chat and discarded-noise requests do not leave progress status visible.
 - AI-CHAT-153: Failed text-chat actions display the action's specific failure reason.
@@ -335,14 +338,16 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
 - AI-CHAT-147: The desktop chat pane stays within the viewport after restoring its saved width or resizing the viewport.
 - AI-CHAT-148: The composer remains editable during AI requests; Send is disabled and a separate Cancel control is available.
-- AI-CHAT-149: Cancelling a request restores its text to the draft, while continuous dictation remains active.
-- AI-CHAT-150: Speech transcribed during another request is added to the draft and is not routed or auto-sent.
-- AI-CHAT-151: Request progress, action results, and failures are announced near the composer; minimized chat shows busy and brief result feedback.
-- AI-CHAT-152: While a voice-controllable dialog is open, listening, progress, and action results are announced inside it near its controls.
-- AI-CHAT-153: Failed requested actions explain the failure and preserve the request in the draft for editing or retry.
+- AI-CHAT-149: Cancelling a text request restores its text to the draft, while continuous dictation remains active and its transcript stays in chat history.
+- AI-CHAT-150: Speech transcribed during another request waits, then routes as a voice turn without entering the draft.
+- AI-CHAT-151: Actionable failures remain visible; routine progress and voice-routing status are not shown as chat text.
+- AI-CHAT-152: While a voice-controllable dialog is open, its controls remain accessible to voice commands and actionable failures remain visible.
+- AI-CHAT-153: Failed text actions explain the failure and preserve the request in the draft; failed voice actions remain in hidden voice history.
 - AI-CHAT-154: Text and voice commands can scroll the chat to its top or bottom, by one page up or down, or to a visible AI example.
-- AI-TRANSCRIBE-018: Transcription failures show a friendly retry prompt in the chat and minimized status without exposing provider error details.
+- AI-TRANSCRIBE-018: Transcription failures show one friendly retry prompt in the open chat without exposing provider error details.
 - AI-CHAT-155: Continuous dictation does not show a redundant listening banner inside the open chat.
+- AI-CHAT-157: The chat follows new messages while the reader is near the bottom and preserves their position when they scroll up.
+- AI-CHAT-158: Yellow progress and dictation status text is not shown in the AI chat or voice dialog; actionable errors remain visible.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.

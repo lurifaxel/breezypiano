@@ -1,6 +1,6 @@
 import type { AiAction } from './ai-actions.ts';
 
-export type VoiceDecision = 'action' | 'draft' | 'reply' | 'discarded_noise';
+export type VoiceDecision = 'action' | 'draft' | 'reply' | 'discarded_noise' | 'no_response' | 'failed';
 
 export const dispatchAiCoachAction = (
   action: AiAction,

@@ -11,13 +11,15 @@ export async function POST(request: Request) {
   catch { return json({ error: 'Send a microphone recording.' }, 400); }
   const key = body.get('apiKey');
   const audio = body.get('file');
+  const language = body.get('language');
+  if (language !== null && (typeof language !== 'string' || !/^[a-z]{2}$/i.test(language))) return json({ error: 'Choose a valid transcription language.' }, 400);
   if (!(audio instanceof File) || !audio.size) return json({ error: 'The recording was empty. Please try again.' }, 400);
   if (audio.size > 25_000_000) return json({ error: 'The recording is too large. Please record a shorter message.' }, 413);
   if (!['audio/webm', 'audio/mp4'].includes(audio.type.split(';')[0])) return json({ error: 'This recording format is not supported.' }, 400);
   const resolved = await resolveAiAccess(request, typeof key === 'string' ? key : undefined);
   if (resolved.error) return resolved.error;
   try {
-    const response = await createAiTranscription(resolved.access!.apiKey, audio, request.signal);
+    const response = await createAiTranscription(resolved.access!.apiKey, audio, request.signal, typeof language === 'string' ? language.toLowerCase() : undefined);
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) return json({ error: 'Check your OpenAI API key and access in Settings.' }, 401);
       if (response.status === 429) return json({ error: 'OpenAI transcription is unavailable. Check your quota or try again shortly.' }, 429);

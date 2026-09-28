@@ -306,11 +306,12 @@ const isVoiceRoutingRequest = (context: unknown) => Boolean(context && typeof co
 
 export const createOpenAiStream = createOpenAiStreamInternal;
 
-export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal) {
+export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal, language?: string) {
   if ((process.env.AI_PROVIDER ?? 'openai') !== 'openai') throw new Error('Transcription provider is unavailable.');
   const body = new FormData();
   body.set('file', audio);
   body.set('model', 'gpt-4o-mini-transcribe');
+  if (language) body.set('language', language);
   return fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}` },

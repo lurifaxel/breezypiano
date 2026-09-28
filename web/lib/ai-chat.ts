@@ -43,9 +43,18 @@ export type ChatMessage = {
   isError?: boolean;
   failed?: boolean;
   hidden?: boolean;
+  source?: 'voice';
+  excludedFromContext?: boolean;
   activityFrom?: number | null;
   activityThrough?: number;
 };
+
+export const createVoiceTranscript = (content: string, id: string): ChatMessage => ({ id, role: 'user', content, source: 'voice' });
+
+export const getVisibleChatMessages = (messages: ChatMessage[], showVoiceTranscripts = false) =>
+  messages.filter((message) => !message.hidden && (showVoiceTranscripts || message.source !== 'voice'));
+
+export const getChatContextMessages = (messages: ChatMessage[]) => messages.filter((message) => !message.excludedFromContext);
 
 export const createVoiceReply = (message: Omit<ChatMessage, 'role'>) =>
   message.content || message.visuals?.length || message.parts?.length

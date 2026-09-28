@@ -22,6 +22,8 @@ void test('AI-TRANSCRIBE-012: voice decision telemetry reports nonnegative laten
   assert.deepEqual(voiceDecisionMetric(12.2, 55.8, 'action'), { decision: 'action', decisionLatencyMs: 44 });
   assert.deepEqual(voiceDecisionMetric(55, 12, 'reply'), { decision: 'reply', decisionLatencyMs: 0 });
   assert.deepEqual(voiceDecisionMetric(10, 40, 'discarded_noise'), { decision: 'discarded_noise', decisionLatencyMs: 30 });
+  assert.deepEqual(voiceDecisionMetric(10, 40, 'no_response'), { decision: 'no_response', decisionLatencyMs: 30 });
+  assert.deepEqual(voiceDecisionMetric(10, 40, 'failed'), { decision: 'failed', decisionLatencyMs: 30 });
 });
 
 void test('AI-TRANSCRIBE-015: local voice traces correlate transcript, decision, and command outcome', () => {
