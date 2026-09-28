@@ -276,6 +276,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-023: Ordinary speech, noise, and no-response voice transcripts stay hidden in normal chat and appear greyed out only when the local development visibility setting is enabled; voice transcripts that invoke an app command are visible by default.
 - AI-TRANSCRIBE-027: Voice app commands appear as user messages in chat, followed by their assistant reply, action result, failure, or cancellation outcome.
 - AI-TRANSCRIBE-024: Transcription requests use the browser's preferred language as an ISO-639-1 hint when available.
+- AI-TRANSCRIBE-026: Ordinary-level microphone activity must persist for 200 ms before starting a recording; clear high-level speech starts immediately.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
 - AI-TRANSCRIBE-012: Each voice-routing decision records latency and whether it became an app action, chat reply, no response, failure, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.

@@ -3,6 +3,7 @@ export const VOICE_ACTIVITY_THRESHOLD = 0.015;
 const MINIMUM_SPEECH_RMS = 0.0002;
 const NOISE_MULTIPLIER = 2.5;
 const NOISE_SAMPLE_COUNT = 6;
+const MINIMUM_SPEECH_DURATION_MS = 200;
 
 export const isOpenAiTranscriptionEnabled = (setting: unknown) => setting !== false;
 
@@ -23,13 +24,17 @@ export const isVoiceActive = (
 ) => getAudioRms(samples) >= threshold;
 
 /** Learns the room's steady noise before deciding whether a frame is speech. */
-export const createVoiceActivityDetector = () => {
+export const createVoiceActivityDetector = (sampleRate = 16_000) => {
   const noiseFrames: number[] = [];
+  let candidateSpeechDurationMs = 0;
 
   return {
     isSpeech(samples: ArrayLike<number>) {
       const rms = getAudioRms(samples);
-      if (rms >= VOICE_ACTIVITY_THRESHOLD) return true;
+      if (rms >= VOICE_ACTIVITY_THRESHOLD) {
+        candidateSpeechDurationMs = MINIMUM_SPEECH_DURATION_MS;
+        return true;
+      }
       if (noiseFrames.length < NOISE_SAMPLE_COUNT) {
         noiseFrames.push(rms);
         return false;
@@ -37,12 +42,14 @@ export const createVoiceActivityDetector = () => {
 
       const sortedNoise = [...noiseFrames].sort((left, right) => left - right);
       const noiseFloor = sortedNoise[Math.floor(sortedNoise.length * 0.2)] ?? 0;
-      const isSpeech = rms >= Math.max(MINIMUM_SPEECH_RMS, noiseFloor * NOISE_MULTIPLIER);
-      if (!isSpeech) {
-        noiseFrames.shift();
-        noiseFrames.push(rms);
+      if (rms >= Math.max(MINIMUM_SPEECH_RMS, noiseFloor * NOISE_MULTIPLIER)) {
+        candidateSpeechDurationMs += (samples.length / sampleRate) * 1000;
+        return candidateSpeechDurationMs >= MINIMUM_SPEECH_DURATION_MS;
       }
-      return isSpeech;
+      candidateSpeechDurationMs = 0;
+      noiseFrames.shift();
+      noiseFrames.push(rms);
+      return false;
     },
   };
 };

@@ -446,6 +446,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const realtimeStreamRef = useRef<MediaStream | null>(null);
   const realtimeAudioRef = useRef<HTMLAudioElement>(null);
   const vadTimerRef = useRef<number | null>(null);
+  const transcriptionLimitTimerRef = useRef<number | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
 
   const showRequestStatus = useCallback((message: string, clearAfterMs = 0) => {
@@ -1015,6 +1016,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     shouldKeepListeningRef.current = false;
     if (vadTimerRef.current !== null) window.clearTimeout(vadTimerRef.current);
     vadTimerRef.current = null;
+    if (transcriptionLimitTimerRef.current !== null) window.clearTimeout(transcriptionLimitTimerRef.current);
+    transcriptionLimitTimerRef.current = null;
     stopMicLevelMonitor();
     recognitionRef.current?.stop?.();
     const recorderIsActive = recorderRef.current?.state === 'recording';
@@ -1101,8 +1104,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       void (async () => {
         let failureStage = 'prepare_upload';
         let responseStatus: number | undefined;
+        let audioBytes: number | undefined;
+        let audioType: string | undefined;
         try {
           const audio = new File(chunks, `dictation.${recordingFormat.extension}`, { type: recorder.mimeType || recordingFormat.mimeType || 'audio/webm' });
+          audioBytes = audio.size;
+          audioType = audio.type;
           const form = new FormData();
           form.set('apiKey', apiKey);
           form.set('file', audio);
@@ -1115,15 +1122,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           appendTranscript(payload.text?.trim() ?? '');
         } catch (error) {
           setError(transcriptionRetryMessage);
-          logAppEvent('ai.transcription.failed', { provider: 'openai', stage: failureStage, ...(responseStatus === undefined ? {} : { status: responseStatus }), errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+          logAppEvent('ai.transcription.failed', { provider: 'openai', stage: failureStage, ...(responseStatus === undefined ? {} : { status: responseStatus }), ...(audioBytes === undefined ? {} : { audioBytes, audioType }), errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
         }
       })();
     };
     shouldKeepListeningRef.current = true;
     setListening(true);
     logAppEvent('ai.transcription.started', { provider: 'openai' });
+    transcriptionLimitTimerRef.current = window.setTimeout(() => {
+      transcriptionLimitTimerRef.current = null;
+      logAppEvent('ai.transcription.limit_reached', { limitMs: 60_000 });
+      stopTranscription();
+    }, 60_000);
     const samples = new Float32Array(analyser.fftSize);
-    const voiceActivityDetector = createVoiceActivityDetector();
+    const voiceActivityDetector = createVoiceActivityDetector(audioContext.sampleRate);
     const detect = () => {
       if (!shouldKeepListeningRef.current) return;
       analyser.getFloatTimeDomainData(samples);

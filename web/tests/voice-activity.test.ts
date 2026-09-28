@@ -65,6 +65,15 @@ void test('AI-TRANSCRIBE-019: recordings distinguish quiet room from normal and 
   assert.equal(hasActiveFrame(shortPhrase), true, 'short phrase recording must start dictation');
 });
 
+void test('AI-TRANSCRIBE-026: nearby gaming and laughter do not start dictation', async () => {
+  const [backgroundGaming, backgroundLaughter] = await Promise.all([
+    readPcm16Wav('background_gaming.wav'),
+    readPcm16Wav('background_laughter.wav'),
+  ]);
+  assert.equal(hasActiveFrame(backgroundGaming), false, 'background gaming recording must not start dictation');
+  assert.equal(hasActiveFrame(backgroundLaughter), false, 'background laughter recording must not start dictation');
+});
+
 void test('AI-TRANSCRIBE-020: captures clear speech during noise calibration', () => {
   const detector = createVoiceActivityDetector();
   assert.equal(detector.isSpeech(new Float32Array(1024).fill(0.04)), true);
