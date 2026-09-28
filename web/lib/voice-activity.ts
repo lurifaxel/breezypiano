@@ -56,3 +56,35 @@ export const createVoiceActivityDetector = (sampleRate = 16_000) => {
 
 export const canCaptureVoice = (_midiActive: boolean, voiceActive: boolean) =>
   voiceActive;
+
+export const transcriptionFailureLogContext = ({
+  stage,
+  status,
+  audioBytes,
+  audioType,
+  durationMs,
+  errorName,
+  responseError,
+}: {
+  stage: string;
+  status?: number;
+  audioBytes?: number;
+  audioType?: string;
+  durationMs?: number;
+  errorName?: string;
+  responseError?: string;
+}) => {
+  const standard = {
+    provider: 'openai',
+    stage,
+    ...(status === undefined ? {} : { status }),
+    ...(audioBytes === undefined ? {} : { audioBytes }),
+    ...(audioType === undefined ? {} : { audioType }),
+    ...(durationMs === undefined ? {} : { durationMs }),
+    ...(errorName === undefined ? {} : { errorName }),
+  };
+  return {
+    standard,
+    local: { ...standard, ...(responseError ? { responseError: responseError.slice(0, 500) } : {}) },
+  };
+};

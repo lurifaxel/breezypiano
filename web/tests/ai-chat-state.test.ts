@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, appendVoiceCommandResult, createVoiceTranscript, createVoiceReply, editChatFromMessage, getChatContextMessages, getChatScrollTop, getVisibleChatMessages, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceCommandInChat, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, appendVoiceCommandResult, createVoiceTranscript, createVoiceReply, editChatFromMessage, getChatContextMessages, getChatScrollTop, getVisibleChatMessages, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceCommandInChat, showVoiceMessageInChat, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
+import { transcriptionFailureLogContext } from '../lib/voice-activity.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -47,10 +48,10 @@ void test('AI-TRANSCRIBE-016: visual-only voice responses become assistant chat 
   assert.equal(hasAiResponseOutput({}), false);
 });
 
-void test('AI-TRANSCRIBE-022/023: voice transcripts persist but stay hidden unless local diagnostics show them', () => {
+void test('AI-TRANSCRIBE-022/023/027/029: actionable voice transcripts show while no-response speech stays hidden', () => {
   const voice = createVoiceTranscript('Open the first song', 'voice-1');
   const text = { id: 'text-1', role: 'user' as const, content: 'Explain this chord' };
-  const command = showVoiceCommandInChat([text, voice], 'voice-1')[1];
+  const command = showVoiceMessageInChat([text, voice], 'voice-1')[1];
   assert.deepEqual(voice, { id: 'voice-1', role: 'user', content: 'Open the first song', source: 'voice' });
   assert.deepEqual(getVisibleChatMessages([text, voice], false), [text]);
   assert.deepEqual(getVisibleChatMessages([text, voice], true), [text, voice]);
@@ -58,7 +59,18 @@ void test('AI-TRANSCRIBE-022/023: voice transcripts persist but stay hidden unle
   const withResult = appendVoiceCommandResult([text, voice], 'voice-1', result);
   assert.deepEqual(withResult, [text, command, result]);
   assert.deepEqual(getVisibleChatMessages(withResult, false), [text, command, result]);
+  const spokenReply = createVoiceTranscript('Tell me some basic chord theory.', 'voice-reply');
+  const shownReply = showVoiceMessageInChat([spokenReply], spokenReply.id);
+  assert.deepEqual(getVisibleChatMessages(shownReply, false), shownReply);
+  const noResponse = createVoiceTranscript('Unrelated background speech', 'voice-no-response');
+  assert.deepEqual(getVisibleChatMessages([noResponse], false), []);
   assert.deepEqual(getChatContextMessages([text, voice, { ...voice, id: 'noise', excludedFromContext: true }]), [text, voice]);
+});
+
+void test('AI-TRANSCRIBE-028: transcription diagnostics separate local response reason from standard telemetry', () => {
+  const contexts = transcriptionFailureLogContext({ stage: 'request', status: 422, audioBytes: 12_268, audioType: 'audio/webm;codecs=opus', durationMs: 1_420, errorName: 'Error', responseError: 'No speech was detected. Please try again.' });
+  assert.deepEqual(contexts.standard, { provider: 'openai', stage: 'request', status: 422, audioBytes: 12_268, audioType: 'audio/webm;codecs=opus', durationMs: 1_420, errorName: 'Error' });
+  assert.equal(contexts.local.responseError, 'No speech was detected. Please try again.');
 });
 
 void test('AI-CHAT-141: voice exercise choices follow rendered chat examples and exclude hidden messages', () => {

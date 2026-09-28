@@ -6,7 +6,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { appendVoiceCommandResult, chatVisualKey, chatVisualState, createVoiceReply, createVoiceTranscript, editChatFromMessage, getChatContextMessages, getChatScrollTop, getUnreferencedAttachmentIds, getVisibleChatMessages, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceCommandInChat, transcriptionRetryMessage, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { appendVoiceCommandResult, chatVisualKey, chatVisualState, createVoiceReply, createVoiceTranscript, editChatFromMessage, getChatContextMessages, getChatScrollTop, getUnreferencedAttachmentIds, getVisibleChatMessages, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceCommandInChat, showVoiceMessageInChat, transcriptionRetryMessage, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -19,7 +19,7 @@ import { buildActivitySummary } from '@/lib/practice-activity';
 import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
-import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel } from '@/lib/voice-activity';
+import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
 import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, hasVoiceReplyOutput, preservedDictationFromCalls, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
@@ -1096,16 +1096,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     recorderRef.current = recorder;
     audioContextRef.current = audioContext;
     recordingChunksRef.current = [];
+    let recordingStartedAt: number | null = null;
     recorder.ondataavailable = (event) => { if (event.data.size) recordingChunksRef.current.push(event.data); };
     recorder.onstop = () => {
       const chunks = recordingChunksRef.current;
       recordingChunksRef.current = [];
+      const durationMs = recordingStartedAt === null ? undefined : Math.max(0, Math.round(performance.now() - recordingStartedAt));
+      recordingStartedAt = null;
       if (!chunks.length) return;
       void (async () => {
         let failureStage = 'prepare_upload';
         let responseStatus: number | undefined;
         let audioBytes: number | undefined;
         let audioType: string | undefined;
+        let responseError: string | undefined;
         try {
           const audio = new File(chunks, `dictation.${recordingFormat.extension}`, { type: recorder.mimeType || recordingFormat.mimeType || 'audio/webm' });
           audioBytes = audio.size;
@@ -1118,11 +1122,16 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const response = await fetch('/api/ai/transcribe', { method: 'POST', headers: await authHeaders(), body: form });
           responseStatus = response.status;
           const payload = await response.json() as { error?: string; text?: string };
-          if (!response.ok) throw new Error(payload.error || 'OpenAI transcription failed.');
+          if (!response.ok) {
+            responseError = payload.error || 'Transcription request failed.';
+            throw new Error(responseError);
+          }
           appendTranscript(payload.text?.trim() ?? '');
         } catch (error) {
           setError(transcriptionRetryMessage);
-          logAppEvent('ai.transcription.failed', { provider: 'openai', stage: failureStage, ...(responseStatus === undefined ? {} : { status: responseStatus }), ...(audioBytes === undefined ? {} : { audioBytes, audioType }), errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+          const context = transcriptionFailureLogContext({ stage: failureStage, status: responseStatus, audioBytes, audioType, durationMs, errorName: error instanceof Error ? error.name : 'unknown', responseError });
+          logAppEvent('ai.transcription.failed', context.standard, 'warn');
+          logLocalAppEvent('ai.transcription.failure_trace', context.local, 'warn');
         }
       })();
     };
@@ -1143,7 +1152,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const now = performance.now();
       if (canCaptureVoice(midiActiveRef.current, voiceActivityDetector.isSpeech(samples))) {
         lastVoiceAtRef.current = now;
-        if (recorder.state === 'inactive') recorder.start();
+        if (recorder.state === 'inactive') {
+          recordingStartedAt = performance.now();
+          recorder.start();
+        }
       } else if (recorder.state === 'recording' && now - lastVoiceAtRef.current >= 700) {
         recorder.stop();
       }
@@ -1274,7 +1286,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       throw error;
     }
     const succeeded = voiceCommandSucceeded(result);
-    if (voiceRouting && userMessageId) setMessages((current) => showVoiceCommandInChat(current, userMessageId));
+    if (voiceRouting && userMessageId) setMessages((current) => showVoiceMessageInChat(current, userMessageId));
     if (!succeeded) {
       if (!voiceRouting) {
         restoreRequestToDraft(transcript);
@@ -1783,7 +1795,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const actionNeedsConfirmation = Boolean(action && requiresAiConfirmation(action));
         let voiceActionResult: unknown;
         if (action && actionNeedsConfirmation) {
-          setMessages((current) => showVoiceCommandInChat(current, userMessage.id));
+          setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
           logVoiceConfirmationRequested(action, requestId, true);
           setPendingAction(action);
           setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting: true });
@@ -1791,6 +1803,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         } else if (action) voiceActionResult = dispatchAction(action, requestId, streamStats.responseId, true, content, userMessage.id);
         const hasReply = hasVoiceReplyOutput(finalAnswer, finalVisuals.length, Boolean(finalParts?.length));
         if (hasReply) {
+          setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
           const reply = createVoiceReply({ id: crypto.randomUUID(), content: finalAnswer, citations, visuals: finalVisuals, parts: finalParts });
           if (reply) setMessages((current) => [...current, reply]);
           const replyStatus = actionNeedsConfirmation

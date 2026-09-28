@@ -55,11 +55,11 @@ export const createVoiceTranscript = (content: string, id: string): ChatMessage 
 export const getVisibleChatMessages = (messages: ChatMessage[], showVoiceTranscripts = false) =>
   messages.filter((message) => !message.hidden && (showVoiceTranscripts || message.source !== 'voice' || message.showInChat));
 
-export const showVoiceCommandInChat = (messages: ChatMessage[], messageId: string) =>
+export const showVoiceMessageInChat = (messages: ChatMessage[], messageId: string) =>
   messages.map((message) => message.id === messageId && message.source === 'voice' ? { ...message, showInChat: true } : message);
 
 export const appendVoiceCommandResult = (messages: ChatMessage[], userMessageId: string, result: ChatMessage) => [
-  ...showVoiceCommandInChat(messages, userMessageId),
+  ...showVoiceMessageInChat(messages, userMessageId),
   result,
 ];
 
