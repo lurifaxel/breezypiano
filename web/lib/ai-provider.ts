@@ -282,7 +282,6 @@ const createJevVoiceRoutingResponse = async (request: AiProviderRequest) => {
     'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
     ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
     ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
-    ...(decision.kind === 'unsupported' ? { 'x-voice-routing-capability-gap': 'missing_capability' } : {}),
   };
   return withVoiceMetadata(await createOpenAiStreamInternal(request), headers);
 };

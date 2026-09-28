@@ -239,6 +239,28 @@ void test('AI-TRANSCRIBE-014: Jev discards confident background speech without c
   assert.deepEqual(await response.json(), { discardedAsNoise: true });
 });
 
+void test('AI-PROVIDER-014: unsupported Jev choice is not reported as a capability gap before OpenAI fallback', async (t) => {
+  const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.key })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+    if (url.includes('typesafe.ai')) return Response.json({ answers: {
+      command_intent: { type: 'noul', noul: 0.99 },
+      command: { type: 'choice', choice: 'unsupported_app_command', confidence: 0.99 },
+    } });
+    return new Response('data: [DONE]\\n\\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  });
+  const response = await createAiStream({ apiKey: 'openai-test-key', latestUserText: 'pin this chord', context: { voiceCommandRouting: true } });
+  assert.equal(response.headers.get('x-voice-routing-outcome'), 'fallback');
+  assert.equal(response.headers.get('x-voice-routing-capability-gap'), null);
+});
+
 void test('AI-PROVIDER-012/013: transient Jev failures fall back to OpenAI and missing keys fail clearly', async (t) => {
   const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
   process.env.VOICE_ROUTING_PROVIDER = 'jev';

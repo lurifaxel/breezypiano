@@ -90,7 +90,9 @@ checks after removing the browser journeys. `ACCOUNT-004` and AI chat ordering r
 focused logic coverage in `npm run test:unit`.
 
 Voice command classification and transcript-to-action routing remain manual because
-they require a live AI response. Accessible dialog targeting has focused jsdom tests.
+they require a live AI response. Fresh-context routing after switching chats and
+request-status feedback remain manual UI checks. Accessible dialog targeting has
+focused jsdom tests.
 
 Live AI model behavior is evaluated on demand, without a browser, using `npm run eval:ai-memory-live`, `npm run eval:ai-song-source-live`, and `npm run eval:ai-inline-keyboard-live`.
 
@@ -275,6 +277,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-016: Voice-routed visual-only AI responses appear as assistant chat messages, and response telemetry counts visuals and preserved dictation as output.
 - AI-TRANSCRIBE-017: Transcription failure logs include provider, failure stage, and HTTP status when available, without audio or raw provider messages.
 - AI-TRANSCRIBE-019: Local voice activity detection rejects quiet-room audio and detects normal speech and short phrases in the checked-in recording fixtures.
+- AI-TRANSCRIBE-020: Speech that starts immediately after listening begins is captured instead of learned as background noise.
+- AI-TRANSCRIBE-021: Mixed dictated requests can run an app action while retaining their ordinary text and requested reply.
+- AI-CHAT-151: Voice transcripts use current chat state and wait for any active chat request before routing.
+- AI-CHAT-152: Completed chat and discarded-noise requests do not leave progress status visible.
+- AI-CHAT-153: Failed text-chat actions display the action's specific failure reason.
+- AI-PROVIDER-014: Jev fallback reports missing capability only when OpenAI also identifies an unsupported capability.
 - AI-CHAT-139: While dictation is active, voice commands can open or close chat, scroll to the bottom, and navigate to the first AI example shown in the conversation.
 - AI-CHAT-140: When chat is minimized during continuous dictation, the floating chat button shows a microphone icon beside the chat icon.
 - AI-CHAT-141: Voice routing includes every visible AI practice example in the active chat as a selectable choice and scrolls to the selected example.

@@ -1,5 +1,15 @@
 export type AiStreamEvent = Record<string, unknown>;
 
+export const addFunctionCallAlias = (
+  aliases: Map<string, string>,
+  item: { id?: string; call_id?: string },
+) => {
+  if (item.id && item.call_id) aliases.set(item.id, item.call_id);
+};
+
+export const canonicalFunctionCallId = (id: string | undefined, aliases: Map<string, string>) =>
+  id ? aliases.get(id) ?? id : undefined;
+
 export type AiStreamFailure = { code?: string; type?: string; status?: string };
 export type AiHttpFailure = { status: number; type?: string; code?: string; param?: string };
 

@@ -59,6 +59,11 @@ void test('AI-TRANSCRIBE-019: recordings distinguish quiet room from normal and 
   assert.equal(hasActiveFrame(shortPhrase), true, 'short phrase recording must start dictation');
 });
 
+void test('AI-TRANSCRIBE-020: captures clear speech during noise calibration', () => {
+  const detector = createVoiceActivityDetector();
+  assert.equal(detector.isSpeech(new Float32Array(1024).fill(0.04)), true);
+});
+
 void test('AI-TRANSCRIBE-007: allows speech capture while MIDI notes are held', () => {
   assert.equal(canCaptureVoice(true, true), true);
   assert.equal(canCaptureVoice(false, true), true);
@@ -77,4 +82,30 @@ void test('AI-CHAT-149/150: recovered and queued voice text appends without repl
   const { appendVoiceDraftText } = await import('../lib/voice-turn.ts');
   assert.equal(appendVoiceDraftText('Next question', 'Earlier request'), 'Next question Earlier request');
   assert.equal(appendVoiceDraftText('', 'Queued speech'), 'Queued speech');
+});
+
+void test('AI-CHAT-151: voice routing waits until the active chat request finishes', async () => {
+  const { waitForRequestIdle } = await import('../lib/voice-turn.ts');
+  let busy = true;
+  const waiters: Array<() => void> = [];
+  let resumed = false;
+  const waiting = waitForRequestIdle(() => busy, (resume) => waiters.push(resume)).then(() => { resumed = true; });
+  await Promise.resolve();
+  assert.equal(resumed, false);
+  busy = false;
+  waiters.splice(0).forEach((resume) => resume());
+  await waiting;
+  assert.equal(resumed, true);
+});
+
+void test('AI-TRANSCRIBE-021: mixed voice outcomes retain dictated text and a requested reply', async () => {
+  const { hasVoiceReplyOutput, preservedDictationFromCalls } = await import('../lib/voice-turn.ts');
+  assert.equal(preservedDictationFromCalls([{ name: 'preserve_dictation', arguments: '{"text":"and explain why"}' }]), 'and explain why');
+  assert.equal(hasVoiceReplyOutput('Here is why.', 0, false), true);
+});
+
+void test('AI-CHAT-153: failed app actions expose their specific reason', async () => {
+  const { actionFailureMessage } = await import('../lib/voice-turn.ts');
+  assert.equal(actionFailureMessage({ ok: false, error: 'Song not found.' }, 'Generic failure.'), 'Song not found.');
+  assert.equal(actionFailureMessage({ ok: false }, 'Generic failure.'), 'Generic failure.');
 });

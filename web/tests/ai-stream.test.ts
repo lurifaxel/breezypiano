@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
+import { addFunctionCallAlias, canonicalFunctionCallId, consumeSseBuffer, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
+
+void test('AI-TRANSCRIBE-021: streamed tool arguments resolve both item and call identifiers', () => {
+  const aliases = new Map<string, string>();
+  addFunctionCallAlias(aliases, { id: 'item-dictation', call_id: 'call-dictation' });
+  assert.equal(canonicalFunctionCallId('item-dictation', aliases), 'call-dictation');
+});
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);

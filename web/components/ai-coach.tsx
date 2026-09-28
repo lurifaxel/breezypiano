@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Send, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,8 @@ import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
 import { canCaptureVoice, createVoiceActivityDetector } from '@/lib/voice-activity';
-import { appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft } from '@/lib/voice-turn';
+import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, hasVoiceReplyOutput, preservedDictationFromCalls, waitForRequestIdle } from '@/lib/voice-turn';
+import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
 import { withRealtimeSetupTimeout } from '@/lib/realtime';
@@ -459,6 +460,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const autoSendSubmittingRef = useRef(false);
   const voiceTranscriptQueueRef = useRef<string[]>([]);
   const voiceQueueActiveRef = useRef(false);
+  const voiceSendRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const requestIdleWaitersRef = useRef<Array<() => void>>([]);
   const practiceEventsRef = useRef<AiPracticeEvent[]>([]);
   const previousInputNotesRef = useRef<number[]>([]);
   const lastVisualKeyRef = useRef('');
@@ -938,7 +941,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     try {
       while (voiceTranscriptQueueRef.current.length) {
         const transcript = voiceTranscriptQueueRef.current.shift();
-        if (transcript) await send(transcript, true);
+        if (transcript) {
+          await waitForRequestIdle(() => busyRef.current, (resume) => requestIdleWaitersRef.current.push(resume));
+          await voiceSendRef.current(transcript);
+        }
       }
     } finally {
       voiceQueueActiveRef.current = false;
@@ -1194,10 +1200,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!succeeded) {
       restoreRequestToDraft(transcript);
       if (!voiceRouting) {
+        setError(actionFailureMessage(result, 'The requested action could not be completed.'));
         if (userMessageId) failedUserIdRef.current = userMessageId;
       }
     }
-    showRequestStatus(succeeded ? `Done: ${describeAiAction(action)}` : 'I couldn’t complete that request. It’s in your draft.', 5000);
+    showRequestStatus(succeeded ? `Done: ${describeAiAction(action)}` : voiceRouting ? 'I couldn’t complete that request. It’s in your draft.' : actionFailureMessage(result, 'The requested action could not be completed.'), 5000);
     if (voiceRouting) {
       logAppEvent('ai.voice.command.completed', { requestId, actionType: action.type, succeeded });
       logLocalAppEvent('ai.voice.command.result_trace', { requestId, action: voiceActionForLocalTrace(action), succeeded, result });
@@ -1288,6 +1295,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
       setBusy(false);
       busyRef.current = false;
+      requestIdleWaitersRef.current.splice(0).forEach((resume) => resume());
       abortRef.current = null;
       return;
     }
@@ -1346,6 +1354,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       if (voiceRouting && response.headers.get('x-voice-routing-outcome') === 'discarded_noise') {
         logVoiceDecision('discarded_noise');
+        showRequestStatus('');
         requestCompleted = true;
         return;
       }
@@ -1461,25 +1470,28 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name === 'read_app') {
             const callId = item.call_id ?? item.id;
             if (callId) {
-              if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+              addFunctionCallAlias(callIdAliases, item);
               readCalls.set(callId, { name: 'read_app', arguments: '' });
             }
           }
           if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name === 'preserve_dictation') {
             const callId = item.call_id ?? item.id;
-            if (callId) dictationCalls.set(callId, '');
+            if (callId) {
+              addFunctionCallAlias(callIdAliases, item);
+              dictationCalls.set(callId, '');
+            }
           }
           if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'remember_memory' || item.name === 'recall_memory')) {
             const callId = item.call_id ?? item.id;
             if (callId) {
-              if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+              addFunctionCallAlias(callIdAliases, item);
               memoryCalls.set(callId, { name: item.name, arguments: '' });
             }
           }
           if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name === 'report_capability_gap') {
             const callId = item.call_id ?? item.id;
             if (callId) {
-              if (item.id && item.call_id) callIdAliases.set(item.id, item.call_id);
+              addFunctionCallAlias(callIdAliases, item);
               capabilityCalls.set(callId, { name: 'report_capability_gap', arguments: '' });
             }
           }
@@ -1487,7 +1499,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'show_chord' || item.name === 'show_sequence')) visualCalls.set(item.call_id ?? item.id ?? item.name, { name: item.name, arguments: '' });
           if (type === 'response.function_call_arguments.delta' && delta) {
             const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
-            const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
+            const callId = canonicalFunctionCallId(eventCallId, callIdAliases);
             if (callId && readCalls.has(callId)) readCalls.set(callId, { ...readCalls.get(callId)!, arguments: readCalls.get(callId)!.arguments + delta });
             else if (callId && memoryCalls.has(callId)) memoryCalls.set(callId, { ...memoryCalls.get(callId)!, arguments: memoryCalls.get(callId)!.arguments + delta });
             else if (callId && capabilityCalls.has(callId)) capabilityCalls.set(callId, { ...capabilityCalls.get(callId)!, arguments: capabilityCalls.get(callId)!.arguments + delta });
@@ -1497,7 +1509,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
           if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string') {
             const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
-            const callId = eventCallId ? callIdAliases.get(eventCallId) ?? eventCallId : undefined;
+            const callId = canonicalFunctionCallId(eventCallId, callIdAliases);
             if (dictationCalls.has(callId ?? '')) dictationCalls.set(callId!, event.arguments);
             else if (callId && capabilityCalls.has(callId)) capabilityCalls.set(callId, { ...capabilityCalls.get(callId)!, arguments: event.arguments });
             else if (!readCalls.has(callId ?? '') && !memoryCalls.has(callId ?? '') && !visualCalls.has(callId ?? '')) actionArguments = event.arguments;
@@ -1556,7 +1568,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (type === 'response.function_call_arguments.done' && typeof event.arguments === 'string' && !readCalls.has(callId ?? '') && !memoryCalls.has(callId ?? '') && !capabilityCalls.has(callId ?? '') && !dictationCalls.has(callId ?? '') && !visualCalls.has(callId ?? '')) actionArguments = event.arguments;
       }
       for (const raw of dictationCalls.values()) {
-        try { const parsed = JSON.parse(raw) as { text?: unknown }; if (typeof parsed.text === 'string') preservedDictation = parsed.text; } catch { /* incomplete provider tool arguments */ }
+        preservedDictation = preservedDictationFromCalls([{ name: 'preserve_dictation', arguments: raw }]) || preservedDictation;
       }
       const visuals = parseVisualCalls(visualCalls);
       if (!voiceRouting) queueSpeech('', true);
@@ -1664,7 +1676,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         finalAnswer = followup.answer || finalAnswer;
         finalParts = followup.parts;
         citations.push(...followup.citations);
-        const followupAction = followupCalls.find((call) => !isContextCall(call) && call.name !== 'show_chord' && call.name !== 'show_sequence');
+        preservedDictation = preservedDictationFromCalls(followupCalls) || preservedDictation;
+        const followupAction = followupCalls.find((call) => !isContextCall(call) && call.name !== 'preserve_dictation' && call.name !== 'show_chord' && call.name !== 'show_sequence');
         if (followupAction) {
           try { action = validateAiAction({ type: followupAction.name, ...JSON.parse(followupAction.arguments) }); } catch { action = null; }
         }
@@ -1672,18 +1685,27 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         finalVisuals = parseVisualCalls(followupVisuals);
       }
       if (voiceRouting) {
-        if (action && requiresAiConfirmation(action)) {
+        const actionNeedsConfirmation = Boolean(action && requiresAiConfirmation(action));
+        let voiceActionResult: unknown;
+        if (action && actionNeedsConfirmation) {
           logVoiceConfirmationRequested(action, requestId, true);
           setPendingAction(action);
           setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting: true });
           showRequestStatus('Please confirm the action in the dialog.');
-        } else if (action) dispatchAction(action, requestId, streamStats.responseId, true, content, userMessage.id);
-        if (preservedDictation) { appendVoiceTextToDraft(preservedDictation); showRequestStatus('Speech added to your draft.', 5000); }
-        else if (!action && (finalAnswer || finalVisuals.length || finalParts?.length)) {
+        } else if (action) voiceActionResult = dispatchAction(action, requestId, streamStats.responseId, true, content, userMessage.id);
+        if (preservedDictation) appendVoiceTextToDraft(preservedDictation);
+        const hasReply = hasVoiceReplyOutput(finalAnswer, finalVisuals.length, Boolean(finalParts?.length));
+        if (hasReply) {
           const reply = createVoiceReply({ id: crypto.randomUUID(), content: finalAnswer, citations, visuals: finalVisuals, parts: finalParts });
           if (reply) setMessages((current) => [...current, reply]);
-          showRequestStatus('Reply added to chat.', 5000);
-        } else if (!action) { appendVoiceTextToDraft(content); showRequestStatus('Speech added to your draft.', 5000); }
+          const replyStatus = actionNeedsConfirmation
+            ? 'Reply added to chat. Please confirm the action.'
+            : action && !voiceCommandSucceeded(voiceActionResult)
+              ? `Reply added to chat. ${actionFailureMessage(voiceActionResult, 'The action could not be completed.')}`
+              : action ? 'Action completed and reply added to chat.' : 'Reply added to chat.';
+          showRequestStatus(replyStatus, 5000);
+        } else if (preservedDictation) showRequestStatus('Speech added to your draft.', 5000);
+        else if (!action) { appendVoiceTextToDraft(content); showRequestStatus('Speech added to your draft.', 5000); }
         logVoiceDecision(action ? 'action' : preservedDictation || !finalAnswer && !finalVisuals.length && !finalParts?.length ? 'draft' : 'reply', action ?? undefined);
       } else if (action) {
         if (action) {
@@ -1698,6 +1720,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (!voiceRouting) setMessages((current) => action && !finalAnswer
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : emptyResponseMessage), citations, visuals: finalVisuals, parts: finalParts } : message));
+      if (!voiceRouting && !action) showRequestStatus('');
       logAppEvent(hasAiResponseOutput({ text: finalAnswer, action, visuals: finalVisuals, parts: finalParts, preservedDictation }) ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, visualCount: finalVisuals.length, partCount: finalParts?.length ?? 0, preservedDictation: Boolean(preservedDictation), action: Boolean(actionName) });
       requestCompleted = true;
     } catch (caught) {
@@ -1775,9 +1798,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         abortRef.current = null;
         setBusy(false);
         busyRef.current = false;
+        requestIdleWaitersRef.current.splice(0).forEach((resume) => resume());
       }
     }
   };
+
+  useLayoutEffect(() => {
+    voiceSendRef.current = (text) => send(text, true);
+  });
+  useLayoutEffect(() => {
+    if (!busyRef.current) requestIdleWaitersRef.current.splice(0).forEach((resume) => resume());
+  }, [activeChat?.id]);
 
   const acceptAction = () => {
     if (!pendingAction) return;

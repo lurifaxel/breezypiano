@@ -26,6 +26,7 @@ export const createVoiceActivityDetector = () => {
   return {
     isSpeech(samples: ArrayLike<number>) {
       const rms = getAudioRms(samples);
+      if (rms >= VOICE_ACTIVITY_THRESHOLD) return true;
       if (noiseFrames.length < NOISE_SAMPLE_COUNT) {
         noiseFrames.push(rms);
         return false;
