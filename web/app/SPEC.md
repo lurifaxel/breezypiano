@@ -170,7 +170,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-056: Authenticated users can read their own paid entitlement to initialize account sync.
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; successful account activation leaves no persisted account-data copy in browser storage.
-- ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, and account choice clears anonymous activity only after browser-data cleanup succeeds.
+- ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.
 - ACCOUNT-053: Recovering a pending account snapshot clears browser persistence before enabling account readiness.
 - ACCOUNT-054: Incomplete IndexedDB collections fall back to legacy values independently until initialized in IndexedDB.

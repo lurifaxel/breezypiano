@@ -1,7 +1,58 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { clearAccountPracticeActivityCache, readAllPracticeActivity } from '../lib/practice-activity-store.ts';
+import { appendPracticeActivity, clearAccountPracticeActivityCache, readAllPracticeActivity, syncPracticeActivity } from '../lib/practice-activity-store.ts';
+
+const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => ({
+  open: () => {
+    const request: { result?: unknown; onupgradeneeded?: () => void; onsuccess?: () => void } = {};
+    queueMicrotask(() => {
+      request.result = {
+        objectStoreNames: { contains: () => true },
+        transaction: () => {
+          const transaction: { oncomplete?: () => void } = {};
+          const objectStore = {
+            index: () => ({
+              getAll: (scope: string) => {
+                const getAll: { result?: Record<string, unknown>[]; onsuccess?: () => void } = {};
+                queueMicrotask(() => {
+                  getAll.result = [...records.values()].filter((record) => record.scope === scope);
+                  getAll.onsuccess?.();
+                });
+                return getAll;
+              },
+              openCursor: (scope: string) => {
+                const cursorRequest: { result?: unknown; onsuccess?: () => void } = {};
+                const matching = [...records.values()].filter((record) => record.scope === scope);
+                let index = 0;
+                const advance = () => queueMicrotask(() => {
+                  const record = matching[index];
+                  cursorRequest.result = record ? {
+                    value: record,
+                    delete: () => records.delete(String(record.key)),
+                    continue: () => { index += 1; advance(); },
+                  } : null;
+                  if (!record) transaction.oncomplete?.();
+                  cursorRequest.onsuccess?.();
+                });
+                advance();
+                return cursorRequest;
+              },
+            }),
+            put: (record: Record<string, unknown>) => {
+              records.set(String(record.key), record);
+              queueMicrotask(() => transaction.oncomplete?.());
+            },
+          };
+          return Object.assign(transaction, { objectStore: () => objectStore });
+        },
+      };
+      request.onupgradeneeded?.();
+      request.onsuccess?.();
+    });
+    return request;
+  },
+});
 
 void test('ACTIVITY-010: authenticated activity reads from Supabase and stays in memory', async () => {
   const userId = 'activity-store-test-user';
@@ -25,5 +76,39 @@ void test('ACTIVITY-010: authenticated activity reads from Supabase and stays in
     assert.equal(calls.some(([name, table]) => name === 'from' && table === 'practice_activity_events'), true);
   } finally {
     clearAccountPracticeActivityCache(userId);
+  }
+});
+
+void test('ACTIVITY-010: a successful pending upload does not cache an incomplete remote history', async () => {
+  const userId = 'activity-store-partial-cache-test-user';
+  const localEvent = { id: 'uploaded-event', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-1' };
+  const oldRemoteEvent = { id: 'older-remote-event', occurredAt: 50, kind: 'song_selected' as const, songId: 'song-2' };
+  const records = new Map<string, Record<string, unknown>>();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  let remoteReads = 0;
+  const query = {
+    select() { return this; },
+    eq() { return this; },
+    order() { return this; },
+    range() {
+      remoteReads += 1;
+      return remoteReads === 1
+        ? Promise.resolve({ data: null, error: new Error('temporary read failure') })
+        : Promise.resolve({ data: [{ event: oldRemoteEvent }, { event: localEvent }], error: null });
+    },
+    upsert() { return Promise.resolve({ error: null }); },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+
+  try {
+    await appendPracticeActivity(localEvent, userId);
+    await assert.rejects(syncPracticeActivity(client, userId), /temporary read failure/);
+    assert.deepEqual(await readAllPracticeActivity(userId, client), [oldRemoteEvent, localEvent]);
+    assert.equal(remoteReads, 2, 'ACTIVITY-010: missing full snapshot remains eligible for remote reload');
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
   }
 });

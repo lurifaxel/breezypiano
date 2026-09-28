@@ -143,7 +143,8 @@ const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
       event: { id, occurredAt, kind, songId, attemptId, ...details },
     })), { onConflict: 'user_id,id', ignoreDuplicates: true });
     if (error) throw error;
-    accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], toEvents(batch)));
+    const cached = accountActivity.get(userId);
+    if (cached) accountActivity.set(userId, mergeEvents(cached, toEvents(batch)));
     await deleteStoredEvents(scope, new Set(batch.map((event) => event.id)));
   }
   return pending.length;

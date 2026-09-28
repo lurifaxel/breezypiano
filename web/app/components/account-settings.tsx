@@ -46,7 +46,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
 
   const browserSnapshot = useCallback(async () => {
     const stored = await readBrowserData();
-    const activityEventCount = await countPracticeActivity().catch(() => 0);
+    const activityEventCount = await countPracticeActivity();
     const current = latest.current.data;
     return {
       ...current,

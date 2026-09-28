@@ -255,6 +255,18 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(screen.getByText('Choose where to keep your Breezy Piano data')).toBeTruthy();
   });
 
+  it('ACTIVITY-010: does not activate an account when local activity count fails', async () => {
+    const onReady = vi.fn();
+    mocks.countPracticeActivity.mockRejectedValue(new Error('temporary storage failure'));
+    render(<Harness onReady={onReady} />);
+
+    await screen.findByText(/Account sync failed\. Your browser data remains available\. Retry when connected\./);
+
+    expect(onReady).not.toHaveBeenCalledWith(true);
+    expect(mocks.clearBrowserPersistence).not.toHaveBeenCalled();
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+  });
+
   it('ACTIVITY-006/010: browser choice uploads local activity before clearing its copy', async () => {
     mocks.countPracticeActivity.mockResolvedValue(2);
     render(<Harness />);
