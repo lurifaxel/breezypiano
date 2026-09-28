@@ -222,7 +222,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(screen.queryByText('Choose where to keep your Breezy Piano data')).toBeNull();
   });
 
-  it('ACTIVITY-010: account choice clears anonymous activity so reload uses account data', async () => {
+  it('ACTIVITY-006/010: account choice discards anonymous activity without importing it', async () => {
     let localActivityCount = 3;
     mocks.countPracticeActivity.mockImplementation(async () => localActivityCount);
     mocks.clearLocalPracticeActivity.mockImplementation(async () => { localActivityCount = 0; });
@@ -231,6 +231,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await screen.findByText('Choose where to keep your Breezy Piano data');
     fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
     await waitFor(() => expect(mocks.clearLocalPracticeActivity).toHaveBeenCalledOnce());
+    expect(mocks.syncPracticeActivity).not.toHaveBeenCalled();
     first.unmount();
 
     render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
@@ -275,6 +276,17 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use browser data' }));
     await waitFor(() => expect(mocks.syncPracticeActivity).toHaveBeenCalledWith(supabase, 'user-1', true));
     await waitFor(() => expect(mocks.clearLocalPracticeActivity).toHaveBeenCalledOnce());
+    expect(mocks.saveAccountData).toHaveBeenCalled();
+  });
+
+  it('ACTIVITY-006/010: merge choice uploads anonymous activity', async () => {
+    mocks.countPracticeActivity.mockResolvedValue(2);
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use both · account wins' }));
+
+    await waitFor(() => expect(mocks.syncPracticeActivity).toHaveBeenCalledWith(supabase, 'user-1', true));
     expect(mocks.saveAccountData).toHaveBeenCalled();
   });
 
