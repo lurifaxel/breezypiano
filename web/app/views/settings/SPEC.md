@@ -45,7 +45,7 @@
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
-- SETTINGS-24: Settings asks whether to import browser data after a successful sign-in when importable data exists.
+- SETTINGS-24: Settings asks whether to import persisted anonymous browser data after sign-in; live account state and default settings do not trigger the choice.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.
 - SETTINGS-26: Email account access is labelled Continue with email and explains that first use creates an account.
 - SETTINGS-27: Paid users can connect Spotify from Settings, see the connection state, and disconnect without deleting saved song links.
@@ -58,6 +58,7 @@
 - SPOTIFY-CONNECTION-006: Every Spotify OAuth callback clears its state cookie with a valid name/value pair.
 - SPOTIFY-CONNECTION-007: Spotify OAuth outcomes are shown in Settings, with a support reference for reported failures.
 - SETTINGS-52: Connected account settings show the account email without explanatory or routine success text.
+- SETTINGS-55: The connected account email has visible spacing below it before the Spotify divider.
 - SETTINGS-53: Spotify settings show connection state through available controls without explanatory or routine success text; actionable failures remain visible, while configuration errors are hidden.
 - SETTINGS-54: An automatically created empty AI chat, including a legacy sole default chat, does not count as importable browser data; intentionally empty chats remain available for account import.
 

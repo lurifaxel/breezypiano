@@ -111,6 +111,9 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-020: Local `web/.env` values are copied into the matching generated Supabase instance before CLI commands run.
 - HARNESS-SUPABASE-021: Integration tests use unique fixture identifiers and clean up created records and Auth users even when assertions fail.
 - HARNESS-SUPABASE-022: Verification reports elapsed time and sampled Supabase container memory and CPU for ongoing comparisons.
+- HARNESS-SUPABASE-023: Local Supabase start and status output show the exact Google OAuth callback URI without exposing credentials.
+- HARNESS-SUPABASE-024: Codex worktree setup prints the development Google OAuth client Console URL.
+- HARNESS-SUPABASE-025: Worktree setup persistently grants the local development account a Pianista entitlement without affecting remote databases.
 - HARNESS-CI-001: CI appends a readable verification summary to the GitHub Actions job summary, including stage times and available Supabase resource metrics.
 - HARNESS-DEPLOY-001: Production app deployment follows successful migrations and builds checked-out source through Vercel's remote builder.
 - HARNESS-DEPLOY-002: Production deployment is accepted only after the marketing and app root routes return successful responses.
@@ -118,6 +121,10 @@ The local Supabase stack is required for backend and account verification.
 Before local backend work, run `npm run supabase:start`, `npm run supabase:migrate`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from
 the generated worktree instance. Use `npm run supabase:status` to inspect it.
+During Codex worktree setup, report `googleOAuthCallbackUrl` from Supabase status and tell the user
+to register it under the development Google OAuth client's authorized redirect URIs.
+Also report this development Google OAuth client URL:
+https://console.cloud.google.com/auth/clients/387362274518-c9ebc56qkiim2p449893p578etq3jnb8.apps.googleusercontent.com?project=breezy-piano-test
 Do not stop or reset another worktree's Supabase project. CI verification uses its own
 temporary project and resets it before backend assertions.
 

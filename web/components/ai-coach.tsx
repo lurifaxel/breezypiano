@@ -1122,7 +1122,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const startedAt = currentTime();
     let activitySummary: ReturnType<typeof buildActivitySummary> | undefined;
     if (activityWindow) {
-      try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId), { since: activityWindow.from, through: activityWindow.through }); }
+      try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined), { since: activityWindow.from, through: activityWindow.through }); }
       catch { activitySummary = buildActivitySummary([], { since: activityWindow.from, through: activityWindow.through }); logAppEvent('activity.read.failed', {}, 'warn'); }
     }
     const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}) };

@@ -28,6 +28,7 @@
     "supabase:migrate": "node ../scripts/supabase-local.mjs migrate",
     "supabase:check": "node ../scripts/supabase-local.mjs check",
     "supabase:status": "node ../scripts/supabase-local.mjs status",
+    "supabase:seed-local-account": "node ../scripts/supabase-local.mjs seed-local-account",
     "supabase:env": "node ../scripts/supabase-local.mjs env",
     "test:integration:supabase": "node scripts/test-supabase.mjs",
     "verify": "node scripts/verify.mjs",

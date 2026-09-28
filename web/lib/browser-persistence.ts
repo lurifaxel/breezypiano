@@ -146,6 +146,24 @@ export const writeBrowserData = async (data: BrowserDataWrite) => {
   } finally { database.close(); }
 };
 
+export const restoreBrowserData = async (data: BrowserDataWrite) => {
+  const legacyValues = [
+    [legacyKeys.pinnedChords, data.pinnedChords],
+    [legacyKeys.songs, data.songs],
+    [legacyKeys.songGroups, data.songGroups],
+    [legacyKeys.guidedResults, data.guidedResults],
+    [legacyKeys.chats, data.chats ?? []],
+    [legacyKeys.memories, data.memories],
+    [legacyKeys.settings, data.settings],
+  ] as const;
+  let failure: unknown;
+  try {
+    for (const [key, value] of legacyValues) window.localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) { failure = error; }
+  try { await writeBrowserData(data); } catch (error) { failure ??= error; }
+  if (failure) throw failure;
+};
+
 export const writeBrowserChats = async (chats: unknown[]) => {
   if (!available()) return;
   const database = await openDatabase();

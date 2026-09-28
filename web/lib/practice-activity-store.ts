@@ -7,6 +7,8 @@ const storeName = 'events';
 const localScope = 'local';
 const accountScope = (userId: string) => `account:${userId}`;
 let databasePromise: Promise<IDBDatabase> | null = null;
+const accountActivity = new Map<string, PracticeActivityEvent[]>();
+const loadedAccountActivity = new Set<string>();
 
 const openDatabase = () => {
   if (databasePromise) return databasePromise;
@@ -29,6 +31,9 @@ const openDatabase = () => {
 };
 
 const storedKey = (scope: string, id: string) => `${scope}:${id}`;
+const toEvents = (events: StoredEvent[]) => events.map(({ key: _key, scope: _scope, synced: _synced, ...event }) => event);
+const mergeEvents = (...groups: PracticeActivityEvent[][]) => [...new Map(groups.flat().map((event) => [event.id, event])).values()]
+  .sort((left, right) => left.occurredAt - right.occurredAt);
 
 const allStoredEvents = async (scope: string): Promise<StoredEvent[]> => {
   const database = await openDatabase();
@@ -51,24 +56,74 @@ const writeStoredEvents = async (events: StoredEvent[]) => {
   });
 };
 
+const deleteStoredEvents = async (scope: string, ids?: Set<string>) => {
+  const database = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(storeName, 'readwrite');
+    const request = transaction.objectStore(storeName).index('scope').openCursor(scope);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (!ids || ids.has((cursor.value as StoredEvent).id)) cursor.delete();
+      cursor.continue();
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear practice activity.'));
+  });
+};
+
+const readRemoteEvents = async (client: SupabaseClient, userId: string) => {
+  const events: PracticeActivityEvent[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await client.from('practice_activity_events')
+      .select('event')
+      .eq('user_id', userId)
+      .order('occurred_at', { ascending: true })
+      .range(offset, offset + 499);
+    if (error) throw error;
+    events.push(...(data ?? []).map((row) => row.event as PracticeActivityEvent));
+    if ((data ?? []).length < 500) return events;
+  }
+};
+
 export const appendPracticeActivity = async (event: PracticeActivityEvent, userId?: string | null) => {
   const scope = userId ? accountScope(userId) : localScope;
   await writeStoredEvents([{ ...event, key: storedKey(scope, event.id), scope, synced: false }]);
+  if (userId) accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], [event]));
 };
 
-export const readPracticeActivity = async (query: ActivityQuery = {}, userId?: string | null) => {
-  const events = (await allStoredEvents(userId ? accountScope(userId) : localScope))
-    .filter((event) => query.from === undefined || event.occurredAt >= query.from)
-    .filter((event) => query.to === undefined || event.occurredAt <= query.to)
-    .map(({ key: _key, scope: _scope, synced: _synced, ...event }) => event);
-  return queryPracticeActivity(events, query);
+export const readAllPracticeActivity = async (userId?: string | null, client?: SupabaseClient) => {
+  if (!userId) return toEvents(await allStoredEvents(localScope));
+  const pending = typeof indexedDB === 'undefined' ? [] : toEvents(await allStoredEvents(accountScope(userId)));
+  let remote = accountActivity.get(userId);
+  if (!loadedAccountActivity.has(userId) && client) {
+    try {
+      const loaded = await readRemoteEvents(client, userId);
+      remote = mergeEvents(accountActivity.get(userId) ?? [], loaded);
+      accountActivity.set(userId, remote);
+      loadedAccountActivity.add(userId);
+    } catch (error) {
+      if (!pending.length) throw error;
+    }
+  }
+  return mergeEvents(remote ?? [], pending);
 };
 
-export const readAllPracticeActivity = async (userId?: string | null) => (await allStoredEvents(userId ? accountScope(userId) : localScope))
-  .map(({ key: _key, scope: _scope, synced: _synced, ...event }) => event);
+export const readPracticeActivity = async (query: ActivityQuery = {}, userId?: string | null, client?: SupabaseClient) => {
+  const events = await readAllPracticeActivity(userId, client);
+  return queryPracticeActivity(events.filter((event) => query.from === undefined || event.occurredAt >= query.from)
+    .filter((event) => query.to === undefined || event.occurredAt <= query.to), query);
+};
 
-export const countPracticeActivity = async (userId?: string | null) =>
-  (await allStoredEvents(userId ? accountScope(userId) : localScope)).length;
+export const countPracticeActivity = async (userId?: string | null, client?: SupabaseClient) =>
+  (await readAllPracticeActivity(userId, client)).length;
+
+export const clearLocalPracticeActivity = () => typeof indexedDB === 'undefined' ? Promise.resolve() : deleteStoredEvents(localScope);
+
+export const clearAccountPracticeActivityCache = (userId: string) => {
+  loadedAccountActivity.delete(userId);
+  return accountActivity.delete(userId);
+};
 
 const copyLocalEventsToAccount = async (userId: string) => {
   const scope = accountScope(userId);
@@ -79,7 +134,7 @@ const copyLocalEventsToAccount = async (userId: string) => {
     scope,
     synced: false,
   })));
-  return localEvents.length;
+  return localEvents.map((event) => event.id);
 };
 
 const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
@@ -97,7 +152,8 @@ const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
       event: { id, occurredAt, kind, songId, attemptId, ...details },
     })), { onConflict: 'user_id,id', ignoreDuplicates: true });
     if (error) throw error;
-    await writeStoredEvents(batch.map((event) => ({ ...event, synced: true })));
+    accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], toEvents(batch)));
+    await deleteStoredEvents(scope, new Set(batch.map((event) => event.id)));
   }
   return pending.length;
 };
@@ -105,20 +161,13 @@ const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
 export const flushPracticeActivity = (client: SupabaseClient, userId: string) => pushPendingEvents(client, userId);
 
 export const syncPracticeActivity = async (client: SupabaseClient, userId: string, importLocal = false) => {
-  const scope = accountScope(userId);
-  const importedCount = importLocal ? await copyLocalEventsToAccount(userId) : 0;
+  const importedIds = importLocal ? await copyLocalEventsToAccount(userId) : [];
   const syncedCount = await pushPendingEvents(client, userId);
-
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await client.from('practice_activity_events')
-      .select('event')
-      .eq('user_id', userId)
-      .order('occurred_at', { ascending: true })
-      .range(offset, offset + 499);
-    if (error) throw error;
-    const remote = (data ?? []).map((row) => row.event as PracticeActivityEvent);
-    await writeStoredEvents(remote.map((event) => ({ ...event, key: storedKey(scope, event.id), scope, synced: true })));
-    if (remote.length < 500) break;
-  }
-  return { importedCount, syncedCount };
+  const remote = await readRemoteEvents(client, userId);
+  accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], remote));
+  loadedAccountActivity.add(userId);
+  const oldCopies = await allStoredEvents(accountScope(userId));
+  await deleteStoredEvents(accountScope(userId), new Set(oldCopies.filter((event) => event.synced).map((event) => event.id)));
+  if (importLocal) await deleteStoredEvents(localScope, new Set(importedIds));
+  return { importedCount: importedIds.length, syncedCount };
 };

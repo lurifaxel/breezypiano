@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   buildSyncSnapshot,
   hasImportableData,
+  importableDataCounts,
   importChoices,
   mergeAccountData,
   mergeImportedData,
@@ -77,6 +78,14 @@ void test('ACCOUNT-033: meaningful browser settings count as importable data', (
   assert.equal(hasImportableData(empty), false);
   assert.equal(hasImportableData({ ...empty, settings: { showNoteNames: true } }), true);
   assert.equal(hasImportableData({ ...empty, settings: { openAiKey: 'browser-secret' } }), false);
+});
+
+void test('LOG-029: import diagnostics report only privacy-safe counts', () => {
+  const data = { pinnedChords: [], songs: [{ id: 'song-1' }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: true, openAiKey: 'secret' }, activityEventCount: 2 };
+  assert.deepEqual(importableDataCounts(data), {
+    activityEventCount: 2, pinnedChordCount: 0, songCount: 1, songGroupCount: 0,
+    guidedResultCount: 0, chatCount: 0, memoryCount: 0, settingCount: 1,
+  }, 'LOG-029: diagnostics expose counts without setting values or credentials');
 });
 
 void test('SETTINGS-54: an automatically created empty chat is not importable browser data', () => {

@@ -12,8 +12,12 @@ const mocks = vi.hoisted(() => ({
   clearBrowserPersistence: vi.fn(),
   clearPendingAccountSnapshot: vi.fn(),
   readBrowserData: vi.fn(),
+  restoreBrowserData: vi.fn(),
   readPendingAccountSnapshot: vi.fn(),
   writePendingAccountSnapshot: vi.fn(),
+  countPracticeActivity: vi.fn(),
+  syncPracticeActivity: vi.fn(),
+  clearLocalPracticeActivity: vi.fn(),
   reportAppError: vi.fn(),
 }));
 
@@ -32,8 +36,14 @@ vi.mock('@/lib/browser-persistence', () => ({
   clearBrowserPersistence: mocks.clearBrowserPersistence,
   clearPendingAccountSnapshot: mocks.clearPendingAccountSnapshot,
   readBrowserData: mocks.readBrowserData,
+  restoreBrowserData: mocks.restoreBrowserData,
   readPendingAccountSnapshot: mocks.readPendingAccountSnapshot,
   writePendingAccountSnapshot: mocks.writePendingAccountSnapshot,
+}));
+vi.mock('@/lib/practice-activity-store', () => ({
+  countPracticeActivity: mocks.countPracticeActivity,
+  syncPracticeActivity: mocks.syncPracticeActivity,
+  clearLocalPracticeActivity: mocks.clearLocalPracticeActivity,
 }));
 vi.mock('@/components/spotify-connection', () => ({ SpotifyConnection: () => null }));
 
@@ -43,16 +53,18 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn() }: {
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
+  persistenceMode?: 'browser' | 'account';
 }) {
   return <AccountSettings
     data={initial}
     onLoad={() => {}}
     onLoadChats={onChats}
     onAccountReadyChange={onReady}
+    persistenceMode={persistenceMode}
   />;
 }
 
@@ -71,12 +83,16 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'pianista' });
     mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat] });
     mocks.readBrowserData.mockResolvedValue(emptyData());
+    mocks.restoreBrowserData.mockResolvedValue(undefined);
     mocks.readPendingAccountSnapshot.mockResolvedValue(null);
     mocks.saveAccountData.mockResolvedValue(undefined);
     mocks.enqueueAccountDataSave.mockResolvedValue(undefined);
     mocks.clearBrowserPersistence.mockResolvedValue(undefined);
     mocks.clearPendingAccountSnapshot.mockResolvedValue(undefined);
     mocks.writePendingAccountSnapshot.mockResolvedValue(true);
+    mocks.countPracticeActivity.mockResolvedValue(0);
+    mocks.syncPracticeActivity.mockResolvedValue({ importedCount: 0, syncedCount: 0 });
+    mocks.clearLocalPracticeActivity.mockResolvedValue(undefined);
     mocks.reportAppError.mockReturnValue('event-123');
   });
 
@@ -111,6 +127,43 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await waitFor(() => expect(onChats).toHaveBeenCalledWith([browserChat]));
   });
 
+  it('ACTIVITY-010: imports anonymous activity before activating an interrupted snapshot', async () => {
+    const order: string[] = [];
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song] });
+    mocks.countPracticeActivity.mockResolvedValue(2);
+    mocks.syncPracticeActivity.mockImplementation(async () => { order.push('sync'); return { importedCount: 2, syncedCount: 2 }; });
+    mocks.clearLocalPracticeActivity.mockImplementation(async () => { order.push('clear'); });
+    const onReady = vi.fn((ready: boolean) => { if (ready) order.push('ready'); });
+    render(<Harness onReady={onReady} />);
+
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(true));
+
+    expect(mocks.syncPracticeActivity).toHaveBeenCalledWith(supabase, 'user-1', true);
+    expect(order).toEqual(['sync', 'ready']);
+  });
+
+  it('ACTIVITY-010: retries activity import before activating a recovered snapshot', async () => {
+    let localActivityCount = 2;
+    let syncAttempt = 0;
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song] });
+    mocks.countPracticeActivity.mockImplementation(async () => localActivityCount);
+    mocks.syncPracticeActivity.mockImplementation(async () => {
+      if (syncAttempt++ === 0) throw new Error('offline');
+      localActivityCount = 0;
+      return { importedCount: 2, syncedCount: 2 };
+    });
+    render(<Harness />);
+
+    await screen.findByText(/Account sync failed\. Your browser data remains available\. Retry when connected\./);
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+    expect(localActivityCount).toBe(2);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry sync' }));
+
+    await waitFor(() => expect(mocks.syncPracticeActivity).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(localActivityCount).toBe(0);
+  });
+
   it('retries account activation after browser cleanup initially fails', async () => {
     mocks.loadAccountData.mockResolvedValue(null);
     mocks.readBrowserData.mockResolvedValue({ ...emptyData(), songs: [song] });
@@ -126,14 +179,39 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await waitFor(() => expect(screen.queryByText('Your changes were synced.')).toBeNull());
   });
 
-  it('SETTINGS-52: shows the authenticated email without routine success or explanatory text', async () => {
+  it('SETTINGS-52/55: shows the authenticated email with spacing before Spotify', async () => {
     mocks.loadAccountData.mockResolvedValue(null);
     render(<Harness />);
 
     await screen.findByRole('button', { name: 'Sign out' });
-    expect(await screen.findByText('pianist@example.com')).toBeTruthy();
+    const accountEmail = await screen.findByText('pianist@example.com');
+    expect(accountEmail.parentElement?.parentElement?.className).toContain('pb-3');
     expect(screen.queryByText('Your paid account is the source of truth across devices.')).toBeNull();
     expect(screen.queryByText('Account ready.')).toBeNull();
+  });
+
+  it('ACCOUNT-033: keeps newer anonymous settings when the IndexedDB copy is stale', async () => {
+    mocks.readBrowserData.mockResolvedValue({ ...emptyData(), settings: { showNoteNames: false } });
+    render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use browser data' }));
+    await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+
+    expect(mocks.saveAccountData.mock.calls[0]?.[2].settings.showNoteNames).toBe(true);
+  });
+
+  it('ACTIVITY-010: keeps the import choice open when counting activity fails after selection', async () => {
+    mocks.countPracticeActivity.mockResolvedValueOnce(1).mockRejectedValueOnce(new Error('temporary storage failure'));
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use browser data' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Your choice is still available');
+    expect(screen.getByRole('button', { name: 'Use browser data' })).toBeTruthy();
+    expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), {
+      feature: 'account', operation: 'sync', stage: 'browser-snapshot',
+    });
   });
 
   it('ACCOUNT-052: preserves account chats when retrying a domain-only save', async () => {
@@ -165,6 +243,111 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2));
     expect(onReady).toHaveBeenCalledWith(true);
+  });
+
+  it('ACCOUNT-058: ignores live account settings when deciding whether browser import is needed', async () => {
+    render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true, aiVoiceEnabled: false } }} persistenceMode="account" />);
+
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(screen.queryByText('Choose where to keep your Breezy Piano data')).toBeNull();
+  });
+
+  it('ACTIVITY-006/010: account choice discards anonymous activity without importing it', async () => {
+    let localActivityCount = 3;
+    mocks.countPracticeActivity.mockImplementation(async () => localActivityCount);
+    mocks.clearLocalPracticeActivity.mockImplementation(async () => { localActivityCount = 0; });
+    const first = render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
+    await waitFor(() => expect(mocks.clearLocalPracticeActivity).toHaveBeenCalledOnce());
+    expect(mocks.syncPracticeActivity).not.toHaveBeenCalled();
+    first.unmount();
+
+    render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} persistenceMode="account" />);
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(screen.queryByText('Choose where to keep your Breezy Piano data')).toBeNull();
+    expect(mocks.syncPracticeActivity).not.toHaveBeenCalled();
+  });
+
+  it('ACTIVITY-010: keeps anonymous activity when browser cleanup fails during account choice', async () => {
+    let localActivityCount = 3;
+    mocks.countPracticeActivity.mockImplementation(async () => localActivityCount);
+    mocks.clearLocalPracticeActivity.mockImplementation(async () => { localActivityCount = 0; });
+    mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('storage unavailable'));
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
+    await screen.findByText(/Account data could not be loaded\. Retry the choice\./);
+
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+    expect(localActivityCount).toBe(3);
+    expect(screen.getByText('Choose where to keep your Breezy Piano data')).toBeTruthy();
+  });
+
+  it('ACTIVITY-011: restores browser data when activity cleanup fails after account choice', async () => {
+    const browser = { ...emptyData(), songs: [song], settings: { showNoteNames: true } };
+    mocks.readBrowserData.mockResolvedValue(browser);
+    mocks.countPracticeActivity.mockResolvedValue(3);
+    mocks.clearLocalPracticeActivity.mockRejectedValueOnce(new Error('activity storage unavailable'));
+    render(<Harness initial={browser} />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
+
+    await waitFor(() => expect(mocks.restoreBrowserData).toHaveBeenCalledWith(expect.objectContaining(browser)));
+    expect(screen.getByText('Choose where to keep your Breezy Piano data')).toBeTruthy();
+  });
+
+  it('ACTIVITY-010: does not activate an account when local activity count fails', async () => {
+    const onReady = vi.fn();
+    mocks.countPracticeActivity.mockRejectedValue(new Error('temporary storage failure'));
+    render(<Harness onReady={onReady} />);
+
+    await screen.findByText(/Account sync failed\. Your browser data remains available\. Retry when connected\./);
+
+    expect(onReady).not.toHaveBeenCalledWith(true);
+    expect(mocks.clearBrowserPersistence).not.toHaveBeenCalled();
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+  });
+
+  it('ACTIVITY-006/010: browser choice uploads local activity without clearing events added during import', async () => {
+    mocks.countPracticeActivity.mockResolvedValue(2);
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use browser data' }));
+    await waitFor(() => expect(mocks.syncPracticeActivity).toHaveBeenCalledWith(supabase, 'user-1', true));
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+    expect(mocks.saveAccountData).toHaveBeenCalled();
+  });
+
+  it('ACTIVITY-006/010: merge choice uploads anonymous activity', async () => {
+    mocks.countPracticeActivity.mockResolvedValue(2);
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use both · account wins' }));
+
+    await waitFor(() => expect(mocks.syncPracticeActivity).toHaveBeenCalledWith(supabase, 'user-1', true));
+    expect(mocks.saveAccountData).toHaveBeenCalled();
+  });
+
+  it('ACTIVITY-010: failed activity import keeps the choice open and local events available', async () => {
+    mocks.countPracticeActivity.mockResolvedValue(2);
+    mocks.syncPracticeActivity.mockRejectedValueOnce(new Error('offline'));
+    render(<Harness />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use browser data' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Practice activity could not be synced. Your browser data remains available.');
+    expect(mocks.saveAccountData).not.toHaveBeenCalled();
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Use browser data' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('ACCOUNT-038/LOG-018: keeps an authenticated free account visibly signed in without reporting expected ineligibility', async () => {

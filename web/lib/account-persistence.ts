@@ -67,8 +67,15 @@ export const importChoices = (hasBrowserData: boolean, hasAccountData: boolean):
   return [];
 };
 
-export const hasImportableData = (data: AccountData) => (data.activityEventCount ?? 0) > 0 || Object.entries(data)
-  .filter(([key]) => key !== 'activityEventCount')
-  .some(([key, value]) => Array.isArray(value) && (key === 'chats'
-    ? browserImportableChats(value as Array<{ ephemeral?: boolean }>).length > 0
-    : value.length > 0)) || Object.keys(sanitizeSettings(data.settings)).length > 0;
+export const importableDataCounts = (data: AccountData) => ({
+  activityEventCount: data.activityEventCount ?? 0,
+  pinnedChordCount: data.pinnedChords.length,
+  songCount: data.songs.length,
+  songGroupCount: data.songGroups.length,
+  guidedResultCount: data.guidedResults.length,
+  chatCount: browserImportableChats(data.chats as Array<{ ephemeral?: boolean }>).length,
+  memoryCount: data.memories.length,
+  settingCount: Object.keys(sanitizeSettings(data.settings)).length,
+});
+
+export const hasImportableData = (data: AccountData) => Object.values(importableDataCounts(data)).some((count) => count > 0);
