@@ -10,6 +10,7 @@ export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const supabaseRoot = resolve(repoRoot, 'supabase');
 const ephemeralRunId = () => process.env.BREEZYPIANO_SUPABASE_RUN_ID ?? '';
 const isEphemeral = () => Boolean(ephemeralRunId());
+const googleOAuthCallbackUrl = (apiPort) => `http://127.0.0.1:${apiPort}/auth/v1/callback`;
 
 const portKeys = [
   ['54320', 'SHADOW_PORT'],
@@ -161,7 +162,15 @@ export async function syncSupabaseEnvironment(worktreePath, instance) {
 }
 
 export function createSupabaseStatusReport({ projectId, instance, ports, running, configured }) {
-  return { projectId, instance, ports, running, health: running ? 'healthy' : 'stopped', configured };
+  return {
+    projectId,
+    instance,
+    ports,
+    googleOAuthCallbackUrl: googleOAuthCallbackUrl(ports.API_PORT),
+    running,
+    health: running ? 'healthy' : 'stopped',
+    configured,
+  };
 }
 
 export const stopAndCleanup = async (stop, release, remove = async () => {}) => {
@@ -359,7 +368,12 @@ async function main() {
     await streamSupabase(['--workdir', instance, 'start']);
     const context = await supabaseContext(worktreePath);
     await writeLocalEnv(worktreePath, context.values);
-    console.log(JSON.stringify({ projectId: context.projectId, ports: context.ports, envFile: 'web/.env.local' }, null, 2));
+    console.log(JSON.stringify({
+      projectId: context.projectId,
+      ports: context.ports,
+      googleOAuthCallbackUrl: googleOAuthCallbackUrl(context.ports.API_PORT),
+      envFile: 'web/.env.local',
+    }, null, 2));
     return;
   }
   if (command === 'reset') {

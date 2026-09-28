@@ -148,7 +148,7 @@ void test('HARNESS-SUPABASE-014: the worktree records one instance for local com
   assert.match(supabaseMetadataPath('/worktrees/alpha'), /\/\.supabase\/worktrees\/breezypiano-worktree-[a-z0-9]+\/instance\.json$/);
 });
 
-void test('HARNESS-SUPABASE-015: status reports health without exposing keys', () => {
+void test('HARNESS-SUPABASE-015/023: status reports health and OAuth callback without exposing keys', () => {
   const report = createSupabaseStatusReport({
     projectId: 'breezypiano-worktree-alpha',
     instance: '/worktrees/alpha/.supabase/worktrees/breezy',
@@ -160,11 +160,17 @@ void test('HARNESS-SUPABASE-015: status reports health without exposing keys', (
     projectId: 'breezypiano-worktree-alpha',
     instance: '/worktrees/alpha/.supabase/worktrees/breezy',
     ports: { API_PORT: 55001, DB_PORT: 55002 },
+    googleOAuthCallbackUrl: 'http://127.0.0.1:55001/auth/v1/callback',
     running: true,
     health: 'healthy',
     configured: true,
   });
   assert.doesNotMatch(JSON.stringify(report), /ANON_KEY|SERVICE_ROLE|eyJ/);
+});
+
+void test('HARNESS-SUPABASE-024: worktree setup prints the development Google OAuth Console URL', async () => {
+  const setup = await readFile(new URL('../../.codex/environments/environment.toml', import.meta.url), 'utf8');
+  assert.match(setup, /https:\/\/console\.cloud\.google\.com\/auth\/clients\/387362274518-c9ebc56qkiim2p449893p578etq3jnb8\.apps\.googleusercontent\.com\?project=breezy-piano-test/);
 });
 
 void test('HARNESS-SUPABASE-022: Docker API samples track peak stack memory and CPU', () => {
