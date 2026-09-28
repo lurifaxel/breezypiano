@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ImagePlus, MessageCircle, Mic, Send, X } from 'lucide-react';
 import { AiVisualCard } from './ai-visual-card';
 import { VoiceInputButton } from './voice-input-button';
+import { Textarea } from './ui/textarea';
 
 const meta = {
   title: 'AI Coach/Voice Navigation',
@@ -99,7 +100,7 @@ function ComposerControlFrame({ activity }: { activity: 'Thinking' | 'Acting' })
           <div className="h-56 px-4 py-5 text-sm text-zinc-300">Ask for help, dictate a request, or tell me where to navigate.</div>
           <form className="border-t border-white/10 p-3" onSubmit={(event) => event.preventDefault()}>
             <div className="rounded-xl border border-white/15 bg-black/20 px-2.5">
-              <textarea aria-label="Message AI coach" placeholder="Ask your coach…" className="min-h-16 w-full resize-none bg-transparent px-0 py-2 text-sm outline-none" />
+              <Textarea aria-label="Message AI coach" placeholder="Ask your coach…" className="max-h-40 min-h-16 min-w-0 resize-none border-0 bg-transparent px-0 py-2 text-sm shadow-none focus-visible:bg-transparent focus-visible:ring-0 dark:bg-transparent" />
               <div className="flex items-center gap-1 pb-1">
                 <button type="button" aria-label="Attach images" className="grid size-9 place-items-center rounded-full text-zinc-400 hover:bg-white/5"><ImagePlus className="size-4" /></button>
                 <span className="flex-1" />

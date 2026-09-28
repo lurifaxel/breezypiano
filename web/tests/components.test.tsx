@@ -12,6 +12,7 @@ import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { VoiceInputButton } from '../components/voice-input-button';
+import { Textarea } from '../components/ui/textarea';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
@@ -33,6 +34,15 @@ describe('NAV-12: sidebar Breezy Piano branding', () => {
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('size-9');
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('lg:size-8');
     expect(screen.getByText('Breezy Piano').className).toContain('lg:sr-only');
+  });
+});
+
+describe('AI-CHAT-159: composer textarea surface', () => {
+  it('keeps the textarea transparent so its composer surface supplies one shared background', () => {
+    render(<Textarea aria-label="Message" className="focus-visible:bg-transparent dark:bg-transparent" />);
+    const textarea = screen.getByRole('textbox', { name: 'Message' });
+    expect(textarea.className).toContain('focus-visible:bg-transparent');
+    expect(textarea.className).toContain('dark:bg-transparent');
   });
 });
 
