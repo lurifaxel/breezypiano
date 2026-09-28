@@ -239,6 +239,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
+- AI-CHAT-159: The composer places image attachment on the left and dictation and send controls on the right inside the same rounded input surface.
+- AI-CHAT-160: The inactive dictation control shows a neutral crossed microphone; active capture shows a neutral microphone with amber outline and icon, plus translucent amber fill proportional to raw microphone input level. Silence leaves the control active without fill, and stopping capture clears the fill.
+- AI-CHAT-161: While an AI request is pending, the composer shows a concise Thinking or Acting status beside the microphone and hides it when idle.
 - AI-CHAT-116: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
 - AI-CHAT-117: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
 - AI-CHAT-078: Selected images remain in the composer until submission and expose individual previews and removal controls.
@@ -517,7 +520,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-020: Stored memory content may appear in local development traces, but remains excluded from standard and remote diagnostics.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
-The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations.
+The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in the `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions; real microphone level appearance remains a manual hardware check.
 
 ## Input focus styling
 

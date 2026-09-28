@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { MessageCircle, Mic, Send, X } from 'lucide-react';
+import { useState } from 'react';
+import { ImagePlus, MessageCircle, Mic, Send, X } from 'lucide-react';
 import { AiVisualCard } from './ai-visual-card';
+import { VoiceInputButton } from './voice-input-button';
 
 const meta = {
   title: 'AI Coach/Voice Navigation',
@@ -71,4 +73,36 @@ export const MinimizedWhileListening: Story = {
       </button>
     </main>
   ),
+};
+
+function ComposerControlFrame({ activity }: { activity: 'Thinking' | 'Acting' }) {
+  const [active, setActive] = useState(false);
+  return (
+      <main className="flex min-h-[480px] items-end justify-center bg-[radial-gradient(circle_at_top,#292524_0%,#09090b_42%)] p-6 font-sans text-foreground">
+        <aside className="w-full max-w-md overflow-hidden rounded-2xl border border-teal-300/20 bg-zinc-950/98 shadow-2xl">
+          <header className="border-b border-white/10 px-4 py-3 text-center text-sm font-semibold">AI coach</header>
+          <div className="h-56 px-4 py-5 text-sm text-zinc-300">Ask for help, dictate a request, or tell me where to navigate.</div>
+          <form className="border-t border-white/10 p-3" onSubmit={(event) => event.preventDefault()}>
+            <div className="rounded-xl border border-white/15 bg-black/20 px-2.5">
+              <textarea aria-label="Message AI coach" placeholder="Ask your coach…" className="min-h-16 w-full resize-none bg-transparent px-0 py-2 text-sm outline-none" />
+              <div className="flex items-center gap-1 pb-1">
+                <button type="button" aria-label="Attach images" className="grid size-9 place-items-center rounded-full text-zinc-400 hover:bg-white/5"><ImagePlus className="size-4" /></button>
+                <span className="flex-1" />
+                <output className="px-1 text-[11px] text-muted-foreground" aria-live="polite">{activity}</output>
+                <VoiceInputButton active={active} level={active ? 0.45 : 0} onClick={() => setActive((value) => !value)} />
+                <button type="submit" aria-label="Send message" className="grid size-9 place-items-center rounded-full bg-amber-300 text-zinc-950"><Send className="size-4" /></button>
+              </div>
+            </div>
+          </form>
+        </aside>
+      </main>
+    );
+}
+
+export const ComposerControlPlacement: Story = {
+  render: () => <ComposerControlFrame activity="Thinking" />,
+};
+
+export const ComposerActing: Story = {
+  render: () => <ComposerControlFrame activity="Acting" />,
 };

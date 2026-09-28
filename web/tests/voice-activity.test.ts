@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-import { canCaptureVoice, createVoiceActivityDetector, isOpenAiTranscriptionEnabled, isVoiceActive } from '../lib/voice-activity.ts';
+import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, isOpenAiTranscriptionEnabled, isVoiceActive } from '../lib/voice-activity.ts';
 
 const readPcm16Wav = async (name: string) => {
   const file = await readFile(new URL(`./fixtures/voice-activity/${name}`, import.meta.url));
@@ -46,6 +46,12 @@ void test('AI-TRANSCRIBE-006: detects audio above the local activity threshold',
     isVoiceActive(new Float32Array([0, 0.001, -0.001, 0.002])),
     false,
   );
+});
+
+void test('AI-CHAT-160: microphone input level maps raw RMS to a bounded fill', () => {
+  assert.equal(getMicInputLevel(new Float32Array(16)), 0);
+  assert.equal(getMicInputLevel(new Float32Array(16).fill(0.04)), 0.5);
+  assert.equal(getMicInputLevel(new Float32Array(16).fill(0.16)), 1);
 });
 
 void test('AI-TRANSCRIBE-019: recordings distinguish quiet room from normal and short speech', async () => {

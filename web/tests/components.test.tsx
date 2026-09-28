@@ -11,6 +11,7 @@ import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SpotifyTrackMenu } from '../components/spotify-track-menu';
+import { VoiceInputButton } from '../components/voice-input-button';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
@@ -32,6 +33,26 @@ describe('NAV-12: sidebar Breezy Piano branding', () => {
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('size-9');
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('lg:size-8');
     expect(screen.getByText('Breezy Piano').className).toContain('lg:sr-only');
+  });
+});
+
+describe('AI-CHAT-160: microphone input state', () => {
+  it('shows a crossed neutral mic when capture is off and a level-filled amber mic while active', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<VoiceInputButton active={false} level={0} onClick={onClick} />);
+    const inactive = screen.getByRole('button', { name: 'Start transcription' });
+    expect(inactive.getAttribute('aria-pressed')).toBe('false');
+    expect(inactive.querySelector('[data-testid="mic-inactive"]')).toBeTruthy();
+    expect(inactive.className).not.toContain('text-amber');
+
+    rerender(<VoiceInputButton active level={0.4} onClick={onClick} />);
+    const active = screen.getByRole('button', { name: 'Stop transcription' });
+    expect(active.getAttribute('aria-pressed')).toBe('true');
+    expect(active.querySelector('[data-testid="mic-active"]')).toBeTruthy();
+    expect(active.className).toContain('text-amber');
+    expect(active.style.background).toContain('40%');
+    fireEvent.click(active);
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });
 

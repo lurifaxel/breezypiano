@@ -14,6 +14,9 @@ export const getAudioRms = (samples: ArrayLike<number>) => {
   return Math.sqrt(energy / samples.length);
 };
 
+export const getMicInputLevel = (samples: ArrayLike<number>) =>
+  Math.round(Math.min(1, getAudioRms(samples) / 0.08) * 1000) / 1000;
+
 export const isVoiceActive = (
   samples: ArrayLike<number>,
   threshold = VOICE_ACTIVITY_THRESHOLD,

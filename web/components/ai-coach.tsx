@@ -19,7 +19,7 @@ import { buildActivitySummary } from '@/lib/practice-activity';
 import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { chooseVoiceRecordingFormat } from '@/lib/voice-recording';
-import { canCaptureVoice, createVoiceActivityDetector } from '@/lib/voice-activity';
+import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel } from '@/lib/voice-activity';
 import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, hasVoiceReplyOutput, preservedDictationFromCalls, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
@@ -30,6 +30,7 @@ import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachment
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
 import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
+import { VoiceInputButton } from './voice-input-button';
 import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
 
 type Citation = { url: string; title?: string };
@@ -390,6 +391,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [micInputLevel, setMicInputLevel] = useState(0);
+  const [requestStatus, setRequestStatus] = useState('');
   const [realtimeListening, setRealtimeListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
   const [pendingActionContext, setPendingActionContext] = useState<{
@@ -407,7 +410,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
   const requestStatusTimerRef = useRef<number | null>(null);
-  const requestStatusRef = useRef('');
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const followStreamRef = useRef(true);
@@ -438,6 +440,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const recorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const micLevelAudioContextRef = useRef<AudioContext | null>(null);
+  const micLevelTimerRef = useRef<number | null>(null);
   const realtimeConnectionRef = useRef<RTCPeerConnection | null>(null);
   const realtimeStreamRef = useRef<MediaStream | null>(null);
   const realtimeAudioRef = useRef<HTMLAudioElement>(null);
@@ -446,10 +450,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const showRequestStatus = useCallback((message: string, clearAfterMs = 0) => {
     if (requestStatusTimerRef.current !== null) window.clearTimeout(requestStatusTimerRef.current);
-    requestStatusRef.current = message;
+    setRequestStatus(message);
     requestStatusTimerRef.current = clearAfterMs ? window.setTimeout(() => {
       requestStatusTimerRef.current = null;
-      requestStatusRef.current = '';
+      setRequestStatus('');
     }, clearAfterMs) : null;
   }, []);
 
@@ -977,12 +981,41 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     return clearAutoSendTimer;
   }, [autoSendEnabled, busy, draft, editingMessageId, listening]);
 
+  const startMicLevelMonitor = async (stream: MediaStream) => {
+    const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return false;
+    const audioContext = new AudioContextConstructor();
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 1024;
+    audioContext.createMediaStreamSource(stream).connect(analyser);
+    micLevelAudioContextRef.current = audioContext;
+    await audioContext.resume();
+    const samples = new Float32Array(analyser.fftSize);
+    const update = () => {
+      if (!shouldKeepListeningRef.current || micLevelAudioContextRef.current !== audioContext) return;
+      analyser.getFloatTimeDomainData(samples);
+      setMicInputLevel(getMicInputLevel(samples));
+      micLevelTimerRef.current = window.setTimeout(update, 50);
+    };
+    update();
+    return true;
+  };
+
+  const stopMicLevelMonitor = () => {
+    if (micLevelTimerRef.current !== null) window.clearTimeout(micLevelTimerRef.current);
+    micLevelTimerRef.current = null;
+    void micLevelAudioContextRef.current?.close();
+    micLevelAudioContextRef.current = null;
+    setMicInputLevel(0);
+  };
+
   const stopTranscription = () => {
     autoSendEligibleRef.current = false;
     clearAutoSendTimer();
     shouldKeepListeningRef.current = false;
     if (vadTimerRef.current !== null) window.clearTimeout(vadTimerRef.current);
     vadTimerRef.current = null;
+    stopMicLevelMonitor();
     recognitionRef.current?.stop?.();
     const recorderIsActive = recorderRef.current?.state === 'recording';
     if (recorderIsActive) recorderRef.current?.stop();
@@ -1094,6 +1127,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const detect = () => {
       if (!shouldKeepListeningRef.current) return;
       analyser.getFloatTimeDomainData(samples);
+      setMicInputLevel(getMicInputLevel(samples));
       const now = performance.now();
       if (canCaptureVoice(midiActiveRef.current, voiceActivityDetector.isSpeech(samples))) {
         lastVoiceAtRef.current = now;
@@ -1110,6 +1144,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (listening) { stopTranscription(); return; }
     if (aiTranscriptionEnabled) {
       void transcribeWithOpenAi().catch((error: unknown) => {
+        stopTranscription();
         setListening(false);
         setError(transcriptionRetryMessage);
         logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
@@ -1129,10 +1164,38 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
     setListening(true);
     logAppEvent('ai.transcription.started', { provider: 'browser' });
-    recognition.start();
+    void (async () => {
+      try {
+        const stream = await navigator.mediaDevices?.getUserMedia({ audio: true });
+        if (stream) {
+          if (!shouldKeepListeningRef.current || recognitionRef.current !== recognition) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          mediaStreamRef.current = stream;
+          try {
+            if (!await startMicLevelMonitor(stream)) {
+              stream.getTracks().forEach((track) => track.stop());
+              mediaStreamRef.current = null;
+            }
+          } catch {
+            stream.getTracks().forEach((track) => track.stop());
+            mediaStreamRef.current = null;
+          }
+        }
+      } catch { /* Browser speech recognition can still capture if level monitoring is unavailable. */ }
+      if (!shouldKeepListeningRef.current || recognitionRef.current !== recognition) return;
+      try { recognition.start(); } catch (caught) {
+        setListening(false);
+        shouldKeepListeningRef.current = false;
+        stopMicLevelMonitor();
+        setError(caught instanceof Error ? caught.message : 'Voice transcription could not start.');
+      }
+    })();
   };
 
   const voiceActive = listening;
+  const composerActivity = busy && (requestStatus.startsWith('Acting') || requestStatus.startsWith('Doing:')) ? 'Acting' : busy ? 'Thinking' : '';
 
   useEffect(() => () => stopTranscription(), []);
 
@@ -1498,7 +1561,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
               capabilityCalls.set(callId, { name: 'report_capability_gap', arguments: '' });
             }
           }
-          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence' && item.name !== 'read_app' && item.name !== 'remember_memory' && item.name !== 'recall_memory' && item.name !== 'preserve_dictation' && item.name !== 'report_capability_gap') actionName = item.name ?? '';
+          if (type === 'response.output_item.added' && item?.type === 'function_call' && item.name !== 'show_chord' && item.name !== 'show_sequence' && item.name !== 'read_app' && item.name !== 'remember_memory' && item.name !== 'recall_memory' && item.name !== 'preserve_dictation' && item.name !== 'report_capability_gap') {
+            actionName = item.name ?? '';
+            if (actionName) showRequestStatus('Acting…');
+          }
           if (type === 'response.output_item.added' && item?.type === 'function_call' && (item.name === 'show_chord' || item.name === 'show_sequence')) visualCalls.set(item.call_id ?? item.id ?? item.name, { name: item.name, arguments: '' });
           if (type === 'response.function_call_arguments.delta' && delta) {
             const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : undefined;
@@ -1944,7 +2010,24 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={cancelPendingAction}>Cancel</Button></div></dialog> : null}
       {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
     </div>
-    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>{!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}{attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}<div className="flex items-end gap-2"><Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg px-2.5 py-2 text-sm" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} /><input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} /><Button type="button" variant="ghost" size="icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}>{<ImagePlus />}</Button><Button type="button" variant="ghost" size="icon" onClick={transcribe} aria-label={listening ? 'Stop transcription' : 'Transcribe voice'} title={listening ? 'Stop transcription' : 'Transcribe voice'} disabled={(busy && !listening) || Boolean(editingMessageId)}>{listening ? <Square /> : <Mic />}</Button>{aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}<Button disabled={busy || voiceActive || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>{busy ? <Button type="button" variant="ghost" size="icon" onClick={() => abortRef.current?.abort()} aria-label="Cancel AI request" title="Cancel AI request"><Square /></Button> : null}</div>{autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}</form>
+    <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>
+      {!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}
+      {attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}
+      <div data-testid="ai-composer-surface" className="rounded-xl border border-white/15 bg-black/20 px-2.5 focus-within:border-white/25">
+        <Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 resize-none border-0 bg-transparent px-0 py-2 text-sm shadow-none focus-visible:ring-0" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} />
+        <input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} />
+        <div className="flex items-center gap-1 pb-1">
+          <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}><ImagePlus /></Button>
+          <div className="flex-1" />
+          {aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" className="size-9 rounded-full" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}
+          {composerActivity ? <output className="max-w-16 truncate px-1 text-[11px] text-muted-foreground" aria-live="polite">{composerActivity}</output> : null}
+          <VoiceInputButton active={listening} level={micInputLevel} onClick={transcribe} disabled={(busy && !listening) || Boolean(editingMessageId)} />
+          <Button className="size-9 rounded-full" disabled={busy || voiceActive || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>
+          {busy ? <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={() => abortRef.current?.abort()} aria-label="Cancel AI request" title="Cancel AI request"><Square /></Button> : null}
+        </div>
+      </div>
+      {autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}
+    </form>
   </aside>
   </>;
 }
