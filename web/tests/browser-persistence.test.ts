@@ -6,6 +6,7 @@ import {
   initializedBrowserCollectionsForWrite,
   mergeIndexedBrowserData,
   persistPendingSnapshot,
+  restoreBrowserData,
 } from '../lib/browser-persistence.ts';
 
 void test('ACCOUNT-030: browser cleanup attempts legacy storage after IndexedDB failure', async () => {
@@ -18,6 +19,27 @@ void test('ACCOUNT-030: browser cleanup attempts legacy storage after IndexedDB 
     /IndexedDB unavailable/,
   );
   assert.equal(legacyCleanup, true);
+});
+
+void test('ACTIVITY-011: restores legacy browser data when IndexedDB is unavailable', async () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: {
+    localStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    },
+  } });
+  const browser = { pinnedChords: [], songs: [{ id: 'local-song' }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { showNoteNames: true } };
+  try {
+    await restoreBrowserData(browser);
+    assert.deepEqual(JSON.parse(values.get('breezypiano-songs') ?? 'null'), browser.songs);
+    assert.deepEqual(JSON.parse(values.get('breezypiano-settings') ?? 'null'), browser.settings);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
 });
 
 void test('ACCOUNT-048: indexed collections take precedence over stale legacy values', () => {

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { emailAuthDescription, emailAuthLabel } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, importableDataCounts, isPaidEntitlement, mergeAccountData, type AccountData, type ImportChoice, type MergePreference } from '@/lib/account-persistence';
 import { browserImportableChats } from '@/lib/ai-chat';
-import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, writePendingAccountSnapshot } from '@/lib/browser-persistence';
+import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, restoreBrowserData, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
 import { enqueueAccountDataSave, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 import { SpotifyConnection } from '@/components/spotify-connection';
@@ -66,14 +66,20 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (eventCount > 0 && supabase) await syncPracticeActivity(supabase, userId, true);
   }, [supabase]);
 
-  const activateAccount = useCallback(async (account: AccountData, discardLocalActivity = true) => {
+  const activateAccount = useCallback(async (account: AccountData, discardLocalActivity = true, browserBackup = account) => {
     latest.current.onAccountModeChange?.('account');
     try {
       await clearBrowserPersistence();
       if (discardLocalActivity) await clearLocalPracticeActivity();
     } catch (error) {
       latest.current.onAccountModeChange?.('browser');
-      setStatus('We could not clear this browser\'s saved data. Your local data is unchanged. Try again.');
+      try {
+        await restoreBrowserData(browserBackup);
+      } catch (restoreError) {
+        reportAppError(restoreError, { feature: 'account', operation: 'sync', stage: 'browser-restore' });
+        throw new AggregateError([error, restoreError], 'Account activation and browser data recovery failed.');
+      }
+      setStatus('We could not finish account activation. Your browser data was restored. Try again.');
       throw error;
     }
     setAccountSyncFailed(false);
@@ -84,14 +90,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     latest.current.onAccountReadyChange?.(true);
   }, []);
 
-  const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true) => {
+  const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account) => {
     if (!supabase) return;
     try {
       await saveAccountData(supabase, id, buildSyncSnapshot(account));
       failedSnapshot.current = null;
       setHasFailedSnapshot(false);
       await clearPendingAccountSnapshot(id);
-      await activateAccount(account, discardLocalActivity);
+      await activateAccount(account, discardLocalActivity, browserBackup);
       setAccountSyncFailed(false);
       setStatus(message);
     } catch (error) {
@@ -117,7 +123,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         browserSnapshot(),
       ]);
       await syncLocalActivity(failed.userId, browser.activityEventCount ?? 0);
-      await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.', false);
+      await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.', false, browser);
     } catch (error) {
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'retry' });
       setStatus(`Account sync retry failed. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
@@ -129,7 +135,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (!pending) return;
     if (choice === 'account') {
       try {
-        await activateAccount(pending.account);
+        await activateAccount(pending.account, true, pending.browser);
         setPending(null);
         setStatus('Account data loaded.');
       } catch (error) {
@@ -156,7 +162,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       return;
     }
     try {
-      await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.', false);
+      await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.', false, freshBrowser);
       setPending(null);
     } catch { /* saveAndActivate records the sync failure and keeps the choice open. */ }
   }, [activateAccount, browserSnapshot, pending, saveAndActivate, syncLocalActivity]);
@@ -190,7 +196,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         stage = 'activity-import';
         await syncLocalActivity(id, browser.activityEventCount ?? 0);
         stage = 'activate';
-        await activateAccount(recovered, false);
+        await activateAccount(recovered, false, browser);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
         logAppEvent('account.sync.recovered', { feature: 'account', operation: 'sync', stage: 'activate' });
         return;
@@ -204,14 +210,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       if (account) {
         stage = 'activate';
-        await activateAccount(account);
+        await activateAccount(account, true, browser);
         setStatus('Account data loaded.');
         logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'activate' });
         return;
       }
       stage = 'save';
       await syncLocalActivity(id, browser.activityEventCount ?? 0);
-      await saveAndActivate(id, browser, hasImportableData(browser) ? 'Browser data was synced to your account.' : 'Account ready.', false);
+      await saveAndActivate(id, browser, hasImportableData(browser) ? 'Browser data was synced to your account.' : 'Account ready.', false, browser);
       logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'save' });
     } catch (error) {
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage });

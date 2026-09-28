@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { appendPracticeActivity, clearAccountPracticeActivityCache, readAllPracticeActivity, syncPracticeActivity } from '../lib/practice-activity-store.ts';
+import { appendPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, syncPracticeActivity } from '../lib/practice-activity-store.ts';
 
 const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => ({
   open: () => {
@@ -169,6 +169,41 @@ void test('ACTIVITY-010: older overlapping remote reads cannot replace newer cac
     assert.deepEqual(await readAllPracticeActivity(userId), [oldEvent, newEvent]);
   } finally {
     clearAccountPracticeActivityCache(userId);
+  }
+});
+
+void test('ACTIVITY-012: an upload during initial hydration survives the stale remote response', async () => {
+  const userId = 'activity-store-upload-race-test-user';
+  const uploadedEvent = { id: 'uploaded-during-read', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-1' };
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  let resolveRemote!: (value: { data: { event: typeof uploadedEvent }[]; error: null }) => void;
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => { markStarted = resolve; });
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    range() {
+      markStarted();
+      return new Promise<{ data: { event: typeof uploadedEvent }[]; error: null }>((resolve) => { resolveRemote = resolve; });
+    },
+    upsert() { return Promise.resolve({ error: null }); },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+  clearAccountPracticeActivityCache(userId);
+
+  try {
+    await appendPracticeActivity(uploadedEvent, userId);
+    const hydration = readAllPracticeActivity(userId, client);
+    await started;
+    await flushPracticeActivity(client, userId);
+    resolveRemote({ data: [], error: null });
+    assert.deepEqual(await hydration, [uploadedEvent]);
+    assert.deepEqual(await readAllPracticeActivity(userId), [uploadedEvent]);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
   }
 });
 

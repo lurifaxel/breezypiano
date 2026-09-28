@@ -8,6 +8,7 @@ const localScope = 'local';
 const accountScope = (userId: string) => `account:${userId}`;
 let databasePromise: Promise<IDBDatabase> | null = null;
 const accountActivity = new Map<string, PracticeActivityEvent[]>();
+const loadedAccountActivity = new Set<string>();
 
 const openDatabase = () => {
   if (databasePromise) return databasePromise;
@@ -88,19 +89,19 @@ const readRemoteEvents = async (client: SupabaseClient, userId: string) => {
 export const appendPracticeActivity = async (event: PracticeActivityEvent, userId?: string | null) => {
   const scope = userId ? accountScope(userId) : localScope;
   await writeStoredEvents([{ ...event, key: storedKey(scope, event.id), scope, synced: false }]);
-  const cached = userId ? accountActivity.get(userId) : undefined;
-  if (userId && cached) accountActivity.set(userId, mergeEvents(cached, [event]));
+  if (userId) accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], [event]));
 };
 
 export const readAllPracticeActivity = async (userId?: string | null, client?: SupabaseClient) => {
   if (!userId) return toEvents(await allStoredEvents(localScope));
   const pending = typeof indexedDB === 'undefined' ? [] : toEvents(await allStoredEvents(accountScope(userId)));
   let remote = accountActivity.get(userId);
-  if (!remote && client) {
+  if (!loadedAccountActivity.has(userId) && client) {
     try {
       const loaded = await readRemoteEvents(client, userId);
       remote = mergeEvents(accountActivity.get(userId) ?? [], loaded);
       accountActivity.set(userId, remote);
+      loadedAccountActivity.add(userId);
     } catch (error) {
       if (!pending.length) throw error;
     }
@@ -119,7 +120,10 @@ export const countPracticeActivity = async (userId?: string | null, client?: Sup
 
 export const clearLocalPracticeActivity = () => typeof indexedDB === 'undefined' ? Promise.resolve() : deleteStoredEvents(localScope);
 
-export const clearAccountPracticeActivityCache = (userId: string) => accountActivity.delete(userId);
+export const clearAccountPracticeActivityCache = (userId: string) => {
+  loadedAccountActivity.delete(userId);
+  return accountActivity.delete(userId);
+};
 
 const copyLocalEventsToAccount = async (userId: string) => {
   const scope = accountScope(userId);
@@ -148,8 +152,7 @@ const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
       event: { id, occurredAt, kind, songId, attemptId, ...details },
     })), { onConflict: 'user_id,id', ignoreDuplicates: true });
     if (error) throw error;
-    const cached = accountActivity.get(userId);
-    if (cached) accountActivity.set(userId, mergeEvents(cached, toEvents(batch)));
+    accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], toEvents(batch)));
     await deleteStoredEvents(scope, new Set(batch.map((event) => event.id)));
   }
   return pending.length;
@@ -162,6 +165,7 @@ export const syncPracticeActivity = async (client: SupabaseClient, userId: strin
   const syncedCount = await pushPendingEvents(client, userId);
   const remote = await readRemoteEvents(client, userId);
   accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], remote));
+  loadedAccountActivity.add(userId);
   const oldCopies = await allStoredEvents(accountScope(userId));
   await deleteStoredEvents(accountScope(userId), new Set(oldCopies.filter((event) => event.synced).map((event) => event.id)));
   if (importLocal) await deleteStoredEvents(localScope, new Set(importedIds));

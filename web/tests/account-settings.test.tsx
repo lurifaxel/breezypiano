@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   clearBrowserPersistence: vi.fn(),
   clearPendingAccountSnapshot: vi.fn(),
   readBrowserData: vi.fn(),
+  restoreBrowserData: vi.fn(),
   readPendingAccountSnapshot: vi.fn(),
   writePendingAccountSnapshot: vi.fn(),
   countPracticeActivity: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/lib/browser-persistence', () => ({
   clearBrowserPersistence: mocks.clearBrowserPersistence,
   clearPendingAccountSnapshot: mocks.clearPendingAccountSnapshot,
   readBrowserData: mocks.readBrowserData,
+  restoreBrowserData: mocks.restoreBrowserData,
   readPendingAccountSnapshot: mocks.readPendingAccountSnapshot,
   writePendingAccountSnapshot: mocks.writePendingAccountSnapshot,
 }));
@@ -81,6 +83,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'pianista' });
     mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat] });
     mocks.readBrowserData.mockResolvedValue(emptyData());
+    mocks.restoreBrowserData.mockResolvedValue(undefined);
     mocks.readPendingAccountSnapshot.mockResolvedValue(null);
     mocks.saveAccountData.mockResolvedValue(undefined);
     mocks.enqueueAccountDataSave.mockResolvedValue(undefined);
@@ -280,6 +283,20 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
     expect(localActivityCount).toBe(3);
+    expect(screen.getByText('Choose where to keep your Breezy Piano data')).toBeTruthy();
+  });
+
+  it('ACTIVITY-011: restores browser data when activity cleanup fails after account choice', async () => {
+    const browser = { ...emptyData(), songs: [song], settings: { showNoteNames: true } };
+    mocks.readBrowserData.mockResolvedValue(browser);
+    mocks.countPracticeActivity.mockResolvedValue(3);
+    mocks.clearLocalPracticeActivity.mockRejectedValueOnce(new Error('activity storage unavailable'));
+    render(<Harness initial={browser} />);
+
+    await screen.findByText('Choose where to keep your Breezy Piano data');
+    fireEvent.click(screen.getByRole('button', { name: 'Use account data' }));
+
+    await waitFor(() => expect(mocks.restoreBrowserData).toHaveBeenCalledWith(expect.objectContaining(browser)));
     expect(screen.getByText('Choose where to keep your Breezy Piano data')).toBeTruthy();
   });
 
