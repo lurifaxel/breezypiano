@@ -6,7 +6,7 @@ import { ChevronsUpDown, ImagePlus, MessageCircle, Mic, Pencil, Plus, Radio, Sen
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
-import { chatVisualKey, chatVisualState, createVoiceReply, createVoiceTranscript, editChatFromMessage, getChatContextMessages, getChatScrollTop, getUnreferencedAttachmentIds, getVisibleChatMessages, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, transcriptionRetryMessage, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
+import { appendVoiceCommandResult, chatVisualKey, chatVisualState, createVoiceReply, createVoiceTranscript, editChatFromMessage, getChatContextMessages, getChatScrollTop, getUnreferencedAttachmentIds, getVisibleChatMessages, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceCommandInChat, transcriptionRetryMessage, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
@@ -1262,6 +1262,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       throw error;
     }
     const succeeded = voiceCommandSucceeded(result);
+    if (voiceRouting && userMessageId) setMessages((current) => showVoiceCommandInChat(current, userMessageId));
     if (!succeeded) {
       if (!voiceRouting) {
         restoreRequestToDraft(transcript);
@@ -1275,6 +1276,19 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       logLocalAppEvent('ai.voice.command.result_trace', { requestId, action: voiceActionForLocalTrace(action), succeeded, result });
     }
     return result;
+  };
+
+  const appendVoiceCommandOutcome = (action: AiAction, userMessageId: string | undefined, result?: unknown, cancelled = false) => {
+    if (!userMessageId) return;
+    const succeeded = voiceCommandSucceeded(result);
+    const content = cancelled
+      ? `Cancelled: ${describeAiAction(action)}.`
+      : succeeded
+        ? `Done: ${describeAiAction(action)}.`
+        : actionFailureMessage(result, 'The requested action could not be completed.');
+    setMessages((current) => appendVoiceCommandResult(current, userMessageId, {
+      id: crypto.randomUUID(), role: 'assistant', content, ...(succeeded || cancelled ? {} : { isError: true }),
+    }));
   };
 
   const logVoiceConfirmationRequested = (action: AiAction, requestId: string, voiceRouting: boolean) => {
@@ -1757,6 +1771,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const actionNeedsConfirmation = Boolean(action && requiresAiConfirmation(action));
         let voiceActionResult: unknown;
         if (action && actionNeedsConfirmation) {
+          setMessages((current) => showVoiceCommandInChat(current, userMessage.id));
           logVoiceConfirmationRequested(action, requestId, true);
           setPendingAction(action);
           setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting: true });
@@ -1772,6 +1787,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
               ? `Reply added to chat. ${actionFailureMessage(voiceActionResult, 'The action could not be completed.')}`
               : action ? 'Action completed and reply added to chat.' : 'Reply added to chat.';
           showRequestStatus(replyStatus, 5000);
+        }
+        if (action && !actionNeedsConfirmation && (!hasReply || !voiceCommandSucceeded(voiceActionResult))) {
+          appendVoiceCommandOutcome(action, userMessage.id, voiceActionResult);
         }
         logVoiceDecision(action ? 'action' : hasReply ? 'reply' : 'no_response', action ?? undefined);
       } else if (action) {
@@ -1892,6 +1910,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         restoreRequestToDraft(actionContext.latestUserText ?? '');
         showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
       } else showRequestStatus(`Done: ${describeAiAction(action)}`, 5000);
+      appendVoiceCommandOutcome(action, actionContext.userMessageId, result);
       return;
     }
     if (!result.ok) {
@@ -1906,6 +1925,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const cancelPendingAction = () => {
     if (pendingAction && pendingActionContext.voiceRouting) {
+      appendVoiceCommandOutcome(pendingAction, pendingActionContext.userMessageId, undefined, true);
       logAppEvent('ai.voice.command.cancelled', { requestId: pendingActionContext.requestId, actionType: pendingAction.type });
       logLocalAppEvent('ai.voice.command.result_trace', { requestId: pendingActionContext.requestId, action: voiceActionForLocalTrace(pendingAction), cancelled: true });
     }

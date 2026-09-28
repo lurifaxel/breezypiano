@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, createVoiceTranscript, createVoiceReply, editChatFromMessage, getChatContextMessages, getChatScrollTop, getVisibleChatMessages, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, appendVoiceCommandResult, createVoiceTranscript, createVoiceReply, editChatFromMessage, getChatContextMessages, getChatScrollTop, getVisibleChatMessages, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceCommandInChat, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
 
 const messages: ChatMessage[] = [
@@ -50,9 +50,14 @@ void test('AI-TRANSCRIBE-016: visual-only voice responses become assistant chat 
 void test('AI-TRANSCRIBE-022/023: voice transcripts persist but stay hidden unless local diagnostics show them', () => {
   const voice = createVoiceTranscript('Open the first song', 'voice-1');
   const text = { id: 'text-1', role: 'user' as const, content: 'Explain this chord' };
+  const command = showVoiceCommandInChat([text, voice], 'voice-1')[1];
   assert.deepEqual(voice, { id: 'voice-1', role: 'user', content: 'Open the first song', source: 'voice' });
   assert.deepEqual(getVisibleChatMessages([text, voice], false), [text]);
   assert.deepEqual(getVisibleChatMessages([text, voice], true), [text, voice]);
+  const result = { id: 'result-1', role: 'assistant' as const, content: 'Done: Open songs.' };
+  const withResult = appendVoiceCommandResult([text, voice], 'voice-1', result);
+  assert.deepEqual(withResult, [text, command, result]);
+  assert.deepEqual(getVisibleChatMessages(withResult, false), [text, command, result]);
   assert.deepEqual(getChatContextMessages([text, voice, { ...voice, id: 'noise', excludedFromContext: true }]), [text, voice]);
 });
 

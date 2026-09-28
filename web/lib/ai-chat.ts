@@ -44,6 +44,7 @@ export type ChatMessage = {
   failed?: boolean;
   hidden?: boolean;
   source?: 'voice';
+  showInChat?: boolean;
   excludedFromContext?: boolean;
   activityFrom?: number | null;
   activityThrough?: number;
@@ -52,7 +53,15 @@ export type ChatMessage = {
 export const createVoiceTranscript = (content: string, id: string): ChatMessage => ({ id, role: 'user', content, source: 'voice' });
 
 export const getVisibleChatMessages = (messages: ChatMessage[], showVoiceTranscripts = false) =>
-  messages.filter((message) => !message.hidden && (showVoiceTranscripts || message.source !== 'voice'));
+  messages.filter((message) => !message.hidden && (showVoiceTranscripts || message.source !== 'voice' || message.showInChat));
+
+export const showVoiceCommandInChat = (messages: ChatMessage[], messageId: string) =>
+  messages.map((message) => message.id === messageId && message.source === 'voice' ? { ...message, showInChat: true } : message);
+
+export const appendVoiceCommandResult = (messages: ChatMessage[], userMessageId: string, result: ChatMessage) => [
+  ...showVoiceCommandInChat(messages, userMessageId),
+  result,
+];
 
 export const getChatContextMessages = (messages: ChatMessage[]) => messages.filter((message) => !message.excludedFromContext);
 
