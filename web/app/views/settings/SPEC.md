@@ -45,7 +45,7 @@
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
-- SETTINGS-24: Settings asks whether to import browser data after a successful sign-in when importable data exists.
+- SETTINGS-24: Settings asks whether to import persisted anonymous browser data after sign-in; live account state and default settings do not trigger the choice.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.
 - SETTINGS-26: Email account access is labelled Continue with email and explains that first use creates an account.
 - SETTINGS-27: Paid users can connect Spotify from Settings, see the connection state, and disconnect without deleting saved song links.

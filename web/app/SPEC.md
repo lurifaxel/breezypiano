@@ -43,7 +43,7 @@
 - ACTIVITY-002: On-screen piano key toggles are recorded as note selections, distinct from performed notes.
 - ACTIVITY-003: The timeline records view, song, and chord selections; playback starts and stops; guided outcomes; and song creation, edits, and deletion with concise change details.
 - ACTIVITY-004: App-generated playback is recorded as app activity and never as a player-performed note.
-- ACTIVITY-005: The complete activity timeline persists locally indefinitely and uses a separate append-only account store for authenticated cross-device sync.
+- ACTIVITY-005: Anonymous practice activity persists locally; authenticated activity uses Supabase as its durable source and browser storage only for unsynced recovery.
 - ACTIVITY-006: Anonymous activity remains local; sign-in offers to import it, and confirmed imports preserve event IDs for safe retries.
 - ACTIVITY-007: Activity capture stores no audio and records no events while the app is closed.
 - ACTIVITY-008: Missing activity is described as `no recorded activity`; inactivity is never described as a confirmed break.
@@ -169,6 +169,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-055: Concurrent session initialization notifications start at most one account sync per authenticated user.
 - ACCOUNT-056: Authenticated users can read their own paid entitlement to initialize account sync.
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
+- ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; successful account activation leaves no persisted account-data copy in browser storage.
+- ACTIVITY-010: Authenticated practice activity is read from Supabase; confirmed import or discard removes its anonymous browser copy after successful synchronization or activation.
 - ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.
 - ACCOUNT-053: Recovering a pending account snapshot clears browser persistence before enabling account readiness.
 - ACCOUNT-054: Incomplete IndexedDB collections fall back to legacy values independently until initialized in IndexedDB.
@@ -498,6 +500,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
 - LOG-024: Account sync failures retain structured error messages, details, hints, codes, statuses, and nested causes in Sentry after redacting emails, account identifiers, URLs, and credential values.
+- LOG-029: Account import-choice diagnostics report per-domain counts without logging user data or credentials.
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
 - LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.
 - LOG-028: Raw keyboard diagnostics never include keystrokes entered into password, API-key, token, or credential fields.

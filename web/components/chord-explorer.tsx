@@ -90,7 +90,7 @@ import { createAiActionRejection } from '@/lib/ai-diagnostics';
 import { appendSequenceShardData } from '@/lib/ai-song-sequence';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
-import { appendPracticeActivity, readAllPracticeActivity, syncPracticeActivity, flushPracticeActivity, countPracticeActivity } from '@/lib/practice-activity-store';
+import { appendPracticeActivity, readAllPracticeActivity, syncPracticeActivity, flushPracticeActivity, countPracticeActivity, clearAccountPracticeActivityCache } from '@/lib/practice-activity-store';
 import type { PracticeActivityEvent } from '@/lib/practice-activity';
 import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SETTING_KEY } from '@/lib/practice-activity-settings';
 import { getSupabase } from '@/lib/supabase';
@@ -1397,10 +1397,12 @@ export function ChordExplorer({
     let alive = true;
     const adoptUser = async (userId: string | null) => {
       if (!alive) return;
+      const previousUserId = activityUserIdRef.current;
+      if (previousUserId && previousUserId !== userId) clearAccountPracticeActivityCache(previousUserId);
       activityUserIdRef.current = userId;
       setActivityUserId(userId);
       if (userId) {
-        try { await syncPracticeActivity(client, userId, true); }
+        try { await syncPracticeActivity(client, userId); }
         catch { logAppEvent('activity.sync.failed', {}, 'warn'); }
       }
     };
@@ -3798,7 +3800,7 @@ export function ChordExplorer({
         onAction={applyAiAction}
         activityEnabled={typeof window === 'undefined' ? true : includeActivitySummary(window.localStorage, process.env.NODE_ENV)}
         activityUserId={activityUserId}
-        onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId))}
+        onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined))}
       />
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>
