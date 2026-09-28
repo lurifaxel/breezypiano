@@ -54,6 +54,8 @@ const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => 
   },
 });
 
+const records = new Map<string, Record<string, unknown>>();
+
 void test('ACTIVITY-010: authenticated activity reads from Supabase and stays in memory', async () => {
   const userId = 'activity-store-test-user';
   const event = { id: 'remote-event', occurredAt: 100, kind: 'view_changed' as const, view: 'songs' };
@@ -83,7 +85,7 @@ void test('ACTIVITY-010: a successful pending upload does not cache an incomplet
   const userId = 'activity-store-partial-cache-test-user';
   const localEvent = { id: 'uploaded-event', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-1' };
   const oldRemoteEvent = { id: 'older-remote-event', occurredAt: 50, kind: 'song_selected' as const, songId: 'song-2' };
-  const records = new Map<string, Record<string, unknown>>();
+  records.clear();
   const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
   Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
   let remoteReads = 0;
@@ -106,6 +108,88 @@ void test('ACTIVITY-010: a successful pending upload does not cache an incomplet
     await assert.rejects(syncPracticeActivity(client, userId), /temporary read failure/);
     assert.deepEqual(await readAllPracticeActivity(userId, client), [oldRemoteEvent, localEvent]);
     assert.equal(remoteReads, 2, 'ACTIVITY-010: missing full snapshot remains eligible for remote reload');
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+  }
+});
+
+void test('ACTIVITY-010: remote read failures still return pending local activity and remain retryable', async () => {
+  const userId = 'activity-store-pending-read-test-user';
+  const localEvent = { id: 'pending-event', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-1' };
+  const remoteEvent = { id: 'remote-event', occurredAt: 50, kind: 'song_selected' as const, songId: 'song-2' };
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  let remoteReads = 0;
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    range() {
+      remoteReads += 1;
+      return remoteReads === 1
+        ? Promise.resolve({ data: null, error: new Error('temporary read failure') })
+        : Promise.resolve({ data: [{ event: remoteEvent }], error: null });
+    },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+  clearAccountPracticeActivityCache(userId);
+
+  try {
+    await appendPracticeActivity(localEvent, userId);
+    assert.deepEqual(await readAllPracticeActivity(userId, client), [localEvent]);
+    assert.deepEqual(await readAllPracticeActivity(userId, client), [remoteEvent, localEvent]);
+    assert.equal(remoteReads, 2);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+  }
+});
+
+void test('ACTIVITY-010: older overlapping remote reads cannot replace newer cached activity', async () => {
+  const userId = 'activity-store-overlap-test-user';
+  const oldEvent = { id: 'old-event', occurredAt: 50, kind: 'song_selected' as const, songId: 'song-1' };
+  const newEvent = { id: 'new-event', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-2' };
+  const responses: ((value: { data: { event: typeof oldEvent }[]; error: null }) => void)[] = [];
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    range() { return new Promise<{ data: { event: typeof oldEvent }[]; error: null }>((resolve) => responses.push(resolve)); },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+  clearAccountPracticeActivityCache(userId);
+
+  try {
+    const olderRead = readAllPracticeActivity(userId, client);
+    const newerRead = readAllPracticeActivity(userId, client);
+    responses[1]({ data: [{ event: oldEvent }, { event: newEvent }], error: null });
+    assert.deepEqual(await newerRead, [oldEvent, newEvent]);
+    responses[0]({ data: [{ event: oldEvent }], error: null });
+    await olderRead;
+    assert.deepEqual(await readAllPracticeActivity(userId), [oldEvent, newEvent]);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+  }
+});
+
+void test('ACTIVITY-006/010: importing deletes only copied local events', async () => {
+  const userId = 'activity-store-import-race-test-user';
+  const copiedEvent = { id: 'copied-event', occurredAt: 50, kind: 'song_selected' as const, songId: 'song-1' };
+  const lateEvent = { id: 'late-event', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-2' };
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    range() { return Promise.resolve({ data: [{ event: copiedEvent }], error: null }); },
+    async upsert() { await appendPracticeActivity(lateEvent); return { error: null }; },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+
+  try {
+    await appendPracticeActivity(copiedEvent);
+    assert.deepEqual(await syncPracticeActivity(client, userId, true), { importedCount: 1, syncedCount: 1 });
+    assert.deepEqual(await readAllPracticeActivity(), [lateEvent]);
   } finally {
     clearAccountPracticeActivityCache(userId);
     if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);

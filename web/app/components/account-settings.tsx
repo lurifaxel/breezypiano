@@ -19,6 +19,7 @@ type Props = {
   showHeading?: boolean;
   onLoadChats?: (chats: unknown[]) => void;
   onAccountModeChange?: (mode: 'browser' | 'account') => void;
+  persistenceMode?: 'browser' | 'account';
   onAccountReadyChange?: (ready: boolean) => void;
   onReset?: () => void;
 };
@@ -26,7 +27,7 @@ type Props = {
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
 const labels: Record<ImportChoice, string> = { account: 'Use account data', browser: 'Use browser data', both: 'Use both' };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, onAccountReadyChange, onReset }: Props) {
+export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onReset }: Props) {
   const [email, setEmail] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
@@ -57,19 +58,19 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       guidedResults: current.guidedResults.length ? current.guidedResults : stored.guidedResults,
       chats: browserImportableChats(current.chats.length ? current.chats : stored.chats),
       memories: current.memories.length ? current.memories : stored.memories,
-      settings: stored.settings,
+      settings: persistenceMode === 'browser' ? { ...stored.settings, ...current.settings } : stored.settings,
     } satisfies AccountData;
-  }, []);
+  }, [persistenceMode]);
 
   const syncLocalActivity = useCallback(async (userId: string, eventCount: number) => {
     if (eventCount > 0 && supabase) await syncPracticeActivity(supabase, userId, true);
   }, [supabase]);
 
-  const activateAccount = useCallback(async (account: AccountData) => {
+  const activateAccount = useCallback(async (account: AccountData, discardLocalActivity = true) => {
     latest.current.onAccountModeChange?.('account');
     try {
       await clearBrowserPersistence();
-      await clearLocalPracticeActivity();
+      if (discardLocalActivity) await clearLocalPracticeActivity();
     } catch (error) {
       latest.current.onAccountModeChange?.('browser');
       setStatus('We could not clear this browser\'s saved data. Your local data is unchanged. Try again.');
@@ -83,14 +84,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     latest.current.onAccountReadyChange?.(true);
   }, []);
 
-  const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string) => {
+  const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true) => {
     if (!supabase) return;
     try {
       await saveAccountData(supabase, id, buildSyncSnapshot(account));
       failedSnapshot.current = null;
       setHasFailedSnapshot(false);
       await clearPendingAccountSnapshot(id);
-      await activateAccount(account);
+      await activateAccount(account, discardLocalActivity);
       setAccountSyncFailed(false);
       setStatus(message);
     } catch (error) {
@@ -116,7 +117,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         browserSnapshot(),
       ]);
       await syncLocalActivity(failed.userId, browser.activityEventCount ?? 0);
-      await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.');
+      await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.', false);
     } catch (error) {
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'retry' });
       setStatus(`Account sync retry failed. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
@@ -137,7 +138,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       return;
     }
-    const freshBrowser = await browserSnapshot();
+    let freshBrowser: AccountData;
+    try {
+      freshBrowser = await browserSnapshot();
+    } catch (error) {
+      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'browser-snapshot' });
+      setStatus(`Browser data could not be read. Your choice is still available; try again.${reference ? ` Reference: ${reference}.` : ''}`);
+      return;
+    }
     const selected = choice === 'browser' ? freshBrowser : mergeAccountData(freshBrowser, pending.account, preference);
     try {
       await syncLocalActivity(pending.userId, freshBrowser.activityEventCount ?? 0);
@@ -148,7 +156,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       return;
     }
     try {
-      await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.');
+      await saveAndActivate(pending.userId, selected, choice === 'both' ? 'Your data was merged and synced.' : 'Browser data was synced to your account.', false);
       setPending(null);
     } catch { /* saveAndActivate records the sync failure and keeps the choice open. */ }
   }, [activateAccount, browserSnapshot, pending, saveAndActivate, syncLocalActivity]);
@@ -182,7 +190,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         stage = 'activity-import';
         await syncLocalActivity(id, browser.activityEventCount ?? 0);
         stage = 'activate';
-        await activateAccount(recovered);
+        await activateAccount(recovered, false);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
         logAppEvent('account.sync.recovered', { feature: 'account', operation: 'sync', stage: 'activate' });
         return;
@@ -203,7 +211,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       stage = 'save';
       await syncLocalActivity(id, browser.activityEventCount ?? 0);
-      await saveAndActivate(id, browser, hasImportableData(browser) ? 'Browser data was synced to your account.' : 'Account ready.');
+      await saveAndActivate(id, browser, hasImportableData(browser) ? 'Browser data was synced to your account.' : 'Account ready.', false);
       logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'save' });
     } catch (error) {
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage });
@@ -314,7 +322,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
 
   if (!supabase) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><p className="font-medium">Choose where to keep your Breezy Piano data</p><p className="mt-1 text-sm text-muted-foreground">We found data in this browser and in your account. Choose which version you want to use.</p>{status ? <output aria-live="polite" className="mt-2 block text-xs text-muted-foreground">{status}</output> : null}<div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void finishChoice('account')}>{labels.account}</Button><Button type="button" variant="outline" onClick={() => void finishChoice('browser')}>{labels.browser}</Button><Button type="button" onClick={() => void finishChoice('both', 'account')}>{labels.both} · account wins</Button><Button type="button" variant="outline" onClick={() => void finishChoice('both', 'browser')}>{labels.both} · browser wins</Button></div></div>;
-  if (userId && paidAccount) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  if (userId && paidAccount) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
   if (userId) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{accountSyncFailed ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
   return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Use the app anonymously, or sign in to sync your paid account data.</p><div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void signIn('google')}>Google</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('azure')}>Microsoft</Button><Button type="button" variant="outline" size="sm" onClick={() => void signIn('apple')}>Apple</Button></div><div className="mt-3 flex gap-2"><input aria-label="Email for magic link" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm" /><Button type="button" size="sm" onClick={() => void sendMagicLink()}>{emailAuthLabel}</Button></div><p className="mt-2 text-xs text-muted-foreground">{emailAuthDescription}</p>{hasImportableData(data) ? <p className="mt-3 text-xs text-muted-foreground">After signing in, you can choose how to combine this browser&apos;s data with your account.</p> : null}{status ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}</div>;
 }

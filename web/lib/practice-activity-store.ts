@@ -94,12 +94,17 @@ export const appendPracticeActivity = async (event: PracticeActivityEvent, userI
 
 export const readAllPracticeActivity = async (userId?: string | null, client?: SupabaseClient) => {
   if (!userId) return toEvents(await allStoredEvents(localScope));
+  const pending = typeof indexedDB === 'undefined' ? [] : toEvents(await allStoredEvents(accountScope(userId)));
   let remote = accountActivity.get(userId);
   if (!remote && client) {
-    remote = await readRemoteEvents(client, userId);
-    accountActivity.set(userId, remote);
+    try {
+      const loaded = await readRemoteEvents(client, userId);
+      remote = mergeEvents(accountActivity.get(userId) ?? [], loaded);
+      accountActivity.set(userId, remote);
+    } catch (error) {
+      if (!pending.length) throw error;
+    }
   }
-  const pending = typeof indexedDB === 'undefined' ? [] : toEvents(await allStoredEvents(accountScope(userId)));
   return mergeEvents(remote ?? [], pending);
 };
 
@@ -125,7 +130,7 @@ const copyLocalEventsToAccount = async (userId: string) => {
     scope,
     synced: false,
   })));
-  return localEvents.length;
+  return localEvents.map((event) => event.id);
 };
 
 const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
@@ -153,12 +158,12 @@ const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
 export const flushPracticeActivity = (client: SupabaseClient, userId: string) => pushPendingEvents(client, userId);
 
 export const syncPracticeActivity = async (client: SupabaseClient, userId: string, importLocal = false) => {
-  const importedCount = importLocal ? await copyLocalEventsToAccount(userId) : 0;
+  const importedIds = importLocal ? await copyLocalEventsToAccount(userId) : [];
   const syncedCount = await pushPendingEvents(client, userId);
   const remote = await readRemoteEvents(client, userId);
-  accountActivity.set(userId, remote);
+  accountActivity.set(userId, mergeEvents(accountActivity.get(userId) ?? [], remote));
   const oldCopies = await allStoredEvents(accountScope(userId));
   await deleteStoredEvents(accountScope(userId), new Set(oldCopies.filter((event) => event.synced).map((event) => event.id)));
-  if (importLocal) await clearLocalPracticeActivity();
-  return { importedCount, syncedCount };
+  if (importLocal) await deleteStoredEvents(localScope, new Set(importedIds));
+  return { importedCount: importedIds.length, syncedCount };
 };

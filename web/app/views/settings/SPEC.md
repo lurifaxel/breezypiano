@@ -58,6 +58,7 @@
 - SPOTIFY-CONNECTION-006: Every Spotify OAuth callback clears its state cookie with a valid name/value pair.
 - SPOTIFY-CONNECTION-007: Spotify OAuth outcomes are shown in Settings, with a support reference for reported failures.
 - SETTINGS-52: Connected account settings show the account email without explanatory or routine success text.
+- SETTINGS-55: The connected account email has visible spacing below it before the Spotify divider.
 - SETTINGS-53: Spotify settings show connection state through available controls without explanatory or routine success text; actionable failures remain visible, while configuration errors are hidden.
 - SETTINGS-54: An automatically created empty AI chat, including a legacy sole default chat, does not count as importable browser data; intentionally empty chats remain available for account import.
 

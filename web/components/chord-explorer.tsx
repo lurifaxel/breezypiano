@@ -3403,7 +3403,7 @@ export function ChordExplorer({
             className={shouldShowAccountSettingsPanel(activeView, settingsSection) ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}
           >
             <h1 className="mb-4 text-xl font-medium">Account sync</h1>
-            <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} onAccountReadyChange={setAccountReady} onReset={resetAccountData} />
+            <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onReset={resetAccountData} />
           </div>
 
           {activeView === 'pinned' ? (
