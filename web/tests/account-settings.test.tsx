@@ -122,6 +122,43 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await waitFor(() => expect(onChats).toHaveBeenCalledWith([browserChat]));
   });
 
+  it('ACTIVITY-010: imports anonymous activity before activating an interrupted snapshot', async () => {
+    const order: string[] = [];
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song] });
+    mocks.countPracticeActivity.mockResolvedValue(2);
+    mocks.syncPracticeActivity.mockImplementation(async () => { order.push('sync'); return { importedCount: 2, syncedCount: 2 }; });
+    mocks.clearLocalPracticeActivity.mockImplementation(async () => { order.push('clear'); });
+    const onReady = vi.fn((ready: boolean) => { if (ready) order.push('ready'); });
+    render(<Harness onReady={onReady} />);
+
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(true));
+
+    expect(mocks.syncPracticeActivity).toHaveBeenCalledWith(supabase, 'user-1', true);
+    expect(order).toEqual(['sync', 'clear', 'ready']);
+  });
+
+  it('ACTIVITY-010: retries activity import before activating a recovered snapshot', async () => {
+    let localActivityCount = 2;
+    let syncAttempt = 0;
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song] });
+    mocks.countPracticeActivity.mockImplementation(async () => localActivityCount);
+    mocks.syncPracticeActivity.mockImplementation(async () => {
+      if (syncAttempt++ === 0) throw new Error('offline');
+      localActivityCount = 0;
+      return { importedCount: 2, syncedCount: 2 };
+    });
+    render(<Harness />);
+
+    await screen.findByText(/Account sync failed\. Your browser data remains available\. Retry when connected\./);
+    expect(mocks.clearLocalPracticeActivity).not.toHaveBeenCalled();
+    expect(localActivityCount).toBe(2);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry sync' }));
+
+    await waitFor(() => expect(mocks.syncPracticeActivity).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(localActivityCount).toBe(0);
+  });
+
   it('retries account activation after browser cleanup initially fails', async () => {
     mocks.loadAccountData.mockResolvedValue(null);
     mocks.readBrowserData.mockResolvedValue({ ...emptyData(), songs: [song] });
