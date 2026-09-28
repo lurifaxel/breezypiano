@@ -392,6 +392,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [micInputLevel, setMicInputLevel] = useState(0);
+  const [speechCandidate, setSpeechCandidate] = useState(false);
+  const [recordingSegment, setRecordingSegment] = useState(false);
+  const [pendingTranscriptions, setPendingTranscriptions] = useState(0);
   const [requestStatus, setRequestStatus] = useState('');
   const [realtimeListening, setRealtimeListening] = useState(false);
   const [pendingAction, setPendingAction] = useState<AiAction | null>(null);
@@ -1030,6 +1033,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     mediaStreamRef.current = null;
     if (!recorderIsActive) recordingChunksRef.current = [];
     setListening(false);
+    setSpeechCandidate(false);
+    setRecordingSegment(false);
   };
 
   const stopRealtime = () => {
@@ -1101,9 +1106,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     recorder.onstop = () => {
       const chunks = recordingChunksRef.current;
       recordingChunksRef.current = [];
+      setRecordingSegment(false);
       const durationMs = recordingStartedAt === null ? undefined : Math.max(0, Math.round(performance.now() - recordingStartedAt));
       recordingStartedAt = null;
       if (!chunks.length) return;
+      setPendingTranscriptions((count) => count + 1);
       void (async () => {
         let failureStage = 'prepare_upload';
         let responseStatus: number | undefined;
@@ -1132,6 +1139,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const context = transcriptionFailureLogContext({ stage: failureStage, status: responseStatus, audioBytes, audioType, durationMs, errorName: error instanceof Error ? error.name : 'unknown', responseError });
           logAppEvent('ai.transcription.failed', context.standard, 'warn');
           logLocalAppEvent('ai.transcription.failure_trace', context.local, 'warn');
+        } finally {
+          setPendingTranscriptions((count) => Math.max(0, count - 1));
         }
       })();
     };
@@ -1150,14 +1159,18 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       analyser.getFloatTimeDomainData(samples);
       setMicInputLevel(getMicInputLevel(samples));
       const now = performance.now();
-      if (canCaptureVoice(midiActiveRef.current, voiceActivityDetector.isSpeech(samples))) {
+      const speechDetected = voiceActivityDetector.isSpeech(samples);
+      setSpeechCandidate(voiceActivityDetector.speechCandidate);
+      if (canCaptureVoice(midiActiveRef.current, speechDetected)) {
         lastVoiceAtRef.current = now;
         if (recorder.state === 'inactive') {
           recordingStartedAt = performance.now();
           recorder.start();
+          setRecordingSegment(true);
         }
       } else if (recorder.state === 'recording' && now - lastVoiceAtRef.current >= 700) {
         recorder.stop();
+        setRecordingSegment(false);
       }
       vadTimerRef.current = window.setTimeout(detect, 50);
     };
@@ -1219,6 +1232,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   const voiceActive = listening;
+  const voiceInputState = !listening ? 'inactive' : recordingSegment ? 'recording' : speechCandidate ? 'speech-detected' : 'listening';
   const composerActivity = busy && (requestStatus.startsWith('Acting') || requestStatus.startsWith('Doing:')) ? 'Acting' : busy ? 'Thinking' : '';
 
   useEffect(() => () => stopTranscription(), []);
@@ -2066,7 +2080,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           <div className="flex-1" />
           {aiRealtimeEnabled ? <Button type="button" variant={realtimeListening ? 'default' : 'ghost'} size="icon" className="size-9 rounded-full" onClick={() => void startRealtime()} aria-label={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} title={realtimeListening ? 'Stop real-time voice' : 'Start real-time voice'} disabled={busy || Boolean(editingMessageId)}>{realtimeListening ? <Square /> : <Radio />}</Button> : null}
           {composerActivity ? <output className="max-w-16 truncate px-1 text-[11px] text-muted-foreground" aria-live="polite">{composerActivity}</output> : null}
-          <VoiceInputButton active={listening} level={micInputLevel} onClick={transcribe} disabled={(busy && !listening) || Boolean(editingMessageId)} />
+          <VoiceInputButton state={voiceInputState} level={micInputLevel} transcribing={pendingTranscriptions > 0} onClick={transcribe} disabled={(busy && !listening) || Boolean(editingMessageId)} />
           <Button className="size-9 rounded-full" disabled={busy || voiceActive || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>
           {busy ? <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={() => abortRef.current?.abort()} aria-label="Cancel AI request" title="Cancel AI request"><Square /></Button> : null}
         </div>

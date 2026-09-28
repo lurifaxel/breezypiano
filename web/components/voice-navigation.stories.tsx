@@ -105,7 +105,7 @@ function ComposerControlFrame({ activity }: { activity: 'Thinking' | 'Acting' })
                 <button type="button" aria-label="Attach images" className="grid size-9 place-items-center rounded-full text-zinc-400 hover:bg-white/5"><ImagePlus className="size-4" /></button>
                 <span className="flex-1" />
                 <output className="px-1 text-[11px] text-muted-foreground" aria-live="polite">{activity}</output>
-                <VoiceInputButton active={active} level={active ? 0.45 : 0} onClick={() => setActive((value) => !value)} />
+                <VoiceInputButton state={active ? 'listening' : 'inactive'} level={active ? 0.45 : 0} onClick={() => setActive((value) => !value)} />
                 <button type="submit" aria-label="Send message" className="grid size-9 place-items-center rounded-full bg-amber-300 text-zinc-950"><Send className="size-4" /></button>
               </div>
             </div>
@@ -121,4 +121,23 @@ export const ComposerControlPlacement: Story = {
 
 export const ComposerActing: Story = {
   render: () => <ComposerControlFrame activity="Acting" />,
+};
+
+export const VoiceActivityStates: Story = {
+  render: () => (
+    <main className="flex min-h-48 items-center justify-center gap-8 bg-zinc-950 p-8 text-center font-sans text-xs text-muted-foreground">
+      {([
+        ['inactive', 0, false, 'Off'],
+        ['listening', 0.08, false, 'Listening'],
+        ['speech-detected', 0.35, false, 'Speech detected'],
+        ['recording', 0.6, false, 'Recording'],
+        ['listening', 0.15, true, 'Transcribing'],
+      ] as const).map(([state, level, transcribing, label]) => (
+        <div key={label} className="flex flex-col items-center gap-3">
+          <VoiceInputButton state={state} level={level} transcribing={transcribing} onClick={() => undefined} />
+          <span>{label}</span>
+        </div>
+      ))}
+    </main>
+  ),
 };

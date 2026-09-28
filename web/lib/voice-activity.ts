@@ -27,16 +27,20 @@ export const isVoiceActive = (
 export const createVoiceActivityDetector = (sampleRate = 16_000) => {
   const noiseFrames: number[] = [];
   let candidateSpeechDurationMs = 0;
+  let speechCandidate = false;
 
   return {
+    get speechCandidate() { return speechCandidate; },
     isSpeech(samples: ArrayLike<number>) {
       const rms = getAudioRms(samples);
       if (rms >= VOICE_ACTIVITY_THRESHOLD) {
         candidateSpeechDurationMs = MINIMUM_SPEECH_DURATION_MS;
+        speechCandidate = true;
         return true;
       }
       if (noiseFrames.length < NOISE_SAMPLE_COUNT) {
         noiseFrames.push(rms);
+        speechCandidate = false;
         return false;
       }
 
@@ -44,9 +48,11 @@ export const createVoiceActivityDetector = (sampleRate = 16_000) => {
       const noiseFloor = sortedNoise[Math.floor(sortedNoise.length * 0.2)] ?? 0;
       if (rms >= Math.max(MINIMUM_SPEECH_RMS, noiseFloor * NOISE_MULTIPLIER)) {
         candidateSpeechDurationMs += (samples.length / sampleRate) * 1000;
+        speechCandidate = true;
         return candidateSpeechDurationMs >= MINIMUM_SPEECH_DURATION_MS;
       }
       candidateSpeechDurationMs = 0;
+      speechCandidate = false;
       noiseFrames.shift();
       noiseFrames.push(rms);
       return false;

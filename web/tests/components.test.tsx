@@ -47,22 +47,34 @@ describe('AI-CHAT-159: composer textarea surface', () => {
 });
 
 describe('AI-CHAT-160: microphone input state', () => {
-  it('shows a crossed neutral mic when capture is off and a level-filled amber mic while active', () => {
+  it('shows capture level and distinct speech-detected, recording, and transcription states', () => {
     const onClick = vi.fn();
-    const { rerender } = render(<VoiceInputButton active={false} level={0} onClick={onClick} />);
+    const { rerender } = render(<VoiceInputButton state="inactive" level={0} onClick={onClick} />);
     const inactive = screen.getByRole('button', { name: 'Start transcription' });
     expect(inactive.getAttribute('aria-pressed')).toBe('false');
     expect(inactive.querySelector('[data-testid="mic-inactive"]')).toBeTruthy();
     expect(inactive.className).not.toContain('text-amber');
 
-    rerender(<VoiceInputButton active level={0.4} onClick={onClick} />);
-    const active = screen.getByRole('button', { name: 'Stop transcription' });
+    rerender(<VoiceInputButton state="listening" level={0.4} onClick={onClick} />);
+    const active = screen.getByRole('button', { name: /stop transcription \(listening\)/i });
     expect(active.getAttribute('aria-pressed')).toBe('true');
     expect(active.querySelector('[data-testid="mic-active"]')).toBeTruthy();
     expect(active.className).toContain('text-amber');
     expect(active.style.background).toContain('40%');
     fireEvent.click(active);
     expect(onClick).toHaveBeenCalledOnce();
+
+    rerender(<VoiceInputButton state="speech-detected" level={0.4} onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /speech detected/i }).className).toContain('animate-pulse');
+    rerender(<VoiceInputButton state="recording" level={0.4} onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /recording speech/i }).className).toContain('ring-2');
+    rerender(<VoiceInputButton state="listening" level={0.4} transcribing onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /transcribing/i }).querySelector('[data-testid="mic-transcribing"]')).toBeTruthy();
+    rerender(<VoiceInputButton state="inactive" level={0} transcribing onClick={onClick} />);
+    const stopped = screen.getByRole('button', { name: /start transcription \(transcribing\)/i });
+    expect(stopped.getAttribute('aria-pressed')).toBe('false');
+    expect(stopped.querySelector('[data-testid="mic-inactive"]')).toBeTruthy();
+    expect(stopped.querySelector('[data-testid="mic-transcribing"]')).toBeTruthy();
   });
 });
 

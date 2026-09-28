@@ -79,6 +79,17 @@ void test('AI-TRANSCRIBE-020: captures clear speech during noise calibration', (
   assert.equal(detector.isSpeech(new Float32Array(1024).fill(0.04)), true);
 });
 
+void test('AI-CHAT-162: detects a speech candidate before ordinary speech starts recording', () => {
+  const detector = createVoiceActivityDetector(16_000);
+  for (let frame = 0; frame < 6; frame += 1) {
+    assert.equal(detector.isSpeech(new Float32Array(320)), false);
+    assert.equal(detector.speechCandidate, false);
+  }
+  const speechFrame = new Float32Array(320).fill(0.003);
+  assert.equal(detector.isSpeech(speechFrame), false);
+  assert.equal(detector.speechCandidate, true);
+});
+
 void test('AI-TRANSCRIBE-007: allows speech capture while MIDI notes are held', () => {
   assert.equal(canCaptureVoice(true, true), true);
   assert.equal(canCaptureVoice(false, true), true);
