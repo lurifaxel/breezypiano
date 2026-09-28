@@ -236,6 +236,15 @@ describe('COMPONENT-004: note timeline', () => {
 });
 
 describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
+  it('SONG-SPOTIFY-015: hides unconfigured Spotify messages', async () => {
+    const request = vi.fn(async () => { throw new Error('Spotify playback is not configured.'); });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" onConnect={() => {}} request={request} />);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(screen.queryByText(/Spotify.*configured/i)).toBeNull();
+    expect(screen.queryByText('Connect Spotify to control playback.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Connect Spotify' })).toBeTruthy();
+  });
+
   it('plays the linked song, pauses, seeks five seconds, and exposes device and state', async () => {
     let isPlaying = false;
     const request = vi.fn(async (path: string, init?: RequestInit) => {
@@ -276,6 +285,13 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
 });
 
 describe('SETTINGS-27: Spotify connection settings', () => {
+  it('SETTINGS-53: hides messages when Spotify is not configured', async () => {
+    const request = vi.fn(async () => { throw new Error('Spotify playback is not configured.'); });
+    render(<SpotifyConnection request={request} />);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(screen.queryByText(/Spotify.*configured/i)).toBeNull();
+  });
+
   it('SPOTIFY-CONNECTION-007: shows callback failures with their support reference', async () => {
     window.history.replaceState({}, '', '/app?spotify=error&spotify_ref=event-123');
     const request = vi.fn(async () => ({ connected: false }));

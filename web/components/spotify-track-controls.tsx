@@ -72,7 +72,7 @@ export function SpotifyTrackControls({ title, trackUrl, onConnect, request = spo
   };
 
   if (!connected) return <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-    <span>{message || 'Connect Spotify to control playback.'}</span>
+    {message && !message.includes('not configured') ? <span>{message}</span> : null}
     {onConnect ? <Button type="button" variant="outline" size="sm" onClick={onConnect}>Connect Spotify</Button> : null}
   </div>;
 

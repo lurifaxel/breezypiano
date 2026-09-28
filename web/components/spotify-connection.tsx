@@ -59,6 +59,6 @@ export function SpotifyConnection({ request = spotifyRequest, returnTo }: Props)
       <p className="font-medium">Spotify playback</p>
       {connected ? <Button type="button" variant="outline" size="sm" onClick={() => void disconnect()} disabled={busy}>{busy ? 'Please wait…' : 'Disconnect Spotify'}</Button> : <Button type="button" size="sm" onClick={() => void connect()} disabled={busy || loading}>{busy ? 'Opening Spotify…' : 'Connect Spotify'}</Button>}
     </div>
-    {message ? <output className="text-xs text-muted-foreground">{message}</output> : null}
+    {message && !message.includes('not configured') ? <output className="text-xs text-muted-foreground">{message}</output> : null}
   </section>;
 }

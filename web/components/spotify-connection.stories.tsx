@@ -10,6 +10,7 @@ const request = async (path: string, init?: RequestInit) => {
   };
   return { connected: false, ok: true };
 };
+const unconfiguredRequest = async () => { throw new Error('Spotify playback is not configured.'); };
 
 const meta = {
   title: 'Songs/Spotify playback',
@@ -36,8 +37,17 @@ export const OtherTrackPlaying: Story = {
   },
 };
 
+export const UnconfiguredPlayback: Story = {
+  args: { request: unconfiguredRequest, onConnect: () => {} },
+};
+
 export const AccountConnection = {
   render: () => <div className="w-[min(42rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-zinc-950 p-5 text-white"><div className="flex items-center justify-between"><div><h2 className="font-medium">Account connected</h2><p className="mt-1 text-sm text-zinc-400">pianist@example.com</p></div><button type="button" className="rounded-md border border-white/15 px-3 py-1.5">Sign out</button></div><SpotifyConnection request={request} /></div>,
+  parameters: { a11y: { test: 'error' } },
+} satisfies Story;
+
+export const UnconfiguredConnection = {
+  render: () => <SpotifyConnection request={unconfiguredRequest} />,
   parameters: { a11y: { test: 'error' } },
 } satisfies Story;
 
