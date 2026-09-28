@@ -113,6 +113,7 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-022: Verification reports elapsed time and sampled Supabase container memory and CPU for ongoing comparisons.
 - HARNESS-SUPABASE-023: Local Supabase start and status output show the exact Google OAuth callback URI without exposing credentials.
 - HARNESS-SUPABASE-024: Codex worktree setup prints the development Google OAuth client Console URL.
+- HARNESS-SUPABASE-025: Worktree setup persistently grants the local development account a Pianista entitlement without affecting remote databases.
 - HARNESS-CI-001: CI appends a readable verification summary to the GitHub Actions job summary, including stage times and available Supabase resource metrics.
 - HARNESS-DEPLOY-001: Production app deployment follows successful migrations and builds checked-out source through Vercel's remote builder.
 - HARNESS-DEPLOY-002: Production deployment is accepted only after the marketing and app root routes return successful responses.

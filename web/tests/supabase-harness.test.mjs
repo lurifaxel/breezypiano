@@ -14,6 +14,7 @@ import {
   redactSupabaseOutput,
   createSupabaseStatusReport,
   supabaseMetadataPath,
+  supabaseLocalSeedArgs,
   supabaseStatusArgs,
   syncSupabaseEnvironment,
   stopAndCleanup,
@@ -171,6 +172,19 @@ void test('HARNESS-SUPABASE-015/023: status reports health and OAuth callback wi
 void test('HARNESS-SUPABASE-024: worktree setup prints the development Google OAuth Console URL', async () => {
   const setup = await readFile(new URL('../../.codex/environments/environment.toml', import.meta.url), 'utf8');
   assert.match(setup, /https:\/\/console\.cloud\.google\.com\/auth\/clients\/387362274518-c9ebc56qkiim2p449893p578etq3jnb8\.apps\.googleusercontent\.com\?project=breezy-piano-test/);
+});
+
+void test('HARNESS-SUPABASE-025: worktree setup grants the local development account Pianista', async () => {
+  const [setup, seed] = await Promise.all([
+    readFile(new URL('../../.codex/environments/environment.toml', import.meta.url), 'utf8'),
+    readFile(new URL('../../supabase/local-dev-entitlement.sql', import.meta.url), 'utf8'),
+  ]);
+  assert.match(setup, /npm run supabase:seed-local-account/);
+  assert.match(seed, /axel\.norell@gmail\.com/);
+  assert.match(seed, /after insert on auth\.users/i);
+  assert.deepEqual(supabaseLocalSeedArgs('/worktrees/alpha/.supabase/instance', '/repo/supabase/local-dev-entitlement.sql'), [
+    '--workdir', '/worktrees/alpha/.supabase/instance', 'db', 'query', '--local', '--file', '/repo/supabase/local-dev-entitlement.sql',
+  ]);
 });
 
 void test('HARNESS-SUPABASE-022: Docker API samples track peak stack memory and CPU', () => {

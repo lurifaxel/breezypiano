@@ -18,6 +18,7 @@ fi
 
 npm run supabase:start
 npm run supabase:migrate
+npm run supabase:seed-local-account
 npm run supabase:check
 npm run supabase:status
 printf '\nGoogle Cloud OAuth client: %s\n' 'https://console.cloud.google.com/auth/clients/387362274518-c9ebc56qkiim2p449893p578etq3jnb8.apps.googleusercontent.com?project=breezy-piano-test'
