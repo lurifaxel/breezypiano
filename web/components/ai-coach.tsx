@@ -20,7 +20,7 @@ import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { aiActionSpeech, shouldSpeakAiResponse, speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
 import { createVoiceClipSegmenter, encodeMonoPcmWav, type VoiceAudioClip } from '@/lib/voice-clip';
-import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, preservedDictationFromCalls, shouldAutoSendPreservedDictation, waitForRequestIdle } from '@/lib/voice-turn';
+import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, editTargetForSubmission, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, preservedDictationFromCalls, shouldAutoSendPreservedDictation, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
@@ -1416,22 +1416,23 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const requestGeneration = chatRequestGenerationRef.current;
     const isCurrentRequest = () => requestGeneration === chatRequestGenerationRef.current && attachmentContextRef.current.chatId === chatId;
     const shouldNameChat = !voiceRouting && allMessages.length === 0 && activeChat?.name === 'New AI chat';
-    const retryId = !voiceRouting && !editingMessageId ? failedUserIdRef.current : null;
-    const existingTurn = (editingMessageId || retryId) ? allMessages.find((message) => message.id === (editingMessageId ?? retryId)) : undefined;
+    const editTarget = editTargetForSubmission(editingMessageId, voiceRouting);
+    const retryId = !voiceRouting && !editTarget ? failedUserIdRef.current : null;
+    const existingTurn = (editTarget || retryId) ? allMessages.find((message) => message.id === (editTarget ?? retryId)) : undefined;
     const activityWindow = !voiceRouting && activityEnabled
       ? activityIntervalForTurn(activeChat, existingTurn?.activityThrough === undefined ? null : { from: existingTurn.activityFrom ?? null, through: existingTurn.activityThrough }, currentTime())
       : undefined;
     const userMessage: ChatMessage = voiceRouting
       ? createVoiceTranscript(content, crypto.randomUUID())
-      : { id: editingMessageId ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(activityWindow ? { activityFrom: activityWindow.from, activityThrough: activityWindow.through } : {}), ...(attachments.length ? { attachments } : {}) };
-    const nextMessages = editingMessageId
-      ? editChatFromMessage(allMessages, editingMessageId, content, attachments)
+      : { id: editTarget ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(activityWindow ? { activityFrom: activityWindow.from, activityThrough: activityWindow.through } : {}), ...(attachments.length ? { attachments } : {}) };
+    const nextMessages = editTarget
+      ? editChatFromMessage(allMessages, editTarget, content, attachments)
       : retryId
         ? allMessages.map((message) => message.id === retryId ? userMessage : message)
         : [...allMessages, userMessage];
     const replacedFailedAttachmentIds = retryId ? failedRetryRemovedAttachmentIdsRef.current : [];
-    if (editingMessageId) {
-      const editIndex = allMessages.findIndex((message) => message.id === editingMessageId);
+    if (editTarget) {
+      const editIndex = allMessages.findIndex((message) => message.id === editTarget);
       discardedEditAttachmentIdsRef.current = allMessages.slice(editIndex + 1).flatMap((message) => message.attachments?.map(({ id }) => id) ?? []);
     }
     failedUserIdRef.current = null;
@@ -1439,9 +1440,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     failedRetryRemovedAttachmentIdsRef.current = [];
     setMessages(nextMessages);
     if (replacedFailedAttachmentIds.length) void deleteChatAttachments(replacedFailedAttachmentIds);
-    if (!voiceRouting) setEditingMessageId(null);
-    attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: null };
     if (!voiceRouting) {
+      setEditingMessageId(null);
+      attachmentContextRef.current = { chatId: activeChat?.id ?? null, editingMessageId: null };
       setDraft('');
       draftAttachmentsRef.current = [];
       draftAttachmentIdsRef.current.clear();
@@ -1968,18 +1969,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     } finally {
       if (isCurrentRequest() && requestCompleted) {
         void deleteChatAttachments([...removedAttachmentIdsRef.current, ...discardedEditAttachmentIdsRef.current]);
-        const pendingComposer = editingDraftRef.current;
-        if (pendingComposer) {
-          setDraft(pendingComposer.content);
-          draftAttachmentsRef.current = pendingComposer.attachments;
-          draftAttachmentIdsRef.current = new Set(pendingComposer.attachments.map(({ id }) => id));
-          setDraftAttachments(pendingComposer.attachments);
+        if (!voiceRouting) {
+          const pendingComposer = editingDraftRef.current;
+          if (pendingComposer) {
+            setDraft(pendingComposer.content);
+            draftAttachmentsRef.current = pendingComposer.attachments;
+            draftAttachmentIdsRef.current = new Set(pendingComposer.attachments.map(({ id }) => id));
+            setDraftAttachments(pendingComposer.attachments);
+          }
+          discardedEditAttachmentIdsRef.current = [];
+          editingDraftRef.current = null;
+          editOriginalAttachmentIdsRef.current = [];
+          draftNewAttachmentIdsRef.current.clear();
+          removedAttachmentIdsRef.current = [];
         }
-        discardedEditAttachmentIdsRef.current = [];
-        editingDraftRef.current = null;
-        editOriginalAttachmentIdsRef.current = [];
-        draftNewAttachmentIdsRef.current.clear();
-        removedAttachmentIdsRef.current = [];
       }
       if (isCurrentRequest()) {
         if (requestCompleted && activityWindow && chatId) {

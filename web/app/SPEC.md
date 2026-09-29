@@ -367,6 +367,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-033: Queued voice turns wait until active requests and action confirmations finish.
 - AI-TRANSCRIBE-034: Concurrent transcription results are routed in the order their clips were captured.
 - AI-TRANSCRIBE-035: A silent continuation after a 15-second speech clip is cleared without hanging or accumulating silence.
+- AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
@@ -536,7 +537,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-020: Stored memory content may appear in local development traces, but remains excluded from standard and remote diagnostics.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
-The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–035 have focused assertions in `voice-turn.test.ts` and `voice-clip.test.ts`. AI-CHAT-166 minimized-chat confirmation and navigation require a manual browser check. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
+The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–035 and AI-CHAT-167 have focused assertions in `voice-turn.test.ts` and `voice-clip.test.ts`. AI-CHAT-166 minimized-chat confirmation and navigation, plus AI-CHAT-167 attachment preservation during editing, require manual browser checks. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
 
 ## Input focus styling
 

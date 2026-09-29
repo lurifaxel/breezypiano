@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, createOrderedVoiceResults, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, shouldAutoSendPreservedDictation, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, createOrderedVoiceResults, editTargetForSubmission, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, shouldAutoSendPreservedDictation, waitForRequestIdle } from '../lib/voice-turn.ts';
 
 void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
   assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
@@ -8,6 +8,11 @@ void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer witho
   assert.equal(shouldAutoSendPreservedDictation(true, 'dictated words'), true);
   assert.equal(shouldAutoSendPreservedDictation(false, 'dictated words'), false);
   assert.equal(shouldAutoSendPreservedDictation(true, ' '), false);
+});
+
+void test('AI-CHAT-167: voice turns do not target or complete an active message edit', () => {
+  assert.equal(editTargetForSubmission('message-1', true), null);
+  assert.equal(editTargetForSubmission('message-1', false), 'message-1');
 });
 
 void test('AI-TRANSCRIBE-024: only supported two-letter transcription language tags are sent', () => {

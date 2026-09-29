@@ -20,6 +20,7 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
 };
 
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+export const editTargetForSubmission = (editingMessageId: string | null, voiceRouting: boolean) => voiceRouting ? null : editingMessageId;
 
 export const createOrderedVoiceResults = <T,>() => {
   let nextIndex = 0;
