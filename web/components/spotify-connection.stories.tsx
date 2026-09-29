@@ -1,34 +1,222 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ReactNode } from 'react';
+import { SidebarBrand } from './sidebar-brand';
 import { SpotifyConnection } from './spotify-connection';
 import { SpotifyTrackControls } from './spotify-track-controls';
 import { SpotifyTrackMenu } from './spotify-track-menu';
+import { Button } from './ui/button';
+import { Card, CardContent, CardHeader } from './ui/card';
+import { Input } from './ui/input';
 import type { SpotifyRequest } from '@/lib/spotify-client';
 
 const request: SpotifyRequest = async (path, init) => {
   if (path.endsWith('/connection')) return { connected: true };
-  if (path.endsWith('/playback') && !init) return {
-    devices: [{ id: 'piano-mac', name: 'Piano Mac', type: 'Computer', is_active: true }],
-    playback: { is_playing: true, progress_ms: 84000, item: { uri: 'spotify:track:track-1', name: 'Autumn Leaves', duration_ms: 180000 } },
+  if (path.endsWith('/playback') && !init)
+    return {
+      devices: [
+        {
+          id: 'piano-mac',
+          name: 'Piano Mac',
+          type: 'Computer',
+          is_active: true,
+        },
+      ],
+      playback: {
+        is_playing: true,
+        progress_ms: 84000,
+        item: {
+          uri: 'spotify:track:track-1',
+          name: 'Autumn Leaves',
+          duration_ms: 180000,
+        },
+      },
+    };
+  return { connected: false, ok: true };
+};
+const unconfiguredRequest = async () => {
+  throw new Error('Spotify playback is not configured.');
+};
+const playbackFailure =
+  (message: string) => async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/connection')) return { connected: true };
+    if (path.endsWith('/playback') && !init) throw new Error(message);
+    return { connected: false, ok: true };
   };
-  return { connected: false, ok: true };
-};
-const unconfiguredRequest = async () => { throw new Error('Spotify playback is not configured.'); };
-const playbackFailure = (message: string) => async (path: string, init?: RequestInit) => {
-  if (path.endsWith('/connection')) return { connected: true };
-  if (path.endsWith('/playback') && !init) throw new Error(message);
-  return { connected: false, ok: true };
-};
 const noDevicesRequest: SpotifyRequest = async (path, init) => {
   if (path.endsWith('/connection')) return { connected: true };
-  if (path.endsWith('/playback') && !init) return { devices: [], playback: null };
+  if (path.endsWith('/playback') && !init)
+    return { devices: [], playback: null };
   return { connected: false, ok: true };
 };
+
+function AppStoryShell({
+  children,
+  pageTitle = 'Autumn Leaves',
+  pageSubtitle = 'By Cannonball Adderley',
+  activeNav = 'Songs',
+}: {
+  children: ReactNode;
+  pageTitle?: string;
+  pageSubtitle?: string;
+  activeNav?: 'Songs' | 'Settings';
+}) {
+  return (
+    <main className="flex min-h-[38rem] w-full max-w-7xl overflow-hidden rounded-2xl bg-background text-foreground ring-1 ring-foreground/10">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/8 bg-black/10 md:flex">
+        <div className="flex h-16 items-center gap-3 border-b border-white/8 px-5">
+          <SidebarBrand collapsed={false} />
+        </div>
+        <nav
+          aria-label="Main navigation"
+          className="flex-1 space-y-1 p-3 text-sm"
+        >
+          <button
+            type="button"
+            className="w-full rounded-lg px-3 py-2.5 text-left text-muted-foreground"
+          >
+            Chord explorer
+          </button>
+          <button
+            type="button"
+            className="w-full rounded-lg px-3 py-2.5 text-left text-muted-foreground"
+          >
+            Pinned chords
+          </button>
+          <button
+            type="button"
+            aria-current={activeNav === 'Songs' ? 'page' : undefined}
+            className={`w-full rounded-lg px-3 py-2.5 text-left ${activeNav === 'Songs' ? 'bg-white/10 text-foreground' : 'text-muted-foreground'}`}
+          >
+            Songs
+          </button>
+          <div className="ml-7 rounded px-2 py-1.5 text-xs text-foreground">
+            <span className="block truncate">Autumn Leaves</span>
+            <span className="block truncate text-[0.7rem] text-muted-foreground/70">
+              By Cannonball Adderley
+            </span>
+          </div>
+        </nav>
+        <button
+          type="button"
+          aria-current={activeNav === 'Settings' ? 'page' : undefined}
+          className={`w-full border-t border-white/8 px-5 py-4 text-left text-xs ${activeNav === 'Settings' ? 'text-foreground' : 'text-muted-foreground'}`}
+        >
+          Settings · Axel Nordell
+        </button>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <header className="border-b border-white/8 bg-black/20 px-5 py-4 sm:px-8">
+          <p className="font-heading text-lg font-semibold tracking-tight">
+            {pageTitle}
+          </p>
+          <p className="text-xs text-muted-foreground">{pageSubtitle}</p>
+        </header>
+        <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+          {children}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function SpotifySongView({ controls }: { controls: ReactNode }) {
+  return (
+    <AppStoryShell>
+      <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <fieldset className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground">
+                <legend className="sr-only">Song playback</legend>
+                <label htmlFor="story-song-bpm" className="whitespace-nowrap">
+                  BPM
+                </label>
+                <Input
+                  id="story-song-bpm"
+                  aria-label="Song BPM"
+                  value="100"
+                  readOnly
+                  className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums"
+                />
+                <Button type="button" variant="outline" size="sm">
+                  Play
+                </Button>
+              </fieldset>
+              <fieldset className="rounded-lg border border-white/10 px-3 py-2 text-xs text-muted-foreground">
+                <legend className="sr-only">Song transpose</legend>
+                Transpose 0 · pc 0
+              </fieldset>
+            </div>
+            <div className="flex flex-wrap items-start gap-3">
+              <SpotifyTrackMenu
+                title="Autumn Leaves"
+                hasTrack
+                onOpenApp={() => {}}
+                onOpenWeb={() => {}}
+                onAddTrack={() => {}}
+              />
+              {controls}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5 pt-0">
+          <div className="rounded-xl border border-white/8 bg-black/10 p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-medium">Verse 1</h2>
+              <span className="text-xs text-muted-foreground">4 chords</span>
+            </div>
+            <ul
+              aria-label="Song chords"
+              className="flex list-none flex-wrap gap-2 p-0"
+            >
+              {['Am7', 'D7', 'Gmaj7', 'Cmaj7'].map((chord) => (
+                <li
+                  key={chord}
+                  className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 font-mono text-sm"
+                >
+                  {chord}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Button type="button" variant="outline" size="sm">
+            + Add section
+          </Button>
+        </CardContent>
+      </Card>
+    </AppStoryShell>
+  );
+}
+
+function SpotifySettingsView({ children }: { children: ReactNode }) {
+  return (
+    <AppStoryShell
+      pageTitle="Settings"
+      pageSubtitle="Account settings and preferences"
+      activeNav="Settings"
+    >
+      <Card className="max-w-2xl border-white/8 bg-card/80 shadow-xl backdrop-blur">
+        <CardHeader>
+          <h2 className="font-medium">Connected services</h2>
+        </CardHeader>
+        <CardContent>{children}</CardContent>
+      </Card>
+    </AppStoryShell>
+  );
+}
 
 const meta = {
   title: 'Songs/Spotify playback',
   component: SpotifyTrackControls,
-  parameters: { a11y: { test: 'error' }, layout: 'centered' },
-  args: { title: 'Autumn Leaves', trackUrl: 'https://open.spotify.com/track/track-1', request },
+  parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
+  args: {
+    title: 'Autumn Leaves',
+    trackUrl: 'https://open.spotify.com/track/track-1',
+    request,
+  },
+  render: (args) => (
+    <SpotifySongView controls={<SpotifyTrackControls {...args} />} />
+  ),
 } satisfies Meta<typeof SpotifyTrackControls>;
 
 export default meta;
@@ -41,7 +229,11 @@ export const NotConnected: Story = {
 };
 
 export const PlanRestricted: Story = {
-  args: { request: async () => { throw new Error('Spotify playback is available for paid accounts.'); } },
+  args: {
+    request: async () => {
+      throw new Error('Spotify playback is available for paid accounts.');
+    },
+  },
 };
 
 export const NoAvailableDevice: Story = {
@@ -49,48 +241,69 @@ export const NoAvailableDevice: Story = {
 };
 
 export const ReconnectRequired: Story = {
-  args: { request: playbackFailure('Spotify authorization expired. Reconnect Spotify.') },
+  args: {
+    request: playbackFailure(
+      'Spotify authorization expired. Reconnect Spotify.',
+    ),
+  },
 };
 
 export const PremiumRequired: Story = {
-  args: { request: playbackFailure('Spotify playback requires a Spotify Premium account.') },
+  args: {
+    request: playbackFailure(
+      'Spotify playback requires a Spotify Premium account.',
+    ),
+  },
 };
 
 export const DeviceUnavailable: Story = {
-  args: { request: playbackFailure('Spotify could not reach that device. Choose an available device.') },
+  args: {
+    request: playbackFailure(
+      'Spotify could not reach that device. Choose an available device.',
+    ),
+  },
 };
 
 export const RateLimited: Story = {
-  args: { request: playbackFailure('Spotify is rate limiting playback controls. Try again shortly.') },
+  args: {
+    request: playbackFailure(
+      'Spotify is rate limiting playback controls. Try again shortly.',
+    ),
+  },
 };
 
 export const PlaybackUnavailable: Story = {
-  args: { request: playbackFailure('Spotify playback is temporarily unavailable. Try again.') },
-};
-
-export const SongHeaderLayout: Story = {
-  render: (args) => <div className="w-[min(64rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-zinc-950 p-4 text-white">
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-zinc-400"><span>BPM</span><input aria-label="Song BPM" value="100" readOnly className="h-7 w-16 rounded border border-white/10 bg-black/20 text-center" /><button type="button" className="rounded border border-white/10 px-3 py-1.5 text-white">Play</button></div>
-        <div className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400">Transpose 0 · pc 0</div>
-      </div>
-      <div className="flex items-start gap-1">
-        <SpotifyTrackMenu title={args.title} hasTrack onOpenApp={() => {}} onOpenWeb={() => {}} onAddTrack={() => {}} />
-        <SpotifyTrackControls {...args} />
-      </div>
-    </div>
-  </div>,
+  args: {
+    request: playbackFailure(
+      'Spotify playback is temporarily unavailable. Try again.',
+    ),
+  },
 };
 
 export const OtherTrackPlaying: Story = {
   args: {
     request: async (path, init) => {
       if (path.endsWith('/connection')) return { connected: true };
-      if (path.endsWith('/playback') && !init) return {
-        devices: [{ id: 'piano-mac', name: 'Piano Mac', type: 'Computer', is_active: true }],
-        playback: { is_playing: true, progress_ms: 84000, item: { uri: 'spotify:track:other-track', name: 'A different song', duration_ms: 180000 } },
-      };
+      if (path.endsWith('/playback') && !init)
+        return {
+          devices: [
+            {
+              id: 'piano-mac',
+              name: 'Piano Mac',
+              type: 'Computer',
+              is_active: true,
+            },
+          ],
+          playback: {
+            is_playing: true,
+            progress_ms: 84000,
+            item: {
+              uri: 'spotify:track:other-track',
+              name: 'A different song',
+              duration_ms: 180000,
+            },
+          },
+        };
       return { connected: false, ok: true };
     },
   },
@@ -101,20 +314,52 @@ export const UnconfiguredPlayback: Story = {
 };
 
 export const AccountConnection = {
-  render: () => <div className="w-[min(42rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-zinc-950 p-5 text-white"><div className="flex items-center justify-between"><div><h2 className="font-medium">Account connected</h2><p className="mt-1 text-sm text-zinc-400">pianist@example.com</p></div><button type="button" className="rounded-md border border-white/15 px-3 py-1.5">Sign out</button></div><SpotifyConnection request={request} /></div>,
+  render: () => (
+    <SpotifySettingsView>
+      <div className="mb-4 flex items-center justify-between">
+        <div>
+          <h3 className="font-medium">Account connected</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            pianist@example.com
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="sm">
+          Sign out
+        </Button>
+      </div>
+      <SpotifyConnection request={request} />
+    </SpotifySettingsView>
+  ),
   parameters: { a11y: { test: 'error' } },
 } satisfies Story;
 
 export const UnconfiguredConnection = {
-  render: () => <SpotifyConnection request={unconfiguredRequest} />,
+  render: () => (
+    <SpotifySettingsView>
+      <SpotifyConnection request={unconfiguredRequest} />
+    </SpotifySettingsView>
+  ),
   parameters: { a11y: { test: 'error' } },
 } satisfies Story;
 
 export const OAuthCancelled: Story = {
   beforeEach: () => {
     const search = window.location.search;
-    window.history.replaceState({}, '', `${window.location.pathname}?spotify=denied`);
-    return () => window.history.replaceState({}, '', `${window.location.pathname}${search}`);
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}?spotify=denied`,
+    );
+    return () =>
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${search}`,
+      );
   },
-  render: () => <SpotifyConnection request={request} />,
+  render: () => (
+    <SpotifySettingsView>
+      <SpotifyConnection request={request} />
+    </SpotifySettingsView>
+  ),
 };

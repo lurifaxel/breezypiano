@@ -16,6 +16,19 @@ void test('STORYBOOK-001: Storybook pilot is configured with component stories',
   await access(resolve(root, 'components/piano-keyboard.stories.tsx'));
 });
 
+void test('STORYBOOK-002: Storybook exposes its MCP server and component manifest', async () => {
+  const [packageJson, config] = await Promise.all([
+    readFile(resolve(root, 'package.json'), 'utf8').then(JSON.parse),
+    readFile(resolve(root, '.storybook/main.ts'), 'utf8'),
+  ]);
+  assert.equal(
+    typeof packageJson.devDependencies['@storybook/addon-mcp'],
+    'string',
+  );
+  assert.match(config, /@storybook\/addon-mcp/);
+  assert.match(config, /componentsManifest:\s*true/);
+});
+
 void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback failures', async () => {
   const stories = await readFile(
     resolve(root, 'components/spotify-connection.stories.tsx'),
@@ -31,9 +44,29 @@ void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback fail
     'RateLimited',
     'PlaybackUnavailable',
   ]) {
-    assert.match(stories, new RegExp(`export const ${story}\\b`), `SONG-SPOTIFY-017: missing ${story} story`);
+    assert.match(
+      stories,
+      new RegExp(`export const ${story}\\b`),
+      `SONG-SPOTIFY-017: missing ${story} story`,
+    );
   }
-  assert.match(stories, /Spotify playback is available for paid accounts\./, 'SONG-SPOTIFY-017: plan restriction message is shown');
+  assert.match(
+    stories,
+    /Spotify playback is available for paid accounts\./,
+    'SONG-SPOTIFY-017: plan restriction message is shown',
+  );
+});
+
+void test('SONG-SPOTIFY-018: Spotify playback states render in the Songs app frame', async () => {
+  const stories = await readFile(
+    resolve(root, 'components/spotify-connection.stories.tsx'),
+    'utf8',
+  );
+  assert.match(stories, /function SpotifySongView/);
+  assert.match(stories, /render:\s*\(args\)\s*=>\s*\(\s*<SpotifySongView/);
+  assert.match(stories, /<SidebarBrand collapsed=\{false\}/);
+  assert.match(stories, /<CardHeader/);
+  assert.match(stories, /<CardContent/);
 });
 
 void test('TEST-ARCH-002: component interactions run in jsdom instead of Storybook browser play tests', async () => {

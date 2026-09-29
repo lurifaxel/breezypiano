@@ -3,8 +3,9 @@ import tailwindcss from '@tailwindcss/vite';
 
 const config: StorybookConfig = {
   stories: ['../components/**/*.stories.@(ts|tsx)'],
-  addons: ['@storybook/addon-a11y'],
+  addons: ['@storybook/addon-a11y', '@storybook/addon-mcp'],
   framework: '@storybook/react-vite',
+  features: { componentsManifest: true },
   viteFinal: async (config) => {
     const plugins = (config.plugins ?? []).filter((plugin) => {
       const name =
