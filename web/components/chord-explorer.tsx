@@ -22,7 +22,6 @@ import {
   ChevronDown,
   CircleAlert,
   Copy,
-  ExternalLink,
   GripVertical,
   Library,
   Mic,
@@ -111,6 +110,7 @@ import { AccountSettings } from '@/app/components/account-settings';
 import { writeBrowserCredentials } from '@/lib/browser-persistence';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, type AppView } from '@/lib/navigation-state';
 import { SpotifyTrackControls } from './spotify-track-controls';
+import { SpotifyTrackMenu } from './spotify-track-menu';
 import { SettingsSidebarButton, SettingsSidebarMenu, type SettingsSection } from './settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import type { AccountData } from '@/lib/account-persistence';
@@ -149,8 +149,6 @@ type SongGuideChord = ProgressionChord & {
   sectionRepeat: number;
   chordRepeat: number;
 };
-
-const SpotifyIcon = ({ className }: { className?: string }) => <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M7 9.5c3.2-1 7.2-.7 10.2.7M7.7 12.4c2.6-.7 5.8-.5 8.2.6M8.5 15.2c1.8-.4 4-.2 5.7.5" stroke="rgb(24 24 27)" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 
 const lyricEditorText = (root: HTMLElement) => (root.innerText ?? root.textContent ?? '').replace(/\r\n/g, '\n');
 
@@ -3449,10 +3447,7 @@ export function ChordExplorer({
                         </div>
                         <div className="flex flex-wrap items-start gap-3">
                           <div className="flex items-start gap-1">
-                          {song.spotifyTrackUrl ? <>
-                            <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-app-track-${song.id}`} data-spotify-url={song.spotifyTrackUrl} aria-label={`Open ${song.title} in Spotify app`} title="Open in Spotify app" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyApp(song)}><SpotifyIcon className="size-4" /></Button>
-                            <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-web-track-${song.id}`} aria-label={`Open ${song.title} in Spotify web player`} title="Open Spotify web player" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyTrack(song)}><ExternalLink className="size-3" /></Button>
-                          </> : <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-track-${song.id}`} aria-label={`Add ${song.title} in Spotify`} title="Add Spotify link" className="text-muted-foreground/60" onClick={() => openSpotifyTrack(song)}><SpotifyIcon className="size-4" /><ExternalLink className="size-3" /></Button>}
+                            <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
                           </div>
                           {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={openSettings} /> : null}
                           {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">

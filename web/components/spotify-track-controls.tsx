@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spotifyRequest, type SpotifyRequest } from '@/lib/spotify-client';
 import type { SpotifyDevice } from '@/lib/spotify-playback';
-import { Cast, Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { Pause, Play, RotateCcw, RotateCw, Speaker } from 'lucide-react';
 import { Button } from './ui/button';
 
 type Playback = { is_playing?: boolean; progress_ms?: number; item?: { uri?: string; name?: string; duration_ms?: number } | null };
@@ -85,7 +85,7 @@ export function SpotifyTrackControls({ title, trackUrl, onConnect, request = spo
   return <section aria-label={`Spotify playback controls for ${title}`} className="flex flex-col items-start gap-0.5">
     <div className="flex items-center gap-0.5">
       <label className="relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-white/5" title="Choose Spotify device">
-        <span className="sr-only">Spotify playback device</span><Cast className="size-4" />
+        <span className="sr-only">Spotify playback device</span><Speaker className="size-4" />
         <select aria-label="Spotify playback device" value={deviceId} onChange={(event) => {
         const id = event.target.value;
         deviceIdRef.current = id;

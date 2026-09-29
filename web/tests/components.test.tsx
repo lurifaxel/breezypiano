@@ -10,6 +10,7 @@ import { PracticeActivitySetting } from '../components/practice-activity-setting
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
+import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
@@ -253,8 +254,9 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
       isPlaying = JSON.parse(typeof init.body === 'string' ? init.body : '') .action === 'play';
       return { ok: true };
     });
-    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const { container } = render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
     await screen.findByRole('option', { name: 'Piano Mac · active' });
+    expect(container.querySelector('svg.lucide-speaker')).toBeTruthy();
     expect(screen.getByLabelText('Spotify playback device')).toBeTruthy();
     expect(screen.queryByRole('progressbar', { name: 'Spotify track progress' })).toBeNull();
     expect(screen.getByText(/Autumn Leaves · 0:10 \/ 0:30/)).toBeTruthy();
@@ -285,6 +287,30 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify' });
     fireEvent.click(play);
     await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'play', deviceId: 'device-1', trackUrl: 'https://open.spotify.com/track/track-1' }) })));
+  });
+});
+
+describe('SONG-SPOTIFY-002: Spotify track actions menu', () => {
+  it('offers Spotify app and web actions from one Spotify icon', async () => {
+    const openApp = vi.fn();
+    const openWeb = vi.fn();
+    render(<SpotifyTrackMenu title="Autumn Leaves" hasTrack onOpenApp={openApp} onOpenWeb={openWeb} onAddTrack={vi.fn()} />);
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Spotify options for Autumn Leaves' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Open in Spotify app' }));
+    expect(openApp).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Spotify options for Autumn Leaves' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Open in Spotify web player' }));
+    expect(openWeb).toHaveBeenCalledOnce();
+  });
+
+  it('offers the in-app link prompt when a song has no Spotify URL', async () => {
+    const addTrack = vi.fn();
+    render(<SpotifyTrackMenu title="Autumn Leaves" hasTrack={false} onOpenApp={vi.fn()} onOpenWeb={vi.fn()} onAddTrack={addTrack} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Spotify link for Autumn Leaves' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add Spotify link' }));
+    expect(addTrack).toHaveBeenCalledOnce();
   });
 });
 
