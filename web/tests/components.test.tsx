@@ -12,7 +12,7 @@ import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { VoiceInputButton } from '../components/voice-input-button';
-import { Textarea } from '../components/ui/textarea';
+import { AiCoach } from '../components/ai-coach';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
@@ -39,10 +39,41 @@ describe('NAV-12: sidebar Breezy Piano branding', () => {
 
 describe('AI-CHAT-159: composer textarea surface', () => {
   it('keeps the textarea transparent so its composer surface supplies one shared background', () => {
-    render(<Textarea aria-label="Message" className="focus-visible:bg-transparent dark:bg-transparent" />);
-    const textarea = screen.getByRole('textbox', { name: 'Message' });
-    expect(textarea.className).toContain('focus-visible:bg-transparent');
-    expect(textarea.className).toContain('dark:bg-transparent');
+    render(<AiCoach context={{}} apiKey="" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    const textarea = screen.getByRole('textbox', { name: 'Message AI coach' });
+    expect(textarea.className).toContain('!bg-transparent');
+    expect(textarea.className).toContain('focus-visible:!bg-transparent');
+    expect(textarea.className).toContain('dark:!bg-transparent');
+  });
+});
+
+describe('SETTINGS-52: development voice trace visibility', () => {
+  it('shows a Voice traces toggle in Diagnostics, enabled by default', () => {
+    window.localStorage.removeItem('breezypiano-show-voice-transcripts');
+    const { unmount } = render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    const toggle = screen.getByRole('switch', { name: 'Voice traces' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    expect(window.localStorage.getItem('breezypiano-show-voice-transcripts')).toBe('false');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    unmount();
+    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Voice traces' }).getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('SETTINGS-53: local voice clip capture', () => {
+  it('keeps audio and transcript capture disabled by default and remembers the choice', () => {
+    window.localStorage.removeItem('breezypiano-save-voice-clips');
+    const { unmount } = render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    const toggle = screen.getByRole('switch', { name: 'Save voice clips locally' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    expect(window.localStorage.getItem('breezypiano-save-voice-clips')).toBe('true');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    unmount();
+    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Save voice clips locally' }).getAttribute('aria-checked')).toBe('true');
   });
 });
 

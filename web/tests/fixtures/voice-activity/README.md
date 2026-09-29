@@ -15,3 +15,9 @@ silence. This confirms signal boundaries, not that every spoken word is complete
 `background_gaming` and `background_laughter` are negative examples. The fixture test
 feeds 20 ms frames through the adaptive noise-floor gate used by continuous dictation;
 normal and short speech must trigger, while quiet-room and background examples must not.
+
+Local development captures are off by default. Enable **Save voice clips locally** in
+Settings → Diagnostics to save submitted WAV clips and their transcripts under
+`web/artifacts/voice-clips/<clip-id>/`. The archive is Git-ignored and pruned to 30 days
+and 100 MB. To add a regression fixture, review its audio and transcript, then copy the
+clip into this directory and add its expected VAD outcome to `voice-activity.test.ts`.

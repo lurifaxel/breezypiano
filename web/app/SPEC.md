@@ -239,7 +239,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-005: Conversations persist in browser storage after reload.
 - AI-CHAT-006: The chat displays assistant text, tool activity, search citations, loading, errors, and cancellation.
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
-- AI-CHAT-159: The composer places image attachment on the left and dictation and send controls on the right inside the same rounded input surface, with one shared background across the text area and controls.
+- AI-CHAT-159: The composer places image attachment on the left and dictation and send controls on the right inside the same rounded input surface, with one shared background across the text area and controls while focused or unfocused.
 - AI-CHAT-160: The inactive dictation control shows a neutral crossed microphone; active capture shows an amber microphone outline and translucent fill proportional to raw microphone input level. Silence leaves the control active without fill, and stopping capture clears the fill.
 - AI-CHAT-161: While an AI request is pending, the composer shows a concise Thinking or Acting status beside the microphone and hides it when idle.
 - AI-CHAT-162: The microphone locally distinguishes listening below threshold, a brief above-threshold speech candidate, an active recording segment, and pending transcription; each state has an accessible label.
@@ -262,7 +262,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-004: Permission, recording, and transcription failures preserve the draft and show actionable errors; the microphone remains retryable.
 - AI-VOICE-005: The microphone indicates listening without routine status text; speech clips split at 15 seconds while continuous listening remains active.
 - AI-VOICE-006: The server rejects missing credentials, empty recordings, unsupported audio types, and recordings exceeding 25 MB.
-- AI-VOICE-007: Audio and credentials are forwarded only for transcription, without application persistence or diagnostic logging.
+- AI-VOICE-007: Audio and credentials are forwarded only for transcription; credentials are never persisted, and audio or transcripts are archived only when local development capture is enabled.
+- AI-VOICE-008: Local development Diagnostics provides an off-by-default, browser-local voice clip capture toggle that retains its choice after reload; production never captures clips.
+- AI-VOICE-009: When local capture is enabled, every submitted speech clip is archived with its transcription result, including an empty transcript on failure; capture failures never block dictation, and archives are limited to 30 days and 100 MB.
 - AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
 - AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and routes each detected speech segment without inserting it into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
@@ -571,3 +573,5 @@ The diagnostics change requires focused assertions for redaction, correlation, p
 Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
 capture and cleanup are manual checks after removing the browser journey.
 Real microphone hardware and live provider accuracy require manual verification.
+AI-VOICE-008/009 archive, production exclusion, and retention behavior is asserted in
+`tests/dev-voice-clip-archive.test.ts`; the browser microphone-to-archive flow is manual.

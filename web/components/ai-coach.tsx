@@ -32,6 +32,8 @@ import { enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
 import { VoiceInputButton } from './voice-input-button';
 import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
+import { getVoiceTraceVisibility, subscribeVoiceTraceVisibility } from '@/lib/voice-trace-visibility';
+import { getVoiceClipCapture, subscribeVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
 
 type Citation = { url: string; title?: string };
 
@@ -63,21 +65,6 @@ type BrowserRecognition = { continuous: boolean; interimResults: boolean; lang?:
 const storageKey = 'breezypiano-ai-chat';
 const paneWidthStorageKey = 'breezypiano-ai-pane-width';
 const settingsKey = 'breezypiano-settings';
-const voiceTranscriptVisibilityKey = 'breezypiano-show-voice-transcripts';
-const voiceTranscriptVisibilityEvent = 'breezypiano-voice-transcript-visibility-change';
-let voiceTranscriptVisibilityFallback = false;
-const subscribeVoiceTranscriptVisibility = (callback: () => void) => {
-  window.addEventListener('storage', callback);
-  window.addEventListener(voiceTranscriptVisibilityEvent, callback);
-  return () => {
-    window.removeEventListener('storage', callback);
-    window.removeEventListener(voiceTranscriptVisibilityEvent, callback);
-  };
-};
-const getVoiceTranscriptVisibility = () => {
-  if (process.env.NODE_ENV === 'production' || typeof window === 'undefined') return false;
-  try { return window.localStorage.getItem(voiceTranscriptVisibilityKey) === 'true'; } catch { return voiceTranscriptVisibilityFallback; }
-};
 const getServerVoiceTranscriptVisibility = () => false;
 const currentTime = () => Date.now();
 const createEmptyChatPlaceholder = (): ChatConversation => {
@@ -375,7 +362,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     onOpenChange?.(nextOpen);
   };
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const showVoiceTranscripts = useSyncExternalStore(subscribeVoiceTranscriptVisibility, getVoiceTranscriptVisibility, getServerVoiceTranscriptVisibility);
+  const showVoiceTranscripts = useSyncExternalStore(subscribeVoiceTraceVisibility, getVoiceTraceVisibility, getServerVoiceTranscriptVisibility);
+  const saveVoiceClips = useSyncExternalStore(subscribeVoiceClipCapture, getVoiceClipCapture, () => false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [pendingChatDeleteId, setPendingChatDeleteId] = useState<string | null>(null);
   const [pendingChatRenameId, setPendingChatRenameId] = useState<string | null>(null);
@@ -1122,9 +1110,24 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const wav = encodeMonoPcmWav(clip.samples, audioContext.sampleRate);
       const durationMs = Math.round(clip.samples.length / audioContext.sampleRate * 1_000);
       const audio = new File([wav], 'dictation.wav', { type: wav.type });
+      const clipId = crypto.randomUUID();
       setPendingTranscriptions((count) => count + 1);
-      logAppEvent('ai.transcription.clip.ready', { durationMs, audioBytes: audio.size, endReason: clip.reason });
-      logLocalAppEvent('ai.transcription.clip_trace', { durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
+      logAppEvent('ai.transcription.clip.ready', { clipId, durationMs, audioBytes: audio.size, endReason: clip.reason });
+      logLocalAppEvent('ai.transcription.clip_trace', { clipId, durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
+      const archiveClip = (metadata: { capturedAt: string; durationMs: number; sampleRate: number; endReason: string; outcome: 'transcribed' | 'failed'; status: number | null; failureStage: string | null; transcript: string }) => {
+        if (!saveVoiceClips) return;
+        const form = new FormData();
+        form.set('clipId', clipId);
+        form.set('audio', audio);
+        form.set('metadata', JSON.stringify(metadata));
+        logAppEvent('ai.transcription.clip_archive.started', { clipId, durationMs, outcome: metadata.outcome });
+        void fetch('/api/debug-logs/voice-clips', { method: 'POST', body: form }).then((response) => {
+          if (!response.ok) throw new Error('Local clip archive rejected the clip.');
+          logAppEvent('ai.transcription.clip_archive.completed', { clipId, outcome: metadata.outcome });
+        }).catch((error: unknown) => {
+          logAppEvent('ai.transcription.clip_archive.failed', { clipId, errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+        });
+      };
       void (async () => {
         let failureStage = 'prepare_upload';
         let responseStatus: number | undefined;
@@ -1146,9 +1149,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             responseError = payload.error || 'Transcription request failed.';
             throw new Error(responseError);
           }
-          appendTranscript(payload.text?.trim() ?? '');
+          const transcript = payload.text?.trim() ?? '';
+          archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'transcribed', status: responseStatus ?? 200, failureStage: null, transcript });
+          appendTranscript(transcript);
         } catch (error) {
           setError(transcriptionRetryMessage);
+          archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'failed', status: responseStatus ?? null, failureStage, transcript: '' });
           const context = transcriptionFailureLogContext({ stage: failureStage, status: responseStatus, audioBytes, audioType, durationMs, errorName: error instanceof Error ? error.name : 'unknown', responseError });
           logAppEvent('ai.transcription.failed', context.standard, 'warn');
           logLocalAppEvent('ai.transcription.failure_trace', context.local, 'warn');
@@ -2054,7 +2060,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         {switcherOpen ? <div className="absolute left-1/2 top-full z-50 mt-2 max-h-72 w-64 -translate-x-1/2 overflow-y-auto rounded-xl border border-white/10 bg-zinc-900 p-1 text-left shadow-2xl" role="menu" aria-label="Previous chats">{chats.map((chat) => <div key={chat.id} className="group flex items-center gap-1 rounded-lg hover:bg-white/10"><button type="button" role="menuitem" className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm" onClick={() => selectChat(chat.id)}><span className="mr-2">{chat.id === activeChat?.id ? '✓' : ''}</span>{chat.name}</button><button type="button" className="rounded p-2 text-muted-foreground opacity-100 hover:bg-red-300/10 hover:text-red-300 sm:opacity-0 sm:group-hover:opacity-100" onClick={() => setPendingChatDeleteId(chat.id)} aria-label={`Delete chat ${chat.name}`} title="Delete chat"><Trash2 className="size-3.5" /></button></div>)}</div> : null}
       </div>
       <Button type="button" variant="ghost" size="icon-sm" onClick={newChat} aria-label="New chat" title="New chat"><Plus /></Button>
-      {process.env.NODE_ENV !== 'production' ? <label className="flex items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground"><input type="checkbox" checked={showVoiceTranscripts} onChange={(event) => { voiceTranscriptVisibilityFallback = event.currentTarget.checked; try { window.localStorage.setItem(voiceTranscriptVisibilityKey, String(event.currentTarget.checked)); } catch { /* Local transcript visibility is optional. */ } window.dispatchEvent(new Event(voiceTranscriptVisibilityEvent)); }} aria-label="Show voice transcripts" />Voice traces</label> : null}
     </div>
     <button type="button" aria-label="Resize AI coach" className="pointer-events-none absolute bottom-0 left-0 top-0 z-50 block w-2 cursor-col-resize border-0 bg-transparent lg:pointer-events-auto" onPointerDown={startResize} />
     <div ref={messagesScrollRef} onScroll={(event) => { const element = event.currentTarget; followStreamRef.current = isChatAtBottom(element.scrollHeight, element.scrollTop, element.clientHeight); }} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
@@ -2078,7 +2083,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}
       {attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}
       <div data-testid="ai-composer-surface" className="rounded-xl border border-white/15 bg-black/20 px-2.5 focus-within:border-white/25">
-      <Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 resize-none border-0 bg-transparent px-0 py-2 text-sm shadow-none focus-visible:bg-transparent focus-visible:ring-0 dark:bg-transparent" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} />
+      <Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 resize-none border-0 !bg-transparent px-0 py-2 text-sm shadow-none focus-visible:!bg-transparent focus-visible:ring-0 dark:!bg-transparent" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} />
         <input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} />
         <div className="flex items-center gap-1 pb-1">
           <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}><ImagePlus /></Button>
