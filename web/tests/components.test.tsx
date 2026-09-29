@@ -237,13 +237,63 @@ describe('COMPONENT-004: note timeline', () => {
 });
 
 describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
-  it('SONG-SPOTIFY-015: hides unconfigured Spotify messages', async () => {
-    const request = vi.fn(async () => { throw new Error('Spotify playback is not configured.'); });
-    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" onConnect={() => {}} request={request} />);
-    await waitFor(() => expect(request).toHaveBeenCalled());
+  it('SONG-SPOTIFY-015: disconnected playback keeps muted controls visible and shows its hint on tap', async () => {
+    const request = vi.fn(async () => ({ connected: false }));
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const rewind = await screen.findByRole('button', { name: 'Rewind Spotify 5 seconds. Connect Spotify' });
+    const play = screen.getByRole('button', { name: 'Play Autumn Leaves in Spotify. Connect Spotify' });
+    expect((rewind as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
+    expect((play as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(rewind);
+    expect(await screen.findByText('Connect Spotify')).toBeTruthy();
     expect(screen.queryByText(/Spotify.*configured/i)).toBeNull();
-    expect(screen.queryByText('Connect Spotify to control playback.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Connect Spotify' })).toBeTruthy();
+  });
+
+  it('SONG-SPOTIFY-017: restricted plans keep controls disabled and show the paid plan hint on tap', async () => {
+    const request = vi.fn(async () => { throw new Error('Spotify playback is available for paid accounts.'); });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Spotify playback requires a paid plan' });
+    expect((play as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(play);
+    expect(await screen.findByText('Spotify playback requires a paid plan')).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('SONG-SPOTIFY-011: an empty device list marks the device control red and shows its hint on tap', async () => {
+    const request = vi.fn(async (path: string) => path.endsWith('/connection') ? { connected: true } : { devices: [], playback: null });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const device = await screen.findByRole('button', { name: 'Choose Spotify device' });
+    expect(device.className).toMatch(/text-red/);
+    fireEvent.click(device);
+    expect(await screen.findByText(/No Spotify playback device is available/)).toBeTruthy();
+  });
+
+  it('SONG-SPOTIFY-011/019: rate limits color controls yellow and expose the warning on tap', async () => {
+    const warning = 'Spotify is receiving too many requests. Wait a moment and try again.';
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/connection')) return { connected: true };
+      if (!init) return { devices: [{ id: 'device-1', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: null };
+      throw new Error(warning);
+    });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify' });
+    fireEvent.click(play);
+    await screen.findByText(warning);
+    expect(play.className).toMatch(/text-amber/);
+  });
+
+  it('SONG-SPOTIFY-011/019: playback failures color controls red and expose the error on tap', async () => {
+    const failure = 'Spotify playback is temporarily unavailable. Try again.';
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/connection')) return { connected: true };
+      if (!init) return { devices: [{ id: 'device-1', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: null };
+      throw new Error(failure);
+    });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify' });
+    fireEvent.click(play);
+    await screen.findByText(failure);
+    expect(play.className).toMatch(/text-red/);
   });
 
   it('SONG-SPOTIFY-016: plays, pauses, seeks, and shows compact controls without a progress bar', async () => {
@@ -255,9 +305,10 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
       return { ok: true };
     });
     const { container } = render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
-    await screen.findByRole('option', { name: 'Piano Mac · active' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Spotify device' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Piano Mac · active' }));
     expect(container.querySelector('svg.lucide-speaker')).toBeTruthy();
-    expect(screen.getByLabelText('Spotify playback device')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose Spotify device' })).toBeTruthy();
     expect(screen.queryByRole('progressbar', { name: 'Spotify track progress' })).toBeNull();
     expect(screen.getByText(/Autumn Leaves · 0:10 \/ 0:30/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh Spotify devices' })).toBeNull();
@@ -291,6 +342,19 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
 });
 
 describe('SONG-SPOTIFY-002: Spotify track actions menu', () => {
+  it('opens Spotify settings from the muted disconnected icon', () => {
+    const onConnect = vi.fn();
+    render(<SpotifyTrackMenu title="Autumn Leaves" hasTrack access="disconnected" onConnect={onConnect} onOpenApp={vi.fn()} onOpenWeb={vi.fn()} onAddTrack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Spotify' }));
+    expect(onConnect).toHaveBeenCalledOnce();
+  });
+
+  it('shows the paid plan hint when the muted Spotify icon is tapped', async () => {
+    render(<SpotifyTrackMenu title="Autumn Leaves" hasTrack access="restricted" onOpenApp={vi.fn()} onOpenWeb={vi.fn()} onAddTrack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spotify playback requires a paid plan' }));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Spotify playback requires a paid plan');
+  });
+
   it('offers Spotify app and web actions from one Spotify icon', async () => {
     const openApp = vi.fn();
     const openWeb = vi.fn();

@@ -109,7 +109,7 @@ import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
 import { writeBrowserCredentials } from '@/lib/browser-persistence';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, type AppView } from '@/lib/navigation-state';
-import { SpotifyTrackControls } from './spotify-track-controls';
+import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-track-controls';
 import { SpotifyTrackMenu } from './spotify-track-menu';
 import { SettingsSidebarButton, SettingsSidebarMenu, type SettingsSection } from './settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
@@ -1419,6 +1419,7 @@ export function ChordExplorer({
   const [spotifyPromptSongId, setSpotifyPromptSongId] = useState<string | null>(null);
   const [spotifyUrlDraft, setSpotifyUrlDraft] = useState('');
   const [spotifyUrlError, setSpotifyUrlError] = useState<string | null>(null);
+  const [spotifyPlaybackAccess, setSpotifyPlaybackAccess] = useState<Record<string, SpotifyPlaybackAccess>>({});
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
   const [pendingChordRowBreakBySection, setPendingChordRowBreakBySection] = useState<Record<string, number | null>>({});
   const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
@@ -3447,9 +3448,9 @@ export function ChordExplorer({
                         </div>
                         <div className="flex flex-wrap items-start gap-3">
                           <div className="flex items-start gap-1">
-                            <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
+                            <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} access={accountMode === 'account' ? spotifyPlaybackAccess[song.id] : undefined} onConnect={openSettings} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
                           </div>
-                          {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={openSettings} /> : null}
+                          {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onAccessChange={(access) => setSpotifyPlaybackAccess((current) => current[song.id] === access ? current : { ...current, [song.id]: access })} /> : null}
                           {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
                           {enabledSongViewModes(songViewFeatures).map((viewMode) => viewMode === 'chords' ? <Button key={viewMode} type="button" variant={mode === 'chords' ? 'default' : 'outline'} size="sm" aria-label="Show chords" aria-pressed={mode === 'chords'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }))}>Chords</Button> : viewMode === 'notes' ? <Button key={viewMode} type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show classical notes" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'notes' }))}>Notes</Button> : <Button key={viewMode} type="button" variant={mode === 'falling-notes' ? 'default' : 'outline'} size="sm" aria-label="Show falling notes" aria-pressed={mode === 'falling-notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'falling-notes' }))}>Falling</Button>)}
                           </div> : null}

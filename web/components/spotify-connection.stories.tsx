@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import { useState } from 'react';
 import { SidebarBrand } from './sidebar-brand';
 import { SpotifyConnection } from './spotify-connection';
 import { SpotifyTrackControls } from './spotify-track-controls';
@@ -39,7 +41,27 @@ const unconfiguredRequest = async () => {
 const playbackFailure =
   (message: string) => async (path: string, init?: RequestInit) => {
     if (path.endsWith('/connection')) return { connected: true };
-    if (path.endsWith('/playback') && !init) throw new Error(message);
+    if (path.endsWith('/playback') && !init)
+      return {
+        devices: [
+          {
+            id: 'piano-mac',
+            name: 'Piano Mac',
+            type: 'Computer',
+            is_active: true,
+          },
+        ],
+        playback: {
+          is_playing: true,
+          progress_ms: 84000,
+          item: {
+            uri: 'spotify:track:track-1',
+            name: 'Autumn Leaves',
+            duration_ms: 180000,
+          },
+        },
+      };
+    if (path.endsWith('/playback') && init) throw new Error(message);
     return { connected: false, ok: true };
   };
 const noDevicesRequest: SpotifyRequest = async (path, init) => {
@@ -119,7 +141,15 @@ function AppStoryShell({
   );
 }
 
-function SpotifySongView({ controls }: { controls: ReactNode }) {
+function SpotifySongView({
+  controls,
+  access,
+  onConnect,
+}: {
+  controls: ReactNode;
+  access?: 'checking' | 'connected' | 'disconnected' | 'restricted';
+  onConnect?: () => void;
+}) {
   return (
     <AppStoryShell>
       <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
@@ -154,6 +184,8 @@ function SpotifySongView({ controls }: { controls: ReactNode }) {
                 onOpenApp={() => {}}
                 onOpenWeb={() => {}}
                 onAddTrack={() => {}}
+                access={access}
+                onConnect={onConnect}
               />
               {controls}
             </div>
@@ -214,17 +246,32 @@ const meta = {
     trackUrl: 'https://open.spotify.com/track/track-1',
     request,
   },
-  render: (args) => (
-    <SpotifySongView controls={<SpotifyTrackControls {...args} />} />
-  ),
+  render: (args) => <SpotifyPlaybackStory args={args} />,
 } satisfies Meta<typeof SpotifyTrackControls>;
+
+function SpotifyPlaybackStory({
+  args,
+}: {
+  args: React.ComponentProps<typeof SpotifyTrackControls>;
+}) {
+  const [access, setAccess] = useState<
+    'checking' | 'connected' | 'disconnected' | 'restricted'
+  >('checking');
+  return (
+    <SpotifySongView
+      access={access}
+      onConnect={() => {}}
+      controls={<SpotifyTrackControls {...args} onAccessChange={setAccess} />}
+    />
+  );
+}
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ConnectedPlayback: Story = {};
 
-export const NotConnected: Story = {
+export const Disconnected: Story = {
   args: { request: async () => ({ connected: false }), onConnect: () => {} },
 };
 
@@ -240,27 +287,22 @@ export const NoAvailableDevice: Story = {
   args: { request: noDevicesRequest },
 };
 
-export const ReconnectRequired: Story = {
-  args: {
-    request: playbackFailure(
-      'Spotify authorization expired. Reconnect Spotify.',
-    ),
-  },
-};
-
-export const PremiumRequired: Story = {
-  args: {
-    request: playbackFailure(
-      'Spotify playback requires a Spotify Premium account.',
-    ),
-  },
-};
-
 export const DeviceUnavailable: Story = {
   args: {
     request: playbackFailure(
       'Spotify could not reach that device. Choose an available device.',
     ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: /Play Autumn Leaves in Spotify|Pause Spotify/,
+      }),
+    );
+    await expect(canvas.getByRole('tooltip')).toHaveTextContent(
+      'Spotify could not reach that device. Choose an available device.',
+    );
   },
 };
 
@@ -270,6 +312,17 @@ export const RateLimited: Story = {
       'Spotify is rate limiting playback controls. Try again shortly.',
     ),
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: /Play Autumn Leaves in Spotify|Pause Spotify/,
+      }),
+    );
+    await expect(canvas.getByRole('tooltip')).toHaveTextContent(
+      'Spotify is rate limiting playback controls. Try again shortly.',
+    );
+  },
 };
 
 export const PlaybackUnavailable: Story = {
@@ -277,6 +330,17 @@ export const PlaybackUnavailable: Story = {
     request: playbackFailure(
       'Spotify playback is temporarily unavailable. Try again.',
     ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: /Play Autumn Leaves in Spotify|Pause Spotify/,
+      }),
+    );
+    await expect(canvas.getByRole('tooltip')).toHaveTextContent(
+      'Spotify playback is temporarily unavailable. Try again.',
+    );
   },
 };
 
@@ -307,10 +371,6 @@ export const OtherTrackPlaying: Story = {
       return { connected: false, ok: true };
     },
   },
-};
-
-export const UnconfiguredPlayback: Story = {
-  args: { request: unconfiguredRequest, onConnect: () => {} },
 };
 
 export const AccountConnection = {

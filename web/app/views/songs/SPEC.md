@@ -12,14 +12,16 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SPOTIFY-008: Paid connected users can start the linked track through Spotify playback control without changing Breezy Piano guide playback.
 - SONG-SPOTIFY-009: Paid connected users can pause, rewind five seconds, and advance five seconds through Spotify playback control.
 - SONG-SPOTIFY-010: Paid connected users can view playback state and choose an available Spotify Connect device; the last device choice is remembered on that device.
-- SONG-SPOTIFY-011: Spotify playback controls show actionable reconnect, Premium-account, unavailable-device, and rate-limit errors without changing guide playback.
+- SONG-SPOTIFY-011: Spotify control icons show disconnected, paid-plan, unavailable-device, rate-limit, and playback errors with their specified color and message states.
 - SONG-SPOTIFY-012: [manual] A paid account with Spotify Premium can control a real active Spotify device while Breezy Piano guide playback remains unchanged.
 - SONG-SPOTIFY-013: Playback controls pause only when the linked song is the track currently playing; otherwise their primary action starts the linked song.
 - SONG-SPOTIFY-014: The Songs view performs at most one recurring Spotify playback poll at a time, regardless of linked-song count.
-- SONG-SPOTIFY-015: Spotify configuration errors and the disconnected playback prompt are hidden; actionable connection and playback errors remain visible.
+- SONG-SPOTIFY-015: Disconnected playback keeps its controls visible and muted; the muted Spotify icon opens Settings, while unconfigured connection errors stay hidden.
 - SONG-SPOTIFY-016: Connected playback uses compact device, rewind, play/pause, and forward icons beside the song's Spotify links; the track title and elapsed time appear below them without a progress bar.
 - SONG-SPOTIFY-017: Users without paid entitlement cannot control Spotify playback and see the paid-account restriction message.
 - SONG-SPOTIFY-018: Spotify playback stories show each state inside a representative app shell and song view.
+- SONG-SPOTIFY-019: State hints open on hover, keyboard focus, or tap; they remain available without blocking the control's action.
+- SONG-SPOTIFY-020: Spotify stories include distinct playback states and omit duplicate reconnect, Premium-plan, and unconfigured-playback variants.
 - SONG-LAYOUT-005: [manual] Song BPM and guided play controls appear before the transpose control, with Spotify actions to their right.
 
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.

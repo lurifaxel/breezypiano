@@ -136,11 +136,9 @@ void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback fail
     'utf8',
   );
   for (const story of [
-    'NotConnected',
+    'Disconnected',
     'PlanRestricted',
     'NoAvailableDevice',
-    'ReconnectRequired',
-    'PremiumRequired',
     'DeviceUnavailable',
     'RateLimited',
     'PlaybackUnavailable',
@@ -149,6 +147,18 @@ void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback fail
       stories,
       new RegExp(`export const ${story}\\b`),
       `SONG-SPOTIFY-017: missing ${story} story`,
+    );
+  }
+  for (const duplicate of [
+    'NotConnected',
+    'ReconnectRequired',
+    'PremiumRequired',
+    'UnconfiguredPlayback',
+  ]) {
+    assert.doesNotMatch(
+      stories,
+      new RegExp(`export const ${duplicate}\\b`),
+      `SONG-SPOTIFY-020: remove duplicate ${duplicate} story`,
     );
   }
   assert.match(
@@ -164,7 +174,7 @@ void test('SONG-SPOTIFY-018: Spotify playback states render in the Songs app fra
     'utf8',
   );
   assert.match(stories, /function SpotifySongView/);
-  assert.match(stories, /render:\s*\(args\)\s*=>\s*\(\s*<SpotifySongView/);
+  assert.match(stories, /render:\s*\(args\)\s*=>\s*<SpotifyPlaybackStory/);
   assert.match(stories, /<SidebarBrand collapsed=\{false\}/);
   assert.match(stories, /<CardHeader/);
   assert.match(stories, /<CardContent/);
