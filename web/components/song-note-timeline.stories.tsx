@@ -3,6 +3,22 @@ import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
 import { songPlaybackFrameAt } from '@/lib/song-playback';
 import { SongStaffNotation } from './song-note-timeline';
 
+function SongsViewFrame({ children }: { children: React.ReactNode }) {
+  return <main className="min-h-screen bg-background px-6 py-8 text-foreground">
+    <div className="mx-auto max-w-5xl">
+      <p className="text-sm text-muted-foreground">Songs</p>
+      <header className="mb-6 mt-2">
+        <h1 className="text-2xl font-medium tracking-tight">Clair de lune</h1>
+        <p className="mt-1 text-sm text-muted-foreground">By Claude Debussy</p>
+      </header>
+      <section aria-label="Song sections" className="rounded-xl border border-white/10 bg-card/80 p-5 shadow-xl">
+        <h2 className="text-sm font-medium">Verse</h2>
+        {children}
+      </section>
+    </div>
+  </main>;
+}
+
 const song = {
   bpm: 84,
   sections: [
@@ -144,19 +160,23 @@ const song = {
 };
 
 const meta = {
-  title: 'Songs/SongStaffNotation',
+  title: 'Songs/Sheet Music',
   component: SongStaffNotation,
   parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
+  render: (args) => <SongsViewFrame><SongStaffNotation {...args} /></SongsViewFrame>,
   args: { song, section: song.sections[0] },
 } satisfies Meta<typeof SongStaffNotation>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ClassicalDark: Story = {};
+export const ClassicalScore: Story = {};
 
-export const Highlighted: Story = {
-  args: { playedNotes: [72, 48] },
+export const EmptySection: Story = {
+  args: {
+    song: { bpm: 100, sections: [{ id: 'empty', name: 'Verse', progression: '', noteEvents: [] }] },
+    section: { id: 'empty', name: 'Verse', progression: '', noteEvents: [] },
+  },
 };
 
 export const SharedPlaybackCursor: Story = {
@@ -164,6 +184,11 @@ export const SharedPlaybackCursor: Story = {
 };
 
 export const RepeatBarlines: Story = {
+export const GuidedPlayback: Story = {
+  args: { playing: true, guided: true, playedNotes: [72, 48] },
+};
+
+export const RepeatPassage: Story = {
   args: {
     song: {
       ...song,

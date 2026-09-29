@@ -182,6 +182,17 @@ void test('SONG-SPOTIFY-018: Spotify playback states render in the Songs app fra
   assert.match(stories, /<SongPlaybackSettings/);
 });
 
+void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guidance, and repeats', async () => {
+  const stories = await readFile(
+    resolve(root, 'components/song-note-timeline.stories.tsx'),
+    'utf8',
+  );
+  for (const story of ['EmptySection', 'ClassicalScore', 'GuidedPlayback', 'RepeatPassage']) {
+    assert.match(stories, new RegExp(`export const ${story}\\b`));
+  }
+  assert.match(stories, /SongsViewFrame/);
+});
+
 void test('TEST-ARCH-002: component interactions run in jsdom instead of Storybook browser play tests', async () => {
   const tests = await readFile(
     resolve(root, 'tests/components.test.tsx'),
