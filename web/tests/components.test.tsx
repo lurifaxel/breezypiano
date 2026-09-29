@@ -298,7 +298,9 @@ describe('SONG-SPOTIFY-002: Spotify track actions menu', () => {
 
     expect(screen.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Spotify options for Autumn Leaves' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Open in Spotify app' }));
+    const appAction = await screen.findByRole('menuitem', { name: 'Open in Spotify app' });
+    expect(appAction.querySelector('svg')).toBeTruthy();
+    fireEvent.click(appAction);
     expect(openApp).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Spotify options for Autumn Leaves' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Open in Spotify web player' }));

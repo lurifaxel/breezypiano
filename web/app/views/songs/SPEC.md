@@ -5,7 +5,7 @@
 Song view is the editable, playable representation of a song. A section contains canonical timed note events, optional chord labels, and one section-level playback control.
 
 - SONG-SPOTIFY-001: A song may persist one validated Spotify track URL independently of its guide playback data.
-- SONG-SPOTIFY-002: A song with a Spotify track URL shows one Spotify icon menu with actions to open the track in the Spotify app or web player.
+- SONG-SPOTIFY-002: A song with a Spotify track URL shows one Spotify icon menu with app and web actions; the app action includes the Spotify icon.
 - SONG-SPOTIFY-003: A song without a Spotify track URL shows a muted Spotify menu whose `Add Spotify link` action opens an in-app URL prompt.
 - SONG-SPOTIFY-004: Saving a Spotify URL normalizes it to the canonical `https://open.spotify.com/track/<id>` form and persists it after reload.
 - SONG-SPOTIFY-005: Activating a linked Spotify action opens the track URL in a separate browser context without starting or synchronizing Breezy Piano guide playback.

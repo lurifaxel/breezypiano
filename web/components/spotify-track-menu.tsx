@@ -26,7 +26,7 @@ export function SpotifyTrackMenu({ title, hasTrack, onOpenApp, onOpenWeb, onAddT
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="min-w-48">
       {hasTrack ? <>
-        <DropdownMenuItem onClick={onOpenApp}>Open in Spotify app</DropdownMenuItem>
+        <DropdownMenuItem onClick={onOpenApp}><SpotifyIcon className="size-4 text-[#1ed760]" /> Open in Spotify app</DropdownMenuItem>
         <DropdownMenuItem onClick={onOpenWeb}><ExternalLink /> Open in Spotify web player</DropdownMenuItem>
       </> : <DropdownMenuItem onClick={onAddTrack}>Add Spotify link</DropdownMenuItem>}
     </DropdownMenuContent>
