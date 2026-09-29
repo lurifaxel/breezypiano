@@ -71,6 +71,9 @@ Storybook is the component-level UI harness. When changing a reusable component,
 its stories with important states and accessibility checks. Keep screenshot capture
 separate from automated verification.
 
+When Storybook MCP tools are available, use them to inspect component guidance and preview changed stories.
+Start this checkout's Storybook with the `Run Storybook` environment action before using its MCP tools.
+
 Keep Storybook visually aligned with the running app at all times. Its shared preview must
 load the app's fonts, theme, and global styles. Stories should use app components and tokens;
 when layout or surrounding chrome affects the behavior, show the component inside the real

@@ -98,6 +98,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - STORYBOOK-003: The pilot documents inactive, active, hinted, and interactive PianoKeyboard states.
 - STORYBOOK-004: Interactive assertions for component behavior run in the fast jsdom component suite.
 - STORYBOOK-005: Agents can capture named Storybook stories at desktop and mobile sizes as ignored artifacts.
+- STORYBOOK-006: Each worktree selects a fresh available Storybook port and stores the matching local MCP URL.
 
 ## Maintenance
 

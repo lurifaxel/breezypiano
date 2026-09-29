@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && vinext dev --host 127.0.0.1 --port \"${BREEZYPIANO_PORT:-3000}\"",
-    "storybook": "storybook dev --port 6006",
+    "storybook": "storybook dev --port \"${STORYBOOK_PORT:-6006}\" --exact-port",
     "build": "vinext build",
     "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "wrangler dev --config dist/server/wrangler.json",

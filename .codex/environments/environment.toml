@@ -16,6 +16,8 @@ if [ -f "$HOME/Dev/pianopal/web/.env" ]; then
   cp "$HOME/Dev/pianopal/web/.env" "$CODEX_WORKTREE_PATH/web/.env"
 fi
 
+node "$CODEX_WORKTREE_PATH/scripts/setup-storybook-mcp.mjs"
+
 npm run supabase:start
 npm run supabase:migrate
 npm run supabase:seed-local-account
@@ -33,3 +35,8 @@ command = "cd \"$CODEX_WORKTREE_PATH/web\" && npm run verify:quick"
 name = "Run dev server"
 icon = "tool"
 command = "cd \"$CODEX_WORKTREE_PATH/web\" && npm run dev"
+
+[[actions]]
+name = "Run Storybook"
+icon = "tool"
+command = "cd \"$CODEX_WORKTREE_PATH/web\" && port=$(sed -n 's/^STORYBOOK_PORT=//p' .env) && test -n \"$port\" && STORYBOOK_PORT=\"$port\" npm run storybook"
