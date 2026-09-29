@@ -18,6 +18,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SPOTIFY-014: The Songs view performs at most one recurring Spotify playback poll at a time, regardless of linked-song count.
 - SONG-SPOTIFY-015: Spotify configuration errors and the disconnected playback prompt are hidden; actionable connection and playback errors remain visible.
 - SONG-SPOTIFY-016: Connected playback uses compact device, rewind, play/pause, and forward icons beside the song's Spotify links; the track title and elapsed time appear below them without a progress bar.
+- SONG-SPOTIFY-017: Users without paid entitlement cannot control Spotify playback and see the paid-account restriction message.
 - SONG-LAYOUT-005: [manual] Song BPM and guided play controls appear before the transpose control, with Spotify actions to their right.
 
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.

@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { SpotifyConnection } from './spotify-connection';
 import { SpotifyTrackControls } from './spotify-track-controls';
 import { SpotifyTrackMenu } from './spotify-track-menu';
+import type { SpotifyRequest } from '@/lib/spotify-client';
 
-const request = async (path: string, init?: RequestInit) => {
+const request: SpotifyRequest = async (path, init) => {
   if (path.endsWith('/connection')) return { connected: true };
   if (path.endsWith('/playback') && !init) return {
     devices: [{ id: 'piano-mac', name: 'Piano Mac', type: 'Computer', is_active: true }],
@@ -12,6 +13,16 @@ const request = async (path: string, init?: RequestInit) => {
   return { connected: false, ok: true };
 };
 const unconfiguredRequest = async () => { throw new Error('Spotify playback is not configured.'); };
+const playbackFailure = (message: string) => async (path: string, init?: RequestInit) => {
+  if (path.endsWith('/connection')) return { connected: true };
+  if (path.endsWith('/playback') && !init) throw new Error(message);
+  return { connected: false, ok: true };
+};
+const noDevicesRequest: SpotifyRequest = async (path, init) => {
+  if (path.endsWith('/connection')) return { connected: true };
+  if (path.endsWith('/playback') && !init) return { devices: [], playback: null };
+  return { connected: false, ok: true };
+};
 
 const meta = {
   title: 'Songs/Spotify playback',
@@ -24,6 +35,38 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ConnectedPlayback: Story = {};
+
+export const NotConnected: Story = {
+  args: { request: async () => ({ connected: false }), onConnect: () => {} },
+};
+
+export const PlanRestricted: Story = {
+  args: { request: async () => { throw new Error('Spotify playback is available for paid accounts.'); } },
+};
+
+export const NoAvailableDevice: Story = {
+  args: { request: noDevicesRequest },
+};
+
+export const ReconnectRequired: Story = {
+  args: { request: playbackFailure('Spotify authorization expired. Reconnect Spotify.') },
+};
+
+export const PremiumRequired: Story = {
+  args: { request: playbackFailure('Spotify playback requires a Spotify Premium account.') },
+};
+
+export const DeviceUnavailable: Story = {
+  args: { request: playbackFailure('Spotify could not reach that device. Choose an available device.') },
+};
+
+export const RateLimited: Story = {
+  args: { request: playbackFailure('Spotify is rate limiting playback controls. Try again shortly.') },
+};
+
+export const PlaybackUnavailable: Story = {
+  args: { request: playbackFailure('Spotify playback is temporarily unavailable. Try again.') },
+};
 
 export const SongHeaderLayout: Story = {
   render: (args) => <div className="w-[min(64rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-zinc-950 p-4 text-white">
