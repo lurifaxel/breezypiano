@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spotifyRequest, type SpotifyRequest } from '@/lib/spotify-client';
 import type { SpotifyDevice } from '@/lib/spotify-playback';
+import { Cast, Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { Button } from './ui/button';
 
 type Playback = { is_playing?: boolean; progress_ms?: number; item?: { uri?: string; name?: string; duration_ms?: number } | null };
@@ -81,29 +82,34 @@ export function SpotifyTrackControls({ title, trackUrl, onConnect, request = spo
   const saved = (() => { try { return typeof window === 'undefined' ? null : JSON.parse(window.localStorage.getItem(savedDeviceKey) ?? 'null') as { id?: string } | null; } catch { return null; } })();
   const missingSavedDevice = Boolean(saved?.id && !devices.some((device) => device.id === saved.id));
 
-  return <section aria-label={`Spotify playback controls for ${title}`} className="mt-3 space-y-2 rounded-lg border border-white/10 bg-black/15 p-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="sr-only" htmlFor={`spotify-device-${title}`}>Spotify playback device</label>
-      <select id={`spotify-device-${title}`} aria-label="Spotify playback device" value={deviceId} onChange={(event) => {
+  return <section aria-label={`Spotify playback controls for ${title}`} className="flex flex-col items-start gap-0.5">
+    <div className="flex items-center gap-0.5">
+      <label className="relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-white/5" title="Choose Spotify device">
+        <span className="sr-only">Spotify playback device</span><Cast className="size-4" />
+        <select aria-label="Spotify playback device" value={deviceId} onChange={(event) => {
         const id = event.target.value;
         deviceIdRef.current = id;
         setDeviceId(id);
         const selected = devices.find((device) => device.id === id);
         window.localStorage.setItem(savedDeviceKey, JSON.stringify(selected ? { id: selected.id, name: selected.name } : null));
-      }} className="h-8 min-w-40 rounded-md border border-white/10 bg-zinc-950 px-2 text-xs" disabled={!devices.length}>
+      }} className="absolute inset-0 size-full cursor-pointer opacity-0" disabled={!devices.length}>
         <option value="">Choose Spotify device</option>
         {devices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_active ? ' · active' : ''}</option>)}
       </select>
-      <Button type="button" variant="ghost" size="sm" onClick={() => void refresh().catch((error) => setMessage(error instanceof Error ? error.message : 'Spotify playback is unavailable.'))} aria-label="Refresh Spotify devices">Refresh</Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => void command(playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'pause' : 'play', { trackUrl })} disabled={busy || !deviceId} aria-label={playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'Pause Spotify' : `Play ${title} in Spotify`}>
-        {playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'Pause Spotify' : 'Play in Spotify'}
+      </label>
+      <Button type="button" variant="ghost" size="icon-sm" className="relative" onClick={() => void command('seek', { positionMs: Math.max(0, progress - 5000) })} disabled={busy || !deviceId || !playback} aria-label="Rewind Spotify 5 seconds" title="Rewind 5 seconds">
+        <RotateCcw className="size-4" /><span className="absolute text-[8px] font-semibold">5</span>
       </Button>
-      <Button type="button" variant="ghost" size="sm" onClick={() => void command('seek', { positionMs: Math.max(0, progress - 5000) })} disabled={busy || !deviceId || !playback} aria-label="Rewind Spotify 5 seconds">−5s</Button>
-      <Button type="button" variant="ghost" size="sm" onClick={() => void command('seek', { positionMs: Math.min(duration || progress + 5000, progress + 5000) })} disabled={busy || !deviceId || !playback} aria-label="Advance Spotify 5 seconds">+5s</Button>
+      <Button type="button" variant="ghost" size="icon-sm" onClick={() => void command(playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'pause' : 'play', { trackUrl })} disabled={busy || !deviceId} aria-label={playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'Pause Spotify' : `Play ${title} in Spotify`} title={playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? 'Pause Spotify' : 'Play in Spotify'}>
+        {playback?.is_playing && playback.item?.uri === trackUri(trackUrl) ? <Pause className="size-4" /> : <Play className="size-4" />}
+      </Button>
+      <Button type="button" variant="ghost" size="icon-sm" className="relative" onClick={() => void command('seek', { positionMs: Math.min(duration || progress + 5000, progress + 5000) })} disabled={busy || !deviceId || !playback} aria-label="Advance Spotify 5 seconds" title="Advance 5 seconds">
+        <RotateCw className="size-4" /><span className="absolute text-[8px] font-semibold">5</span>
+      </Button>
     </div>
-    {!devices.length ? <p className="text-xs text-muted-foreground">Open Spotify on a playback device, then refresh.</p> : null}
+    {!devices.length ? <p className="text-xs text-muted-foreground">Open Spotify on a playback device; devices update automatically.</p> : null}
     {missingSavedDevice ? <output className="text-xs text-amber-200">Your last Spotify device is unavailable. Choose another device.</output> : null}
-    {playback ? <><p className="text-xs text-muted-foreground" aria-live="polite">{playback.item?.name ?? 'Nothing is playing'} · {clock(progress)}{duration ? ` / ${clock(duration)}` : ''}</p>{duration ? <progress aria-label="Spotify track progress" max={duration} value={Math.min(progress, duration)} className="h-1 w-full accent-[#1ed760]" /> : null}</> : <p className="text-xs text-muted-foreground">No Spotify track is playing.</p>}
+    {playback ? <p className="text-xs text-muted-foreground" aria-live="polite">{playback.item?.name ?? 'Nothing is playing'} · {clock(progress)}{duration ? ` / ${clock(duration)}` : ''}</p> : <p className="text-xs text-muted-foreground">No Spotify track is playing.</p>}
     {message ? <p role="alert" className="text-xs text-amber-200">{message}</p> : null}
   </section>;
 }

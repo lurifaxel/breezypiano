@@ -245,7 +245,7 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     expect(screen.getByRole('button', { name: 'Connect Spotify' })).toBeTruthy();
   });
 
-  it('plays the linked song, pauses, seeks five seconds, and exposes device and state', async () => {
+  it('SONG-SPOTIFY-016: plays, pauses, seeks, and shows compact controls without a progress bar', async () => {
     let isPlaying = false;
     const request = vi.fn(async (path: string, init?: RequestInit) => {
       if (path.endsWith('/connection')) return { connected: true };
@@ -255,6 +255,10 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     });
     render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
     await screen.findByRole('option', { name: 'Piano Mac · active' });
+    expect(screen.getByLabelText('Spotify playback device')).toBeTruthy();
+    expect(screen.queryByRole('progressbar', { name: 'Spotify track progress' })).toBeNull();
+    expect(screen.getByText(/Autumn Leaves · 0:10 \/ 0:30/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh Spotify devices' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Play Autumn Leaves in Spotify' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/api/spotify/playback', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'play', deviceId: 'device-1', trackUrl: 'https://open.spotify.com/track/track-1' }) })));
     const pauseButton = await screen.findByRole('button', { name: 'Pause Spotify' });

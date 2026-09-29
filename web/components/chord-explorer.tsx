@@ -3434,27 +3434,33 @@ export function ChordExplorer({
                   return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
-                          <span aria-live="polite" className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {transposeDisplay.pitchClass}{transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}</span>
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset - 1 })}><Minus /></Button>
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset + 1 })}><Plus /></Button>
-                          <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" onClick={() => updateSong(song.id, { transposeOffset: 0 })} disabled={transposeOffset === 0}>Reset</Button>
-                        </div>
-                        <div className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
                           <label htmlFor={`song-bpm-${song.id}`} className="whitespace-nowrap">BPM</label>
                           <Input id={`song-bpm-${song.id}`} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={normalizeSongBpm(song.bpm)} onChange={(event) => updateSong(song.id, { bpm: normalizeSongBpm(Number(event.target.value)) })} className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
                           <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
+                          </div>
+                          <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
+                            <span aria-live="polite" className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {transposeDisplay.pitchClass}{transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}</span>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset - 1 })}><Minus /></Button>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset + 1 })}><Plus /></Button>
+                            <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" onClick={() => updateSong(song.id, { transposeOffset: 0 })} disabled={transposeOffset === 0}>Reset</Button>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-start gap-3">
+                          <div className="flex items-start gap-1">
                           {song.spotifyTrackUrl ? <>
                             <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-app-track-${song.id}`} data-spotify-url={song.spotifyTrackUrl} aria-label={`Open ${song.title} in Spotify app`} title="Open in Spotify app" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyApp(song)}><SpotifyIcon className="size-4" /></Button>
                             <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-web-track-${song.id}`} aria-label={`Open ${song.title} in Spotify web player`} title="Open Spotify web player" className="text-[#1ed760] hover:text-[#1ed760]" onClick={() => openSpotifyTrack(song)}><ExternalLink className="size-3" /></Button>
                           </> : <Button type="button" variant="ghost" size="icon-sm" data-testid={`spotify-track-${song.id}`} aria-label={`Add ${song.title} in Spotify`} title="Add Spotify link" className="text-muted-foreground/60" onClick={() => openSpotifyTrack(song)}><SpotifyIcon className="size-4" /><ExternalLink className="size-3" /></Button>}
-                        </div>
-                        {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
+                          </div>
+                          {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={openSettings} /> : null}
+                          {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
                           {enabledSongViewModes(songViewFeatures).map((viewMode) => viewMode === 'chords' ? <Button key={viewMode} type="button" variant={mode === 'chords' ? 'default' : 'outline'} size="sm" aria-label="Show chords" aria-pressed={mode === 'chords'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }))}>Chords</Button> : viewMode === 'notes' ? <Button key={viewMode} type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show classical notes" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'notes' }))}>Notes</Button> : <Button key={viewMode} type="button" variant={mode === 'falling-notes' ? 'default' : 'outline'} size="sm" aria-label="Show falling notes" aria-pressed={mode === 'falling-notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'falling-notes' }))}>Falling</Button>)}
-                        </div> : null}
+                          </div> : null}
+                        </div>
                       </div>
                     </CardHeader>
-                    {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onConnect={openSettings} /> : null}
                     <CardContent className="space-y-3 pt-0">
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
