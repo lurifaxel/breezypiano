@@ -71,3 +71,11 @@ void test('LOG-015: local AI traces preserve prompts and tool data but redact cr
   assert.equal((entry.context.note as string).includes('super-secret-token'), false);
   assert.equal((entry.context.note as string).includes('another-secret'), false);
 });
+
+void test('LOG-030: split streamed dialog fill events redact credential values without tool names', () => {
+  const entry = createLocalAppLogEntry('ai.trace', {
+    events: [{ type: 'response.function_call_arguments.done', arguments: '{"operation":"fill","label":"Password","value":"do-not-log"}' }],
+  });
+  const events = entry.context.events as Array<{ arguments: string }>;
+  assert.equal(JSON.parse(events[0]!.arguments).value, '[redacted]');
+});

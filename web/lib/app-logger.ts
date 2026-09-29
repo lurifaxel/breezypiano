@@ -82,7 +82,7 @@ const redactVoiceDialogValue = (record: Record<string, unknown>): Record<string,
   if (record.type === 'interact_with_dialog' && record.operation === 'fill'
     && typeof record.label === 'string' && /\b(password|passcode|api[\s_-]*key|access[\s_-]*key|token|secret|credential)\b/i.test(record.label)
     && typeof record.value === 'string') return { ...record, value: '[redacted]' };
-  if (record.name !== 'interact_with_dialog' || typeof record.arguments !== 'string') return record;
+  if (typeof record.arguments !== 'string') return record;
   try {
     const action = JSON.parse(record.arguments) as Record<string, unknown>;
     const safeAction = redactVoiceDialogValue({ ...action, type: 'interact_with_dialog' });
