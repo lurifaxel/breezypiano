@@ -84,10 +84,12 @@ export const createVoiceClipSegmenter = (sampleRate: number) => {
     push(samples: Float32Array, speechCandidate: boolean, speechDetected: boolean) {
       const clips: VoiceAudioClip[] = [];
       if (!activeFrames && continuingAfterLimit) {
-        activeFrames = [];
-        activeLength = 0;
-        lastSpeechEnd = 0;
         continuingAfterLimit = false;
+        if (speechDetected) {
+          activeFrames = [];
+          activeLength = 0;
+          lastSpeechEnd = 0;
+        }
       }
       if (activeFrames) {
         let offset = 0;

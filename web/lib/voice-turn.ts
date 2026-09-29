@@ -1,9 +1,41 @@
 export const AUTO_SEND_SILENCE_MS = 1200;
 
 export const canAutoSendDraft = (draft: string) => draft.trim().length >= 2;
+export const shouldAutoSendPreservedDictation = (enabled: boolean, text: string) => enabled && canAutoSendDraft(text);
 
 export const appendVoiceDraftText = (draft: string, text: string) =>
   `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}${text.trim()}`;
+
+export const isSupportedTranscriptionLanguage = (language: string) => {
+  const code = language.split('-')[0]?.toLowerCase();
+  return code && /^[a-z]{2}$/.test(code) ? code : undefined;
+};
+
+export const isActionableTranscriptionFailure = (status: number | undefined, message: string | undefined, errorName?: string) => {
+  if ((status === 401 || status === 403 || status === 429) && message) return message;
+  if (errorName === 'NotAllowedError' || errorName === 'SecurityError') return 'Allow microphone access in your browser settings, then try again.';
+  if (errorName === 'NotFoundError') return 'No microphone was found. Connect a microphone, then try again.';
+  if (errorName === 'NotReadableError') return 'The microphone is unavailable. Close other apps using it, then try again.';
+  return undefined;
+};
+
+export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+
+export const createOrderedVoiceResults = <T,>() => {
+  let nextIndex = 0;
+  const results = new Map<number, T>();
+  return {
+    complete(index: number, result: T) {
+      results.set(index, result);
+      const ready: T[] = [];
+      while (results.has(nextIndex)) {
+        ready.push(results.get(nextIndex)!);
+        results.delete(nextIndex++);
+      }
+      return ready;
+    },
+  };
+};
 
 export const waitForRequestIdle = async (isBusy: () => boolean, subscribe: (resume: () => void) => void) => {
   while (isBusy()) await new Promise<void>((resolve) => subscribe(resolve));

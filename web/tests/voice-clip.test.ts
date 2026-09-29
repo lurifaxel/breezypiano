@@ -96,6 +96,17 @@ void test('AI-TRANSCRIBE-031: splits continuous speech into 15 second clips with
   assert.equal(finalClips[0]?.samples.length, 350, 'next clip continues exactly at the split without repeating pre-roll');
 });
 
+void test('AI-TRANSCRIBE-035: silence after a 15 second split does not start another clip', () => {
+  const segmenter = createVoiceClipSegmenter(1_000);
+  for (let index = 0; index < 3; index += 1) segmenter.push(frame(0), false, false);
+  segmenter.push(frame(0.5), true, true);
+  for (let index = 0; index < 147; index += 1) segmenter.push(frame(0.5), true, true);
+  segmenter.push(frame(0.5, 50), true, true);
+  assert.equal(segmenter.isRecording, false);
+  for (let index = 0; index < 20; index += 1) assert.deepEqual(segmenter.push(frame(0), false, false), []);
+  assert.equal(segmenter.isRecording, false);
+});
+
 void test('AI-TRANSCRIBE-005/030: encodes the selected speech samples as mono PCM WAV', async () => {
   const wav = encodeMonoPcmWav(new Float32Array([0, 0.5, -0.5, 1, -1]), 16_000);
   assert.equal(wav.type, 'audio/wav');

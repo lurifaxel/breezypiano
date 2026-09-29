@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { appendVoiceDraftText, createOrderedVoiceResults, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, shouldAutoSendPreservedDictation, waitForRequestIdle } from '../lib/voice-turn.ts';
+
+void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
+  assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
+  assert.equal(appendVoiceDraftText('', ' preserved words '), 'preserved words');
+  assert.equal(shouldAutoSendPreservedDictation(true, 'dictated words'), true);
+  assert.equal(shouldAutoSendPreservedDictation(false, 'dictated words'), false);
+  assert.equal(shouldAutoSendPreservedDictation(true, ' '), false);
+});
+
+void test('AI-TRANSCRIBE-024: only supported two-letter transcription language tags are sent', () => {
+  assert.equal(isSupportedTranscriptionLanguage('en-US'), 'en');
+  assert.equal(isSupportedTranscriptionLanguage('sv'), 'sv');
+  assert.equal(isSupportedTranscriptionLanguage('fil-PH'), undefined);
+  assert.equal(isSupportedTranscriptionLanguage('zh-Hans'), 'zh');
+});
+
+void test('AI-TRANSCRIBE-018: useful transcription recovery guidance survives client error handling', () => {
+  assert.equal(isActionableTranscriptionFailure(401, 'Check your OpenAI API key and access in Settings.'), 'Check your OpenAI API key and access in Settings.');
+  assert.equal(isActionableTranscriptionFailure(429, 'OpenAI transcription is unavailable. Check your quota or try again shortly.'), 'OpenAI transcription is unavailable. Check your quota or try again shortly.');
+  assert.equal(isActionableTranscriptionFailure(undefined, undefined, 'NotAllowedError'), 'Allow microphone access in your browser settings, then try again.');
+  assert.equal(isActionableTranscriptionFailure(undefined, undefined, 'NotFoundError'), 'No microphone was found. Connect a microphone, then try again.');
+  assert.equal(isActionableTranscriptionFailure(502, 'provider internals'), undefined);
+});
+
+void test('AI-TRANSCRIBE-034: transcription results drain in clip capture order', () => {
+  const ordered = createOrderedVoiceResults();
+  assert.deepEqual(ordered.complete(1, 'second'), []);
+  assert.deepEqual(ordered.complete(0, 'first'), ['first', 'second']);
+  assert.deepEqual(ordered.complete(3, 'fourth'), []);
+  assert.deepEqual(ordered.complete(2, ''), ['', 'fourth']);
+});
+
+void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmation is pending', async () => {
+  const busy = false;
+  let pendingAction = true;
+  const waiters: Array<() => void> = [];
+  let completed = false;
+  const waiting = waitForRequestIdle(() => isVoiceTurnBlocked(busy, pendingAction), (resume) => waiters.push(resume)).then(() => { completed = true; });
+  await Promise.resolve();
+  assert.equal(completed, false);
+  pendingAction = false;
+  waiters.splice(0).forEach((resume) => resume());
+  await waiting;
+  assert.equal(completed, true);
+});

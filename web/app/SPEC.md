@@ -265,6 +265,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription; credentials are never persisted, and audio or transcripts are archived only when local development capture is enabled.
 - AI-VOICE-008: Local development Diagnostics provides an off-by-default, browser-local voice clip capture toggle that retains its choice after reload; production never captures clips.
 - AI-VOICE-009: When local capture is enabled, every submitted speech clip is archived with its transcription result, including an empty transcript on failure; capture failures never block dictation, and archives are limited to 30 days and 100 MB.
+- AI-VOICE-010: When AI Voice is enabled, textual assistant replies are spoken for both text chat and continuous dictation; action-only turns with no reply text produce no speech.
+- AI-VOICE-011: When AI Voice is enabled, action-only turns speak their outcome, and actions requiring confirmation speak the prompt and final outcome.
 - AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
 - AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and routes each detected speech segment without inserting it into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
@@ -273,12 +275,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-006: OpenAI transcription uses local voice activity detection to upload speech segments while listening remains enabled.
 - AI-TRANSCRIBE-007: Local voice activity detection can capture persistent speech while MIDI notes are held, so users can talk while playing.
 - AI-TRANSCRIBE-008: The dictation control toggles continuous listening on and off.
-- AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; when enabled, a valid dictated draft sends after 1.2 seconds of speech silence and manual edits cancel the pending send.
+- AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; preserved dictation enters the composer and, when enabled, sends after 1.2 seconds of speech silence unless manually edited.
 - AI-TRANSCRIBE-010: While continuous dictation is active, finalized speech is routed for app commands or replies and never enters the composer draft.
 - AI-TRANSCRIBE-022: Every finalized continuous voice transcript is saved as a user chat message, including app commands; Jev-classified noise stays out of later AI context.
 - AI-TRANSCRIBE-023: Voice transcripts that produce an assistant reply or invoke an app command are visible in normal chat; noise and no-response transcripts appear greyed out only when the local development visibility setting is enabled.
 - AI-TRANSCRIBE-027: Voice app commands appear as user messages in chat, followed by their assistant reply, action result, failure, or cancellation outcome.
-- AI-TRANSCRIBE-024: Transcription requests use the browser's preferred language as an ISO-639-1 hint when available.
+- AI-TRANSCRIBE-024: Transcription requests use the browser's preferred language as an ISO-639-1 hint when available and omit unsupported language tags.
 - AI-TRANSCRIBE-026: Ordinary-level microphone activity must persist for 200 ms before starting a recording; clear high-level speech starts immediately.
 - AI-TRANSCRIBE-028: Local transcription failure traces include clip duration and the safe server error reason; standard telemetry omits response details, transcripts, and audio payloads.
 - AI-TRANSCRIBE-029: Successfully transcribed speech that receives an assistant reply or app action is shown as a user chat message; discarded noise and no-response speech remain hidden.
@@ -352,14 +354,19 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-148: The composer remains editable during AI requests; Send is disabled and a separate Cancel control is available.
 - AI-CHAT-149: Cancelling a text request restores its text to the draft, while continuous dictation remains active and its transcript stays in chat history.
 - AI-CHAT-150: Speech transcribed during another request waits, then routes as a voice turn without entering the draft.
-- AI-CHAT-151: Actionable failures remain visible; routine progress and voice-routing status are not shown as chat text.
-- AI-CHAT-152: While a voice-controllable dialog is open, its controls remain accessible to voice commands and actionable failures remain visible.
-- AI-CHAT-153: Failed text actions explain the failure and preserve the request in the draft; failed voice actions and their outcomes remain visible in chat history.
+- AI-CHAT-163: Actionable failures remain visible; routine progress and voice-routing status are not shown as chat text.
+- AI-CHAT-164: While a voice-controllable dialog is open, its controls remain accessible to voice commands and actionable failures remain visible.
+- AI-CHAT-165: Failed text actions explain the failure and preserve the request in the draft; failed voice actions and their outcomes remain visible in chat history.
 - AI-CHAT-154: Text and voice commands can scroll the chat to its top or bottom, by one page up or down, or to a visible AI example.
-- AI-TRANSCRIBE-018: Transcription failures show one friendly retry prompt in the open chat without exposing provider error details.
+- AI-TRANSCRIBE-018: Empty or unrecognized speech shows one friendly retry prompt; actionable microphone and provider failures show safe recovery guidance.
 - AI-CHAT-155: Continuous dictation does not show a redundant listening banner inside the open chat.
 - AI-CHAT-157: The chat follows new messages while the reader is near the bottom and preserves their position when they scroll up.
 - AI-CHAT-158: Yellow progress and dictation status text is not shown in the AI chat or voice dialog; actionable errors remain visible.
+- AI-CHAT-166: Voice navigation to chat content and voice action confirmations open a minimized chat before presenting the requested target or dialog.
+- AI-TRANSCRIBE-032: Preserved non-command speech enters the composer; failed app actions restore the full utterance once without duplicating preserved text.
+- AI-TRANSCRIBE-033: Queued voice turns wait until active requests and action confirmations finish.
+- AI-TRANSCRIBE-034: Concurrent transcription results are routed in the order their clips were captured.
+- AI-TRANSCRIBE-035: A silent continuation after a 15-second speech clip is cleared without hanging or accumulating silence.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
@@ -529,7 +536,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-020: Stored memory content may appear in local development traces, but remains excluded from standard and remote diagnostics.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
-The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in the `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions; real microphone level appearance remains a manual hardware check.
+The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–035 have focused assertions in `voice-turn.test.ts` and `voice-clip.test.ts`. AI-CHAT-166 minimized-chat confirmation and navigation require a manual browser check. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
 
 ## Input focus styling
 
@@ -566,6 +573,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
 - LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.
 - LOG-028: Raw keyboard diagnostics never include keystrokes entered into password, API-key, token, or credential fields.
+- LOG-030: Local traces redact sensitive values in completed dialog-fill argument events, including split streamed tool calls.
 - LOG-023: Capability gaps, unsupported actions, blocking tool failures, and meaningful user frustration can be reported to Sentry with fixed categories, stable grouping, and no user content.
 
 The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-025 and LOG-027 require manual checks for shutdown retry and credential-header redaction. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
