@@ -49,10 +49,15 @@ export function songPlaybackIndexAt(starts: readonly number[], timeMs: number): 
   return index < 0 ? starts.length : index;
 }
 
-export function songPlaybackContainingIndexAt(starts: readonly number[], timeMs: number): number {
+export function songPlaybackContainingIndexAt(starts: readonly number[], timeMs: number, preferredIndex?: number): number {
   const cursorMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
-  return starts.length ? Math.max(0, starts.findLastIndex((start) => start <= cursorMs)) : 0;
+  if (preferredIndex !== undefined && preferredIndex >= 0 && preferredIndex <= starts.length) return preferredIndex;
+  const index = starts.findLastIndex((start) => start <= cursorMs);
+  if (index < 0) return 0;
+  return starts[index] === cursorMs ? starts.findIndex((start) => start === cursorMs) : index;
 }
+
+export const songPlaybackCursorAfterTarget = (starts: readonly number[], index: number, endOfTimeline: number) => starts[index] ?? endOfTimeline;
 
 export function scoreChordAnnotationAt(score: { notes: Array<{ id: string; sectionId: string }>; chordAnnotations: Array<{ id: string; label: string; noteIds: string[]; startTick: number }> }, sectionId: string, index: number) {
   const noteIds = new Set(score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.id));

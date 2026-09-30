@@ -13,6 +13,7 @@ import {
   songPlaybackContainingIndexAt,
   songPlaybackSectionFrameAt,
   scoreChordAnnotationAt,
+  songPlaybackCursorAfterTarget,
 } from '../lib/song-playback.ts';
 import { songSectionStartMs } from '../lib/song-note-timeline.ts';
 
@@ -63,6 +64,16 @@ void test('SONG-NOTES-004: switching views derives each target from the retained
 void test('SONG-NOTES-004: chord targets retain the containing sequence chord', () => {
   assert.equal(songPlaybackContainingIndexAt([0, 500, 1000], 750), 1);
   assert.equal(songPlaybackContainingIndexAt([500, 1000], 100), 0);
+});
+
+void test('SONG-NOTES-004: coincident chord targets preserve their ordinal and completion', () => {
+  assert.equal(songPlaybackContainingIndexAt([0, 0, 500], 0), 0);
+  assert.equal(songPlaybackContainingIndexAt([0, 0, 500], 0, 1), 1);
+  assert.equal(songPlaybackContainingIndexAt([0, 500], 600, 2), 2);
+});
+
+void test('SONG-NOTES-004: advancing past the last guide target retains an end cursor', () => {
+  assert.equal(songPlaybackCursorAfterTarget([0, 500], 2, 901), 901);
 });
 
 void test('SONG-NOTES-004: section frames stay inactive outside their global range', () => {
