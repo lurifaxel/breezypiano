@@ -1,38 +1,62 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
 import { songPlaybackFrameAt } from '@/lib/song-playback';
+import { GripVertical, Minus, Plus, Volume2 } from 'lucide-react';
 import { SongStaffNotation } from './song-note-timeline';
 import { PianoKeyboard } from './piano-keyboard';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Card, CardContent, CardHeader } from './ui/card';
 
-function SongsViewFrame({ children }: { children: React.ReactNode }) {
-  return <main className="min-h-screen bg-background pb-44 text-foreground">
-    <div className="flex min-h-screen">
+function SongsViewFrame({ children, bpm, sectionName, transposeOffset }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number }) {
+  return <main className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
+    <div className="relative flex min-h-screen">
       <aside aria-label="Songs sidebar" className="hidden w-64 shrink-0 border-r border-white/10 bg-card/40 p-6 lg:block">
         <p className="text-sm font-medium">BreezyPiano</p><p className="mt-8 text-sm text-muted-foreground">Songs</p>
       </aside>
-      <div className="min-w-0 flex-1 px-5 py-8 sm:px-8">
-      <div className="mx-auto w-full max-w-6xl">
-      <p className="text-sm text-muted-foreground">Songs</p>
-      <header className="mb-6 mt-2">
-        <h1 className="text-2xl font-medium tracking-tight">Notation sample</h1>
-      </header>
-      <section aria-label="Song sections" className="rounded-xl border border-white/10 bg-card/80 p-5 shadow-xl">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium">Verse</h2>
-          <div aria-label="Song playback controls" className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground"><span>BPM 84</span><span className="rounded bg-white/10 px-2 py-1">Play</span></div>
-          <nav aria-label="Song display mode" className="flex items-center gap-1 rounded-lg border border-white/10 p-1 text-xs text-muted-foreground">
-            <span className="rounded-md px-2 py-1">Chords</span>
-            <span aria-current="page" className="rounded-md bg-primary px-2 py-1 text-primary-foreground">Notes</span>
-            <span className="rounded-md px-2 py-1">Falling</span>
-          </nav>
-        </div>
-        {children}
-      </section>
+      <div className="min-w-0 flex-1 pb-52 sm:pb-60 lg:h-screen lg:min-h-0 lg:overflow-y-auto">
+        <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
+          <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
+            <div><h1 className="font-heading text-lg font-semibold tracking-tight">Notation sample</h1><p className="text-xs text-muted-foreground">By Storybook</p></div>
+          </div>
+        </header>
+        <section aria-label="Song sections" className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:py-12">
+          <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
+            <CardHeader className="pb-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div aria-label="Song transpose" className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground">
+                  <span className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {((transposeOffset % 12) + 12) % 12}</span>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down"><Minus /></Button>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up"><Plus /></Button>
+                  <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" disabled>Reset</Button>
+                </div>
+                <div aria-label="Song playback" className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground">
+                  <label htmlFor="storybook-song-bpm" className="whitespace-nowrap">BPM</label>
+                  <Input id="storybook-song-bpm" aria-label="Song BPM" type="number" min={40} max={240} step={1} value={bpm} readOnly className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
+                  <Button type="button" variant="outline" size="sm" aria-label="Play song">Play</Button>
+                </div>
+                <nav aria-label="Song visual mode" className="flex shrink-0 items-center gap-1">
+                  <Button type="button" variant="outline" size="sm" aria-label="Show chords">Chords</Button>
+                  <Button type="button" variant="default" size="sm" aria-label="Show classical notes" aria-pressed="true">Notes</Button>
+                  <Button type="button" variant="outline" size="sm" aria-label="Show falling notes">Falling</Button>
+                </nav>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-0">
+              <div className="flex items-center gap-1 pb-1">
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Reorder ${sectionName}`}><GripVertical /></Button>
+                <Input aria-label={`${sectionName} name`} value={sectionName} readOnly className="h-8 border-transparent bg-transparent px-2 text-sm font-medium" />
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Play ${sectionName} chords`}><Volume2 /></Button>
+              </div>
+              {children}
+            </CardContent>
+          </Card>
+        </section>
       </div>
-    </div>
-    </div>
-    <div aria-label="Bottom piano keyboard" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-3 shadow-xl">
-      <PianoKeyboard activeNotes={[]} fitToWidth ariaLabel="Global piano keyboard" className="h-24" />
+      <div aria-label="Bottom piano keyboard" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-3 shadow-xl">
+        <PianoKeyboard activeNotes={[]} fitToWidth ariaLabel="Global piano keyboard" className="h-24" />
+      </div>
     </div>
   </main>;
 }
@@ -181,7 +205,7 @@ const meta = {
   title: 'Songs/Sheet Music',
   component: SongStaffNotation,
   parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
-  render: (args) => <SongsViewFrame><SongStaffNotation {...args} /></SongsViewFrame>,
+  render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0}><SongStaffNotation {...args} /></SongsViewFrame>,
   args: { song, section: song.sections[0] },
 } satisfies Meta<typeof SongStaffNotation>;
 
@@ -201,7 +225,6 @@ export const SharedPlaybackCursor: Story = {
   args: { playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 800) },
 };
 
-export const RepeatBarlines: Story = {
 export const GuidedPlayback: Story = {
   args: { playing: true, guided: true, playedNotes: [72, 48] },
 };

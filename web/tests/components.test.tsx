@@ -22,6 +22,7 @@ import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
+import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
 
 afterEach(() => cleanup());
 
@@ -514,6 +515,28 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
       ] }}
     />);
     expect(container.querySelector('[data-notation-slur]')).toBeNull();
+  });
+
+  it('SONG-NOTES-014: renders a source-authored slur relation as an engraved curve', () => {
+    const draft: ScoreGraphDraft = { title: 'Slur', sections: [{ id: 'verse', name: 'Verse', notes: [
+      { id: 'n1', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },
+      { id: 'n2', pitch: 62, startTick: 960, durationTicks: 960, hand: 'right' },
+    ] }] };
+    const plainScore = normalizeScoreDraft(draft);
+    const slurredScore = normalizeScoreDraft({ ...draft, relations: [{ id: 'phrase-1', type: 'slur', noteIds: ['n1', 'n2'] }] });
+    expect(plainScore.ok && slurredScore.ok).toBe(true);
+    if (!plainScore.ok || !slurredScore.ok) return;
+    const { container, rerender } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [], score: plainScore.value }}
+      section={{ id: 'verse', progression: '', noteEvents: [] }}
+    />);
+    const plainPathCount = container.querySelectorAll('[data-notation-renderer] svg path').length;
+    rerender(<SongStaffNotation
+      song={{ bpm: 100, sections: [], score: slurredScore.value }}
+      section={{ id: 'verse', progression: '', noteEvents: [] }}
+    />);
+    expect(container.querySelector('[data-notation-slur]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-notation-renderer] svg path').length).toBeGreaterThan(plainPathCount);
   });
 });
 
