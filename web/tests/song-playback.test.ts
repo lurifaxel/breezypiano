@@ -14,8 +14,11 @@ import {
   songPlaybackSectionFrameAt,
   scoreChordAnnotationAt,
   songPlaybackCursorAfterTarget,
+  songPlaybackIndexAfterNoteCluster,
+  songNoteStartAtSectionRepeat,
 } from '../lib/song-playback.ts';
-import { songSectionStartMs } from '../lib/song-note-timeline.ts';
+import { buildSongNoteTimeline, songSectionStartMs } from '../lib/song-note-timeline.ts';
+import { normalizeScoreDraft } from '../lib/score-graph.ts';
 
 void test('SONG-PLAY-001: defaults and clamps each song BPM', () => {
   assert.equal(normalizeSongBpm(undefined), DEFAULT_SONG_BPM);
@@ -74,6 +77,31 @@ void test('SONG-NOTES-004: coincident chord targets preserve their ordinal and c
 
 void test('SONG-NOTES-004: advancing past the last guide target retains an end cursor', () => {
   assert.equal(songPlaybackCursorAfterTarget([0, 500], 2, 901), 901);
+});
+
+void test('SONG-NOTES-020: completing note guidance preserves terminal chord progress after switching views', () => {
+  const targetStarts = [0, 500];
+  const nextIndex = songPlaybackIndexAfterNoteCluster(targetStarts, undefined);
+  assert.equal(nextIndex, targetStarts.length);
+  assert.equal(songPlaybackContainingIndexAt(targetStarts, 901, nextIndex), targetStarts.length);
+});
+
+void test('SONG-REPEAT-007: keeps inner-repeat and section-repeat occurrence indexes distinct', () => {
+  const result = normalizeScoreDraft({
+    title: 'Nested repeats',
+    sections: [{ id: 'verse', name: 'Verse', repeatCount: 2, notes: [
+      { id: 'target-note', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },
+    ] }],
+    chordAnnotations: [{ id: 'target-chord', label: 'C*', noteIds: ['target-note'], startTick: 0, durationTicks: 960, provenance: 'authored' }],
+    repeats: [{ id: 'inner-repeat', startMeasureId: 'verse-measure-1', endMeasureId: 'verse-measure-1', times: 2 }],
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const notes = buildSongNoteTimeline({ sections: [], score: result.value });
+  assert.deepEqual(notes.map((note) => [note.start, note.sectionRepeatIndex]), [
+    [0, 0], [2400, 0], [4800, 1], [7200, 1],
+  ]);
+  assert.equal(songNoteStartAtSectionRepeat(notes, 'verse', 'target-note', 1), 4800);
 });
 
 void test('SONG-NOTES-004: section frames stay inactive outside their global range', () => {

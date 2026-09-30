@@ -57,6 +57,13 @@ export function songPlaybackContainingIndexAt(starts: readonly number[], timeMs:
   return starts[index] === cursorMs ? starts.findIndex((start) => start === cursorMs) : index;
 }
 
+export const songPlaybackIndexAfterNoteCluster = (starts: readonly number[], nextStart: number | undefined) =>
+  nextStart === undefined ? starts.length : songPlaybackContainingIndexAt(starts, nextStart);
+
+export const songNoteStartAtSectionRepeat = (notes: readonly NoteTimelineNote[], sectionId: string, noteId: string, sectionRepeatIndex: number) =>
+  notes.filter((note) => note.sectionId === sectionId && note.id === noteId && note.sectionRepeatIndex === sectionRepeatIndex)
+    .sort((a, b) => a.start - b.start)[0]?.start;
+
 export const songPlaybackCursorAfterTarget = (starts: readonly number[], index: number, endOfTimeline: number) => starts[index] ?? endOfTimeline;
 
 export function scoreChordAnnotationAt(score: { notes: Array<{ id: string; sectionId: string }>; chordAnnotations: Array<{ id: string; label: string; noteIds: string[]; startTick: number }> }, sectionId: string, index: number) {

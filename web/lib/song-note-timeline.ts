@@ -13,6 +13,7 @@ export type NoteTimelineNote = {
   duration: number;
   sectionId: string;
   chordIndex: number;
+  sectionRepeatIndex?: number;
   hand?: 'left' | 'right';
   velocity?: number;
 };
@@ -62,7 +63,7 @@ export const projectNoteEventsToChordLabels = (notes: readonly NoteTimelineNote[
 const shifted = (pitch: number, offset: number) => pitch + offset;
 
 export const buildSongNoteTimeline = (song: NoteTimelineSong): NoteTimelineNote[] => {
-  if (song.score) return compilePerformanceProjection(song.score).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: note.startMs, duration: note.durationMs, sectionId: note.sectionId, chordIndex: -1, hand: note.hand, velocity: note.velocity }));
+  if (song.score) return compilePerformanceProjection(song.score).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: note.startMs, duration: note.durationMs, sectionId: note.sectionId, chordIndex: -1, sectionRepeatIndex: note.sectionRepeatIndex, hand: note.hand, velocity: note.velocity }));
   const notes: NoteTimelineNote[] = [];
   let cursor = 0;
   const offset = song.transposeOffset ?? 0;

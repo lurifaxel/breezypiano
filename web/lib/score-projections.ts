@@ -1,7 +1,7 @@
 import { identifyChord, noteNames } from './chords.ts';
 import { SCORE_TICKS_PER_QUARTER, type ScoreGraph, type ScoreNote } from './score-graph.ts';
 
-export type PerformanceNote = ScoreNote & { occurrenceId: string; occurrenceIndex: number; startMs: number; durationMs: number };
+export type PerformanceNote = ScoreNote & { occurrenceId: string; occurrenceIndex: number; sectionRepeatIndex: number; startMs: number; durationMs: number };
 export type FallingNote = PerformanceNote & { pitchLabel: string };
 export type ChordProjection = { startTick: number; durationTicks: number; label: string; noteIds: string[]; provenance: 'authored' | 'derived' };
 export type NotationProjection = { measureId: string; sectionId: string; startTick: number; durationTicks: number; notes: ScoreNote[]; rests: ScoreGraph['rests'] };
@@ -48,7 +48,7 @@ export const compilePerformanceProjection = (score: ScoreGraph): PerformanceNote
       for (const item of sectionNotes) {
         const startTick = timelineTick + (sectionOccurrence - 1) * sectionLength + item.startTick;
         const millisecondsPerTick = 60000 / (bpmAt(score, item.startTick) * SCORE_TICKS_PER_QUARTER);
-        performance.push({ ...item.note, startTick, occurrenceId: `${item.note.id}:${sectionOccurrence === 1 ? item.occurrenceIndex : `${sectionOccurrence}.${item.occurrenceIndex}`}`, occurrenceIndex: item.occurrenceIndex, startMs: startTick * millisecondsPerTick, durationMs: item.note.durationTicks * millisecondsPerTick });
+        performance.push({ ...item.note, startTick, occurrenceId: `${item.note.id}:${sectionOccurrence === 1 ? item.occurrenceIndex : `${sectionOccurrence}.${item.occurrenceIndex}`}`, occurrenceIndex: item.occurrenceIndex, sectionRepeatIndex: sectionOccurrence - 1, startMs: startTick * millisecondsPerTick, durationMs: item.note.durationTicks * millisecondsPerTick });
       }
     }
     timelineTick += expanded.length;

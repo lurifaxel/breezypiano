@@ -78,7 +78,7 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
-import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, scoreChordAnnotationAt, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAt } from '@/lib/song-playback';
+import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, scoreChordAnnotationAt, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster, songPlaybackIndexAt } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
@@ -307,6 +307,8 @@ const songGuideTargetStart = (song: Song, target: SongGuideChord, notes: ReturnT
       .filter((note) => note.sectionId === target.sectionId && annotation.noteIds.includes(note.id))
       .sort((a, b) => a.startTick - b.startTick)[0];
     if (firstSourceNote) {
+      const occurrenceStart = songNoteStartAtSectionRepeat(notes, target.sectionId, firstSourceNote.id, target.sectionRepeat);
+      if (occurrenceStart !== undefined) return occurrenceStart;
       const occurrences = [...new Set(notes.filter((note) => note.sectionId === target.sectionId && note.id === firstSourceNote.id).map((note) => note.start))].sort((a, b) => a - b);
       return occurrences[target.sectionRepeat] ?? occurrences[0] ?? 0;
     }
@@ -1751,7 +1753,7 @@ export function ChordExplorer({
       const nextCluster = selectedSongNoteClusters[selectedSongNoteGuideIndex + 1];
       const endOfTimeline = selectedSongNoteEvents.reduce((end, note) => Math.max(end, note.start + note.duration), 0) + 1;
       const nextCursor = nextCluster?.[0]?.start ?? endOfTimeline;
-      setSongGuideTargetIndexes((current) => ({ ...current, [selectedSongId]: songPlaybackContainingIndexAt(selectedSongGuideTargetStarts, nextCursor) }));
+      setSongGuideTargetIndexes((current) => ({ ...current, [selectedSongId]: songPlaybackIndexAfterNoteCluster(selectedSongGuideTargetStarts, nextCluster?.[0]?.start) }));
       setSongPlaybackCursorMs((current) => ({ ...current, [selectedSongId]: nextCursor }));
       if (selectedSongNoteGuideIndex + 1 >= selectedSongNoteClusters.length) setSongGuidePlaying((current) => ({ ...current, [selectedSongId]: false }));
     });
