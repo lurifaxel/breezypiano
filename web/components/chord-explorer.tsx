@@ -2381,8 +2381,10 @@ export function ChordExplorer({
 
   const groupDraggedChordWith = (songId: string, section: SongSection, targetIndex: number) => {
     if (!draggedChord || draggedChord.songId !== songId || draggedChord.sectionId !== section.id || draggedChord.index === targetIndex) return;
+    const groups = section.chordGroups ?? emptyChordHandGroups();
+    const sourceHand = groups.left.includes(draggedChord.index) ? 'left' : groups.right.includes(draggedChord.index) ? 'right' : undefined;
     updateSongSection(songId, section.id, {
-      chordGroups: groupChordPair(section.chordGroups ?? emptyChordHandGroups(), draggedChord.index, targetIndex),
+      chordGroups: groupChordPair(groups, draggedChord.index, targetIndex, sourceHand),
     });
     setDraggedChord(null);
   };
@@ -3269,7 +3271,12 @@ export function ChordExplorer({
           event.clientX,
           previewFor(index, groupHand ?? null),
           draggedChord ? draggedChord.index < index : null,
-          dragPreview?.kind === 'group' || groupPreviewTimerRef.current?.targetKey === targetKey,
+          (dragPreview?.kind === 'group'
+            && dragPreview.songId === song.id
+            && dragPreview.sectionId === section.id
+            && dragPreview.index === index
+            && dragPreview.hand === (groupHand ?? null))
+            || groupPreviewTimerRef.current?.targetKey === targetKey,
         );
         if (intent.kind === 'group') {
           if (dragPreview?.kind === 'group' && dragPreview.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === index) return;
@@ -3318,7 +3325,7 @@ export function ChordExplorer({
         && indexes.includes(draggedChord.index)
         && dragPreview?.songId === song.id
         && dragPreview.sectionId === section.id
-        && (dragPreview.kind === 'move' || dragPreview.kind === 'ungroup');
+        && (dragPreview.kind === 'move' || dragPreview.kind === 'ungroup' || dragPreview.kind === 'group');
       if (leavingSingleShard) {
         return null;
       }
@@ -3326,18 +3333,23 @@ export function ChordExplorer({
     };
     const leftGroupIndexes = chordIndexesForHand(chordGroups, 'left', chords.length);
     const rightGroupIndexes = chordIndexesForHand(chordGroups, 'right', chords.length);
-    const leavingSingleShardIndex = ([leftGroupIndexes, rightGroupIndexes].find((indexes) => indexes.length === 2
-      && draggedChord?.songId === song.id
-      && draggedChord.sectionId === section.id
-      && indexes.includes(draggedChord.index)
-      && dragPreview?.songId === song.id
+    const sourceGroupCollapsing = Boolean(dragPreview
+      && (dragPreview.kind === 'move' || dragPreview.kind === 'ungroup' || dragPreview.kind === 'group')
+      && dragPreview.songId === song.id
       && dragPreview.sectionId === section.id
-      && (dragPreview.kind === 'move' || dragPreview.kind === 'ungroup')) ?? [])
-      .find((index) => index !== draggedChord?.index);
+      && draggedChord?.songId === song.id
+      && draggedChord.sectionId === section.id);
+    const collapsedSourceGroupIndexes = sourceGroupCollapsing
+      ? ([leftGroupIndexes, rightGroupIndexes].find((indexes) => indexes.length === 2
+        && draggedChord?.songId === song.id
+        && draggedChord.sectionId === section.id
+        && indexes.includes(draggedChord.index)) ?? [])
+      : [];
+    const collapsedSourceGroup = new Set(collapsedSourceGroupIndexes);
     const groupedIndexes = new Set([
       ...(leftGroupIndexes.length >= 2 ? leftGroupIndexes : []),
       ...(rightGroupIndexes.length >= 2 ? rightGroupIndexes : []),
-    ].filter((index) => index !== leavingSingleShardIndex));
+    ].filter((index) => !collapsedSourceGroup.has(index)));
     const baseOrderedItems: Array<{ index: number; hand?: ChordHand }> = chords.flatMap((_, index) => groupedIndexes.has(index) ? [] : [{ index }]);
     if (leftGroupIndexes.length >= 2) baseOrderedItems.push({ index: Math.min(...leftGroupIndexes), hand: 'left' });
     if (rightGroupIndexes.length >= 2) baseOrderedItems.push({ index: Math.min(...rightGroupIndexes), hand: 'right' });

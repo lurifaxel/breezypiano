@@ -320,6 +320,72 @@ export const MidDragGroupedShardOntoSingleChord: Story = {
   },
 };
 
+export const MidDragGroupedShardGroupPreviewCollapsesSource: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F', { chordGroups: { left: [0, 1], right: [] } })),
+  play: async ({ canvasElement }) => {
+    const target = '[data-chord-index="2"]';
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="0"] button', () => {
+      const bounds = canvasElement.querySelector<HTMLElement>(target)!.getBoundingClientRect();
+      const point = { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 };
+      return Array.from({ length: 20 }, () => point);
+    }, target);
+    if (!canvasElement.querySelector('[data-testid="group-target-preview"]')) {
+      throw new Error('SONG-DND-038: a grouped shard rests over a single-chord group preview.');
+    }
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+      throw new Error('SONG-DND-038: the source group collapses during the group preview.');
+    }
+  },
+};
+
+export const MidDragUngroupShardInsideCompactRepeat: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F', {
+    chordGroups: { left: [1, 2], right: [] },
+    repeatRegions: [{ id: 'group-repeat', startMeasureIndex: 1, endMeasureIndex: 2, times: 2 }],
+  })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="1"] button', () => {
+      const bounds = canvasElement.querySelector<HTMLElement>('[data-chord-lane]')!.getBoundingClientRect();
+      return Array.from({ length: 8 }, () => ({ x: bounds.right - 2, y: bounds.top + bounds.height / 2 }));
+    }, '[data-chord-lane]');
+    const repeat = canvasElement.querySelector<HTMLElement>('[data-repeat-region="group-repeat"]');
+    if (!repeat?.querySelector('[data-chord-index="2"]')) {
+      throw new Error('SONG-DND-039: the compact repeat still contains its ungrouped surviving shard.');
+    }
+  },
+};
+
+export const MidDragGroupPreviewDoesNotLeakToNextChord: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const firstTarget = '[data-chord-index="1"]';
+    const secondTarget = canvasElement.querySelector<HTMLElement>('[data-chord-index="2"]');
+    if (!secondTarget) throw new Error('SONG-DND-040: the next chord exists before dragging.');
+    const bounds = secondTarget.getBoundingClientRect();
+    await replayDragPath(canvasElement, '[data-chord-index="0"]', (items) => {
+      const target = items[1]!.getBoundingClientRect();
+      const point = { x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 };
+      return Array.from({ length: 20 }, () => point);
+    }, firstTarget);
+    if (!canvasElement.querySelector('[data-testid="group-target-preview"]')) {
+      throw new Error('SONG-DND-040: the first target shows its completed group preview.');
+    }
+    secondTarget.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      clientX: bounds.left + bounds.width * 0.53,
+      clientY: bounds.top + bounds.height / 2,
+    }));
+    await new Promise((resolve) => window.setTimeout(resolve, 35));
+    if (canvasElement.querySelector('[data-chord-index="2"][data-drag-preview="group"]')) {
+      throw new Error('SONG-DND-040: a prior target group hover does not extend to the next chord.');
+    }
+    if (canvasElement.querySelector('[data-chord-index="2"][data-drag-preview="reorder"]')) return;
+    throw new Error('SONG-DND-040: crossing the next chord midpoint previews reorder immediately.');
+  },
+};
+
 export const MidDragUngroupNoncontiguousShard: Story = {
   beforeEach: () => resetStoryData(song('C G Am F Dm', { chordGroups: { left: [0, 3], right: [] } })),
   play: async ({ canvasElement }) => {

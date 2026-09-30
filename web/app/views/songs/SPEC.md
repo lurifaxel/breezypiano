@@ -163,6 +163,7 @@ Song view is the editable, playable representation of a song. A section contains
 - A group is visually indicated by one subtle teal box around exactly two chords.
 - SONG-GROUP-001: Each chord group contains at most two distinct chords; invalid legacy data is normalized before display.
 - SONG-GROUP-002: Dropping a grouped chord onto a single chord creates a group from those two chords.
+- SONG-GROUP-003: Regrouping a member of an existing hand group reuses that hand and preserves the other group.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 
@@ -214,6 +215,9 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-035] Moving a shard out of a chord group collapses the source group when one shard remains.
 - [SONG-DND-036] When a shard leaves a noncontiguous group, the remaining shard stays at its own lane position.
 - [SONG-DND-037] After a stationary pointer starts an ungroup preview at the source group's edge, lane reflow does not retarget it and restore the source group.
+- [SONG-DND-038] A grouped shard's preview over a single chord collapses its source group.
+- [SONG-DND-039] Ungrouping one member inside a compact repeat keeps the repeat region around the remaining shard.
+- [SONG-DND-040] A group hover preview applies only to its hovered chord; crossing the next chord's midpoint previews reorder.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

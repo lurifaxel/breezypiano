@@ -126,10 +126,17 @@ export const groupChordPair = (
   groups: ChordHandGroups,
   firstIndex: number,
   secondIndex: number,
+  preferredHand?: ChordHand,
 ): ChordHandGroups => {
   const normalized = normalizeChordHandGroups(groups);
-  const hand: ChordHand = normalized.left.length === 0 ? 'left' : normalized.right.length === 0 ? 'right' : 'left';
   const pair = [firstIndex, secondIndex].sort((a, b) => a - b);
+  if (preferredHand) {
+    return {
+      left: preferredHand === 'left' ? pair : normalized.left.filter((index) => !pair.includes(index)),
+      right: preferredHand === 'right' ? pair : normalized.right.filter((index) => !pair.includes(index)),
+    };
+  }
+  const hand: ChordHand = normalized.left.length === 0 ? 'left' : normalized.right.length === 0 ? 'right' : 'left';
   return {
     left: normalized.left.filter((index) => !pair.includes(index) && index !== (hand === 'left' ? normalized.left[0] : -1)),
     right: normalized.right.filter((index) => !pair.includes(index) && index !== (hand === 'right' ? normalized.right[0] : -1)),

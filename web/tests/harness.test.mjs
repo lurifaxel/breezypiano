@@ -132,7 +132,7 @@ void test('TEST-ARCH-001: routine CI does not allocate browser-runner concurrenc
 void test('HARNESS-SUPABASE-007/008/009: main deploys reviewed production migrations', async () => {
   const workflow = await read('../.github/workflows/web-verify.yml');
   const deployment = workflow.slice(workflow.indexOf('deploy-production:'));
-  assert.match(deployment, /needs:\s*verify/);
+  assert.match(deployment, /needs:\s*\[verify,\s*storybook-tests\]/);
   assert.match(deployment, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
   assert.match(deployment, /environment:\s*\n\s+name:\s*production/);
   assert.match(deployment, /SUPABASE_ACCESS_TOKEN:\s*\$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/);

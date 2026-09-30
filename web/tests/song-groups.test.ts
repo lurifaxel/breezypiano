@@ -31,6 +31,13 @@ void test('creates an implicit group when one chord is dropped on another', () =
   assert.deepEqual(groupChordPair(emptyChordHandGroups(), 3, 1), { left: [1, 3], right: [] });
 });
 
+void test('SONG-GROUP-003: regrouping reuses the source hand and preserves the other group', () => {
+  assert.deepEqual(groupChordPair({ left: [0, 1], right: [2, 3] }, 2, 4, 'right'), {
+    left: [0, 1],
+    right: [2, 4],
+  });
+});
+
 void test('removes a grouped chord when it is dragged back to the single-chord lane', () => {
   assert.deepEqual(removeChordFromGroups({ left: [0, 1], right: [2] }, 1), { left: [0], right: [2] });
 });
