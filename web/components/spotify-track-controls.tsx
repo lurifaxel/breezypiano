@@ -26,6 +26,7 @@ type Props = {
   onConnect?: () => void;
   onAccessChange?: (access: SpotifyPlaybackAccess) => void;
   breezyPlanRestricted?: boolean;
+  disconnected?: boolean;
   request?: SpotifyRequest;
 };
 
@@ -109,9 +110,11 @@ export function SpotifyTrackControls({
   trackUrl,
   onAccessChange,
   breezyPlanRestricted = false,
+  disconnected = false,
   request = spotifyRequest,
 }: Props) {
-  const [access, setAccess] = useState<SpotifyPlaybackAccess>(breezyPlanRestricted ? 'breezy-plan-restricted' : 'checking');
+  const initialAccess = breezyPlanRestricted ? 'breezy-plan-restricted' : disconnected ? 'disconnected' : 'checking';
+  const [access, setAccess] = useState<SpotifyPlaybackAccess>(initialAccess);
   const [devices, setDevices] = useState<SpotifyDevice[]>([]);
   const [deviceId, setDeviceId] = useState('');
   const deviceIdRef = useRef('');
@@ -121,7 +124,7 @@ export function SpotifyTrackControls({
   const [busy, setBusy] = useState(false);
   const [devicePickerOpen, setDevicePickerOpen] = useState(false);
   const onAccessChangeRef = useRef(onAccessChange);
-  const accessRef = useRef<SpotifyPlaybackAccess>(breezyPlanRestricted ? 'breezy-plan-restricted' : 'checking');
+  const accessRef = useRef<SpotifyPlaybackAccess>(initialAccess);
   useEffect(() => {
     onAccessChangeRef.current = onAccessChange;
   }, [onAccessChange]);
@@ -212,7 +215,7 @@ export function SpotifyTrackControls({
   }, [changeAccess, request]);
 
   useEffect(() => {
-    if (breezyPlanRestricted) return;
+    if (breezyPlanRestricted || disconnected) return;
     let active = true;
     request('/api/spotify/connection')
       .then(async (result) => {
@@ -234,7 +237,7 @@ export function SpotifyTrackControls({
     return () => {
       active = false;
     };
-  }, [breezyPlanRestricted, changeAccess, handleFailure, refresh, request]);
+  }, [breezyPlanRestricted, disconnected, changeAccess, handleFailure, refresh, request]);
 
   useEffect(() => {
     if (access !== 'connected' || breezyPlanRestricted) return;
@@ -244,7 +247,7 @@ export function SpotifyTrackControls({
     return () => window.clearInterval(timer);
   }, [access, breezyPlanRestricted, handleFailure, refresh]);
 
-  const playbackAccess = breezyPlanRestricted ? 'breezy-plan-restricted' : access;
+  const playbackAccess = breezyPlanRestricted ? 'breezy-plan-restricted' : disconnected ? 'disconnected' : access;
 
   const command = async (
     action: string,
@@ -333,7 +336,7 @@ export function SpotifyTrackControls({
                 size="icon-sm"
                 className={`rounded-md ${deviceMessage ? 'text-red-400 hover:text-red-300' : tone === 'muted' ? 'text-muted-foreground/50' : tone === 'warning' ? 'text-amber-300 hover:text-amber-200' : 'text-muted-foreground'}`}
                 aria-label={deviceHint ? `Choose Spotify device. ${deviceHint}` : 'Choose Spotify device'}
-                aria-disabled={Boolean(deviceHint)}
+                aria-disabled={restricted || playbackAccess === 'disconnected' || (issue === 'device' && devices.length === 0)}
                 title={deviceHint || 'Choose Spotify device'}
               >
                 <Speaker className="size-4" />

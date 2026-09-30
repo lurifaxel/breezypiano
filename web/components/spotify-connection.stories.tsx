@@ -237,7 +237,7 @@ function SpotifyPlaybackStory({
 }) {
   const [access, setAccess] = useState<
     'checking' | 'connected' | 'disconnected' | 'breezy-plan-restricted' | 'spotify-premium-required'
-  >('checking');
+  >(args.disconnected ? 'disconnected' : 'checking');
   return (
     <SpotifySongView
       access={args.breezyPlanRestricted ? 'breezy-plan-restricted' : access}
@@ -259,6 +259,16 @@ export const Disconnected: Story = {
     const play = await canvas.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Connect Spotify' });
     play.focus();
     await expect(canvas.getByRole('tooltip')).toHaveTextContent('Connect Spotify');
+  },
+};
+
+export const SignedOut: Story = {
+  args: { disconnected: true, onConnect: () => {} },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const play = await canvas.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Connect Spotify' });
+    await expect(play).toHaveAttribute('aria-disabled', 'true');
+    await expect(canvas.getByRole('button', { name: 'Connect Spotify' })).toBeInTheDocument();
   },
 };
 

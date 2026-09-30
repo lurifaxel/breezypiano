@@ -249,6 +249,13 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     expect(screen.queryByText(/Spotify.*configured/i)).toBeNull();
   });
 
+  it('SONG-SPOTIFY-015: signed-out playback stays disconnected without making Spotify requests', async () => {
+    const request = vi.fn();
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" disconnected request={request} />);
+    expect(await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Connect Spotify' })).toBeTruthy();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it('SONG-SPOTIFY-017: restricted plans keep controls disabled and show the paid plan hint on tap', async () => {
     const request = vi.fn(async () => { throw new Error('Spotify playback is available for paid accounts.'); });
     render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
@@ -291,6 +298,19 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
     expect(device.className).toMatch(/text-red/);
     fireEvent.click(device);
     expect(await screen.findByText(/No Spotify playback device is available/)).toBeTruthy();
+  });
+
+  it('SONG-SPOTIFY-022: a stale saved device warns but allows choosing an available replacement', async () => {
+    window.localStorage.setItem('breezypiano.spotify.device', JSON.stringify({ id: 'missing-device', name: 'Old device' }));
+    const request = vi.fn(async (path: string) => path.endsWith('/connection') ? { connected: true } : { devices: [{ id: 'replacement-device', name: 'Piano Mac', type: 'Computer', is_active: true }], playback: null });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const device = await screen.findByRole('button', { name: /Choose Spotify device/ });
+    expect(device.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(device);
+    expect(await screen.findByText('Your last Spotify device is unavailable. Choose another device.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Piano Mac · active' }));
+    expect(JSON.parse(window.localStorage.getItem('breezypiano.spotify.device') ?? '{}').id).toBe('replacement-device');
+    window.localStorage.removeItem('breezypiano.spotify.device');
   });
 
   it('SONG-SPOTIFY-011/019: rate limits color controls yellow and expose the warning on tap', async () => {
