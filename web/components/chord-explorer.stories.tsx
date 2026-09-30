@@ -46,6 +46,74 @@ const resetStoryData = async (fixture: SongFixture) => {
   );
 };
 
+const waitForLane = async (canvasElement: HTMLElement) => {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const lane = canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
+    const items = lane?.querySelectorAll<HTMLElement>('[data-lane-item]');
+    if (lane && items?.length) return { lane, items: [...items] };
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+  }
+  throw new Error('Songs drag lane did not load.');
+};
+
+const replayDragPath = async (
+  canvasElement: HTMLElement,
+  sourceIndex: number,
+  path: (items: HTMLElement[]) => Array<{ x: number; y: number }>,
+) => {
+  const { items } = await waitForLane(canvasElement);
+  const source = items[sourceIndex];
+  if (!source) throw new Error(`Missing drag source ${sourceIndex}.`);
+  const dataTransfer = new DataTransfer();
+  const start = source.getBoundingClientRect();
+  source.dispatchEvent(
+    new DragEvent('dragstart', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer,
+      clientX: start.left + start.width / 2,
+      clientY: start.top + start.height / 2,
+    }),
+  );
+  await new Promise((resolve) => window.setTimeout(resolve, 50));
+  const points = centers(items);
+  const lane = canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
+  const firstGap = { x: (points[1]!.x + points[2]!.x) / 2, y: points[1]!.y };
+  lane?.dispatchEvent(
+    new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer,
+      clientX: firstGap.x,
+      clientY: firstGap.y,
+    }),
+  );
+  await new Promise((resolve) => window.setTimeout(resolve, 50));
+  for (const point of path(items)) {
+    const target =
+      document
+        .elementFromPoint(point.x, point.y)
+        ?.closest<HTMLElement>('[data-lane-item]') ??
+      canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
+    target?.dispatchEvent(
+      new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+        clientX: point.x,
+        clientY: point.y,
+      }),
+    );
+    await new Promise((resolve) => window.setTimeout(resolve, 35));
+  }
+};
+
+const centers = (items: HTMLElement[]) =>
+  items.map((item) => {
+    const { left, right, top, bottom } = item.getBoundingClientRect();
+    return { x: (left + right) / 2, y: (top + bottom) / 2 };
+  });
+
 const meta = {
   title: 'Songs/Chord shard drag and drop',
   component: ChordExplorer,
@@ -85,4 +153,48 @@ export const HandGroups: Story = {
 
 export const LongLaneReversal: Story = {
   beforeEach: () => resetStoryData(song('C Dm Em F G Am Bdim C Dm Em F G')),
+};
+
+export const MidpointOscillation: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F Dm Em F G')),
+  play: async ({ canvasElement }) =>
+    replayDragPath(canvasElement, 0, (items) => {
+      const points = centers(items);
+      const target = items[3]!.getBoundingClientRect();
+      const midpoint = target.left + target.width / 2;
+      return [
+        points[1]!,
+        points[2]!,
+        ...Array.from({ length: 24 }, (_, index) => ({
+          x: midpoint + (index % 2 ? 1 : -1),
+          y: points[3]!.y,
+        })),
+      ];
+    }),
+};
+
+export const RapidCrossAndReverse: Story = {
+  beforeEach: () => resetStoryData(song('C Dm Em F G Am Bdim C Dm Em F G')),
+  play: async ({ canvasElement }) =>
+    replayDragPath(canvasElement, 0, (items) => {
+      const points = centers(items);
+      return [...points.slice(1), ...points.slice(1, -1).reverse()];
+    }),
+};
+
+export const PauseAcrossRowBreak: Story = {
+  beforeEach: () =>
+    resetStoryData(
+      song('C G Am F Dm Em F G', {
+        id: 'verse',
+        name: 'Verse',
+        progression: 'C G Am F Dm Em F G',
+        chordRowBreaks: [3],
+      }),
+    ),
+  play: async ({ canvasElement }) =>
+    replayDragPath(canvasElement, 2, (items) => {
+      const points = centers(items);
+      return [points[3]!, points[4]!, points[5]!, points[5]!];
+    }),
 };
