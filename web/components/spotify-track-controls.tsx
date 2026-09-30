@@ -17,13 +17,15 @@ export type SpotifyPlaybackAccess =
   | 'checking'
   | 'connected'
   | 'disconnected'
-  | 'restricted';
+  | 'breezy-plan-restricted'
+  | 'spotify-premium-required';
 type PlaybackIssue = 'device' | 'rate-limited' | 'unavailable' | null;
 type Props = {
   title: string;
   trackUrl: string;
   onConnect?: () => void;
   onAccessChange?: (access: SpotifyPlaybackAccess) => void;
+  breezyPlanRestricted?: boolean;
   request?: SpotifyRequest;
 };
 
@@ -43,7 +45,8 @@ const issueFor = (message: string): PlaybackIssue => {
   if (/rate.?limit|too many requests/i.test(message)) return 'rate-limited';
   return 'unavailable';
 };
-const restrictedMessage = 'Spotify playback requires a paid plan';
+const breezyPlanMessage = 'Spotify playback requires a paid Breezy Piano plan';
+const spotifyPlanMessage = 'Spotify playback requires Spotify Premium';
 
 function ControlButton({
   label,
@@ -86,12 +89,13 @@ function ControlButton({
       onMouseEnter={() => setHintOpen(true)}
       onMouseLeave={() => setHintOpen(false)}
       onBlur={() => setHintOpen(false)}
+      onFocus={() => setHintOpen(true)}
     >
       {button}
       {message && hintOpen ? (
         <span
           role="tooltip"
-          className="absolute bottom-full left-1/2 z-50 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg"
+          className="absolute left-0 top-full z-50 mt-1.5 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg sm:left-auto sm:right-0"
         >
           {message}
         </span>
@@ -104,9 +108,10 @@ export function SpotifyTrackControls({
   title,
   trackUrl,
   onAccessChange,
+  breezyPlanRestricted = false,
   request = spotifyRequest,
 }: Props) {
-  const [access, setAccess] = useState<SpotifyPlaybackAccess>('checking');
+  const [access, setAccess] = useState<SpotifyPlaybackAccess>(breezyPlanRestricted ? 'breezy-plan-restricted' : 'checking');
   const [devices, setDevices] = useState<SpotifyDevice[]>([]);
   const [deviceId, setDeviceId] = useState('');
   const deviceIdRef = useRef('');
@@ -116,7 +121,7 @@ export function SpotifyTrackControls({
   const [busy, setBusy] = useState(false);
   const [devicePickerOpen, setDevicePickerOpen] = useState(false);
   const onAccessChangeRef = useRef(onAccessChange);
-  const accessRef = useRef<SpotifyPlaybackAccess>('checking');
+  const accessRef = useRef<SpotifyPlaybackAccess>(breezyPlanRestricted ? 'breezy-plan-restricted' : 'checking');
   useEffect(() => {
     onAccessChangeRef.current = onAccessChange;
   }, [onAccessChange]);
@@ -133,8 +138,12 @@ export function SpotifyTrackControls({
   const handleFailure = useCallback(
     (error: unknown) => {
       const text = errorMessage(error);
-      if (/paid accounts|paid plan|premium account/i.test(text)) {
-        changeAccess('restricted');
+      if (/premium|required.*premium/i.test(text)) {
+        changeAccess('spotify-premium-required');
+        setIssue(null);
+        setMessage('');
+      } else if (/paid accounts|paid plan|Breezy Piano/i.test(text)) {
+        changeAccess('breezy-plan-restricted');
         setIssue(null);
         setMessage('');
       } else if (
@@ -203,6 +212,7 @@ export function SpotifyTrackControls({
   }, [changeAccess, request]);
 
   useEffect(() => {
+    if (breezyPlanRestricted) return;
     let active = true;
     request('/api/spotify/connection')
       .then(async (result) => {
@@ -224,21 +234,23 @@ export function SpotifyTrackControls({
     return () => {
       active = false;
     };
-  }, [changeAccess, handleFailure, refresh, request]);
+  }, [breezyPlanRestricted, changeAccess, handleFailure, refresh, request]);
 
   useEffect(() => {
-    if (access !== 'connected') return;
+    if (access !== 'connected' || breezyPlanRestricted) return;
     const timer = window.setInterval(() => {
       void refresh().catch(handleFailure);
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [access, handleFailure, refresh]);
+  }, [access, breezyPlanRestricted, handleFailure, refresh]);
+
+  const playbackAccess = breezyPlanRestricted ? 'breezy-plan-restricted' : access;
 
   const command = async (
     action: string,
     extra: Record<string, unknown> = {},
   ) => {
-    if (access !== 'connected' || !deviceId || busy) return;
+    if (playbackAccess !== 'connected' || !deviceId || busy) return;
     setBusy(true);
     try {
       await request('/api/spotify/playback', {
@@ -276,27 +288,31 @@ export function SpotifyTrackControls({
         ? 'Your last Spotify device is unavailable. Choose another device.'
         : '';
   const controlMessage =
-    access === 'disconnected'
+    playbackAccess === 'disconnected'
       ? 'Connect Spotify'
-      : access === 'restricted'
-        ? restrictedMessage
+      : playbackAccess === 'breezy-plan-restricted'
+        ? breezyPlanMessage
+        : playbackAccess === 'spotify-premium-required'
+          ? spotifyPlanMessage
         : deviceMessage ||
           (issue === 'rate-limited' || issue === 'unavailable'
             ? message
             : undefined);
   const tone =
-    access === 'disconnected' ||
-    access === 'restricted' ||
-    access === 'checking'
+    playbackAccess === 'disconnected' ||
+    playbackAccess === 'breezy-plan-restricted' ||
+    playbackAccess === 'spotify-premium-required' ||
+    playbackAccess === 'checking'
       ? 'muted'
       : issue === 'rate-limited'
         ? 'warning'
         : issue === 'unavailable'
           ? 'error'
           : undefined;
-  const restricted = access === 'restricted' || access === 'checking';
+  const restricted = playbackAccess === 'breezy-plan-restricted' || playbackAccess === 'spotify-premium-required' || playbackAccess === 'checking';
+  const deviceHint = deviceMessage || (restricted || playbackAccess === 'disconnected' ? controlMessage : '');
   const transportDisabled =
-    restricted || access === 'disconnected' || !deviceId || busy;
+    restricted || playbackAccess === 'disconnected' || !deviceId || busy;
 
   return (
     <section
@@ -316,8 +332,9 @@ export function SpotifyTrackControls({
                 variant="ghost"
                 size="icon-sm"
                 className={`rounded-md ${deviceMessage ? 'text-red-400 hover:text-red-300' : tone === 'muted' ? 'text-muted-foreground/50' : tone === 'warning' ? 'text-amber-300 hover:text-amber-200' : 'text-muted-foreground'}`}
-                aria-label="Choose Spotify device"
-                title={deviceMessage || 'Choose Spotify device'}
+                aria-label={deviceHint ? `Choose Spotify device. ${deviceHint}` : 'Choose Spotify device'}
+                aria-disabled={Boolean(deviceHint)}
+                title={deviceHint || 'Choose Spotify device'}
               >
                 <Speaker className="size-4" />
               </Button>
@@ -326,12 +343,12 @@ export function SpotifyTrackControls({
           <Popover.Portal>
             <Popover.Positioner side="top" sideOffset={5} className="z-50">
               <Popover.Popup className="min-w-52 max-w-xs rounded-lg border border-white/10 bg-card p-2 text-xs text-foreground shadow-xl">
-                {deviceMessage ? (
-                  <output className="mb-2 block px-2 py-1 text-red-300">
-                    {deviceMessage}
+                {deviceHint ? (
+                  <output className={`mb-2 block px-2 py-1 ${deviceMessage ? 'text-red-300' : 'text-muted-foreground'}`}>
+                    {deviceHint}
                   </output>
                 ) : null}
-                {devices.length ? (
+                {devices.length && !restricted && playbackAccess !== 'disconnected' ? (
                   <fieldset
                     aria-label="Spotify playback devices"
                     className="space-y-1"
@@ -365,11 +382,11 @@ export function SpotifyTrackControls({
                       />
                     ))}
                   </fieldset>
-                ) : (
+                ) : !deviceHint ? (
                   <p className="px-2 py-1 text-muted-foreground">
                     No available Spotify devices.
                   </p>
-                )}
+                ) : null}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>

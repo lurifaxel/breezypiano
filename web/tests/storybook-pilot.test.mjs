@@ -46,6 +46,7 @@ void test('STORYBOOK-006: each checkout gets a fresh Storybook port and matching
   ]);
   assert.match(environment, /setup-storybook-mcp\.mjs/);
   assert.match(environment, /name = "Run Storybook"[\s\S]*STORYBOOK_PORT/);
+  assert.match(environment, /Run Storybook[\s\S]*nvm use/);
   assert.match(gitignore, /^\/.codex\/config\.toml$/m);
   assert.match(packageJson.scripts.storybook, /\$\{STORYBOOK_PORT:-6006\}/);
   assert.match(packageJson.scripts.storybook, /--exact-port/);
@@ -137,7 +138,7 @@ void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback fail
   );
   for (const story of [
     'Disconnected',
-    'PlanRestricted',
+    'BreezyPlanRestricted',
     'NoAvailableDevice',
     'DeviceUnavailable',
     'RateLimited',
@@ -152,7 +153,6 @@ void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback fail
   for (const duplicate of [
     'NotConnected',
     'ReconnectRequired',
-    'PremiumRequired',
     'UnconfiguredPlayback',
   ]) {
     assert.doesNotMatch(
@@ -163,9 +163,10 @@ void test('SONG-SPOTIFY-017: Spotify stories cover plan access and playback fail
   }
   assert.match(
     stories,
-    /Spotify playback is available for paid accounts\./,
+    /Spotify playback requires a paid Breezy Piano plan/,
     'SONG-SPOTIFY-017: plan restriction message is shown',
   );
+  assert.match(stories, /export const SpotifyPremiumRequired\b/);
 });
 
 void test('SONG-SPOTIFY-018: Spotify playback states render in the Songs app frame', async () => {
@@ -178,6 +179,7 @@ void test('SONG-SPOTIFY-018: Spotify playback states render in the Songs app fra
   assert.match(stories, /<SidebarBrand collapsed=\{false\}/);
   assert.match(stories, /<CardHeader/);
   assert.match(stories, /<CardContent/);
+  assert.match(stories, /<SongPlaybackSettings/);
 });
 
 void test('TEST-ARCH-002: component interactions run in jsdom instead of Storybook browser play tests', async () => {

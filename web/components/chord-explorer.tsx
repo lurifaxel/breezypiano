@@ -28,7 +28,6 @@ import {
   MicOff,
   Menu,
   MoreHorizontal,
-  Minus,
   Music2,
   PanelLeftClose,
   PanelLeftOpen,
@@ -94,7 +93,6 @@ import type { PracticeActivityEvent } from '@/lib/practice-activity';
 import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SETTING_KEY } from '@/lib/practice-activity-settings';
 import { getSupabase } from '@/lib/supabase';
 import { readBrowserData, writeBrowserData } from '@/lib/browser-persistence';
-
 import { PianoKeyboard } from './piano-keyboard';
 import { PracticeActivitySetting } from './practice-activity-setting';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
@@ -110,10 +108,13 @@ import { AccountSettings } from '@/app/components/account-settings';
 import { writeBrowserCredentials } from '@/lib/browser-persistence';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, type AppView } from '@/lib/navigation-state';
 import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-track-controls';
+import { SongHeaderLayout, SongPlaybackSettings } from './song-playback-settings';
 import { SpotifyTrackMenu } from './spotify-track-menu';
 import { SettingsSidebarButton, SettingsSidebarMenu, type SettingsSection } from './settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import type { AccountData } from '@/lib/account-persistence';
+
+const currentTimestamp = () => Date.now();
 
 type ChordExplorerProps = {
   initialChord?: string;
@@ -1420,6 +1421,7 @@ export function ChordExplorer({
   const [spotifyUrlDraft, setSpotifyUrlDraft] = useState('');
   const [spotifyUrlError, setSpotifyUrlError] = useState<string | null>(null);
   const [spotifyPlaybackAccess, setSpotifyPlaybackAccess] = useState<Record<string, SpotifyPlaybackAccess>>({});
+  const [spotifyEligibility, setSpotifyEligibility] = useState<'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted'>('signed-out');
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
   const [pendingChordRowBreakBySection, setPendingChordRowBreakBySection] = useState<Record<string, number | null>>({});
   const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
@@ -2047,7 +2049,7 @@ export function ChordExplorer({
       return;
     }
     startGuideRun();
-    const startedAt = Date.now();
+    const startedAt = currentTimestamp();
     guideStartedAtRef.current = startedAt;
     setGuideStartedAt((current) => ({ ...current, [song.id]: startedAt }));
     setTimingEvents((current) => ({ ...current, [song.id]: [] }));
@@ -3402,7 +3404,7 @@ export function ChordExplorer({
             className={shouldShowAccountSettingsPanel(activeView, settingsSection) ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}
           >
             <h1 className="mb-4 text-xl font-medium">Account sync</h1>
-            <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onReset={resetAccountData} />
+            <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} />
           </div>
 
           {activeView === 'pinned' ? (
@@ -3432,30 +3434,20 @@ export function ChordExplorer({
                   const transposeDisplay = transposeOffsetDisplay(transposeOffset);
                   return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
-                          <label htmlFor={`song-bpm-${song.id}`} className="whitespace-nowrap">BPM</label>
-                          <Input id={`song-bpm-${song.id}`} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={normalizeSongBpm(song.bpm)} onChange={(event) => updateSong(song.id, { bpm: normalizeSongBpm(Number(event.target.value)) })} className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
-                          <Button type="button" variant={songGuidePlaying[song.id] ? 'default' : 'outline'} size="sm" aria-label={songGuidePlaying[song.id] ? 'Stop song' : 'Play song'} aria-pressed={songGuidePlaying[song.id] ?? false} onClick={() => toggleSongGuidePlayback(song)} disabled={!selectedSongGuideChords.length}>{songGuidePlaying[song.id] ? 'Stop' : 'Play'}</Button>
-                          </div>
-                          <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
-                            <span aria-live="polite" className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {transposeDisplay.pitchClass}{transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}</span>
-                            <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset - 1 })}><Minus /></Button>
-                            <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" onClick={() => updateSong(song.id, { transposeOffset: transposeOffset + 1 })}><Plus /></Button>
-                            <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" onClick={() => updateSong(song.id, { transposeOffset: 0 })} disabled={transposeOffset === 0}>Reset</Button>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-start gap-3">
+                      <SongHeaderLayout
+                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${transposeDisplay.pitchClass}${transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}`} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} />}
+                        actions={
+                          <>
                           <div className="flex items-start gap-1">
-                            <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} access={accountMode === 'account' ? spotifyPlaybackAccess[song.id] : undefined} onConnect={openSettings} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
+                          <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} access={spotifyEligibility === 'breezy-plan-restricted' ? 'breezy-plan-restricted' : spotifyEligibility === 'allowed' || spotifyEligibility === 'checking' ? spotifyPlaybackAccess[song.id] : undefined} onConnect={openSettings} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
                           </div>
-                          {accountMode === 'account' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} onAccessChange={(access) => setSpotifyPlaybackAccess((current) => current[song.id] === access ? current : { ...current, [song.id]: access })} /> : null}
+                          {spotifyEligibility !== 'signed-out' && song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} breezyPlanRestricted={spotifyEligibility === 'breezy-plan-restricted'} onAccessChange={(access) => setSpotifyPlaybackAccess((current) => current[song.id] === access ? current : { ...current, [song.id]: access })} /> : null}
                           {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
                           {enabledSongViewModes(songViewFeatures).map((viewMode) => viewMode === 'chords' ? <Button key={viewMode} type="button" variant={mode === 'chords' ? 'default' : 'outline'} size="sm" aria-label="Show chords" aria-pressed={mode === 'chords'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }))}>Chords</Button> : viewMode === 'notes' ? <Button key={viewMode} type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show classical notes" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'notes' }))}>Notes</Button> : <Button key={viewMode} type="button" variant={mode === 'falling-notes' ? 'default' : 'outline'} size="sm" aria-label="Show falling notes" aria-pressed={mode === 'falling-notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'falling-notes' }))}>Falling</Button>)}
                           </div> : null}
-                        </div>
-                      </div>
+                          </>
+                        }
+                      />
                     </CardHeader>
                     <CardContent className="space-y-3 pt-0">
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}

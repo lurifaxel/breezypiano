@@ -58,16 +58,19 @@ export function SpotifyTrackMenu({
       </Button>
     );
   }
-  if (hasTrack && access === 'restricted') {
+  if (hasTrack && (access === 'breezy-plan-restricted' || access === 'spotify-premium-required')) {
+    const message = access === 'spotify-premium-required'
+      ? 'Spotify playback requires Spotify Premium'
+      : 'Spotify playback requires a paid Breezy Piano plan';
     return (
-      <span className="relative inline-flex">
+      <span className="relative inline-flex" onFocus={() => setPlanHintOpen(true)} onBlur={() => setPlanHintOpen(false)}>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Spotify playback requires a paid plan"
+          aria-label={message}
           aria-disabled="true"
-          title="Spotify playback requires a paid plan"
+          title={message}
           className="text-muted-foreground/50"
           onClick={() => setPlanHintOpen((open) => !open)}
         >
@@ -76,9 +79,9 @@ export function SpotifyTrackMenu({
         {planHintOpen ? (
           <span
             role="tooltip"
-            className="absolute bottom-full left-1/2 z-50 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg"
+            className="absolute left-0 top-full z-50 mt-1.5 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg sm:left-auto sm:right-0"
           >
-            Spotify playback requires a paid plan
+            {message}
           </span>
         ) : null}
       </span>

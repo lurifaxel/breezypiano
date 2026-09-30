@@ -252,11 +252,36 @@ describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
   it('SONG-SPOTIFY-017: restricted plans keep controls disabled and show the paid plan hint on tap', async () => {
     const request = vi.fn(async () => { throw new Error('Spotify playback is available for paid accounts.'); });
     render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
-    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Spotify playback requires a paid plan' });
+    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Spotify playback requires a paid Breezy Piano plan' });
     expect((play as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(play);
-    expect(await screen.findByText('Spotify playback requires a paid plan')).toBeTruthy();
+    const device = screen.getByRole('button', { name: 'Choose Spotify device. Spotify playback requires a paid Breezy Piano plan' });
+    expect((device as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
+    play.focus();
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Spotify playback requires a paid Breezy Piano plan');
     expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('SONG-SPOTIFY-017: distinguishes Spotify Premium restrictions from Breezy Piano plans', async () => {
+    const request = vi.fn(async () => { throw new Error('Spotify playback requires a Spotify Premium account.'); });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    const play = await screen.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Spotify playback requires Spotify Premium' });
+    fireEvent.click(play);
+    expect(await screen.findByText('Spotify playback requires Spotify Premium')).toBeTruthy();
+  });
+
+  it('SONG-SPOTIFY-017: Breezy Piano restrictions show all four disabled controls without requesting playback', async () => {
+    const request = vi.fn();
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" breezyPlanRestricted request={request} />);
+
+    for (const name of [
+      'Choose Spotify device. Spotify playback requires a paid Breezy Piano plan',
+      'Rewind Spotify 5 seconds. Spotify playback requires a paid Breezy Piano plan',
+      'Play Autumn Leaves in Spotify. Spotify playback requires a paid Breezy Piano plan',
+      'Advance Spotify 5 seconds. Spotify playback requires a paid Breezy Piano plan',
+    ]) {
+      expect((screen.getByRole('button', { name }) as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
+    }
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('SONG-SPOTIFY-011: an empty device list marks the device control red and shows its hint on tap', async () => {
@@ -350,9 +375,9 @@ describe('SONG-SPOTIFY-002: Spotify track actions menu', () => {
   });
 
   it('shows the paid plan hint when the muted Spotify icon is tapped', async () => {
-    render(<SpotifyTrackMenu title="Autumn Leaves" hasTrack access="restricted" onOpenApp={vi.fn()} onOpenWeb={vi.fn()} onAddTrack={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Spotify playback requires a paid plan' }));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Spotify playback requires a paid plan');
+    render(<SpotifyTrackMenu title="Autumn Leaves" hasTrack access="breezy-plan-restricted" onOpenApp={vi.fn()} onOpenWeb={vi.fn()} onAddTrack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spotify playback requires a paid Breezy Piano plan' }));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Spotify playback requires a paid Breezy Piano plan');
   });
 
   it('offers Spotify app and web actions from one Spotify icon', async () => {

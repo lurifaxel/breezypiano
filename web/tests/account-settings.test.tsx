@@ -53,10 +53,11 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
+  onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
   persistenceMode?: 'browser' | 'account';
 }) {
   return <AccountSettings
@@ -64,6 +65,7 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
     onLoad={() => {}}
     onLoadChats={onChats}
     onAccountReadyChange={onReady}
+    onSpotifyEligibilityChange={onEligibility}
     persistenceMode={persistenceMode}
   />;
 }
@@ -114,6 +116,14 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     render(<Harness onChats={onChats} />);
 
     await waitFor(() => expect(onChats).toHaveBeenCalledWith([remoteChat]));
+  });
+
+  it('reports Breezy Piano plan eligibility separately from account persistence mode', async () => {
+    mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'free' });
+    const onEligibility = vi.fn();
+    render(<Harness onEligibility={onEligibility} />);
+
+    await waitFor(() => expect(onEligibility).toHaveBeenCalledWith('breezy-plan-restricted'));
   });
 
   it('restores browser chats when an interrupted account has no remote snapshot', async () => {

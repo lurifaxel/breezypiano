@@ -39,4 +39,4 @@ command = "cd \"$CODEX_WORKTREE_PATH/web\" && npm run dev"
 [[actions]]
 name = "Run Storybook"
 icon = "tool"
-command = "cd \"$CODEX_WORKTREE_PATH/web\" && port=$(sed -n 's/^STORYBOOK_PORT=//p' .env) && test -n \"$port\" && STORYBOOK_PORT=\"$port\" npm run storybook"
+command = ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && cd \"$CODEX_WORKTREE_PATH\" && nvm use && cd web && port=$(sed -n 's/^STORYBOOK_PORT=//p' .env) && test -n \"$port\" && STORYBOOK_PORT=\"$port\" npm run storybook"

@@ -8,7 +8,7 @@ import { SpotifyTrackControls } from './spotify-track-controls';
 import { SpotifyTrackMenu } from './spotify-track-menu';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader } from './ui/card';
-import { Input } from './ui/input';
+import { SongHeaderLayout, SongPlaybackSettings } from './song-playback-settings';
 import type { SpotifyRequest } from '@/lib/spotify-client';
 
 const request: SpotifyRequest = async (path, init) => {
@@ -147,37 +147,17 @@ function SpotifySongView({
   onConnect,
 }: {
   controls: ReactNode;
-  access?: 'checking' | 'connected' | 'disconnected' | 'restricted';
+  access?: 'checking' | 'connected' | 'disconnected' | 'breezy-plan-restricted' | 'spotify-premium-required';
   onConnect?: () => void;
 }) {
   return (
     <AppStoryShell>
       <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
         <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <fieldset className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground">
-                <legend className="sr-only">Song playback</legend>
-                <label htmlFor="story-song-bpm" className="whitespace-nowrap">
-                  BPM
-                </label>
-                <Input
-                  id="story-song-bpm"
-                  aria-label="Song BPM"
-                  value="100"
-                  readOnly
-                  className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums"
-                />
-                <Button type="button" variant="outline" size="sm">
-                  Play
-                </Button>
-              </fieldset>
-              <fieldset className="rounded-lg border border-white/10 px-3 py-2 text-xs text-muted-foreground">
-                <legend className="sr-only">Song transpose</legend>
-                Transpose 0 · pc 0
-              </fieldset>
-            </div>
-            <div className="flex flex-wrap items-start gap-3">
+          <SongHeaderLayout
+            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} transposeLabel="Transpose 0 · pc 0" transposeOffset={0} onTranspose={() => {}} />}
+            actions={
+              <>
               <SpotifyTrackMenu
                 title="Autumn Leaves"
                 hasTrack
@@ -188,8 +168,9 @@ function SpotifySongView({
                 onConnect={onConnect}
               />
               {controls}
-            </div>
-          </div>
+              </>
+            }
+          />
         </CardHeader>
         <CardContent className="space-y-5 pt-0">
           <div className="rounded-xl border border-white/8 bg-black/10 p-4">
@@ -255,11 +236,11 @@ function SpotifyPlaybackStory({
   args: React.ComponentProps<typeof SpotifyTrackControls>;
 }) {
   const [access, setAccess] = useState<
-    'checking' | 'connected' | 'disconnected' | 'restricted'
+    'checking' | 'connected' | 'disconnected' | 'breezy-plan-restricted' | 'spotify-premium-required'
   >('checking');
   return (
     <SpotifySongView
-      access={access}
+      access={args.breezyPlanRestricted ? 'breezy-plan-restricted' : access}
       onConnect={() => {}}
       controls={<SpotifyTrackControls {...args} onAccessChange={setAccess} />}
     />
@@ -273,13 +254,35 @@ export const ConnectedPlayback: Story = {};
 
 export const Disconnected: Story = {
   args: { request: async () => ({ connected: false }), onConnect: () => {} },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const play = await canvas.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Connect Spotify' });
+    play.focus();
+    await expect(canvas.getByRole('tooltip')).toHaveTextContent('Connect Spotify');
+  },
 };
 
-export const PlanRestricted: Story = {
+export const BreezyPlanRestricted: Story = {
   args: {
-    request: async () => {
-      throw new Error('Spotify playback is available for paid accounts.');
-    },
+    breezyPlanRestricted: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const play = await canvas.findByRole('button', { name: 'Play Autumn Leaves in Spotify. Spotify playback requires a paid Breezy Piano plan' });
+    await expect(canvas.getByRole('button', { name: 'Choose Spotify device. Spotify playback requires a paid Breezy Piano plan' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(play);
+    await expect(canvas.getByRole('tooltip')).toHaveTextContent('Spotify playback requires a paid Breezy Piano plan');
+  },
+};
+
+export const SpotifyPremiumRequired: Story = {
+  args: {
+    request: playbackFailure('Spotify playback requires a Spotify Premium account.'),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /Play Autumn Leaves in Spotify|Pause Spotify/ }));
+    await expect(canvas.getByRole('tooltip')).toHaveTextContent('Spotify playback requires Spotify Premium');
   },
 };
 
