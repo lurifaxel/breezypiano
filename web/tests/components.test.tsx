@@ -5,7 +5,7 @@ import {
   AiVisualFeedbackContext,
 } from '../components/ai-visual-card';
 import { PianoKeyboard } from '../components/piano-keyboard';
-import { SongNoteTimeline } from '../components/song-note-timeline';
+import { SongNoteTimeline, SongStaffNotation } from '../components/song-note-timeline';
 import { PracticeActivitySetting } from '../components/practice-activity-setting';
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
@@ -495,6 +495,25 @@ describe('COMPONENT-004: note timeline', () => {
     rerender(<SongNoteTimeline song={song} section={section} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt([], 0)} />);
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Falling notes timeline' })).toBeNull();
+  });
+});
+
+describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', () => {
+  it('shows a horizontal-scroll cue on narrow score surfaces', () => {
+    render(<SongStaffNotation song={{ bpm: 100, sections: [] }} section={{ id: 'empty', progression: '', noteEvents: [] }} />);
+    expect(screen.getByText('Scroll to see full score')).toBeTruthy();
+  });
+
+  it('does not infer phrase slurs from note count alone', () => {
+    const { container } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [] }}
+      section={{ id: 'verse', progression: '', noteEvents: [
+        { id: 'n1', pitch: 60, start: 0, duration: 1, hand: 'right' },
+        { id: 'n2', pitch: 62, start: 1, duration: 1, hand: 'right' },
+        { id: 'n3', pitch: 64, start: 2, duration: 1, hand: 'right' },
+      ] }}
+    />);
+    expect(container.querySelector('[data-notation-slur]')).toBeNull();
   });
 });
 

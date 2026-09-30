@@ -268,11 +268,12 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-011: Classical Notes presents treble and bass as one grand-staff system with a connecting brace and shared vertical barlines.
 - SONG-NOTES-012: Grand-staff measure lines align both hands to the same canonical timing boundaries.
 - SONG-NOTES-013: The classical Notes surface renders inferred rests, dotted noteheads, and tuplet labels from canonical timing gaps and subdivisions.
-- SONG-NOTES-014: The classical Notes surface renders phrase slurs above connected note groups without changing canonical note timing.
+- SONG-NOTES-014: The classical Notes surface renders slurs only for source-authored phrase relations and never infers them from note count.
 - SONG-NOTES-015: During playback or active guidance, a translucent vertical playhead aligns with the active canonical note time.
 - SONG-NOTES-016: Notes outside either five-line staff receive ledger lines at the correct pitch positions.
 - SONG-NOTES-017: Canonical note velocity can produce a restrained dynamic marking without changing note timing or pitch.
 - SONG-NOTES-018: The classical Notes surface uses a notation engraving renderer for note, beam, slur, rest, and barline geometry instead of independently positioned decorative shapes.
+- SONG-NOTES-019: Narrow sheet music surfaces keep the full score horizontally scrollable and show a visible cue that more score is available.
 - SONG-NOTES-STORY-001: Storybook shows the sheet music in a Songs-view frame with empty, engraved, guided-highlight, and repeated-passage states; Notes is selected in its display-mode controls.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
