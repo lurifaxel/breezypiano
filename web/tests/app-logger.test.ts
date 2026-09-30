@@ -79,3 +79,16 @@ void test('LOG-030: split streamed dialog fill events redact credential values w
   const events = entry.context.events as Array<{ arguments: string }>;
   assert.equal(JSON.parse(events[0]!.arguments).value, '[redacted]');
 });
+
+void test('LOG-031: streamed function argument deltas do not expose credential fragments', () => {
+  const entry = createLocalAppLogEntry('ai.trace', {
+    events: [
+      { type: 'response.function_call_arguments.delta', call_id: 'call-1', delta: '{"operation":"fill","label":"Password","value":"p@ssword' },
+      { type: 'response.function_call_arguments.done', call_id: 'call-1', arguments: '{"operation":"fill","label":"Password","value":"p@ssword"}' },
+    ],
+  });
+  const events = entry.context.events as Array<{ delta?: string; arguments?: string }>;
+  assert.equal(events[0]!.delta, '[redacted argument delta]');
+  assert.equal(JSON.parse(events[1]!.arguments!).value, '[redacted]');
+  assert.doesNotMatch(JSON.stringify(events), /p@ssword/);
+});

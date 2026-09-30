@@ -100,7 +100,11 @@ const localTraceContext = (context: unknown, key = ''): unknown => {
   if (typeof context === 'bigint') return Number(context);
   if (Array.isArray(context)) return context.map((item) => localTraceContext(item));
   if (typeof context !== 'object') return undefined;
-  return Object.fromEntries(Object.entries(redactVoiceDialogValue(context as Record<string, unknown>)).flatMap(([key, value]) => {
+  const safeRecord = { ...(context as Record<string, unknown>) };
+  if (safeRecord.type === 'response.function_call_arguments.delta' && typeof safeRecord.delta === 'string') {
+    safeRecord.delta = '[redacted argument delta]';
+  }
+  return Object.fromEntries(Object.entries(redactVoiceDialogValue(safeRecord)).flatMap(([key, value]) => {
     if (localTraceCredentialKey.test(key)) return [];
     const traceValue = localTraceContext(value, key);
     return traceValue === undefined ? [] : [[key, traceValue]];
