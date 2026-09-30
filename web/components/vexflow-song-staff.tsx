@@ -27,7 +27,7 @@ const makeNote = (pitch: number, beats: number, active: boolean, clef: 'treble' 
   return note;
 };
 
-const addRest = (beats: number, clef: 'treble' | 'bass') => new StaveNote({ keys: [beats >= 3.5 ? clef === 'treble' ? 'd/5' : 'f/3' : 'b/4'], duration: durationName(beats) + 'r', clef });
+const addRest = (beats: number, clef: 'treble' | 'bass') => new StaveNote({ keys: [beats >= 3.5 ? clef === 'treble' ? 'd/5' : 'f/3' : clef === 'treble' ? 'b/4' : 'd/3'], duration: durationName(beats) + 'r', clef });
 
 const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, events: ReturnType<typeof buildSongNoteTimeline>, startBeat: number, beatMs: number, activePitches: number[], activeOccurrences: Set<string>, hand: 'left' | 'right') => {
   const endBeat = startBeat + 4;
@@ -178,6 +178,6 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
       {section.repeatRegions?.length ? <span data-notation-repeat="true" data-repeat-count={section.repeatRegions.map((repeat) => repeat.times).join(',')} className="sr-only" aria-hidden="true" /> : null}
       {dynamic ? <span data-notation-dynamic="true" className="absolute left-[14%] top-[8rem] z-20 font-serif text-xl italic text-white/80" aria-hidden="true">{dynamic}</span> : null}
     </div>
-    <span className="pointer-events-none absolute bottom-5 right-2 z-40 rounded bg-zinc-950/90 px-2 py-1 text-[10px] text-white/75 sm:hidden">Scroll to see full score</span>
+    <span className="pointer-events-none absolute bottom-5 right-2 z-40 rounded bg-zinc-950/90 px-2 py-1 text-[10px] text-white/75">Scroll to see full score</span>
   </section>;
 }

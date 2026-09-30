@@ -501,7 +501,7 @@ describe('COMPONENT-004: note timeline', () => {
 describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', () => {
   it('shows a horizontal-scroll cue on narrow score surfaces', () => {
     render(<SongStaffNotation song={{ bpm: 100, sections: [] }} section={{ id: 'empty', progression: '', noteEvents: [] }} />);
-    expect(screen.getByText('Scroll to see full score')).toBeTruthy();
+    expect(screen.getByText('Scroll to see full score').className).not.toContain('sm:hidden');
   });
 
   it('does not infer phrase slurs from note count alone', () => {

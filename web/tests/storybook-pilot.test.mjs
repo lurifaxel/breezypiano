@@ -187,10 +187,14 @@ void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guid
     resolve(root, 'components/song-note-timeline.stories.tsx'),
     'utf8',
   );
-  for (const story of ['EmptySection', 'ClassicalScore', 'GuidedPlayback', 'RepeatPassage']) {
-    assert.match(stories, new RegExp(`export const ${story}\\b`));
-  }
+  assert.match(stories, /export const EmptySection:[\s\S]*?noteEvents: \[\]/);
+  assert.match(stories, /args: \{ song, section: song\.sections\[0\] \}/);
+  assert.match(stories, /export const GuidedPlayback:[\s\S]*?guided: true, playedNotes: \[72, 48\]/);
+  assert.match(stories, /export const RepeatPassage:[\s\S]*?times: 4/);
   assert.match(stories, /SongsViewFrame/);
+  assert.match(stories, /max-w-6xl/);
+  assert.match(stories, /Songs sidebar/);
+  assert.match(stories, /Bottom piano keyboard/);
   assert.match(stories, /Notation sample/);
   assert.match(stories, /Song display mode/);
 });
