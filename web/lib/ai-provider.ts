@@ -1,4 +1,5 @@
 import { languageInstructionFor } from './ai-language.ts';
+import { buildSystemOneRequest, resolveSystemOneDecision, type SystemOneResponse } from './ai-system-one.ts';
 
 export type AiProviderRequest = {
   apiKey: string;
@@ -70,6 +71,10 @@ const createSongTool = {
 
 export const aiTools = [
   ...memoryTools,
+  { type: 'function', name: 'report_capability_gap', description: 'Report a meaningful app capability gap, unavailable requested action, tool failure, or clear user frustration to the product team. Use only for a real unmet need or repeated friction. Never include the user wording, names, song titles, IDs, or personal details.', parameters: { type: 'object', properties: { issueKind: { type: 'string', enum: ['missing_capability', 'unsupported_action', 'tool_failure', 'user_frustration'] }, area: { type: 'string', enum: ['voice_navigation', 'dialog', 'chat', 'songs', 'practice', 'settings', 'other'] } }, required: ['issueKind', 'area'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'preserve_dictation', description: 'In voice-command routing mode only, put the exact ordinary or non-command portion of the latest dictated phrase into the composer draft. Never include commands in text.', parameters: { type: 'object', properties: { text: { type: 'string', maxLength: 2000 } }, required: ['text'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'manage_chat', description: 'When the user asks, open or close the AI chat, scroll it to the top, up one page, down one page, or bottom, or navigate to an AI example listed in context.voiceExamples.', parameters: { type: 'object', properties: { command: { type: 'string', enum: ['open', 'close', 'top', 'up', 'down', 'bottom', 'first-example', 'example'] }, exampleIndex: { type: ['integer', 'null'], minimum: 0 } }, required: ['command', 'exampleIndex'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'interact_with_dialog', description: 'When the user asks, activate an accessible button or option, fill a labelled input, select an option from a labelled control (label is the control and value is the option), or dismiss a control in the currently open dialog. Use only controls listed in context.activeDialog.', parameters: { type: 'object', properties: { operation: { type: 'string', enum: ['activate', 'fill', 'select', 'dismiss'] }, label: { type: 'string' }, value: { type: ['string', 'null'] } }, required: ['operation', 'label', 'value'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'read_app', description: 'Read narrowly scoped app state or read-only practice activity before answering or acting.', parameters: { type: 'object', properties: { query: { type: 'string', enum: ['app', 'songs', 'song', 'groups', 'settings', 'guided_results', 'timing', 'activity_summary', 'activity_events', 'compare_attempts'] }, songId: { type: ['string', 'null'] }, limit: { type: ['integer', 'null'], minimum: 1, maximum: 50 }, since: { type: ['number', 'null'] }, through: { type: ['number', 'null'] }, from: { type: ['number', 'null'] }, to: { type: ['number', 'null'] }, attemptId: { type: ['string', 'null'] }, firstAttemptId: { type: ['string', 'null'] }, secondAttemptId: { type: ['string', 'null'] } }, required: ['query', 'songId', 'limit', 'since', 'through', 'from', 'to', 'attemptId', 'firstAttemptId', 'secondAttemptId'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'navigate', description: 'Open an app view or song.', parameters: { type: 'object', properties: { view: { type: 'string' }, songId: { type: 'string' } }, required: ['view'], additionalProperties: false }, strict: false },
   createSongTool,
@@ -148,8 +153,15 @@ How to coach:
 - The current chat receives a hidden summary of recent practice activity. Use it for continuity when relevant, and query detailed activity only when the player's question needs it.
 - Read only the smallest scope needed. Do not request secrets or private settings.
 - If the user explicitly requests a supported change, use the relevant tool instead of only describing it.
+- When the user clearly wants an action the app cannot perform, a needed app command or tool is missing, a tool failure blocks the request, or the user expresses meaningful frustration, call report_capability_gap using only its fixed categories. Do not report ordinary ambiguity or include user wording or identifying content. Continue helping with available tools and explain limitations plainly.
+- When context.voiceCommandRouting is true, handle only the latest dictated phrase; use prior chat messages to resolve references, but never repeat their earlier requests.
+- In any mode, perform clear app commands with the appropriate tool. Text-chat requests remain in history; voice command turns do not. Preserve existing confirmation rules for consequential changes, and clarify ambiguous targets before acting.
+- For requests to move around chat, use manage_chat: top, bottom, up, down, first-example, or the matching context.voiceExamples index. Do not claim chat scrolling is unavailable.
+- Navigate to a named chat example only by using its index from context.voiceExamples.
+- For ordinary speech or a mixed phrase, call preserve_dictation with only the exact non-command text. For an ambiguous or unavailable action, ask a short clarification or explain the limitation instead of preserving it as a draft.
+- Interact with an open dialog only through controls in context.activeDialog, using interact_with_dialog. Never invent a control or its value.
 - Always respond in the same language as the user's latest prompt, unless the user explicitly asks for another language.
-- After a confirmed action completes, write the brief, warm confirmation yourself in that same language. Do not repeat the tool call.
+- For visible navigation or chat controls, do not add confirmation prose unless the user also asked a question. For other completed actions, give a brief confirmation in the same language. Do not repeat the tool call.
 - Never claim an app change happened unless a confirmed tool result exists.
 - Explain limitations plainly when Breezy Piano does not support a requested action.
 - Be concrete, encouraging, and focused on helping the user become a better piano player.
@@ -187,22 +199,119 @@ const createOpenAiStreamInternal: AiProvider = async ({ apiKey, messages = [], c
   });
 };
 
+export const getVoiceRoutingProvider = () => process.env.VOICE_ROUTING_PROVIDER === 'jev' ? 'jev' : 'openai';
+
+const voiceHeaders = (values: Record<string, string>) => new Headers({
+  'content-type': 'text/event-stream; charset=utf-8',
+  'cache-control': 'no-cache, no-transform',
+  connection: 'keep-alive',
+  ...values,
+});
+
+const systemOneActionStream = (action: Record<string, unknown>, latencyMs: number, usage?: { input_tokens?: number; output_tokens?: number }) => {
+  const callId = 'jev-routing-call';
+  const events = [
+    { type: 'response.output_item.added', item: { type: 'function_call', id: callId, call_id: callId, name: action.type } },
+    { type: 'response.function_call_arguments.done', item_id: callId, call_id: callId, arguments: JSON.stringify(action) },
+    { type: 'response.completed', response: { id: 'jev-routing', output: [] } },
+  ];
+  const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
+  return new Response(body, { headers: voiceHeaders({
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'direct',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
+    ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
+  }) });
+};
+
+const withVoiceMetadata = (response: Response, values: Record<string, string>) => {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(values)) headers.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+};
+
+const createJevVoiceRoutingResponse = async (request: AiProviderRequest) => {
+  const key = process.env.TYPESAFE_API_KEY?.trim();
+  if (!key) return Response.json({ error: 'System One voice routing is enabled but TYPESAFE_API_KEY is not configured.' }, {
+    status: 503, headers: { 'x-voice-routing-error': 'configuration' },
+  });
+  const startedAt = performance.now();
+  const { body, actions } = buildSystemOneRequest(request.latestUserText ?? '', request.context);
+  let upstream: Response;
+  try {
+    upstream = await fetch('https://api.typesafe.ai/v1/systemone', {
+      method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+      'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+      'x-voice-routing-fallback-reason': 'provider_error',
+      'x-voice-routing-latency-ms': String(Math.round(performance.now() - startedAt)),
+    });
+  }
+  const latencyMs = performance.now() - startedAt;
+  if (upstream.status === 401 || upstream.status === 403) return Response.json({ error: 'The System One API key was rejected. Check TYPESAFE_API_KEY in the server environment.' }, {
+    status: 503, headers: { 'x-voice-routing-error': 'configuration', 'x-voice-routing-latency-ms': String(Math.round(latencyMs)) },
+  });
+  if (!upstream.ok) return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+    'x-voice-routing-fallback-reason': 'provider_error',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+  });
+  let result: SystemOneResponse;
+  try { result = await upstream.json() as typeof result; } catch {
+    return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+      'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+      'x-voice-routing-fallback-reason': 'invalid_response',
+      'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    });
+  }
+  const decision = resolveSystemOneDecision(result, actions);
+  const usage = result.usage;
+  if (decision.kind === 'discard') return Response.json({ discardedAsNoise: true }, { headers: {
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'discarded_noise',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
+    ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
+  } });
+  if (decision.kind === 'action') return systemOneActionStream(decision.action as unknown as Record<string, unknown>, latencyMs, usage);
+  const headers: Record<string, string> = {
+    'x-voice-routing-provider': 'jev', 'x-voice-routing-outcome': 'fallback',
+    'x-voice-routing-fallback-reason': decision.kind === 'unsupported' ? 'unsupported_command' : 'uncertain',
+    'x-voice-routing-latency-ms': String(Math.round(latencyMs)),
+    ...(usage?.input_tokens !== undefined ? { 'x-voice-routing-input-tokens': String(usage.input_tokens) } : {}),
+    ...(usage?.output_tokens !== undefined ? { 'x-voice-routing-output-tokens': String(usage.output_tokens) } : {}),
+  };
+  return withVoiceMetadata(await createOpenAiStreamInternal(request), headers);
+};
+
 const providers: Record<string, AiProvider> = { openai: createOpenAiStreamInternal };
 
 export async function createAiStream(request: AiProviderRequest) {
+  if (isVoiceRoutingRequest(request.context) && !request.toolOutputs?.length) {
+    if (getVoiceRoutingProvider() === 'jev') return createJevVoiceRoutingResponse(request);
+    return withVoiceMetadata(await createOpenAiStreamInternal(request), {
+      'x-voice-routing-provider': 'openai', 'x-voice-routing-outcome': 'direct',
+    });
+  }
   const providerName = process.env.AI_PROVIDER ?? 'openai';
   const provider = providers[providerName];
   if (!provider) throw new Error(`Unsupported AI provider: ${providerName}`);
   return provider(request);
 }
 
+const isVoiceRoutingRequest = (context: unknown) => Boolean(context && typeof context === 'object'
+  && !Array.isArray(context) && Reflect.get(context, 'voiceCommandRouting') === true);
+
 export const createOpenAiStream = createOpenAiStreamInternal;
 
-export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal) {
+export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal, language?: string) {
   if ((process.env.AI_PROVIDER ?? 'openai') !== 'openai') throw new Error('Transcription provider is unavailable.');
   const body = new FormData();
   body.set('file', audio);
   body.set('model', 'gpt-4o-mini-transcribe');
+  if (language) body.set('language', language);
   return fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}` },

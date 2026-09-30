@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateLegacyBrowserChats, persistableChats, editChatFromMessage, getUnreferencedAttachmentIds, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
+import { migrateLegacyBrowserChats, persistableChats, appendVoiceCommandResult, createVoiceTranscript, createVoiceReply, editChatFromMessage, getChatContextMessages, getChatScrollTop, getVisibleChatMessages, getUnreferencedAttachmentIds, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isChatAtBottom, isAttachmentUploadCurrent, isImagePreviewReady, orderAiChatParts, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceMessageInChat, transcriptionRetryMessage, updateChatMessages, type ChatConversation, type ChatMessage } from '../lib/ai-chat.ts';
 import { canAcceptAttachment, canSubmitChat, validateImageAttachment, type ChatAttachment } from '../lib/ai-attachments.ts';
+import { transcriptionFailureLogContext } from '../lib/voice-activity.ts';
 
 const messages: ChatMessage[] = [
   { id: 'u1', role: 'user', content: 'First' },
@@ -34,6 +35,54 @@ void test('AI-CHAT-070/071: emptying a placeholder message preserves the convers
   const emptied = updateChatMessages(started, 'chat-1', () => []);
   assert.equal(persistableChats(emptied).length, 1);
   assert.equal(emptied[0]?.ephemeral, false);
+});
+
+void test('AI-TRANSCRIBE-016: visual-only voice responses become assistant chat messages', () => {
+  const visual = { type: 'chord' as const, chord: 'C', description: 'C major', benefit: 'Practice harmony' };
+  assert.deepEqual(createVoiceReply({ id: 'reply', content: '', visuals: [visual] }), {
+    id: 'reply', role: 'assistant', content: '', visuals: [visual],
+  });
+  assert.equal(createVoiceReply({ id: 'empty', content: '' }), null);
+  assert.equal(hasAiResponseOutput({ visuals: [visual] }), true);
+  assert.equal(hasAiResponseOutput({ preservedDictation: 'keep this' }), true);
+  assert.equal(hasAiResponseOutput({}), false);
+});
+
+void test('AI-CHAT-165 / AI-TRANSCRIBE-022/023/027/029: failed and actionable voice transcripts show while no-response speech stays hidden', () => {
+  const voice = createVoiceTranscript('Open the first song', 'voice-1');
+  const text = { id: 'text-1', role: 'user' as const, content: 'Explain this chord' };
+  const command = showVoiceMessageInChat([text, voice], 'voice-1')[1];
+  assert.deepEqual(voice, { id: 'voice-1', role: 'user', content: 'Open the first song', source: 'voice' });
+  assert.deepEqual(getVisibleChatMessages([text, voice], false), [text]);
+  assert.deepEqual(getVisibleChatMessages([text, voice], true), [text, voice]);
+  const result = { id: 'result-1', role: 'assistant' as const, content: 'Done: Open songs.' };
+  const withResult = appendVoiceCommandResult([text, voice], 'voice-1', result);
+  assert.deepEqual(withResult, [text, command, result]);
+  assert.deepEqual(getVisibleChatMessages(withResult, false), [text, command, result]);
+  const spokenReply = createVoiceTranscript('Tell me some basic chord theory.', 'voice-reply');
+  const shownReply = showVoiceMessageInChat([spokenReply], spokenReply.id);
+  assert.deepEqual(getVisibleChatMessages(shownReply, false), shownReply);
+  const noResponse = createVoiceTranscript('Unrelated background speech', 'voice-no-response');
+  assert.deepEqual(getVisibleChatMessages([noResponse], false), []);
+  assert.deepEqual(getChatContextMessages([text, voice, { ...voice, id: 'noise', excludedFromContext: true }]), [text, voice]);
+});
+
+void test('AI-TRANSCRIBE-028: transcription diagnostics separate local response reason from standard telemetry', () => {
+  const contexts = transcriptionFailureLogContext({ stage: 'request', status: 422, audioBytes: 12_268, audioType: 'audio/webm;codecs=opus', durationMs: 1_420, errorName: 'Error', responseError: 'No speech was detected. Please try again.' });
+  assert.deepEqual(contexts.standard, { provider: 'openai', stage: 'request', status: 422, audioBytes: 12_268, audioType: 'audio/webm;codecs=opus', durationMs: 1_420, errorName: 'Error' });
+  assert.equal(contexts.local.responseError, 'No speech was detected. Please try again.');
+});
+
+void test('AI-CHAT-141: voice exercise choices follow rendered chat examples and exclude hidden messages', () => {
+  assert.deepEqual(getVoiceChatExamples([
+    { id: 'user', role: 'user', content: 'show me an exercise' },
+    { id: 'first', role: 'assistant', content: '', visuals: [{ type: 'sequence', name: 'Finger warmup', notes: [{ pitch: 60, start: 0, duration: 100 }] }] },
+    { id: 'hidden', role: 'assistant', content: '', hidden: true, visuals: [{ type: 'sequence', name: 'Hidden exercise', notes: [{ pitch: 60, start: 0, duration: 100 }] }] },
+    { id: 'second', role: 'assistant', content: '', parts: [{ type: 'text', text: 'Try this' }, { type: 'visual', visual: { type: 'chord', chord: 'C', description: 'C major' } }] },
+  ]), [
+    { index: 0, label: 'Finger warmup' },
+    { index: 1, label: 'C major' },
+  ]);
 });
 
 void test('AI-CHAT-017/018/019: editing a message rewinds only the current chat', () => {
@@ -77,7 +126,26 @@ void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () 
   assert.equal(resizeChatPane(1440, 256, 100), 360);
 });
 
-void test('AI-CHAT-051/052: detects whether the reader is still at the chat bottom', () => {
+void test('AI-CHAT-147: restored chat widths fit the available viewport', () => {
+  assert.equal(resizeChatPane(1024, 256, 1800), 752);
+  assert.equal(resizeChatPane(700, 400, 1800), 284);
+});
+
+void test('AI-CHAT-154: chat scroll commands stay within the scrollable range', () => {
+  const metrics = { scrollTop: 400, scrollHeight: 1200, clientHeight: 200 };
+  assert.equal(getChatScrollTop('top', metrics), 0);
+  assert.equal(getChatScrollTop('bottom', metrics), 1000);
+  assert.equal(getChatScrollTop('up', metrics), 240);
+  assert.equal(getChatScrollTop('down', metrics), 560);
+  assert.equal(getChatScrollTop('up', { ...metrics, scrollTop: 0 }), 0);
+  assert.equal(getChatScrollTop('down', { ...metrics, scrollTop: 1000 }), 1000);
+});
+
+void test('AI-TRANSCRIBE-018: transcription failures have a friendly retry message', () => {
+  assert.equal(transcriptionRetryMessage, "I didn't quite catch that. Please try again.");
+});
+
+void test('AI-CHAT-051/052/157: detects whether the reader is still at the chat bottom', () => {
   assert.equal(isChatAtBottom(1000, 700, 300), true);
   assert.equal(isChatAtBottom(1000, 650, 300), false);
   assert.equal(isChatAtBottom(1000, 675, 300, 25), true);

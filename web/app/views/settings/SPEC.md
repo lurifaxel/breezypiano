@@ -15,7 +15,7 @@
 - SETTINGS-13: Settings provides an OpenAI API key field with replace and clear controls, and persists the value in browser storage.
 - SETTINGS-14: Development Diagnostics explains that detailed local events and AI traces appear in the console and are archived automatically with credential redaction.
 - SETTINGS-15: Settings provides an AI voice toggle that is off by default and persists after reload.
-- SETTINGS-16: Settings provides an OpenAI transcription toggle that is off by default and persists after reload.
+- SETTINGS-16: Settings provides an OpenAI transcription toggle that is on by default, can be disabled, and persists the preference after reload.
 - SETTINGS-17: Settings explains the computer piano shortcuts, including the Alt/Option key requirement and the Shift semitone modifier.
 - SETTINGS-18: Settings places the AI voice toggle inside the main settings card.
 - SETTINGS-19: Settings places the OpenAI transcription toggle inside the main settings card.
@@ -42,6 +42,8 @@
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.
 - SETTINGS-50: Local development AI settings provide an enabled-by-default toggle for including practice activity in AI context; the setting is browser-local and absent in production.
 - SETTINGS-51: [manual] Account authentication and synchronization stay active while navigating other app views and settings categories; the Account panel is only hidden, not unmounted.
+- SETTINGS-56: Development Diagnostics provides a browser-local Voice traces toggle in Diagnostics, enabled by default, that controls visibility of voice transcripts in chat and retains the choice after reload.
+- SETTINGS-57: Development Diagnostics provides an off-by-default Save voice clips toggle that explains audio and transcript capture, retains its choice locally, and is absent in production.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.

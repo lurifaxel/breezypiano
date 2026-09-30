@@ -11,6 +11,11 @@ export const splitSpeechSentences = (text: string) => {
   return { sentences, remainder };
 };
 
+export const shouldSpeakAiResponse = (enabled: boolean, text: string) => enabled && Boolean(text.trim());
+
+export const aiActionSpeech = (enabled: boolean, outcome: string, replyText = '') =>
+  enabled && !replyText.trim() ? outcome : '';
+
 export const speechText = (text: string) => text
   .replace(/```[\s\S]*?```/g, ' ')
   .replace(/`([^`]+)`/g, '$1')

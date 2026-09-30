@@ -1,3 +1,70 @@
 export const AUTO_SEND_SILENCE_MS = 1200;
 
 export const canAutoSendDraft = (draft: string) => draft.trim().length >= 2;
+export const shouldAutoSendPreservedDictation = (enabled: boolean, text: string) => enabled && canAutoSendDraft(text);
+
+export const appendVoiceDraftText = (draft: string, text: string) =>
+  `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}${text.trim()}`;
+
+export const isSupportedTranscriptionLanguage = (language: string) => {
+  const code = language.split('-')[0]?.toLowerCase();
+  return code && /^[a-z]{2}$/.test(code) ? code : undefined;
+};
+
+export const isActionableTranscriptionFailure = (status: number | undefined, message: string | undefined, errorName?: string) => {
+  if ((status === 401 || status === 403 || status === 429) && message) return message;
+  if (errorName === 'NotAllowedError' || errorName === 'SecurityError') return 'Allow microphone access in your browser settings, then try again.';
+  if (errorName === 'NotFoundError') return 'No microphone was found. Connect a microphone, then try again.';
+  if (errorName === 'NotReadableError') return 'The microphone is unavailable. Close other apps using it, then try again.';
+  return undefined;
+};
+
+export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+export const resumeIdleWaiters = (busy: boolean, pendingAction: boolean, waiters: Array<() => void>) => {
+  if (!isVoiceTurnBlocked(busy, pendingAction)) waiters.splice(0).forEach((resume) => resume());
+};
+export const isVoiceTurnCurrent = (queuedGeneration: number, currentGeneration: number) => queuedGeneration === currentGeneration;
+export const voiceTranscriptForGeneration = (capturedGeneration: number, currentGeneration: number, transcript: string) =>
+  capturedGeneration === currentGeneration ? transcript : null;
+export const editTargetForSubmission = (editingMessageId: string | null, voiceRouting: boolean) => voiceRouting ? null : editingMessageId;
+export const draftAfterMessageEdit = (composerDraft: string, voiceReceivedDuringEdit: string) => appendVoiceDraftText(composerDraft, voiceReceivedDuringEdit);
+
+export const createOrderedVoiceResults = <T,>() => {
+  let nextIndex = 0;
+  const results = new Map<number, T>();
+  return {
+    complete(index: number, result: T) {
+      results.set(index, result);
+      const ready: T[] = [];
+      while (results.has(nextIndex)) {
+        ready.push(results.get(nextIndex)!);
+        results.delete(nextIndex++);
+      }
+      return ready;
+    },
+  };
+};
+
+export const waitForRequestIdle = async (isBusy: () => boolean, subscribe: (resume: () => void) => void) => {
+  while (isBusy()) await new Promise<void>((resolve) => subscribe(resolve));
+};
+
+export const preservedDictationFromCalls = (calls: Array<{ name: string; arguments: string }>) => {
+  let text = '';
+  for (const call of calls) {
+    if (call.name !== 'preserve_dictation') continue;
+    try {
+      const parsed = JSON.parse(call.arguments) as { text?: unknown };
+      if (typeof parsed.text === 'string') text = parsed.text;
+    } catch { /* Incomplete tool arguments are not user text. */ }
+  }
+  return text;
+};
+
+export const hasVoiceReplyOutput = (text: string, visualCount: number, hasParts: boolean) =>
+  Boolean(text || visualCount || hasParts);
+
+export const actionFailureMessage = (result: unknown, fallback: string) =>
+  result && typeof result === 'object' && 'error' in result && typeof result.error === 'string'
+    ? result.error
+    : fallback;

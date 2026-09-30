@@ -140,6 +140,10 @@ export const SettingsMenu: Story = {
   render: () => <SettingsMenuStory />,
 };
 
+export const AiSettings: Story = {
+  render: () => <SettingsMenuStory initialSection="ai" />,
+};
+
 export const SignedInWithSyncFailure: Story = {
   render: () => <SettingsMenuStory initialSection="general" accountSyncFailed />,
 };
@@ -250,6 +254,28 @@ function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed =
                     </p>
                   </div>
                   <span className="h-5 w-9 rounded-full bg-white/10 p-0.5">
+                    <span className="block size-4 rounded-full bg-white" />
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-5">
+                  <div>
+                    <p className="font-medium">OpenAI transcription</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Send microphone dictation to OpenAI. Turn this off to use browser speech recognition.
+                    </p>
+                  </div>
+                  <span className="h-5 w-9 rounded-full bg-amber-300 p-0.5" aria-label="OpenAI transcription enabled by default">
+                    <span className="ml-4 block size-4 rounded-full bg-white" />
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-5">
+                  <div>
+                    <p className="font-medium">Auto-send dictated messages</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Send dictated text after a short pause. Manual edits cancel the timer.
+                    </p>
+                  </div>
+                  <span className="h-5 w-9 rounded-full bg-white/10 p-0.5" aria-label="Auto-send dictated messages disabled by default">
                     <span className="block size-4 rounded-full bg-white" />
                   </span>
                 </div>

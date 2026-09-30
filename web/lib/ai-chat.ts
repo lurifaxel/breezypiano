@@ -1,6 +1,19 @@
 import type { ChatAttachment } from './ai-attachments';
 import { validateAiVisual, type AiVisual } from './ai-visuals.ts';
 
+export const transcriptionRetryMessage = "I didn't quite catch that. Please try again.";
+
+export const getChatScrollTop = (
+  command: 'top' | 'up' | 'down' | 'bottom',
+  { scrollTop, scrollHeight, clientHeight }: { scrollTop: number; scrollHeight: number; clientHeight: number },
+) => {
+  const max = Math.max(0, scrollHeight - clientHeight);
+  if (command === 'top') return 0;
+  if (command === 'bottom') return max;
+  const page = clientHeight * 0.8;
+  return Math.max(0, Math.min(max, scrollTop + (command === 'up' ? -page : page)));
+};
+
 export type AiChatPart = { type: 'text'; text: string } | { type: 'visual'; visual: AiVisual };
 
 export const orderAiChatParts = (output: Array<{ type?: string; name?: string; arguments?: string; content?: Array<{ type?: string; text?: string }> }>): AiChatPart[] => {
@@ -30,9 +43,35 @@ export type ChatMessage = {
   isError?: boolean;
   failed?: boolean;
   hidden?: boolean;
+  source?: 'voice';
+  showInChat?: boolean;
+  excludedFromContext?: boolean;
   activityFrom?: number | null;
   activityThrough?: number;
 };
+
+export const createVoiceTranscript = (content: string, id: string): ChatMessage => ({ id, role: 'user', content, source: 'voice' });
+
+export const getVisibleChatMessages = (messages: ChatMessage[], showVoiceTranscripts = false) =>
+  messages.filter((message) => !message.hidden && (showVoiceTranscripts || message.source !== 'voice' || message.showInChat));
+
+export const showVoiceMessageInChat = (messages: ChatMessage[], messageId: string) =>
+  messages.map((message) => message.id === messageId && message.source === 'voice' ? { ...message, showInChat: true } : message);
+
+export const appendVoiceCommandResult = (messages: ChatMessage[], userMessageId: string, result: ChatMessage) => [
+  ...showVoiceMessageInChat(messages, userMessageId),
+  result,
+];
+
+export const getChatContextMessages = (messages: ChatMessage[]) => messages.filter((message) => !message.excludedFromContext);
+
+export const createVoiceReply = (message: Omit<ChatMessage, 'role'>) =>
+  message.content || message.visuals?.length || message.parts?.length
+    ? { ...message, role: 'assistant' as const }
+    : null;
+
+export const hasAiResponseOutput = (output: { text?: string; action?: unknown; visuals?: unknown[]; parts?: unknown[]; preservedDictation?: string }) =>
+  Boolean(output.text || output.action || output.visuals?.length || output.parts?.length || output.preservedDictation);
 
 export type ChatConversation = {
   id: string;
@@ -63,6 +102,25 @@ export const updateChatMessages = (chats: ChatConversation[], chatId: string, up
   const { ephemeral: _ephemeral, ...updated } = chat;
   return { ...updated, ...(chat.ephemeral !== undefined ? { ephemeral: false } : {}), messages: update(chat.messages), updatedAt: Date.now() };
 });
+
+export const getVoiceChatExamples = (messages: ChatMessage[]) => {
+  let index = 0;
+  return messages.flatMap((message) => {
+    if (message.role !== 'assistant' || message.hidden) return [];
+    const visuals = message.parts?.length
+      ? message.parts.flatMap((part) => part.type === 'visual' ? [part.visual] : [])
+      : message.visuals ?? [];
+    return visuals.map((visual) => {
+      const currentIndex = index++;
+      return {
+        index: currentIndex,
+        label: (visual.type === 'sequence' ? visual.name || visual.description : visual.description)
+          ?.replace(/[\r\n\t]+/g, ' ').slice(0, 120)
+          || (visual.type === 'chord' ? `${visual.chord} chord` : `Piano exercise ${currentIndex + 1}`),
+      };
+    });
+  });
+};
 
 export const chatVisualKey = (messageId: string, visualIndex: number) => `${messageId}-${visualIndex}`;
 export const chatVisualState = <T,>(state: Record<string, T>, messageId: string, visualIndex: number) =>
@@ -124,8 +182,9 @@ export const renameChat = (chats: ChatConversation[], chatId: string, name: stri
 };
 
 export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requestedWidth: number, minimumWidth = 360) => {
-  const maximumWidth = Math.max(minimumWidth, viewportWidth - leftBoundary - 16);
-  return Math.min(Math.max(requestedWidth, minimumWidth), maximumWidth);
+  const maximumWidth = Math.max(0, viewportWidth - leftBoundary - 16);
+  const minimumAvailableWidth = Math.min(minimumWidth, maximumWidth);
+  return Math.min(Math.max(requestedWidth, minimumAvailableWidth), maximumWidth);
 };
 
 export const isChatAtBottom = (scrollHeight: number, scrollTop: number, clientHeight: number, threshold = 24) =>

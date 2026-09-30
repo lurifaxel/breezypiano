@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAppErrorReporter, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
+import { createAppErrorReporter, createCapabilityGapReporter, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
 
 void test('LOG-021: configured deployment environment takes precedence over the production build mode', () => {
   assert.equal(resolveSentryEnvironment('preview', 'production'), 'preview');
@@ -99,7 +99,20 @@ void test('LOG-017: breadcrumb context only includes allowlisted scalar summarie
   assert.deepEqual(sanitizeSentryContext({
     phase: 'load', status: 503, count: 2, requestId: 'request-1',
     email: 'axel@example.com', userId: 'user-1', title: 'private song', nested: { status: 200 },
-  }), { phase: 'load', status: 503, count: 2, requestId: 'request-1' });
+    decisionLatencyMs: 125, providerLatencyMs: 45, inputTokens: 100, outputTokens: 10,
+  }), { phase: 'load', status: 503, count: 2, requestId: 'request-1', decisionLatencyMs: 125, providerLatencyMs: 45, inputTokens: 100, outputTokens: 10 });
+});
+
+void test('LOG-023: capability-gap reports use stable fingerprints and only categorical data', () => {
+  let captured: Record<string, unknown> | undefined;
+  const report = createCapabilityGapReporter((event) => { captured = event; return 'gap-123'; });
+  assert.equal(report({ issueKind: 'missing_capability', area: 'voice_navigation', transcript: 'private request' }), 'gap-123');
+  assert.deepEqual(captured, {
+    message: 'AI capability gap reported',
+    tags: { feature: 'ai', operation: 'capability_gap', issueKind: 'missing_capability', area: 'voice_navigation' },
+    fingerprint: ['ai-capability-gap', 'missing_capability', 'voice_navigation'],
+    context: { feature: 'ai', operation: 'capability_gap', issueKind: 'missing_capability', area: 'voice_navigation' },
+  });
 });
 
 void test('LOG-004/017: Sentry event scrubbing removes user data, query values, and unsafe breadcrumbs', () => {

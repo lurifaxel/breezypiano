@@ -11,6 +11,8 @@ import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
 import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SpotifyTrackMenu } from '../components/spotify-track-menu';
+import { VoiceInputButton } from '../components/voice-input-button';
+import { AiCoach } from '../components/ai-coach';
 import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
@@ -32,6 +34,78 @@ describe('NAV-12: sidebar Breezy Piano branding', () => {
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('size-9');
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('lg:size-8');
     expect(screen.getByText('Breezy Piano').className).toContain('lg:sr-only');
+  });
+});
+
+describe('AI-CHAT-159: composer textarea surface', () => {
+  it('keeps the textarea transparent so its composer surface supplies one shared background', () => {
+    render(<AiCoach context={{}} apiKey="" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    const textarea = screen.getByRole('textbox', { name: 'Message AI coach' });
+    expect(textarea.className).toContain('!bg-transparent');
+    expect(textarea.className).toContain('focus-visible:!bg-transparent');
+    expect(textarea.className).toContain('dark:!bg-transparent');
+  });
+});
+
+describe('SETTINGS-56: development voice trace visibility', () => {
+  it('shows a Voice traces toggle in Diagnostics, enabled by default', () => {
+    window.localStorage.removeItem('breezypiano-show-voice-transcripts');
+    const { unmount } = render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    const toggle = screen.getByRole('switch', { name: 'Voice traces' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    expect(window.localStorage.getItem('breezypiano-show-voice-transcripts')).toBe('false');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    unmount();
+    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Voice traces' }).getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('SETTINGS-57: local voice clip capture', () => {
+  it('keeps audio and transcript capture disabled by default and remembers the choice', () => {
+    window.localStorage.removeItem('breezypiano-save-voice-clips');
+    const { unmount } = render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    const toggle = screen.getByRole('switch', { name: 'Save voice clips locally' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    expect(window.localStorage.getItem('breezypiano-save-voice-clips')).toBe('true');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    unmount();
+    render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Save voice clips locally' }).getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('AI-CHAT-160: microphone input state', () => {
+  it('shows capture level and distinct speech-detected, recording, and transcription states', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<VoiceInputButton state="inactive" level={0} onClick={onClick} />);
+    const inactive = screen.getByRole('button', { name: 'Start transcription' });
+    expect(inactive.getAttribute('aria-pressed')).toBe('false');
+    expect(inactive.querySelector('[data-testid="mic-inactive"]')).toBeTruthy();
+    expect(inactive.className).not.toContain('text-amber');
+
+    rerender(<VoiceInputButton state="listening" level={0.4} onClick={onClick} />);
+    const active = screen.getByRole('button', { name: /stop transcription \(listening\)/i });
+    expect(active.getAttribute('aria-pressed')).toBe('true');
+    expect(active.querySelector('[data-testid="mic-active"]')).toBeTruthy();
+    expect(active.className).toContain('text-amber');
+    expect(active.style.background).toContain('40%');
+    fireEvent.click(active);
+    expect(onClick).toHaveBeenCalledOnce();
+
+    rerender(<VoiceInputButton state="speech-detected" level={0.4} onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /speech detected/i }).className).toContain('animate-pulse');
+    rerender(<VoiceInputButton state="recording" level={0.4} onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /recording speech/i }).className).toContain('ring-2');
+    rerender(<VoiceInputButton state="listening" level={0.4} transcribing onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /transcribing/i }).querySelector('[data-testid="mic-transcribing"]')).toBeTruthy();
+    rerender(<VoiceInputButton state="inactive" level={0} transcribing onClick={onClick} />);
+    const stopped = screen.getByRole('button', { name: /start transcription \(transcribing\)/i });
+    expect(stopped.getAttribute('aria-pressed')).toBe('false');
+    expect(stopped.querySelector('[data-testid="mic-inactive"]')).toBeTruthy();
+    expect(stopped.querySelector('[data-testid="mic-transcribing"]')).toBeTruthy();
   });
 });
 

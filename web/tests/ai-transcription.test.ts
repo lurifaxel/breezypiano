@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POST } from '../app/api/ai/transcribe/route.ts';
 
-function request(audio = new File(['audio'], 'voice.webm', { type: 'audio/webm' }), key = 'test-key') {
+function request(audio = new File(['audio'], 'voice.webm', { type: 'audio/webm' }), key = 'test-key', language = 'en') {
   const body = new FormData();
   body.set('file', audio);
   body.set('apiKey', key);
+  body.set('language', language);
   return new Request('http://localhost/api/ai/transcribe', { method: 'POST', body });
 }
 
@@ -17,6 +18,7 @@ void test('AI-VOICE-001/007: forwards audio and BYOK through the server without 
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-key');
     assert.ok(init.body instanceof FormData);
     assert.equal(init.body.get('model'), 'gpt-4o-mini-transcribe');
+    assert.equal(init.body.get('language'), 'en');
     assert.equal(await (init.body.get('file') as File).text(), 'audio');
     assert.equal(init.body.has('apiKey'), false);
     return Response.json({ text: 'Play C major', private: 'not returned' });
@@ -26,6 +28,24 @@ void test('AI-VOICE-001/007: forwards audio and BYOK through the server without 
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), { text: 'Play C major' });
   assert.equal(calls, 1);
+});
+
+void test('AI-VOICE-006/AI-TRANSCRIBE-030: accepts locally segmented PCM WAV speech clips', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const uploaded = (init.body as FormData).get('file') as File;
+    assert.equal(uploaded.name, 'dictation.wav');
+    assert.equal(uploaded.type, 'audio/wav');
+    return Response.json({ text: 'Play C major' });
+  });
+  const wav = new File([new Uint8Array(48)], 'dictation.wav', { type: 'audio/wav' });
+  const response = await POST(request(wav));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { text: 'Play C major' });
+});
+
+void test('AI-TRANSCRIBE-024: rejects malformed transcription language hints', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected provider call'); });
+  assert.equal((await POST(request(undefined, 'test-key', 'en-US'))).status, 400);
 });
 
 void test('AI-VOICE-006: invalid uploads never reach the provider', async (t) => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiTools, createOpenAiStream, aiCoachInstructions } from '../lib/ai-provider.ts';
+import { aiTools, createAiStream, createOpenAiStream, aiCoachInstructions, getVoiceRoutingProvider } from '../lib/ai-provider.ts';
 import { languageInstructionFor } from '../lib/ai-language.ts';
 
 void test('AI-COACH-029: language guidance preserves short prompts and explicit language requests', () => {
@@ -78,7 +78,7 @@ void test('AI-COACH-026/027: provider separates advice from explicitly requested
 
 void test('AI-COACH-028: provider matches the latest user prompt language', () => {
   assert.match(aiCoachInstructions, /same language.*latest prompt/i);
-  assert.match(aiCoachInstructions, /confirmed action completes.*same language/i);
+  assert.match(aiCoachInstructions, /completed actions.*brief confirmation.*same language/i);
 });
 
 void test('AI-COACH-023: source-linked song instructions require exact-source verification', () => {
@@ -152,6 +152,140 @@ void test('AI-COACH-010: provider exposes safe settings actions', () => {
     assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
   }
   assert.equal(aiTools.some((tool) => tool.name === 'export_diagnostics'), false);
+});
+
+void test('AI-TRANSCRIBE-010/011 and AI-CHAT-139: provider exposes voice routing and UI actions', () => {
+  for (const name of ['preserve_dictation', 'manage_chat', 'interact_with_dialog']) {
+    assert.ok(aiTools.some((tool) => tool.name === name), `${name} tool is registered`);
+  }
+  assert.match(aiCoachInstructions, /voiceCommandRouting/i);
+  assert.match(aiCoachInstructions, /voice command turns do not/i);
+  assert.match(aiCoachInstructions, /interact_with_dialog/i);
+  const chatTool = aiTools.find((tool) => tool.name === 'manage_chat');
+  const properties = chatTool?.parameters as { properties?: { command?: { enum?: string[] } } };
+  assert.deepEqual(properties.properties?.command?.enum, ['open', 'close', 'top', 'up', 'down', 'bottom', 'first-example', 'example']);
+  assert.match(chatTool?.description ?? '', /top.*up.*down.*bottom/i);
+});
+
+void test('AI-TRANSCRIBE-013: voice routing provider is environment-selectable and defaults to OpenAI', (t) => {
+  const original = process.env.VOICE_ROUTING_PROVIDER;
+  t.after(() => { if (original === undefined) delete process.env.VOICE_ROUTING_PROVIDER; else process.env.VOICE_ROUTING_PROVIDER = original; });
+  delete process.env.VOICE_ROUTING_PROVIDER;
+  assert.equal(getVoiceRoutingProvider(), 'openai');
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  assert.equal(getVoiceRoutingProvider(), 'jev');
+  process.env.VOICE_ROUTING_PROVIDER = 'unknown';
+  assert.equal(getVoiceRoutingProvider(), 'openai');
+});
+
+void test('AI-COACH-REPORT-001: provider offers a categorical capability-gap reporting tool', () => {
+  const tool = aiTools.find((candidate) => candidate.name === 'report_capability_gap');
+  assert.ok(tool);
+  const parameters = tool?.parameters as unknown as { properties?: Record<string, { enum?: string[] }>; required?: string[] };
+  assert.deepEqual(parameters.required, ['issueKind', 'area']);
+  assert.deepEqual(parameters.required?.map((key) => parameters.properties?.[key]?.enum?.length), [4, 7]);
+  assert.match(aiCoachInstructions, /report_capability_gap/);
+  assert.match(aiCoachInstructions, /include user wording or identifying content/i);
+});
+
+void test('AI-PROVIDER-011/012: Jev routes a confident app command and records usage metadata', async (t) => {
+  const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.key })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  let body = '';
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+    assert.match(url, /api\.typesafe\.ai\/v1\/systemone/);
+    body = typeof init?.body === 'string' ? init.body : '';
+    return Response.json({ answers: {
+      command_intent: { type: 'noul', noul: 0.98 },
+      command: { type: 'choice', choice: 'navigate_settings', confidence: 0.94 },
+    }, usage: { input_tokens: 100, output_tokens: 20 } });
+  });
+  const response = await createAiStream({ apiKey: 'openai-fallback-key', latestUserText: 'open settings', context: { voiceCommandRouting: true, activeView: 'songs' } });
+  assert.equal(response.headers.get('x-voice-routing-provider'), 'jev');
+  assert.equal(response.headers.get('x-voice-routing-input-tokens'), '100');
+  assert.match(await response.text(), /"name":"navigate"/);
+  assert.match(body, /"utterance":"open settings"/);
+  assert.doesNotMatch(body, /openai-fallback-key/);
+});
+
+void test('AI-TRANSCRIBE-014: Jev discards confident background speech without calling OpenAI', async (t) => {
+  const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.key })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls += 1;
+    return Response.json({ answers: {
+      command_intent: { type: 'noul', noul: 0.03 },
+      command: { type: 'choice', choice: 'discard_as_noise', confidence: 0.96 },
+    }, usage: { input_tokens: 12, output_tokens: 3 } });
+  });
+  const response = await createAiStream({ apiKey: 'openai-fallback-key', latestUserText: 'are you ready for dinner?', context: { voiceCommandRouting: true } });
+  assert.equal(calls, 1);
+  assert.equal(response.headers.get('x-voice-routing-outcome'), 'discarded_noise');
+  assert.equal(response.headers.get('x-voice-routing-latency-ms') !== null, true);
+  assert.deepEqual(await response.json(), { discardedAsNoise: true });
+});
+
+void test('AI-PROVIDER-014: unsupported Jev choice is not reported as a capability gap before OpenAI fallback', async (t) => {
+  const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.key })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+    if (url.includes('typesafe.ai')) return Response.json({ answers: {
+      command_intent: { type: 'noul', noul: 0.99 },
+      command: { type: 'choice', choice: 'unsupported_app_command', confidence: 0.99 },
+    } });
+    return new Response('data: [DONE]\\n\\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  });
+  const response = await createAiStream({ apiKey: 'openai-test-key', latestUserText: 'pin this chord', context: { voiceCommandRouting: true } });
+  assert.equal(response.headers.get('x-voice-routing-outcome'), 'fallback');
+  assert.equal(response.headers.get('x-voice-routing-capability-gap'), null);
+});
+
+void test('AI-PROVIDER-012/013: transient Jev failures fall back to OpenAI and missing keys fail clearly', async (t) => {
+  const original = { provider: process.env.VOICE_ROUTING_PROVIDER, key: process.env.TYPESAFE_API_KEY };
+  process.env.VOICE_ROUTING_PROVIDER = 'jev';
+  process.env.TYPESAFE_API_KEY = 'typesafe-test-key';
+  t.after(() => {
+    for (const [key, value] of Object.entries({ VOICE_ROUTING_PROVIDER: original.provider, TYPESAFE_API_KEY: original.key })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    calls += 1;
+    const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+    if (url.includes('typesafe.ai')) return new Response('busy', { status: 529 });
+    return new Response('openai stream', { status: 200 });
+  });
+  const fallback = await createAiStream({ apiKey: 'openai-test-key', latestUserText: 'make it happen', context: { voiceCommandRouting: true } });
+  assert.equal(calls, 2);
+  assert.equal(fallback.headers.get('x-voice-routing-outcome'), 'fallback');
+  assert.equal(fallback.headers.get('x-voice-routing-fallback-reason'), 'provider_error');
+
+  delete process.env.TYPESAFE_API_KEY;
+  const missingKey = await createAiStream({ apiKey: 'openai-test-key', latestUserText: 'open settings', context: { voiceCommandRouting: true } });
+  assert.equal(missingKey.status, 503);
+  assert.match((await missingKey.json() as { error: string }).error, /TYPESAFE_API_KEY/);
 });
 
 void test('AI-COACH-REPEAT-001: provider exposes the semantic repeat action', () => {

@@ -11,7 +11,7 @@ type AiRequest = {
 import { createAiStream, type AiFunctionCall, type AiFunctionCallOutput } from '../../../lib/ai-provider.ts';
 import { resolveAiAccess } from '../../../lib/server-ai-access.ts';
 import { describeAiHttpError, describeAiHttpFailure, sanitizeAiStream } from '../../../lib/ai-stream.ts';
-import { reportAppError } from '../../../lib/app-diagnostics.ts';
+import { reportAppError, reportCapabilityGap } from '../../../lib/app-diagnostics.ts';
 
 export async function POST(request: Request) {
   let body: AiRequest;
@@ -36,6 +36,10 @@ export async function POST(request: Request) {
     return Response.json({ error: `AI request failed. Please try again.${reference ? ` Reference: ${reference}.` : ''}` }, { status: 502 });
   }
 
+  if (upstream.headers.get('x-voice-routing-error') === 'configuration') {
+    return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': 'application/json' } });
+  }
+
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
     let reference: string | undefined;
@@ -48,12 +52,21 @@ export async function POST(request: Request) {
     return Response.json({ error: `${message}${reference ? ` Reference: ${reference}.` : ''}` }, { status: upstream.status || 502 });
   }
 
-  return new Response(sanitizeAiStream(upstream.body), {
+  if (upstream.headers.get('x-voice-routing-capability-gap') === 'missing_capability') {
+    reportCapabilityGap({ issueKind: 'missing_capability', area: 'voice_navigation' });
+  }
+
+  const responseHeaders = new Headers({
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+  });
+  for (const name of ['provider', 'outcome', 'fallback-reason', 'latency-ms', 'input-tokens', 'output-tokens']) {
+    const value = upstream.headers.get(`x-voice-routing-${name}`);
+    if (value && /^[A-Za-z0-9_.:-]{1,80}$/.test(value)) responseHeaders.set(`x-voice-routing-${name}`, value);
+  }
+  return new Response(sanitizeAiStream(upstream.body, reportCapabilityGap), {
     status: 200,
-    headers: {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-    },
+    headers: responseHeaders,
   });
 }

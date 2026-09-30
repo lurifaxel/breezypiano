@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+
+void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
+  assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
+  assert.equal(appendVoiceDraftText('', ' preserved words '), 'preserved words');
+  assert.equal(shouldAutoSendPreservedDictation(true, 'dictated words'), true);
+  assert.equal(shouldAutoSendPreservedDictation(false, 'dictated words'), false);
+  assert.equal(shouldAutoSendPreservedDictation(true, ' '), false);
+});
+
+void test('AI-CHAT-167: voice turns do not target or complete an active message edit', () => {
+  assert.equal(editTargetForSubmission('message-1', true), null);
+  assert.equal(editTargetForSubmission('message-1', false), 'message-1');
+});
+
+void test('AI-TRANSCRIBE-024: only supported two-letter transcription language tags are sent', () => {
+  assert.equal(isSupportedTranscriptionLanguage('en-US'), 'en');
+  assert.equal(isSupportedTranscriptionLanguage('sv'), 'sv');
+  assert.equal(isSupportedTranscriptionLanguage('fil-PH'), undefined);
+  assert.equal(isSupportedTranscriptionLanguage('zh-Hans'), 'zh');
+});
+
+void test('AI-TRANSCRIBE-018: useful transcription recovery guidance survives client error handling', () => {
+  assert.equal(isActionableTranscriptionFailure(401, 'Check your OpenAI API key and access in Settings.'), 'Check your OpenAI API key and access in Settings.');
+  assert.equal(isActionableTranscriptionFailure(429, 'OpenAI transcription is unavailable. Check your quota or try again shortly.'), 'OpenAI transcription is unavailable. Check your quota or try again shortly.');
+  assert.equal(isActionableTranscriptionFailure(undefined, undefined, 'NotAllowedError'), 'Allow microphone access in your browser settings, then try again.');
+  assert.equal(isActionableTranscriptionFailure(undefined, undefined, 'NotFoundError'), 'No microphone was found. Connect a microphone, then try again.');
+  assert.equal(isActionableTranscriptionFailure(502, 'provider internals'), undefined);
+});
+
+void test('AI-TRANSCRIBE-034: transcription results drain in clip capture order', () => {
+  const ordered = createOrderedVoiceResults();
+  assert.deepEqual(ordered.complete(1, 'second'), []);
+  assert.deepEqual(ordered.complete(0, 'first'), ['first', 'second']);
+  assert.deepEqual(ordered.complete(3, 'fourth'), []);
+  assert.deepEqual(ordered.complete(2, ''), ['', 'fourth']);
+});
+
+void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmation is pending', async () => {
+  const busy = false;
+  let pendingAction = true;
+  const waiters: Array<() => void> = [];
+  let completed = false;
+  const waiting = waitForRequestIdle(() => isVoiceTurnBlocked(busy, pendingAction), (resume) => waiters.push(resume)).then(() => { completed = true; });
+  await Promise.resolve();
+  assert.equal(completed, false);
+  pendingAction = false;
+  waiters.splice(0).forEach((resume) => resume());
+  await waiting;
+  assert.equal(completed, true);
+});
+
+void test('AI-TRANSCRIBE-036: resetting a chat cancels queued turns and releases waiting voice processing', async () => {
+  let busy = true;
+  let generation = 4;
+  const queuedGeneration = generation;
+  const waiters: Array<() => void> = [];
+  let sent = false;
+  const waiting = waitForRequestIdle(() => isVoiceTurnBlocked(busy, false), (resume) => waiters.push(resume));
+  await Promise.resolve();
+  generation += 1;
+  busy = false;
+  resumeIdleWaiters(busy, false, waiters);
+  await waiting;
+  if (isVoiceTurnCurrent(queuedGeneration, generation)) sent = true;
+  assert.equal(sent, false);
+  assert.equal(waiters.length, 0);
+});
+
+void test('AI-TRANSCRIBE-039: transcripts from clips started before a chat switch are discarded', () => {
+  assert.equal(voiceTranscriptForGeneration(4, 5, 'open the first song'), null);
+  assert.equal(voiceTranscriptForGeneration(5, 5, 'open the first song'), 'open the first song');
+});
+
+void test('AI-CHAT-167: voice received during inline editing is appended after the composer draft is restored', () => {
+  assert.equal(draftAfterMessageEdit('existing draft', 'spoken request'), 'existing draft spoken request');
+});

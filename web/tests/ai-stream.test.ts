@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consumeSseBuffer, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
+import { addFunctionCallAlias, canonicalFunctionCallId, consumeSseBuffer, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
+
+void test('AI-TRANSCRIBE-021: streamed tool arguments resolve both item and call identifiers', () => {
+  const aliases = new Map<string, string>();
+  addFunctionCallAlias(aliases, { id: 'item-dictation', call_id: 'call-dictation' });
+  assert.equal(canonicalFunctionCallId('item-dictation', aliases), 'call-dictation');
+});
 
 void test('AI-CHAT-008/LOG-011: consumes split SSE frames and preserves event metadata', () => {
   const first = consumeSseBuffer('data: {"type":"response.output_text.de', false);
@@ -65,6 +71,22 @@ void test('AI-PROVIDER-010: streamed provider failures are sanitized before reac
   const body = await new Response(sanitizeAiStream(stream)).text();
   assert.match(body, /invalid_api_key/);
   assert.doesNotMatch(body, /private detail/);
+});
+
+void test('LOG-023: streamed capability reports are captured from categorical tool arguments', async () => {
+  const report: unknown[] = [];
+  const events = [
+    { type: 'response.output_item.added', item: { type: 'function_call', id: 'item-1', call_id: 'call-1', name: 'report_capability_gap' } },
+    { type: 'response.function_call_arguments.done', item_id: 'item-1', arguments: '{"issueKind":"user_frustration","area":"dialog","transcript":"private"}' },
+  ];
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')));
+      controller.close();
+    },
+  });
+  await new Response(sanitizeAiStream(stream, (value) => report.push(value))).text();
+  assert.deepEqual(report, [{ issueKind: 'user_frustration', area: 'dialog', transcript: 'private' }]);
 });
 
 void test('AI-CHAT-087: empty responses explain image recovery', () => {

@@ -78,6 +78,19 @@ const redactLocalSecrets = (value: string) => value
   .replace(/([?&](?:api[_-]?key|openai[_-]?key|access[_-]?key|private[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|secret|authorization)=)[^&#\s]+/gi, '$1[redacted]')
   .replace(/\b(api[_-]?key|openai[_-]?key|access[_-]?key|private[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|secret|authorization)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, '$1$2[redacted]');
 
+const redactVoiceDialogValue = (record: Record<string, unknown>): Record<string, unknown> => {
+  if (record.type === 'interact_with_dialog' && record.operation === 'fill'
+    && typeof record.label === 'string' && /\b(password|passcode|api[\s_-]*key|access[\s_-]*key|token|secret|credential)\b/i.test(record.label)
+    && typeof record.value === 'string') return { ...record, value: '[redacted]' };
+  if (typeof record.arguments !== 'string') return record;
+  try {
+    const action = JSON.parse(record.arguments) as Record<string, unknown>;
+    const safeAction = redactVoiceDialogValue({ ...action, type: 'interact_with_dialog' });
+    if (safeAction.value !== action.value) return { ...record, arguments: JSON.stringify(Object.fromEntries(Object.entries(safeAction).filter(([key]) => key !== 'type'))) };
+  } catch { /* incomplete provider tool arguments remain available in local traces */ }
+  return record;
+};
+
 const localTraceContext = (context: unknown, key = ''): unknown => {
   if (key === 'output' && typeof context === 'string') {
     try { return JSON.stringify(localTraceContext(JSON.parse(context))); } catch { return redactLocalSecrets(context); }
@@ -87,7 +100,11 @@ const localTraceContext = (context: unknown, key = ''): unknown => {
   if (typeof context === 'bigint') return Number(context);
   if (Array.isArray(context)) return context.map((item) => localTraceContext(item));
   if (typeof context !== 'object') return undefined;
-  return Object.fromEntries(Object.entries(context).flatMap(([key, value]) => {
+  const safeRecord = { ...(context as Record<string, unknown>) };
+  if (safeRecord.type === 'response.function_call_arguments.delta' && typeof safeRecord.delta === 'string') {
+    safeRecord.delta = '[redacted argument delta]';
+  }
+  return Object.fromEntries(Object.entries(redactVoiceDialogValue(safeRecord)).flatMap(([key, value]) => {
     if (localTraceCredentialKey.test(key)) return [];
     const traceValue = localTraceContext(value, key);
     return traceValue === undefined ? [] : [[key, traceValue]];

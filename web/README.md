@@ -25,6 +25,12 @@ Registered users receive 100 managed AI credits each month. Browser-supplied Ope
 keys remain supported and do not consume managed credits. Add registered user IDs or
 email addresses to `BREEZYPIANO_AI_ALLOWLIST` for unlimited managed access.
 
+Set `VOICE_ROUTING_PROVIDER=openai` or `jev` to select the continuous-dictation
+command router. Regular chat remains on OpenAI. Jev also requires the server-only
+`TYPESAFE_API_KEY`; uncertain and unsupported voice requests fall back to OpenAI.
+Run `npm run eval:ai-voice-routing-live` with either provider selected to compare
+synthetic command fixtures, latency, token usage, and estimated cost.
+
 ## Local backend verification
 
 From `web/`, use the persistent Supabase project assigned to this worktree:
