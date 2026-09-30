@@ -56,16 +56,17 @@ const cleanContext = (context: unknown): CleanContext => {
 };
 
 export const buildSystemOneRequest = (utterance: string, context: unknown) => {
+  const appContext = cleanContext(context);
   const actions: RoutingChoice[] = [
     ...appViews.map(([key, description, view]) => ({ id: `navigate_${key}`, description, action: { type: 'navigate', view } as AiAction })),
     ...chatCommands.map(([id, description, action]) => ({ id, description, action: action as AiAction })),
-    ...cleanContext(context).voiceExamples.map(({ index, label }) => ({
+    ...appContext.voiceExamples.map(({ index, label }) => ({
       id: `chat_example_${index}`,
       description: `Navigate to the AI practice example titled ${label}`,
       action: { type: 'manage_chat', command: 'example', exampleIndex: index } as AiAction,
     })),
   ];
-  for (const [index, control] of (cleanContext(context).activeDialog?.controls ?? []).entries()) {
+  for (const [index, control] of (appContext.activeDialog?.controls ?? []).entries()) {
     if (control.role === 'input' || control.role === 'textarea' || control.role === 'select') continue;
     const id = `dialog_${index}`;
     actions.push({
@@ -80,7 +81,7 @@ export const buildSystemOneRequest = (utterance: string, context: unknown) => {
     ['unsupported_app_command', 'The user clearly requests an app command that is not listed.'],
     ['discard_as_noise', 'The transcript meaning clearly shows unrelated background conversation or media, not ordinary dictation or a question to Breezy Piano.'],
   ]);
-  const state = { utterance: utterance.slice(0, 2000), app: cleanContext(context) };
+  const state = { utterance: utterance.slice(0, 2000), app: appContext };
   const body = {
     model: 'jev-latest',
     state,
