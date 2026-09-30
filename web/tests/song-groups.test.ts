@@ -66,8 +66,13 @@ void test('describes the visible preview for each chord drop outcome', () => {
   assert.equal(chordDropPreview(groups, 4, 2, null, 3), 'group');
   assert.equal(chordDropPreview(groups, 4, 0, null, 1, 'left'), 'reorder');
   assert.equal(chordDropPreview(groups, 4, 2, null, 0, 'left'), 'move');
-  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'ungroup');
+  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'group', 'SONG-GROUP-002: grouped shard over a single chord previews a new pair');
   assert.equal(chordDropPreview(groups, 4, 0, 'left', 2), 'reorder');
+});
+
+void test('SONG-GROUP-002: creates a new group from a shard removed from its existing group', () => {
+  const groups = groupChordPair({ left: [0, 1], right: [] }, 0, 2);
+  assert.deepEqual(chordIndexesForHand(groups, 'right', 4), [0, 2]);
 });
 
 void test('keeps the center grouping zone narrow and stable', () => {

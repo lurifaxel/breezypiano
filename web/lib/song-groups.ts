@@ -195,5 +195,5 @@ export const chordDropPreview = (
     return members.length >= 2 && members.includes(sourceIndex);
   });
   if (targetHand) return sourceGroup === targetHand ? 'reorder' : 'move';
-  return sourceGroup ? 'ungroup' : 'group';
+  return 'group';
 };

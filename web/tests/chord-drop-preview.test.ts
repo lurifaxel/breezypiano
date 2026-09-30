@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chordDropPreview } from '../lib/song-groups.ts';
 
-await test('drop preview distinguishes grouping, moving, ungrouping, and reordering', () => {
+await test('SONG-GROUP-002: drop preview distinguishes grouping, moving, and reordering', () => {
   const groups = { left: [0, 1], right: [2, 3] };
   assert.equal(chordDropPreview(groups, 6, 4, null, 5, null), 'group');
   assert.equal(chordDropPreview(groups, 6, 4, null, 0, 'left'), 'move');
   assert.equal(chordDropPreview(groups, 6, 0, null, 2, 'right'), 'move');
   assert.equal(chordDropPreview(groups, 6, 0, null, 1, 'left'), 'reorder');
-  assert.equal(chordDropPreview(groups, 6, 0, null, 4, null), 'ungroup');
+  assert.equal(chordDropPreview(groups, 6, 0, null, 4, null), 'group');
   assert.equal(chordDropPreview(groups, 6, null, 'left', 4, null), 'reorder');
 });
 

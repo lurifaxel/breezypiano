@@ -162,6 +162,7 @@ Song view is the editable, playable representation of a song. A section contains
 - Do not render `L`, `R`, `left`, or `right` labels in the chord UI.
 - A group is visually indicated by one subtle teal box around exactly two chords.
 - SONG-GROUP-001: Each chord group contains at most two distinct chords; invalid legacy data is normalized before display.
+- SONG-GROUP-002: Dropping a grouped chord onto a single chord creates a group from those two chords.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 
