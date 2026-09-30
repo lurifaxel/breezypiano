@@ -371,6 +371,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-036: Resetting the active chat cancels its queued voice turns and releases queue waiters.
 - AI-TRANSCRIBE-037: System One represents ARIA options as activatable controls in voice-dialog choices.
 - AI-TRANSCRIBE-038: Transcription failures open a minimized coach and show actionable recovery guidance. [manual]
+- AI-TRANSCRIBE-039: Transcription clips are bound to the chat generation active when upload began; late results cannot enter a newly selected chat.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
@@ -541,7 +542,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-020: Stored memory content may appear in local development traces, but remains excluded from standard and remote diagnostics.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
-The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–037 and AI-CHAT-167 have focused assertions in `voice-turn.test.ts`, `voice-clip.test.ts`, `ai-system-one.test.ts`, and `ai-chat-state.test.ts`. AI-TRANSCRIBE-038 and AI-VOICE-012 require manual checks while listening. AI-CHAT-166 minimized-chat confirmation and navigation, plus AI-CHAT-167 attachment preservation during editing, require manual browser checks. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
+The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–037, AI-TRANSCRIBE-039, and AI-CHAT-167 have focused assertions in `voice-turn.test.ts`, `voice-clip.test.ts`, `ai-system-one.test.ts`, and `ai-chat-state.test.ts`. AI-TRANSCRIBE-038 and AI-VOICE-012 require manual checks while listening. AI-CHAT-166 minimized-chat confirmation and navigation, plus AI-CHAT-167 attachment preservation during editing, require manual browser checks. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
 
 ## Input focus styling
 

@@ -20,7 +20,7 @@ import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { aiActionSpeech, shouldSpeakAiResponse, speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
 import { createVoiceClipSegmenter, encodeMonoPcmWav, type VoiceAudioClip } from '@/lib/voice-clip';
-import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, preservedDictationFromCalls, resumeIdleWaiters, shouldAutoSendPreservedDictation, waitForRequestIdle } from '@/lib/voice-turn';
+import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, preservedDictationFromCalls, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceTranscriptForGeneration, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
@@ -1129,6 +1129,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     let lastLevelUpdateAt = 0;
 
     const submitClip = (clip: VoiceAudioClip) => {
+      const chatGeneration = chatRequestGenerationRef.current;
       const resultIndex = nextVoiceResultIndexRef.current++;
       const wav = encodeMonoPcmWav(clip.samples, audioContext.sampleRate);
       const durationMs = Math.round(clip.samples.length / audioContext.sampleRate * 1_000);
@@ -1175,7 +1176,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
           const transcript = payload.text?.trim() ?? '';
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'transcribed', status: responseStatus ?? 200, failureStage: null, transcript });
-          completeVoiceTranscript(resultIndex, transcript);
+          completeVoiceTranscript(resultIndex, voiceTranscriptForGeneration(chatGeneration, chatRequestGenerationRef.current, transcript));
         } catch (error) {
           completeVoiceTranscript(resultIndex, null);
           setError(isActionableTranscriptionFailure(responseStatus, responseError) ?? transcriptionRetryMessage);

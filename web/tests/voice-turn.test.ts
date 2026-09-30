@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resumeIdleWaiters, shouldAutoSendPreservedDictation, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
 
 void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
   assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
@@ -67,6 +67,11 @@ void test('AI-TRANSCRIBE-036: resetting a chat cancels queued turns and releases
   if (isVoiceTurnCurrent(queuedGeneration, generation)) sent = true;
   assert.equal(sent, false);
   assert.equal(waiters.length, 0);
+});
+
+void test('AI-TRANSCRIBE-039: transcripts from clips started before a chat switch are discarded', () => {
+  assert.equal(voiceTranscriptForGeneration(4, 5, 'open the first song'), null);
+  assert.equal(voiceTranscriptForGeneration(5, 5, 'open the first song'), 'open the first song');
 });
 
 void test('AI-CHAT-167: voice received during inline editing is appended after the composer draft is restored', () => {

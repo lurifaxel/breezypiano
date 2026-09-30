@@ -24,6 +24,8 @@ export const resumeIdleWaiters = (busy: boolean, pendingAction: boolean, waiters
   if (!isVoiceTurnBlocked(busy, pendingAction)) waiters.splice(0).forEach((resume) => resume());
 };
 export const isVoiceTurnCurrent = (queuedGeneration: number, currentGeneration: number) => queuedGeneration === currentGeneration;
+export const voiceTranscriptForGeneration = (capturedGeneration: number, currentGeneration: number, transcript: string) =>
+  capturedGeneration === currentGeneration ? transcript : null;
 export const editTargetForSubmission = (editingMessageId: string | null, voiceRouting: boolean) => voiceRouting ? null : editingMessageId;
 export const draftAfterMessageEdit = (composerDraft: string, voiceReceivedDuringEdit: string) => appendVoiceDraftText(composerDraft, voiceReceivedDuringEdit);
 
