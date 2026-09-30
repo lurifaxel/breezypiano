@@ -12,12 +12,13 @@ type SongFixture = {
     progression: string;
     chordRowBreaks?: number[];
     chordGroups?: { left: number[]; right: number[] };
+    repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
   }>;
 };
 
 type SongSectionOptions = Pick<
   SongFixture['sections'][number],
-  'chordRowBreaks' | 'chordGroups'
+  'chordRowBreaks' | 'chordGroups' | 'repeatRegions'
 >;
 
 const song = (
@@ -36,6 +37,8 @@ const resetStoryData = async (fixture: SongFixture) => {
     const request = window.indexedDB.deleteDatabase('breezypiano-browser-data');
     request.onsuccess = request.onerror = request.onblocked = () => resolve();
   });
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   window.localStorage.setItem('breezypiano-songs', JSON.stringify([fixture]));
   window.sessionStorage.setItem(
     'breezypiano-navigation',
@@ -196,6 +199,25 @@ export const MidDragCreateGroup: Story = {
     if (source && getComputedStyle(source).display !== 'none') throw new Error('SONG-DND-030: the dragged shard remains visible at its source.');
     if (target?.dataset.dragPreview !== 'group') throw new Error('SONG-DND-029: midpoint jitter cancelled the group preview.');
     if (!canvasElement.querySelector('[data-testid="group-target-preview"] [data-drag-group-placeholder]')) throw new Error('SONG-DND-032: the target does not show a two-shard group preview.');
+  },
+};
+
+export const MidDragCreateGroupInCompactRepeat: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F Dm Em', {
+    repeatRegions: [{ id: 'verse-repeat', startMeasureIndex: 1, endMeasureIndex: 2, times: 2 }],
+  })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-chord-index="0"]', (items) => {
+      const target = items[1]!.getBoundingClientRect();
+      const x = target.left + target.width / 2;
+      const y = target.top + target.height / 2;
+      return Array.from({ length: 20 }, (_, index) => ({ x: x + (index % 2 ? 1 : -1), y }));
+    });
+    const target = canvasElement.querySelector('[data-chord-index="1"]');
+    if (!canvasElement.querySelector('[data-repeat-region="verse-repeat"] [data-testid="group-target-preview"] [data-drag-group-placeholder]')) {
+      throw new Error('SONG-DND-034: a repeated chord target shows the finished group preview.');
+    }
+    if (!target?.closest('[data-repeat-region="verse-repeat"]')) throw new Error('SONG-DND-034: target remains in compact repeat.');
   },
 };
 

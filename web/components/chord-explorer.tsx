@@ -3320,6 +3320,12 @@ export function ChordExplorer({
       && previewPlaceholderPosition === position
       && <span data-drag-placeholder aria-hidden="true" className="shrink-0" style={dragPlaceholderStyle} />;
     const renderGroupSourcePlaceholder = () => <span key={`drag-source-${draggedChord?.index ?? 'group'}`} data-drag-source-placeholder data-drag-placeholder aria-hidden="true" className="shrink-0" style={dragPlaceholderStyle} />;
+    const renderLaneChord = (chord: ProgressionChord, index: number) => {
+      const isSource = draggedChord?.songId === song.id && draggedChord.sectionId === section.id && draggedChord.index === index;
+      const isGroupTarget = dragPreview?.kind === 'group' && dragPreview.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === index;
+      if (isSource && isGroupTarget) return renderGroupSourcePlaceholder();
+      return isGroupTarget ? renderChordGroupTargetPreview(chord, index) : renderChordChip(chord, index);
+    };
     return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section py-4 first:pt-1">
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
@@ -3358,10 +3364,10 @@ export function ChordExplorer({
                 const repeat = compactRepeatByStart.get(item.index);
                 const hiddenByRepeat = compactRepeatRanges.some((candidate) => item.index > candidate.startMeasureIndex && item.index <= candidate.endMeasureIndex);
                 if (hiddenByRepeat) return null;
-                if (repeat) return <span key={`repeat-${repeat.id}`} data-repeat-region={repeat.id} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/20 bg-amber-300/5 px-2 py-1"><span className="flex flex-wrap gap-1.5">{chords.slice(repeat.startMeasureIndex, repeat.endMeasureIndex + 1).map((chord, index) => renderChordChip(chord, repeat.startMeasureIndex + index))}</span><span className="rounded-md bg-amber-300/15 px-1.5 py-1 font-mono text-xs font-semibold text-amber-100" aria-label={`Repeat pattern ${repeat.times} times`}>×{repeat.times}</span></span>;
+                if (repeat) return <span key={`repeat-${repeat.id}`} data-repeat-region={repeat.id} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/20 bg-amber-300/5 px-2 py-1"><span className="flex flex-wrap gap-1.5">{chords.slice(repeat.startMeasureIndex, repeat.endMeasureIndex + 1).map((chord, index) => renderLaneChord(chord, repeat.startMeasureIndex + index))}</span><span className="rounded-md bg-amber-300/15 px-1.5 py-1 font-mono text-xs font-semibold text-amber-100" aria-label={`Repeat pattern ${repeat.times} times`}>×{repeat.times}</span></span>;
                 return <Fragment key={`${item.hand ?? 'single'}-${item.index}`}>
                   {item.index === previewPlaceholderIndex ? renderPlaceholder('before') : null}
-                  {item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : draggedChord?.songId === song.id && draggedChord.sectionId === section.id && draggedChord.index === item.index && dragPreview?.kind === 'group' ? renderGroupSourcePlaceholder() : dragPreview?.kind === 'group' && dragPreview.index === item.index && dragPreview.songId === song.id && dragPreview.sectionId === section.id ? renderChordGroupTargetPreview(chords[item.index]!, item.index) : renderChordChip(chords[item.index]!, item.index)}
+                  {item.hand ? renderChordGroup(item.hand, item.hand === 'left' ? 'Left hand' : 'Right hand', item.hand === 'left' ? 'border-sky-300/25 bg-sky-300/5' : 'border-teal-300/25 bg-teal-300/5') : renderLaneChord(chords[item.index]!, item.index)}
                   {item.index === previewPlaceholderIndex ? renderPlaceholder('after') : null}
                 </Fragment>;
               })}

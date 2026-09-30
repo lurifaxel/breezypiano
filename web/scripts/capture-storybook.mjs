@@ -34,6 +34,7 @@ if (!storyIds.length) {
     ['dev', '--ci', '--port', String(port), '--no-open'],
     {
       cwd: webRoot,
+      env: { NODE_ENV: 'production' },
       url: `${baseUrl}/index.json`,
       logPath: resolve(outputDir, 'storybook.log'),
     },
@@ -52,18 +53,41 @@ if (!storyIds.length) {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 1000 },
       });
+      page.on('pageerror', (error) => console.error(`Story page error (${storyId}): ${error.message}`));
+      page.on('console', (message) => {
+        if (message.type() === 'error') console.error(`Story console error (${storyId}): ${message.text()}`);
+      });
       const storyUrl = `${baseUrl}/iframe.html?id=${encodeURIComponent(storyId)}&viewMode=story`;
       const slug = storyId.replace(/[^a-zA-Z0-9_-]+/g, '-');
       const desktopPath = resolve(outputDir, `${slug}-desktop.png`);
       const mobilePath = resolve(outputDir, `${slug}-mobile.png`);
+      const hasPlayFunction = index.entries[storyId].tags?.includes('play-fn');
 
-      await page.goto(storyUrl, { waitUntil: 'networkidle' });
-      await page.locator('#storybook-root').waitFor();
+      const waitForStory = async () => {
+        await page.locator('#storybook-root').waitFor();
+        if (hasPlayFunction) {
+          const phase = await page.waitForFunction((targetStoryId) => {
+            const render = window.__STORYBOOK_PREVIEW__?.storyRenders.find(({ id }) => id === targetStoryId);
+            return render && ['finished', 'errored'].includes(render.phase) ? render.phase : null;
+          }, storyId, { timeout: 30000 }).catch(async (error) => {
+            const state = await page.evaluate(() => ({
+              preview: Boolean(window.__STORYBOOK_PREVIEW__),
+              renders: window.__STORYBOOK_PREVIEW__?.storyRenders.map(({ id, phase }) => ({ id, phase })),
+              storyText: document.querySelector('#storybook-root')?.textContent?.slice(0, 500),
+            }));
+            throw new Error(`${error.message}; preview=${JSON.stringify(state)}`);
+          });
+          if (await phase.jsonValue() === 'errored') throw new Error(`Story play function failed: ${storyId}`);
+        }
+      };
+
+      await page.goto(storyUrl, { waitUntil: 'domcontentloaded' });
+      await waitForStory();
       await page.screenshot({ path: desktopPath, fullPage: true });
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.reload({ waitUntil: 'networkidle' });
-      await page.locator('#storybook-root').waitFor();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForStory();
       await page.screenshot({ path: mobilePath, fullPage: true });
       await page.close();
 

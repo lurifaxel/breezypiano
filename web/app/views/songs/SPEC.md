@@ -209,6 +209,7 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-031] Reordering a chord inside a group retains the target sibling and an empty source slot until drop.
 - [SONG-DND-032] A group creation preview shows the target chord and an empty shard slot inside the finished group box.
 - [SONG-DND-033] A whole-group reorder preview hides the source group while showing its destination slot.
+- [SONG-DND-034] Group creation over a chord inside a compact repeat shows the finished group preview.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

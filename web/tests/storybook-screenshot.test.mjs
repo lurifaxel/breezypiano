@@ -2,8 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
 
 const script = resolve(import.meta.dirname, '../scripts/capture-storybook.mjs');
+const stories = resolve(import.meta.dirname, '../components/chord-explorer.stories.tsx');
+
+void test('STORYBOOK-006: screenshot command waits for stories with play functions', async () => {
+  const source = await readFile(script, 'utf8');
+  assert.match(source, /play-fn/);
+  assert.match(source, /storyRenders/);
+  assert.match(source, /'finished', 'errored'/);
+});
+
+void test('STORYBOOK-007: drag stories clear persisted browser state', async () => {
+  const source = await readFile(stories, 'utf8');
+  assert.match(source, /window\.localStorage\.clear\(\)/);
+  assert.match(source, /window\.sessionStorage\.clear\(\)/);
+});
 
 void test('STORYBOOK-005: screenshot command requires named stories', async () => {
   const result = await new Promise((accept, reject) => {
