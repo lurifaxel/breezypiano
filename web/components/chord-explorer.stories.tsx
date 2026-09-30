@@ -234,6 +234,10 @@ export const MidDragReorderInsideGroup: Story = {
   beforeEach: () =>
     resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [1, 2], right: [] } })),
   play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="1"]');
+    if (!source) throw new Error('SONG-DND-031: the dragged shard is present before reordering.');
+    const sourceWidth = source.getBoundingClientRect().width;
     await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="1"] button', () => {
       const target = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="2"]')!;
       const bounds = target.getBoundingClientRect();
@@ -241,6 +245,14 @@ export const MidDragReorderInsideGroup: Story = {
     }, '[data-testid="left-hand-group"] [data-chord-index="2"]');
     const group = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
     if (group?.dataset.dragPreview !== 'reorder') throw new Error('SONG-DND-031: the within-group reorder target is unstable.');
+    const placeholder = group.querySelector<HTMLElement>('[data-drag-source-placeholder]');
+    const sibling = group.querySelector<HTMLElement>('[data-chord-index="2"]');
+    if (!placeholder || !sibling) throw new Error('SONG-DND-031: the source slot and sibling remain inside the group.');
+    if (Math.abs(placeholder.getBoundingClientRect().width - sourceWidth) > 1) {
+      throw new Error('SONG-DND-031: the group source slot matches the dragged shard width.');
+    }
+    const gap = sibling.getBoundingClientRect().left - placeholder.getBoundingClientRect().right;
+    if (gap < 0 || gap > 16) throw new Error('SONG-DND-031: the source slot stays adjacent to the sibling.');
   },
 };
 

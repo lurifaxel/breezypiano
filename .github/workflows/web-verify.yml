@@ -125,3 +125,23 @@ jobs:
           }
           check_root https://breezypiano.com/
           check_root https://app.breezypiano.com/
+
+  storybook-tests:
+    name: Storybook interaction tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test mid-drag group reorder
+        run: npm run test:storybook -- --stories songs-chord-shard-drag-and-drop--mid-drag-reorder-inside-group

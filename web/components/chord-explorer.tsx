@@ -3173,7 +3173,9 @@ export function ChordExplorer({
           [...dragLayoutRef.current.entries()].map(([index, bounds]) => [`${sectionId}:${index}`, { left: bounds.left, right: bounds.right, top: bounds.top }]),
         );
       }
-      const sourceBounds = dragLayoutRef.current.get(Number(event.currentTarget.dataset.chordIndex));
+      const sourceBounds = event.currentTarget.closest('[data-testid$="-hand-group"]')
+        ? event.currentTarget.getBoundingClientRect()
+        : dragLayoutRef.current.get(Number(event.currentTarget.dataset.chordIndex));
       if (sourceBounds) {
         const sourceStyles = getComputedStyle(event.currentTarget);
         setDragPlaceholderSize({

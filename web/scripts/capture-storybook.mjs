@@ -53,9 +53,16 @@ if (!storyIds.length) {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 1000 },
       });
-      page.on('pageerror', (error) => console.error(`Story page error (${storyId}): ${error.message}`));
+      const storyErrors = [];
+      page.on('pageerror', (error) => {
+        storyErrors.push(error.message);
+        console.error(`Story page error (${storyId}): ${error.message}`);
+      });
       page.on('console', (message) => {
-        if (message.type() === 'error') console.error(`Story console error (${storyId}): ${message.text()}`);
+        if (message.type() === 'error') {
+          storyErrors.push(message.text());
+          console.error(`Story console error (${storyId}): ${message.text()}`);
+        }
       });
       const storyUrl = `${baseUrl}/iframe.html?id=${encodeURIComponent(storyId)}&viewMode=story`;
       const slug = storyId.replace(/[^a-zA-Z0-9_-]+/g, '-');
@@ -79,6 +86,7 @@ if (!storyIds.length) {
           });
           if (await phase.jsonValue() === 'errored') throw new Error(`Story play function failed: ${storyId}`);
         }
+        if (storyErrors.length) throw new Error(`Storybook browser errors in ${storyId}: ${storyErrors.join('\n')}`);
       };
 
       await page.goto(storyUrl, { waitUntil: 'domcontentloaded' });

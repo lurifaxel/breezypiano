@@ -7,14 +7,31 @@ import { readFile } from 'node:fs/promises';
 const script = resolve(import.meta.dirname, '../scripts/capture-storybook.mjs');
 const stories = resolve(import.meta.dirname, '../components/chord-explorer.stories.tsx');
 
-void test('STORYBOOK-006: screenshot command waits for stories with play functions', async () => {
+void test('STORYBOOK-007: screenshot command waits for stories with play functions', async () => {
   const source = await readFile(script, 'utf8');
   assert.match(source, /play-fn/);
   assert.match(source, /storyRenders/);
   assert.match(source, /'finished', 'errored'/);
 });
 
-void test('STORYBOOK-007: drag stories clear persisted browser state', async () => {
+void test('STORYBOOK-007: browser story assertion errors fail screenshot capture', async () => {
+  const source = await readFile(script, 'utf8');
+  assert.match(source, /storyErrors/);
+  assert.match(source, /Storybook browser errors/);
+});
+
+void test('STORYBOOK-009: Storybook play assertions have a separate browser test command', async () => {
+  const packageJson = JSON.parse(await readFile(resolve(import.meta.dirname, '../package.json'), 'utf8'));
+  const runner = await readFile(resolve(import.meta.dirname, '../scripts/test-storybook.mjs'), 'utf8');
+  const workflow = await readFile(resolve(import.meta.dirname, '../../.github/workflows/web-verify.yml'), 'utf8');
+  assert.match(packageJson.scripts['test:storybook'], /test-storybook\.mjs/);
+  assert.match(runner, /storyRenders/);
+  assert.match(runner, /storyErrors/);
+  assert.doesNotMatch(runner, /page\.screenshot/);
+  assert.match(workflow, /storybook-tests:[\s\S]*?playwright install --with-deps chromium[\s\S]*?npm run test:storybook/);
+});
+
+void test('STORYBOOK-008: drag stories clear persisted browser state', async () => {
   const source = await readFile(stories, 'utf8');
   assert.match(source, /window\.localStorage\.clear\(\)/);
   assert.match(source, /window\.sessionStorage\.clear\(\)/);

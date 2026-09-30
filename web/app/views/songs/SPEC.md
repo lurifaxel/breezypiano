@@ -207,7 +207,7 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-028] Active reorder targeting uses settled shard bounds while sibling slide animations are running.
 - [SONG-DND-029] Group creation remains previewed during midpoint jitter, while a rightward crossing past the target midpoint starts reorder immediately.
 - [SONG-DND-030] Group previews hide the dragged shard at its source while retaining the target group preview.
-- [SONG-DND-031] Reordering a chord inside a group retains the target sibling and an empty source slot until drop.
+- [SONG-DND-031] Reordering a chord inside a group retains the target sibling and an adjacent, shard-sized empty source slot until drop.
 - [SONG-DND-032] A group creation preview shows the target chord and an empty shard slot inside the finished group box.
 - [SONG-DND-033] A whole-group reorder preview hides the source group while showing its destination slot.
 - [SONG-DND-034] Group creation over a chord inside a compact repeat shows the finished group preview.
