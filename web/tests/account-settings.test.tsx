@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '../app/components/account-settings';
 import type { AccountData } from '../lib/account-persistence';
@@ -53,10 +53,11 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
+  onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
   persistenceMode?: 'browser' | 'account';
 }) {
   return <AccountSettings
@@ -64,6 +65,7 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
     onLoad={() => {}}
     onLoadChats={onChats}
     onAccountReadyChange={onReady}
+    onSpotifyEligibilityChange={onEligibility}
     persistenceMode={persistenceMode}
   />;
 }
@@ -114,6 +116,14 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     render(<Harness onChats={onChats} />);
 
     await waitFor(() => expect(onChats).toHaveBeenCalledWith([remoteChat]));
+  });
+
+  it('reports Breezy Piano plan eligibility separately from account persistence mode', async () => {
+    mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'free' });
+    const onEligibility = vi.fn();
+    render(<Harness onEligibility={onEligibility} />);
+
+    await waitFor(() => expect(onEligibility).toHaveBeenCalledWith('breezy-plan-restricted'));
   });
 
   it('restores browser chats when an interrupted account has no remote snapshot', async () => {
@@ -388,5 +398,22 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.loadAccountEntitlement).toHaveBeenCalledTimes(1);
     finishEntitlement?.({ tier: 'free' });
     await screen.findByText('pianist@example.com');
+  });
+
+  it('ACCOUNT-059: preserves Spotify eligibility on unrelated authenticated auth events', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string; email?: string } }) => void) | undefined;
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onEligibility = vi.fn();
+    render(<Harness onEligibility={onEligibility} />);
+
+    await waitFor(() => expect(onEligibility).toHaveBeenLastCalledWith('allowed'));
+    await act(async () => {
+      notifyAuthState?.('USER_UPDATED', { user: { id: 'user-1', email: 'updated@example.com' } });
+    });
+
+    expect(onEligibility).toHaveBeenLastCalledWith('allowed');
   });
 });

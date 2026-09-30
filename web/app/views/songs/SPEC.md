@@ -5,18 +5,26 @@
 Song view is the editable, playable representation of a song. A section contains canonical timed note events, optional chord labels, and one section-level playback control.
 
 - SONG-SPOTIFY-001: A song may persist one validated Spotify track URL independently of its guide playback data.
-- SONG-SPOTIFY-002: A song with a Spotify track URL shows an enabled Spotify and external-link action.
-- SONG-SPOTIFY-003: A song without a Spotify track URL shows the same action in a muted state and opens an in-app URL prompt when clicked.
+- SONG-SPOTIFY-002: A song with a Spotify track URL shows one Spotify icon menu with app and web actions; the app action includes the Spotify icon.
+- SONG-SPOTIFY-003: A song without a Spotify track URL shows a muted Spotify menu whose `Add Spotify link` action opens an in-app URL prompt.
 - SONG-SPOTIFY-004: Saving a Spotify URL normalizes it to the canonical `https://open.spotify.com/track/<id>` form and persists it after reload.
 - SONG-SPOTIFY-005: Activating a linked Spotify action opens the track URL in a separate browser context without starting or synchronizing Breezy Piano guide playback.
 - SONG-SPOTIFY-008: Paid connected users can start the linked track through Spotify playback control without changing Breezy Piano guide playback.
 - SONG-SPOTIFY-009: Paid connected users can pause, rewind five seconds, and advance five seconds through Spotify playback control.
 - SONG-SPOTIFY-010: Paid connected users can view playback state and choose an available Spotify Connect device; the last device choice is remembered on that device.
-- SONG-SPOTIFY-011: Spotify playback controls show actionable reconnect, Premium-account, unavailable-device, and rate-limit errors without changing guide playback.
+- SONG-SPOTIFY-011: Spotify control icons show disconnected, Breezy Piano plan, Spotify Premium, unavailable-device, rate-limit, and playback errors with their specified color and message states.
 - SONG-SPOTIFY-012: [manual] A paid account with Spotify Premium can control a real active Spotify device while Breezy Piano guide playback remains unchanged.
 - SONG-SPOTIFY-013: Playback controls pause only when the linked song is the track currently playing; otherwise their primary action starts the linked song.
 - SONG-SPOTIFY-014: The Songs view performs at most one recurring Spotify playback poll at a time, regardless of linked-song count.
-- SONG-SPOTIFY-015: Spotify configuration errors and the disconnected playback prompt are hidden; actionable connection and playback errors remain visible.
+- SONG-SPOTIFY-015: Disconnected playback, including signed-out users, keeps its controls visible and muted without requesting playback; the muted Spotify icon opens Settings, while unconfigured connection errors stay hidden.
+- SONG-SPOTIFY-016: Connected playback uses compact device, rewind, play/pause, and forward icons beside the song's Spotify links; the track title and elapsed time appear below them without a progress bar.
+- SONG-SPOTIFY-017: Users without Breezy Piano playback entitlement see disabled controls with a Breezy Piano plan hint; Spotify Premium restrictions name Spotify Premium.
+- SONG-SPOTIFY-018: Spotify playback stories show each state inside a representative app shell and song view.
+- SONG-SPOTIFY-019: State hints open on hover, keyboard focus, or tap; they remain available without blocking the control's action.
+- SONG-SPOTIFY-020: Spotify stories include distinct playback states and omit duplicate reconnect and unconfigured-playback variants.
+- SONG-SPOTIFY-021: The Songs story uses the production BPM, guide playback, and transpose controls.
+- SONG-SPOTIFY-022: A stale remembered Spotify device warns users but leaves the device picker available when replacement devices exist.
+- SONG-LAYOUT-005: [manual] Song BPM and guided play controls appear before the transpose control, with Spotify actions to their right.
 
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.
 - SONG-MUSIC-002: Note-event timing is stored in beats; playback derives seconds from the song BPM.

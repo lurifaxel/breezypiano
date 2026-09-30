@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": ". \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && vinext dev --host 127.0.0.1 --port \"${BREEZYPIANO_PORT:-3000}\"",
-    "storybook": "storybook dev --port 6006",
+    "storybook": "storybook dev --port \"${STORYBOOK_PORT:-6006}\" --exact-port",
     "build": "vinext build",
     "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "wrangler dev --config dist/server/wrangler.json",
@@ -64,6 +64,7 @@
     "@openai/sites-vite-plugin": "0.2.0",
     "@sentry/vite-plugin": "^5.4.0",
     "@storybook/addon-a11y": "^10.6.0",
+    "@storybook/addon-mcp": "^10.6.1",
     "@storybook/react-vite": "^10.6.0",
     "@tailwindcss/postcss": "4.2.1",
     "@tailwindcss/vite": "4.3.3",

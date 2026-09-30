@@ -34,3 +34,4 @@ images/
 .env*
 !.env.example
 .supabase/
+/.codex/config.toml

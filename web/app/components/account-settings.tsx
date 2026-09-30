@@ -21,13 +21,14 @@ type Props = {
   onAccountModeChange?: (mode: 'browser' | 'account') => void;
   persistenceMode?: 'browser' | 'account';
   onAccountReadyChange?: (ready: boolean) => void;
+  onSpotifyEligibilityChange?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
   onReset?: () => void;
 };
 
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
 const labels: Record<ImportChoice, string> = { account: 'Use account data', browser: 'Use browser data', both: 'Use both' };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onReset }: Props) {
+export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset }: Props) {
   const [email, setEmail] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
@@ -38,12 +39,13 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const [status, setStatus] = useState('');
   const [hasFailedSnapshot, setHasFailedSnapshot] = useState(false);
   const supabase = getSupabase();
-  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onReset });
+  const currentUserId = useRef<string | null>(null);
+  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset });
   const failedSnapshot = useRef<{ userId: string; data: AccountData } | null>(null);
   const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
-    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onReset };
-  }, [data, onAccountModeChange, onAccountReadyChange, onLoad, onLoadChats, onReset]);
+    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset };
+  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset]);
 
   const browserSnapshot = useCallback(async () => {
     const stored = await readBrowserData();
@@ -175,8 +177,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     logAppEvent('account.sync.started', { feature: 'account', operation: 'sync', stage });
     try {
       const entitlement = await loadAccountEntitlement(supabase, id);
+      if (currentUserId.current !== id) return;
       const eligible = isPaidEntitlement(entitlement);
       setPaidAccount(eligible);
+      latest.current.onSpotifyEligibilityChange?.(eligible ? 'allowed' : 'breezy-plan-restricted');
       if (!eligible) {
         latest.current.onAccountModeChange?.('browser');
         setAccountSyncFailed(false);
@@ -240,8 +244,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     let active = true;
     void supabase.auth.getUser().then(({ data: result }) => {
       if (active) {
+        currentUserId.current = result.user?.id ?? null;
         setUserId(result.user?.id ?? null);
         setAccountEmail(result.user?.email ?? '');
+        latest.current.onSpotifyEligibilityChange?.(result.user ? 'checking' : 'signed-out');
         if (result.user) void loadAccountRef.current(result.user.id);
       }
     }).catch((error: unknown) => {
@@ -251,8 +257,11 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      currentUserId.current = session?.user.id ?? null;
       setUserId(session?.user.id ?? null);
       setAccountEmail(session?.user.email ?? '');
+      if (event === 'SIGNED_IN' && session?.user) latest.current.onSpotifyEligibilityChange?.('checking');
+      if (event === 'SIGNED_OUT') latest.current.onSpotifyEligibilityChange?.('signed-out');
       if (event !== 'TOKEN_REFRESHED') {
         setPaidAccount(false);
         setAccountReady(false);
