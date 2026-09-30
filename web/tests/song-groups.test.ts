@@ -66,11 +66,17 @@ void test('describes the visible preview for each chord drop outcome', () => {
   assert.equal(chordDropPreview(groups, 4, 2, null, 3), 'group');
   assert.equal(chordDropPreview(groups, 4, 0, null, 1, 'left'), 'reorder');
   assert.equal(chordDropPreview(groups, 4, 2, null, 0, 'left'), 'move');
-  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'ungroup');
+  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'group', 'SONG-GROUP-002: a grouped shard can create a new pair');
   assert.equal(chordDropPreview(groups, 4, 0, 'left', 2), 'reorder');
 });
 
-void test('keeps the center grouping zone narrow and stable', () => {
+void test('SONG-DND-009: keeps rightward midpoint crossings as reorder intents', () => {
+  assert.equal(chordDropIntent(100, 100, 150.1, 'group', true).kind, 'reorder');
+  assert.equal(chordDropIntent(100, 100, 149.9, 'group', true).kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 150.1, 'group', true, true).kind, 'group', 'SONG-DND-029: an active group preview survives midpoint jitter');
+});
+
+void test('keeps the center grouping zone narrow and stable for other directions', () => {
   assert.equal(chordDropIntent(100, 100, 142.4, 'group').kind, 'reorder');
   assert.equal(chordDropIntent(100, 100, 142.5, 'group').kind, 'group');
   assert.equal(chordDropIntent(100, 100, 157.4, 'group').kind, 'group');

@@ -65,6 +65,7 @@ const replayDragPath = async (
   sourceIndex: number | string,
   path: (items: HTMLElement[]) => Array<{ x: number; y: number }>,
   directTargetSelector?: string,
+  dropAtEnd = false,
 ) => {
   const { items } = await waitForLane(canvasElement);
   const source = typeof sourceIndex === 'number'
@@ -93,6 +94,8 @@ const replayDragPath = async (
     }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
   }
+  let finalTarget: HTMLElement | null = null;
+  let finalPoint: { x: number; y: number } | null = null;
   for (const point of path(items)) {
     const target = directTargetSelector
       ? canvasElement.querySelector<HTMLElement>(directTargetSelector)
@@ -107,8 +110,14 @@ const replayDragPath = async (
         clientY: point.y,
       }),
     );
+    finalTarget = target ?? null;
+    finalPoint = point;
     await new Promise((resolve) => window.setTimeout(resolve, 35));
   }
+  if (dropAtEnd && finalTarget && finalPoint) finalTarget.dispatchEvent(new DragEvent('drop', {
+    bubbles: true, cancelable: true, dataTransfer,
+    clientX: finalPoint.x, clientY: finalPoint.y,
+  }));
 };
 
 const centers = (items: HTMLElement[]) =>
@@ -254,6 +263,38 @@ export const MidDragMoveShardOutOfGroup: Story = {
     }
     if (!canvasElement.querySelector('[data-testid="right-hand-group"]')) {
       throw new Error('SONG-DND-035: destination group disappears during a move preview.');
+    }
+  },
+};
+
+export const MidDragGroupedShardOntoSingleChord: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F', { chordGroups: { left: [0, 1], right: [] } })),
+  play: async ({ canvasElement }) => {
+    const target = '[data-chord-index="2"]';
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="0"] button', () => {
+      const bounds = canvasElement.querySelector<HTMLElement>(target)!.getBoundingClientRect();
+      const point = { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 };
+      return Array.from({ length: 20 }, () => point);
+    }, target, true);
+    const createdGroup = canvasElement.querySelector<HTMLElement>('[data-testid="right-hand-group"]');
+    if (!createdGroup?.querySelector('[data-chord-index="0"]') || !createdGroup.querySelector('[data-chord-index="2"]')) {
+      throw new Error('SONG-GROUP-002: a grouped shard and the single target form a new group.');
+    }
+  },
+};
+
+export const MidDragUngroupNoncontiguousShard: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F Dm', { chordGroups: { left: [0, 3], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="0"] button', () => {
+      const target = canvasElement.querySelector<HTMLElement>('[data-chord-lane]')!.getBoundingClientRect();
+      return Array.from({ length: 8 }, () => ({ x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 }));
+    }, '[data-chord-lane]');
+    const lane = canvasElement.querySelector<HTMLElement>('[data-chord-lane]')!;
+    const visibleIndexes = [...lane.querySelectorAll<HTMLElement>('[data-lane-item]:not([data-lane-item] [data-lane-item])')]
+      .map((item) => Number(item.dataset.chordIndex));
+    if (visibleIndexes.indexOf(3) < visibleIndexes.indexOf(1) || visibleIndexes.indexOf(3) < visibleIndexes.indexOf(2)) {
+      throw new Error('SONG-DND-036: the remaining chord keeps its original lane position.');
     }
   },
 };
