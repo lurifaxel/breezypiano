@@ -235,6 +235,29 @@ export const MidDragReorderInsideGroup: Story = {
   },
 };
 
+export const MidDragMoveShardOutOfGroup: Story = {
+  beforeEach: () =>
+    resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [4, 5] } })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(
+      canvasElement,
+      '[data-testid="left-hand-group"] [data-chord-index="0"] button',
+      () => {
+        const target = canvasElement.querySelector<HTMLElement>('[data-testid="right-hand-group"]')!;
+        const bounds = target.getBoundingClientRect();
+        return Array.from({ length: 8 }, () => ({ x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }));
+      },
+      '[data-testid="right-hand-group"]',
+    );
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+      throw new Error('SONG-DND-035: source group remains boxed with one shard during a move preview.');
+    }
+    if (!canvasElement.querySelector('[data-testid="right-hand-group"]')) {
+      throw new Error('SONG-DND-035: destination group disappears during a move preview.');
+    }
+  },
+};
+
 export const MidDragReorderWholeGroup: Story = {
   beforeEach: () =>
     resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [] } })),
