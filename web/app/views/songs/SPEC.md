@@ -298,7 +298,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.
 - SONG-NOTES-003: Note events include transposition and configured repeats when deriving the playable arrangement.
-- SONG-NOTES-004: Playback uses one shared cursor and note-highlight state across all three display modes.
+- SONG-NOTES-004: Playback exposes one canonical cursor and active note-occurrence set; Chords, Notes, and Falling notes derive highlights from that state and retain its position when views change.
 - SONG-NOTES-005: During guided playback, the current target and user progress overlay the selected representation rather than creating a fourth display mode.
 - SONG-NOTES-006: Note-level guidance requires every simultaneous note in the current note cluster before advancing.
 - SONG-NOTES-007: Chord-level guidance uses the existing chord-matching rules against the canonical note events.

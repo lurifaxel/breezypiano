@@ -8,6 +8,7 @@ import {
   metronomeBeat,
   normalizeSongBpm,
   guideChordMode,
+  songPlaybackFrameAt,
 } from '../lib/song-playback.ts';
 
 void test('SONG-PLAY-001: defaults and clamps each song BPM', () => {
@@ -30,4 +31,19 @@ void test('SONG-PLAY-025: persisted chord mode takes precedence over captured se
   assert.equal(guideChordMode('chord', 3), 'chord');
   assert.equal(guideChordMode('sequence', 3), 'sequence');
   assert.equal(guideChordMode(undefined, 3), 'sequence');
+});
+
+void test('SONG-NOTES-004: shared playback frame identifies active and upcoming note occurrences', () => {
+  const notes = [
+    { id: 'c', pitch: 60, start: 0, duration: 500, sectionId: 'verse', chordIndex: 0 },
+    { id: 'e', pitch: 64, start: 0, duration: 250, sectionId: 'verse', chordIndex: 0 },
+    { id: 'g', pitch: 67, start: 500, duration: 250, sectionId: 'verse', chordIndex: 1 },
+    { id: 'c', pitch: 60, start: 1000, duration: 250, sectionId: 'verse', chordIndex: 2 },
+  ];
+
+  const frame = songPlaybackFrameAt(notes, 500);
+  assert.deepEqual(frame.active.map((event) => event.occurrenceId), ['g@500']);
+  assert.deepEqual(frame.upcoming.map((event) => event.occurrenceId), ['c@1000']);
+  assert.equal(frame.cursorMs, 500);
+  assert.deepEqual(songPlaybackFrameAt(notes, 250).active.map((event) => event.occurrenceId), ['c@0']);
 });
