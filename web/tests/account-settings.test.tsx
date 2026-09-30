@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '../app/components/account-settings';
 import type { AccountData } from '../lib/account-persistence';
@@ -398,5 +398,22 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.loadAccountEntitlement).toHaveBeenCalledTimes(1);
     finishEntitlement?.({ tier: 'free' });
     await screen.findByText('pianist@example.com');
+  });
+
+  it('ACCOUNT-059: preserves Spotify eligibility on unrelated authenticated auth events', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string; email?: string } }) => void) | undefined;
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onEligibility = vi.fn();
+    render(<Harness onEligibility={onEligibility} />);
+
+    await waitFor(() => expect(onEligibility).toHaveBeenLastCalledWith('allowed'));
+    await act(async () => {
+      notifyAuthState?.('USER_UPDATED', { user: { id: 'user-1', email: 'updated@example.com' } });
+    });
+
+    expect(onEligibility).toHaveBeenLastCalledWith('allowed');
   });
 });

@@ -260,7 +260,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       currentUserId.current = session?.user.id ?? null;
       setUserId(session?.user.id ?? null);
       setAccountEmail(session?.user.email ?? '');
-      if (event !== 'TOKEN_REFRESHED') latest.current.onSpotifyEligibilityChange?.(session?.user ? 'checking' : 'signed-out');
+      if (event === 'SIGNED_IN' && session?.user) latest.current.onSpotifyEligibilityChange?.('checking');
+      if (event === 'SIGNED_OUT') latest.current.onSpotifyEligibilityChange?.('signed-out');
       if (event !== 'TOKEN_REFRESHED') {
         setPaidAccount(false);
         setAccountReady(false);
