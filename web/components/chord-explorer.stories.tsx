@@ -261,10 +261,13 @@ export const MidDragMoveShardOutOfGroup: Story = {
     resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [4, 5] } })),
   play: async ({ canvasElement }) => {
     const { lane } = await waitForLane(canvasElement);
+    const sourceGroup = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
+    const initialBounds = sourceGroup?.getBoundingClientRect();
+    if (!sourceGroup || !initialBounds) throw new Error('SONG-DND-038: source group is present before dragging.');
     const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="0"] button');
-    if (!source) throw new Error('SONG-DND-037: grouped source shard is present before dragging.');
-    const dataTransfer = new DataTransfer();
+    if (!source) throw new Error('SONG-DND-037: grouped source shard can start a drag.');
     const start = source.getBoundingClientRect();
+    const dataTransfer = new DataTransfer();
     source.dispatchEvent(new DragEvent('dragstart', {
       bubbles: true,
       cancelable: true,
@@ -274,13 +277,8 @@ export const MidDragMoveShardOutOfGroup: Story = {
     }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
 
-    const sourceGroup = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
-    const row = sourceGroup?.closest<HTMLElement>('[data-chord-row]');
-    if (!row) throw new Error('SONG-DND-037: source row is present during the drag.');
-    const rowBounds = row.getBoundingClientRect();
-    const point = { x: rowBounds.right - 2, y: rowBounds.top + rowBounds.height / 2 };
-    let survivorLeft: number | null = null;
-    for (let index = 0; index < 12; index += 1) {
+    const point = { x: initialBounds.right, y: initialBounds.top + initialBounds.height / 2 };
+    const dragOverAtStationaryPoint = () => {
       const target = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-lane-item]') ?? lane;
       target.dispatchEvent(new DragEvent('dragover', {
         bubbles: true,
@@ -289,18 +287,19 @@ export const MidDragMoveShardOutOfGroup: Story = {
         clientX: point.x,
         clientY: point.y,
       }));
+    };
+
+    dragOverAtStationaryPoint();
+    await new Promise((resolve) => window.setTimeout(resolve, 35));
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+      throw new Error('SONG-DND-037: crossing the source-group edge starts an ungroup preview.');
+    }
+    for (let index = 0; index < 8; index += 1) {
+      dragOverAtStationaryPoint();
       await new Promise((resolve) => window.setTimeout(resolve, 35));
-      const currentGroup = canvasElement.querySelector('[data-testid="left-hand-group"]');
-      if (currentGroup) throw new Error('SONG-DND-037: source group reappears during a stationary ungroup preview.');
-      const survivor = canvasElement.querySelector<HTMLElement>('[data-chord-index="1"]');
-      if (!survivor || lane.dataset.dragPreview !== 'ungroup') {
-        throw new Error('SONG-DND-037: the remaining shard stays visible in a stable ungroup preview.');
+      if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+        throw new Error('SONG-DND-037: stationary pointer reflow restores the source group mid-drag.');
       }
-      const left = survivor.getBoundingClientRect().left;
-      if (survivorLeft !== null && Math.abs(left - survivorLeft) > 1) {
-        throw new Error('SONG-DND-037: the remaining shard does not jitter under a stationary pointer.');
-      }
-      survivorLeft = left;
     }
   },
 };

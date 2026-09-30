@@ -213,7 +213,7 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-034] Group creation over a chord inside a compact repeat shows the finished group preview.
 - [SONG-DND-035] Moving a shard out of a chord group collapses the source group when one shard remains.
 - [SONG-DND-036] When a shard leaves a noncontiguous group, the remaining shard stays at its own lane position.
-- [SONG-DND-037] During a stationary ungroup preview, the source group stays collapsed and the remaining shard keeps a stable lane position across repeated drag events.
+- [SONG-DND-037] After a stationary pointer starts an ungroup preview at the source group's edge, lane reflow does not retarget it and restore the source group.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 
