@@ -260,21 +260,47 @@ export const MidDragMoveShardOutOfGroup: Story = {
   beforeEach: () =>
     resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [4, 5] } })),
   play: async ({ canvasElement }) => {
-    await replayDragPath(
-      canvasElement,
-      '[data-testid="left-hand-group"] [data-chord-index="0"] button',
-      () => {
-        const target = canvasElement.querySelector<HTMLElement>('[data-testid="right-hand-group"]')!;
-        const bounds = target.getBoundingClientRect();
-        return Array.from({ length: 8 }, () => ({ x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }));
-      },
-      '[data-testid="right-hand-group"]',
-    );
-    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
-      throw new Error('SONG-DND-035: source group remains boxed with one shard during a move preview.');
-    }
-    if (!canvasElement.querySelector('[data-testid="right-hand-group"]')) {
-      throw new Error('SONG-DND-035: destination group disappears during a move preview.');
+    const { lane } = await waitForLane(canvasElement);
+    const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="0"] button');
+    if (!source) throw new Error('SONG-DND-037: grouped source shard is present before dragging.');
+    const dataTransfer = new DataTransfer();
+    const start = source.getBoundingClientRect();
+    source.dispatchEvent(new DragEvent('dragstart', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer,
+      clientX: start.left + start.width / 2,
+      clientY: start.top + start.height / 2,
+    }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+
+    const sourceGroup = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
+    const row = sourceGroup?.closest<HTMLElement>('[data-chord-row]');
+    if (!row) throw new Error('SONG-DND-037: source row is present during the drag.');
+    const rowBounds = row.getBoundingClientRect();
+    const point = { x: rowBounds.right - 2, y: rowBounds.top + rowBounds.height / 2 };
+    let survivorLeft: number | null = null;
+    for (let index = 0; index < 12; index += 1) {
+      const target = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-lane-item]') ?? lane;
+      target.dispatchEvent(new DragEvent('dragover', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+        clientX: point.x,
+        clientY: point.y,
+      }));
+      await new Promise((resolve) => window.setTimeout(resolve, 35));
+      const currentGroup = canvasElement.querySelector('[data-testid="left-hand-group"]');
+      if (currentGroup) throw new Error('SONG-DND-037: source group reappears during a stationary ungroup preview.');
+      const survivor = canvasElement.querySelector<HTMLElement>('[data-chord-index="1"]');
+      if (!survivor || lane.dataset.dragPreview !== 'ungroup') {
+        throw new Error('SONG-DND-037: the remaining shard stays visible in a stable ungroup preview.');
+      }
+      const left = survivor.getBoundingClientRect().left;
+      if (survivorLeft !== null && Math.abs(left - survivorLeft) > 1) {
+        throw new Error('SONG-DND-037: the remaining shard does not jitter under a stationary pointer.');
+      }
+      survivorLeft = left;
     }
   },
 };

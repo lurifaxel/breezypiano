@@ -143,5 +143,5 @@ jobs:
       - run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test mid-drag group reorder
-        run: npm run test:storybook -- --stories songs-chord-shard-drag-and-drop--mid-drag-reorder-inside-group
+      - name: Test mid-drag group interactions
+        run: npm run test:storybook -- --stories songs-chord-shard-drag-and-drop--mid-drag-reorder-inside-group,songs-chord-shard-drag-and-drop--mid-drag-move-shard-out-of-group
