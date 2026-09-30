@@ -8,11 +8,17 @@ function SongsViewFrame({ children }: { children: React.ReactNode }) {
     <div className="mx-auto max-w-5xl">
       <p className="text-sm text-muted-foreground">Songs</p>
       <header className="mb-6 mt-2">
-        <h1 className="text-2xl font-medium tracking-tight">Clair de lune</h1>
-        <p className="mt-1 text-sm text-muted-foreground">By Claude Debussy</p>
+        <h1 className="text-2xl font-medium tracking-tight">Notation sample</h1>
       </header>
       <section aria-label="Song sections" className="rounded-xl border border-white/10 bg-card/80 p-5 shadow-xl">
-        <h2 className="text-sm font-medium">Verse</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-medium">Verse</h2>
+          <nav aria-label="Song display mode" className="flex items-center gap-1 rounded-lg border border-white/10 p-1 text-xs text-muted-foreground">
+            <span className="rounded-md px-2 py-1">Chords</span>
+            <span aria-current="page" className="rounded-md bg-primary px-2 py-1 text-primary-foreground">Notes</span>
+            <span className="rounded-md px-2 py-1">Falling</span>
+          </nav>
+        </div>
         {children}
       </section>
     </div>

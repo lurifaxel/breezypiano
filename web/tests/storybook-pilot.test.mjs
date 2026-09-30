@@ -191,6 +191,8 @@ void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guid
     assert.match(stories, new RegExp(`export const ${story}\\b`));
   }
   assert.match(stories, /SongsViewFrame/);
+  assert.match(stories, /Notation sample/);
+  assert.match(stories, /Song display mode/);
 });
 
 void test('TEST-ARCH-002: component interactions run in jsdom instead of Storybook browser play tests', async () => {
