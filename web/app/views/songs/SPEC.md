@@ -263,6 +263,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-012: The Songs view remains usable when no chord is selected.
 - SONG-VIEW-013: Classical Notes and Falling notes are independently controlled by build-time feature flags, and disabled modes are not rendered or selectable.
 - SONG-VIEW-014: When both optional notes-view flags are disabled, the Songs view hides the display-mode toggle while Chords remains the active presentation.
+- SONG-VIEW-015: Classical Notes and Falling notes are enabled by default and can each be disabled with their build-time flag set to `0`.
 
 ## Chord projection
 
