@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent } from '../lib/song-groups.ts';
+import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent, settledDragBounds } from '../lib/song-groups.ts';
 
 void test('assigns a chord to one hand and removes it from the other', () => {
   const groups = assignChordHand({ left: [0], right: [1] }, 1, 'left');
@@ -92,4 +92,12 @@ void test('keeps lane insertion stable while the pointer crosses a gap', () => {
   assert.deepEqual(chordLaneDropIntent(items, 158), { targetIndex: 1, position: 'before' });
   assert.deepEqual(chordLaneDropIntent(items, 165), { targetIndex: 1, position: 'before' });
   assert.deepEqual(chordLaneDropIntent(items, 225), { targetIndex: 2, position: 'before' });
+});
+
+void test('SONG-DND-028: uses settled shard bounds during sibling slide animations', () => {
+  const items = [
+    { index: 1, ...settledDragBounds({ left: 358, right: 400, top: 20, bottom: 52 }, 'matrix(1, 0, 0, 1, 46, 0)') },
+    { index: 2, left: 413, right: 455 },
+  ];
+  assert.deepEqual(chordLaneDropIntent(items, 380), { targetIndex: 2, position: 'before' });
 });

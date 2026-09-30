@@ -15,13 +15,14 @@ type SongFixture = {
   }>;
 };
 
+type SongSectionOptions = Pick<
+  SongFixture['sections'][number],
+  'chordRowBreaks' | 'chordGroups'
+>;
+
 const song = (
   progression: string,
-  options: SongFixture['sections'][number] = {
-    id: 'verse',
-    name: 'Verse',
-    progression,
-  },
+  options: SongSectionOptions = {},
 ): SongFixture => ({
   id: 'storybook-song',
   title: 'Autumn Leaves',
@@ -129,23 +130,13 @@ export const DenseSingleRow: Story = {
 
 export const ExplicitRows: Story = {
   beforeEach: () =>
-    resetStoryData(
-      song('C G Am F Dm Em F G', {
-        id: 'verse',
-        name: 'Verse',
-        progression: 'C G Am F Dm Em F G',
-        chordRowBreaks: [3, 6],
-      }),
-    ),
+    resetStoryData(song('C G Am F Dm Em F G', { chordRowBreaks: [3, 6] })),
 };
 
 export const HandGroups: Story = {
   beforeEach: () =>
     resetStoryData(
       song('C G Am F Dm Em', {
-        id: 'verse',
-        name: 'Verse',
-        progression: 'C G Am F Dm Em',
         chordGroups: { left: [0, 1], right: [4, 5] },
       }),
     ),
@@ -184,14 +175,7 @@ export const RapidCrossAndReverse: Story = {
 
 export const PauseAcrossRowBreak: Story = {
   beforeEach: () =>
-    resetStoryData(
-      song('C G Am F Dm Em F G', {
-        id: 'verse',
-        name: 'Verse',
-        progression: 'C G Am F Dm Em F G',
-        chordRowBreaks: [3],
-      }),
-    ),
+    resetStoryData(song('C G Am F Dm Em F G', { chordRowBreaks: [3] })),
   play: async ({ canvasElement }) =>
     replayDragPath(canvasElement, 2, (items) => {
       const points = centers(items);

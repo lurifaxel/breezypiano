@@ -38,6 +38,19 @@ export const chordLaneDropIntent = (
   };
 };
 
+export const settledDragBounds = (
+  bounds: { left: number; right: number; top: number; bottom: number },
+  transform: string,
+) => {
+  const match = transform.match(/^matrix(3d)?\((.+)\)$/);
+  if (!match) return bounds;
+  const values = match[2]!.split(',').map(Number);
+  const x = match[1] ? values[12] : values[4];
+  const y = match[1] ? values[13] : values[5];
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return bounds;
+  return { ...bounds, left: bounds.left - x!, right: bounds.right - x!, top: bounds.top - y!, bottom: bounds.bottom - y! };
+};
+
 export type ChordHandGroups = {
   left: number[];
   right: number[];

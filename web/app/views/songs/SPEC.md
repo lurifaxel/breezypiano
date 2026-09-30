@@ -203,6 +203,7 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-025] Dropping a row's last chord before the next row's first chord moves only the dragged chord across the row break.
 - [SONG-DND-026] Dropping before the first chord of a lower row places only the dragged chord in that row.
 - [SONG-DND-027] Dropping onto a grouped chord in another row reorders across rows without changing group membership.
+- [SONG-DND-028] Active reorder targeting uses settled shard bounds while sibling slide animations are running.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 

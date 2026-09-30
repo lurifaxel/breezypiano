@@ -77,7 +77,7 @@ import { MidiChordLatch, parseMidiNoteMessage, sendMidiNote, shouldUseMidiPlayba
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
-import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
+import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, scoreChordAnnotationAt, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster, songPlaybackIndexAt } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
@@ -1510,7 +1510,7 @@ export function ChordExplorer({
       const sectionId = item.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId;
       const chordIndex = item.dataset.chordIndex;
       if (!sectionId || chordIndex === undefined) return;
-      const bounds = item.getBoundingClientRect();
+      const bounds = settledDragBounds(item.getBoundingClientRect(), getComputedStyle(item).transform);
       const motionKey = `${sectionId}:${chordIndex}`;
       nextRects.set(motionKey, { left: bounds.left, right: bounds.right, top: bounds.top });
       // Fall back to the pre-drag bounds captured at drag start when no prior render of
