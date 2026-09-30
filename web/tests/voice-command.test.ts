@@ -73,3 +73,13 @@ void test('AI-TRANSCRIBE-011: voice dialog commands select a requested native op
   assert.equal(select.value, '120');
   assert.equal(changed, 1);
 });
+
+void test('AI-TRANSCRIBE-037: System One activates the selected ARIA option', () => {
+  const { window } = new JSDOM('<div role="dialog" aria-label="Songs"><div role="option" aria-label="Moonlight Sonata"></div></div>');
+  const { document } = window;
+  const option = document.querySelector('[role="option"]') as HTMLElement;
+  let activated = false;
+  option.addEventListener('click', () => { activated = true; });
+  assert.equal(performVoiceDialogAction(document, { type: 'interact_with_dialog', operation: 'activate', label: 'Moonlight Sonata' }), true);
+  assert.equal(activated, true);
+});

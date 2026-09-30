@@ -53,6 +53,15 @@ void test('AI-TRANSCRIBE-013: System One only dispatches confident, supported co
   assert.deepEqual(uncertainAction, { kind: 'fallback', commandConfidence: 0.97, actionConfidence: 0.72 });
 });
 
+void test('AI-TRANSCRIBE-037: System One represents ARIA options as activatable controls', () => {
+  const built = buildSystemOneRequest('choose the song', {
+    activeDialog: { label: 'Songs', text: '', controls: [{ role: 'option', label: 'Moonlight Sonata' }] },
+  });
+  assert.deepEqual(built.actions.find(({ id }) => id === 'dialog_0')?.action, {
+    type: 'interact_with_dialog', operation: 'activate', label: 'Moonlight Sonata',
+  });
+});
+
 void test('AI-TRANSCRIBE-014: Jev discards only highly confident unrelated background speech', () => {
   const built = buildSystemOneRequest('are you ready for dinner?', { activeView: 'songs' });
   assert.ok(Object.hasOwn(built.body.questions.command.criteria, 'discard_as_noise'));

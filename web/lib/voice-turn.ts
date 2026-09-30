@@ -20,7 +20,12 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
 };
 
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+export const resumeIdleWaiters = (busy: boolean, pendingAction: boolean, waiters: Array<() => void>) => {
+  if (!isVoiceTurnBlocked(busy, pendingAction)) waiters.splice(0).forEach((resume) => resume());
+};
+export const isVoiceTurnCurrent = (queuedGeneration: number, currentGeneration: number) => queuedGeneration === currentGeneration;
 export const editTargetForSubmission = (editingMessageId: string | null, voiceRouting: boolean) => voiceRouting ? null : editingMessageId;
+export const draftAfterMessageEdit = (composerDraft: string, voiceReceivedDuringEdit: string) => appendVoiceDraftText(composerDraft, voiceReceivedDuringEdit);
 
 export const createOrderedVoiceResults = <T,>() => {
   let nextIndex = 0;

@@ -71,8 +71,8 @@ export const buildSystemOneRequest = (utterance: string, context: unknown) => {
     const id = `dialog_${index}`;
     actions.push({
       id,
-      description: `${control.role === 'option' ? 'Choose' : 'Activate'} the dialog control labelled ${control.label}`,
-      action: { type: 'interact_with_dialog', operation: control.role === 'option' ? 'select' : 'activate', label: control.label },
+      description: `Activate the dialog control labelled ${control.label}`,
+      action: { type: 'interact_with_dialog', operation: 'activate', label: control.label },
     });
   }
   const criteria = Object.fromEntries([

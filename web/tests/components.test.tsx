@@ -47,7 +47,7 @@ describe('AI-CHAT-159: composer textarea surface', () => {
   });
 });
 
-describe('SETTINGS-52: development voice trace visibility', () => {
+describe('SETTINGS-56: development voice trace visibility', () => {
   it('shows a Voice traces toggle in Diagnostics, enabled by default', () => {
     window.localStorage.removeItem('breezypiano-show-voice-transcripts');
     const { unmount } = render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);
@@ -62,7 +62,7 @@ describe('SETTINGS-52: development voice trace visibility', () => {
   });
 });
 
-describe('SETTINGS-53: local voice clip capture', () => {
+describe('SETTINGS-57: local voice clip capture', () => {
   it('keeps audio and transcript capture disabled by default and remembers the choice', () => {
     window.localStorage.removeItem('breezypiano-save-voice-clips');
     const { unmount } = render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={vi.fn()} />);

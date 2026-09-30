@@ -20,7 +20,7 @@ import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { aiActionSpeech, shouldSpeakAiResponse, speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
 import { createVoiceClipSegmenter, encodeMonoPcmWav, type VoiceAudioClip } from '@/lib/voice-clip';
-import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, editTargetForSubmission, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, preservedDictationFromCalls, shouldAutoSendPreservedDictation, waitForRequestIdle } from '@/lib/voice-turn';
+import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, preservedDictationFromCalls, resumeIdleWaiters, shouldAutoSendPreservedDictation, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
@@ -33,7 +33,7 @@ import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
 import { VoiceInputButton } from './voice-input-button';
 import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
 import { getVoiceTraceVisibility, subscribeVoiceTraceVisibility } from '@/lib/voice-trace-visibility';
-import { getVoiceClipCapture, subscribeVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
+import { getVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
 
 type Citation = { url: string; title?: string };
 
@@ -363,7 +363,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const showVoiceTranscripts = useSyncExternalStore(subscribeVoiceTraceVisibility, getVoiceTraceVisibility, getServerVoiceTranscriptVisibility);
-  const saveVoiceClips = useSyncExternalStore(subscribeVoiceClipCapture, getVoiceClipCapture, () => false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [pendingChatDeleteId, setPendingChatDeleteId] = useState<string | null>(null);
   const [pendingChatRenameId, setPendingChatRenameId] = useState<string | null>(null);
@@ -408,6 +407,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const draftInputRef = useRef<HTMLTextAreaElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const editOriginalAttachmentIdsRef = useRef<string[]>([]);
+  const voiceDraftDuringEditRef = useRef('');
   const draftNewAttachmentIdsRef = useRef(new Set<string>());
   const draftAttachmentIdsRef = useRef(new Set<string>());
   const draftAttachmentsRef = useRef<ChatAttachment[]>([]);
@@ -459,7 +459,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const nextVoiceResultIndexRef = useRef(0);
   const orderedVoiceResultsRef = useRef(createOrderedVoiceResults<string | null>());
   const pendingChatNavigationRef = useRef<{ command: string; exampleIndex?: number } | null>(null);
-  const voiceTranscriptQueueRef = useRef<string[]>([]);
+  const voiceTranscriptQueueRef = useRef<Array<{ transcript: string; generation: number }>>([]);
   const voiceQueueActiveRef = useRef(false);
   const voiceSendRef = useRef<(text: string) => Promise<void>>(async () => {});
   const requestIdleWaitersRef = useRef<Array<() => void>>([]);
@@ -609,10 +609,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const resetTransientChatState = useCallback((chatId: string | null) => {
     chatRequestGenerationRef.current += 1;
+    voiceTranscriptQueueRef.current = [];
     abortRef.current?.abort();
     abortRef.current = null;
     setBusy(false);
     busyRef.current = false;
+    setPendingAction(null);
+    pendingActionRef.current = null;
+    setPendingActionContext({});
     showRequestStatus('');
     discardDraftAttachments([
       ...draftAttachmentIdsRef.current,
@@ -626,6 +630,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setDraft('');
     editingDraftRef.current = null;
     setEditingMessageId(null);
+    voiceDraftDuringEditRef.current = '';
     failedUserIdRef.current = null;
     failedAttachmentIdsRef.current.clear();
     failedRetryRemovedAttachmentIdsRef.current = [];
@@ -637,6 +642,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     discardedEditAttachmentIdsRef.current = clearedEditAttachmentState.discarded;
     setAttachmentError(null);
     setError(null);
+    resumeIdleWaiters(false, false, requestIdleWaitersRef.current);
   }, [discardDraftAttachments, showRequestStatus]);
 
   useEffect(() => {
@@ -839,7 +845,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     editingDraftRef.current = null;
     draftAttachmentsRef.current = pendingComposer?.attachments ?? [];
     draftAttachmentIdsRef.current = new Set(pendingComposer?.attachments.map(({ id }) => id) ?? []);
-    setDraft(pendingComposer?.content ?? '');
+    setDraft(draftAfterMessageEdit(pendingComposer?.content ?? '', voiceDraftDuringEditRef.current));
+    voiceDraftDuringEditRef.current = '';
     setDraftAttachments(draftAttachmentsRef.current);
     logAppEvent('ai.message.edit_cancelled');
   };
@@ -938,7 +945,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!transcript) return;
     logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
     logLocalAppEvent('ai.transcription.result_trace', { transcript });
-    voiceTranscriptQueueRef.current.push(transcript);
+    voiceTranscriptQueueRef.current.push({ transcript, generation: chatRequestGenerationRef.current });
     void processVoiceTranscriptQueue();
   }
 
@@ -949,9 +956,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }
 
   function resumeQueuedVoiceTurns() {
-    if (!isVoiceTurnBlocked(busyRef.current, Boolean(pendingActionRef.current))) {
-      requestIdleWaitersRef.current.splice(0).forEach((resume) => resume());
-    }
+    resumeIdleWaiters(busyRef.current, Boolean(pendingActionRef.current), requestIdleWaitersRef.current);
   }
 
   async function processVoiceTranscriptQueue() {
@@ -959,10 +964,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     voiceQueueActiveRef.current = true;
     try {
       while (voiceTranscriptQueueRef.current.length) {
-        const transcript = voiceTranscriptQueueRef.current.shift();
-        if (transcript) {
+        const queued = voiceTranscriptQueueRef.current.shift();
+        if (queued) {
           await waitForRequestIdle(() => isVoiceTurnBlocked(busyRef.current, Boolean(pendingActionRef.current)), (resume) => requestIdleWaitersRef.current.push(resume));
-          await voiceSendRef.current(transcript);
+          if (isVoiceTurnCurrent(queued.generation, chatRequestGenerationRef.current)) await voiceSendRef.current(queued.transcript);
         }
       }
     } finally {
@@ -1133,7 +1138,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       logAppEvent('ai.transcription.clip.ready', { clipId, durationMs, audioBytes: audio.size, endReason: clip.reason });
       logLocalAppEvent('ai.transcription.clip_trace', { clipId, durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
       const archiveClip = (metadata: { capturedAt: string; durationMs: number; sampleRate: number; endReason: string; outcome: 'transcribed' | 'failed'; status: number | null; failureStage: string | null; transcript: string }) => {
-        if (!saveVoiceClips) return;
+        if (!getVoiceClipCapture()) return;
         const form = new FormData();
         form.set('clipId', clipId);
         form.set('audio', audio);
@@ -1174,6 +1179,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         } catch (error) {
           completeVoiceTranscript(resultIndex, null);
           setError(isActionableTranscriptionFailure(responseStatus, responseError) ?? transcriptionRetryMessage);
+          setOpen(true);
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'failed', status: responseStatus ?? null, failureStage, transcript: '' });
           const context = transcriptionFailureLogContext({ stage: failureStage, status: responseStatus, audioBytes, audioType, durationMs, errorName: error instanceof Error ? error.name : 'unknown', responseError });
           logAppEvent('ai.transcription.failed', context.standard, 'warn');
@@ -1215,6 +1221,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         stopTranscription('setup_failure');
         setListening(false);
         setError(isActionableTranscriptionFailure(undefined, undefined, error instanceof Error ? error.name : undefined) ?? transcriptionRetryMessage);
+        setOpen(true);
         logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
       });
       return;
@@ -1277,6 +1284,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const preserveVoiceDraft = (text: string) => {
     if (!text.trim()) return;
     autoSendEligibleRef.current = shouldAutoSendPreservedDictation(autoSendEnabled, text);
+    if (editingMessageId) {
+      voiceDraftDuringEditRef.current = appendVoiceDraftText(voiceDraftDuringEditRef.current, text);
+      return;
+    }
     setDraft((current) => appendVoiceDraftText(current, text));
   };
 
@@ -1929,6 +1940,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (!voiceRouting) {
             setMessages(appendErrorMessage);
             failedUserIdRef.current = userMessage.id;
+          } else {
+            setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
+            setOpen(true);
           }
           if (voiceRouting) setError(errorMessage);
           else restoreRequestToDraft(content);
@@ -1936,10 +1950,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           requestCompleted = true;
         } else {
           if (!voiceRouting) setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
+          else setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
           if (!voiceRouting) failedUserIdRef.current = userMessage.id;
           failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setError(error.message || 'The AI request failed.');
-          showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
+          if (voiceRouting) {
+            setOpen(true);
+            showRequestStatus('I couldn’t complete that voice request. Its transcript is shown in chat.', 5000);
+          } else showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
           if (!voiceRouting) restoreRequestToDraft(content);
           if (!voiceRouting) {
             draftAttachmentsRef.current = attachments;
@@ -1957,13 +1975,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           setMessages((current) => current.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message).filter((message) => message.id !== assistantId));
         }
         if (!voiceRouting) restoreRequestToDraft(content);
+        else {
+          setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
+          setOpen(true);
+        }
         if (attachments.length) {
           draftAttachmentsRef.current = attachments;
           draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setDraftAttachments(attachments);
           failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
         }
-        showRequestStatus('Request cancelled. Your text is back in the draft.', 5000);
+        showRequestStatus(voiceRouting ? 'Voice request cancelled. Its transcript is shown in chat.' : 'Request cancelled. Your text is back in the draft.', 5000);
       }
       if (error.name !== 'AbortError' && voiceRouting) logVoiceDecision('failed');
     } finally {
@@ -1983,6 +2005,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           draftNewAttachmentIdsRef.current.clear();
           removedAttachmentIdsRef.current = [];
         }
+      }
+      if (isCurrentRequest() && !voiceRouting && voiceDraftDuringEditRef.current) {
+        setDraft((current) => draftAfterMessageEdit(current, voiceDraftDuringEditRef.current));
+        voiceDraftDuringEditRef.current = '';
       }
       if (isCurrentRequest()) {
         if (requestCompleted && activityWindow && chatId) {

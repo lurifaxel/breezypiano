@@ -48,7 +48,7 @@ void test('AI-TRANSCRIBE-016: visual-only voice responses become assistant chat 
   assert.equal(hasAiResponseOutput({}), false);
 });
 
-void test('AI-TRANSCRIBE-022/023/027/029: actionable voice transcripts show while no-response speech stays hidden', () => {
+void test('AI-CHAT-165 / AI-TRANSCRIBE-022/023/027/029: failed and actionable voice transcripts show while no-response speech stays hidden', () => {
   const voice = createVoiceTranscript('Open the first song', 'voice-1');
   const text = { id: 'text-1', role: 'user' as const, content: 'Explain this chord' };
   const command = showVoiceMessageInChat([text, voice], 'voice-1')[1];

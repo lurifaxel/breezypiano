@@ -267,6 +267,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-009: When local capture is enabled, every submitted speech clip is archived with its transcription result, including an empty transcript on failure; capture failures never block dictation, and archives are limited to 30 days and 100 MB.
 - AI-VOICE-010: When AI Voice is enabled, textual assistant replies are spoken for both text chat and continuous dictation; action-only turns with no reply text produce no speech.
 - AI-VOICE-011: When AI Voice is enabled, action-only turns speak their outcome, and actions requiring confirmation speak the prompt and final outcome.
+- AI-VOICE-012: The voice-clip capture preference is checked when each clip finishes, so changes apply during an active listening session. [manual]
 - AI-TRANSCRIBE-001: The microphone control uses OpenAI browser transcription by default; an explicit saved preference can select browser speech recognition.
 - AI-TRANSCRIBE-002: When OpenAI transcription is enabled, the microphone control continuously listens and routes each detected speech segment without inserting it into the composer.
 - AI-TRANSCRIBE-003: OpenAI transcription sends recorded audio through a server-side route using the configured OpenAI API key.
@@ -367,6 +368,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-033: Queued voice turns wait until active requests and action confirmations finish.
 - AI-TRANSCRIBE-034: Concurrent transcription results are routed in the order their clips were captured.
 - AI-TRANSCRIBE-035: A silent continuation after a 15-second speech clip is cleared without hanging or accumulating silence.
+- AI-TRANSCRIBE-036: Resetting the active chat cancels its queued voice turns and releases queue waiters.
+- AI-TRANSCRIBE-037: System One represents ARIA options as activatable controls in voice-dialog choices.
+- AI-TRANSCRIBE-038: Transcription failures open a minimized coach and show actionable recovery guidance. [manual]
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
@@ -537,7 +541,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-MEMORY-020: Stored memory content may appear in local development traces, but remains excluded from standard and remote diagnostics.
 - AI-MEMORY-021: Memory function schemas satisfy the strict OpenAI tool contract.
 
-The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–035 and AI-CHAT-167 have focused assertions in `voice-turn.test.ts` and `voice-clip.test.ts`. AI-CHAT-166 minimized-chat confirmation and navigation, plus AI-CHAT-167 attachment preservation during editing, require manual browser checks. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
+The AI coach change requires focused assertions for panel state, context, persistence, transcription, tool mutations, confirmations, and citations. AI-TRANSCRIBE-032–037 and AI-CHAT-167 have focused assertions in `voice-turn.test.ts`, `voice-clip.test.ts`, `ai-system-one.test.ts`, and `ai-chat-state.test.ts`. AI-TRANSCRIBE-038 and AI-VOICE-012 require manual checks while listening. AI-CHAT-166 minimized-chat confirmation and navigation, plus AI-CHAT-167 attachment preservation during editing, require manual browser checks. AI-CHAT-159 placement and AI-CHAT-161 statuses are manually shown in `ComposerControlPlacement` and `ComposerActing` Storybook stories. AI-CHAT-160 has focused component and RMS mapping assertions. Real microphone level appearance remains a manual hardware check.
 
 ## Input focus styling
 
