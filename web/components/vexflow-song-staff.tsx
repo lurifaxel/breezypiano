@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { Accidental, BarlineType, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
-import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
-import { songPlaybackFrameAt, songPlaybackOccurrenceId, type SongPlaybackFrame } from '@/lib/song-playback';
+import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
 
 type Props = {
   song: NoteTimelineSong;
@@ -84,9 +84,10 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
 export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [], playbackFrame }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
-  const sectionStart = songNotes.find((note) => note.sectionId === section.id)?.start ?? 0;
+  const sectionStart = songSectionStartMs(song, section.id, songNotes);
   const notes = songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart }));
-  const sectionFrame = playbackFrame ? songPlaybackFrameAt(notes, playbackFrame.cursorMs - sectionStart) : undefined;
+  const sectionEnd = Math.max(sectionStart, ...songNotes.filter((note) => note.sectionId === section.id).map((note) => note.start + note.duration));
+  const sectionFrame = playbackFrame ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
   const playbackCursorMs = playbackFrame?.cursorMs;
   const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));

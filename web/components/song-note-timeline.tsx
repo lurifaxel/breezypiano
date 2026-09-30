@@ -1,7 +1,7 @@
 'use client';
 
-import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
-import { songPlaybackFrameAt, songPlaybackOccurrenceId, type SongPlaybackFrame } from '@/lib/song-playback';
+import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
 import { VexFlowSongStaff } from './vexflow-song-staff';
 
 type SongNoteTimelineProps = {
@@ -32,9 +32,10 @@ const pitchLabel = (pitch: number) => {
 
 export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps) {
   const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
-  const sectionStart = songNotes.find((note) => note.sectionId === section.id)?.start ?? 0;
+  const sectionStart = songSectionStartMs(song, section.id, songNotes);
   const notes = songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart }));
-  const sectionFrame = playbackFrame ? songPlaybackFrameAt(notes, playbackFrame.cursorMs - sectionStart) : undefined;
+  const sectionEnd = Math.max(sectionStart, ...songNotes.filter((note) => note.sectionId === section.id).map((note) => note.start + note.duration));
+  const sectionFrame = playbackFrame ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   const activeOccurrences = new Set(sectionFrame?.active.map((note) => songPlaybackOccurrenceId(note)) ?? []);
   return <div className="mt-3 bg-zinc-950/70 py-3" data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-cursor-ms={playbackFrame?.cursorMs}>

@@ -10,7 +10,11 @@ import {
   guideChordMode,
   songPlaybackFrameAt,
   songPlaybackIndexAt,
+  songPlaybackContainingIndexAt,
+  songPlaybackSectionFrameAt,
+  scoreChordAnnotationAt,
 } from '../lib/song-playback.ts';
+import { songSectionStartMs } from '../lib/song-note-timeline.ts';
 
 void test('SONG-PLAY-001: defaults and clamps each song BPM', () => {
   assert.equal(normalizeSongBpm(undefined), DEFAULT_SONG_BPM);
@@ -54,4 +58,29 @@ void test('SONG-NOTES-004: switching views derives each target from the retained
   assert.equal(songPlaybackIndexAt([0, 500, 1000], cursorMs), 1);
   assert.equal(songPlaybackIndexAt([0, 1000], cursorMs), 1);
   assert.equal(songPlaybackIndexAt([0, 500, 1000], 1500), 3);
+});
+
+void test('SONG-NOTES-004: chord targets retain the containing sequence chord', () => {
+  assert.equal(songPlaybackContainingIndexAt([0, 500, 1000], 750), 1);
+  assert.equal(songPlaybackContainingIndexAt([500, 1000], 100), 0);
+});
+
+void test('SONG-NOTES-004: section frames stay inactive outside their global range', () => {
+  const notes = [{ id: 'later', pitch: 60, start: 0, duration: 500, sectionId: 'later', chordIndex: 0 }];
+  assert.equal(songPlaybackSectionFrameAt(notes, 250, 1000, 1500), undefined);
+  assert.deepEqual(songPlaybackSectionFrameAt(notes, 1000, 1000, 1500)?.active.map((note) => note.id), ['later']);
+});
+
+void test('SONG-NOTES-004: section start preserves an authored leading rest', () => {
+  const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [{ id: 'late', pitch: 60, start: 2, duration: 1, hand: 'right' as const }] }] };
+  const notes = [{ id: 'late', pitch: 60, start: 1000, duration: 500, sectionId: 'verse', chordIndex: -1 }];
+  assert.equal(songSectionStartMs(song, 'verse', notes), 0);
+});
+
+void test('SONG-NOTES-004: score annotation order does not depend on persisted IDs', () => {
+  const score = {
+    notes: [{ id: 'source-note', sectionId: 'verse' }],
+    chordAnnotations: [{ id: 'persisted-id', label: 'C', noteIds: ['source-note'], startTick: 0 }],
+  };
+  assert.equal(scoreChordAnnotationAt(score, 'verse', 0)?.id, 'persisted-id');
 });

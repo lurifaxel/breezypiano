@@ -38,8 +38,25 @@ export function songPlaybackFrameAt(notes: readonly NoteTimelineNote[], timeMs: 
 
 export type SongPlaybackFrame = ReturnType<typeof songPlaybackFrameAt>;
 
+export function songPlaybackSectionFrameAt(notes: readonly NoteTimelineNote[], cursorMs: number, sectionStartMs: number, sectionEndMs: number) {
+  if (cursorMs < sectionStartMs || cursorMs >= sectionEndMs) return undefined;
+  return songPlaybackFrameAt(notes, cursorMs - sectionStartMs);
+}
+
 export function songPlaybackIndexAt(starts: readonly number[], timeMs: number): number {
   const cursorMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
   const index = starts.findIndex((start) => start >= cursorMs);
   return index < 0 ? starts.length : index;
+}
+
+export function songPlaybackContainingIndexAt(starts: readonly number[], timeMs: number): number {
+  const cursorMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
+  return starts.length ? Math.max(0, starts.findLastIndex((start) => start <= cursorMs)) : 0;
+}
+
+export function scoreChordAnnotationAt(score: { notes: Array<{ id: string; sectionId: string }>; chordAnnotations: Array<{ id: string; label: string; noteIds: string[]; startTick: number }> }, sectionId: string, index: number) {
+  const noteIds = new Set(score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.id));
+  return score.chordAnnotations
+    .filter((annotation) => annotation.noteIds.some((noteId) => noteIds.has(noteId)))
+    .sort((a, b) => a.startTick - b.startTick)[index];
 }

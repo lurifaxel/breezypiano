@@ -78,7 +78,7 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
-import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, songPlaybackFrameAt, songPlaybackIndexAt } from '@/lib/song-playback';
+import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, scoreChordAnnotationAt, songPlaybackContainingIndexAt, songPlaybackFrameAt, songPlaybackIndexAt } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
@@ -301,7 +301,7 @@ const songGuideIndexAfterChord = (song: Song, location: SelectedSongChord) => {
 };
 
 const songGuideTargetStart = (song: Song, target: SongGuideChord, notes: ReturnType<typeof buildSongNoteTimeline>) => {
-  const annotation = song.score?.chordAnnotations.find((item) => item.id === `${target.sectionId}-chord-${target.chordIndex}`);
+  const annotation = song.score ? scoreChordAnnotationAt(song.score, target.sectionId, target.chordIndex) : undefined;
   if (annotation && song.score) {
     const firstSourceNote = song.score.notes
       .filter((note) => note.sectionId === target.sectionId && annotation.noteIds.includes(note.id))
@@ -1552,7 +1552,7 @@ export function ChordExplorer({
   const selectedSongGuideTargetStarts = useMemo(() => selectedSong
     ? selectedSongGuideChords.map((target) => songGuideTargetStart(selectedSong, target, selectedSongNoteEvents))
     : [], [selectedSong, selectedSongGuideChords, selectedSongNoteEvents]);
-  const selectedSongGuideIndex = songPlaybackIndexAt(selectedSongGuideTargetStarts, selectedSongPlaybackCursorMs);
+  const selectedSongGuideIndex = songPlaybackContainingIndexAt(selectedSongGuideTargetStarts, selectedSongPlaybackCursorMs);
   const selectedSongUpcomingChord = selectedSongGuideChords[selectedSongGuideIndex] ?? null;
   const selectedSongGuideIsPlaying = Boolean(selectedSongId && songGuidePlaying[selectedSongId])
     && selectedSongGuideIndex < selectedSongGuideChords.length;
