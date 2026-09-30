@@ -9,6 +9,7 @@ import {
   normalizeSongBpm,
   guideChordMode,
   songPlaybackFrameAt,
+  songPlaybackIndexAt,
 } from '../lib/song-playback.ts';
 
 void test('SONG-PLAY-001: defaults and clamps each song BPM', () => {
@@ -46,4 +47,11 @@ void test('SONG-NOTES-004: shared playback frame identifies active and upcoming 
   assert.deepEqual(frame.upcoming.map((event) => event.occurrenceId), ['c@1000']);
   assert.equal(frame.cursorMs, 500);
   assert.deepEqual(songPlaybackFrameAt(notes, 250).active.map((event) => event.occurrenceId), ['c@0']);
+});
+
+void test('SONG-NOTES-004: switching views derives each target from the retained cursor', () => {
+  const cursorMs = 500;
+  assert.equal(songPlaybackIndexAt([0, 500, 1000], cursorMs), 1);
+  assert.equal(songPlaybackIndexAt([0, 1000], cursorMs), 1);
+  assert.equal(songPlaybackIndexAt([0, 500, 1000], 1500), 3);
 });

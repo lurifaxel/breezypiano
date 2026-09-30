@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
+import { songPlaybackFrameAt } from '@/lib/song-playback';
 import { SongStaffNotation } from './song-note-timeline';
 
 const song = {
@@ -155,6 +157,10 @@ export const ClassicalDark: Story = {};
 
 export const Highlighted: Story = {
   args: { playedNotes: [72, 48] },
+};
+
+export const SharedPlaybackCursor: Story = {
+  args: { playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 800) },
 };
 
 export const RepeatBarlines: Story = {
