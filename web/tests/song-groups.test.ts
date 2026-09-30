@@ -75,10 +75,8 @@ void test('keeps the center grouping zone narrow and stable', () => {
   assert.equal(chordDropIntent(100, 100, 142.5, 'group').kind, 'group');
   assert.equal(chordDropIntent(100, 100, 157.4, 'group').kind, 'group');
   assert.equal(chordDropIntent(100, 100, 157.6, 'group').kind, 'reorder');
-  assert.equal(chordDropIntent(100, 100, 149.9, 'group', true).kind, 'group');
-  assert.equal(chordDropIntent(100, 100, 150.1, 'group', true).kind, 'reorder');
-  assert.equal(chordDropIntent(100, 100, 150.1, 'group', false).kind, 'group');
-  assert.equal(chordDropIntent(100, 100, 149.9, 'group', false).kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 149.9, 'group').kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 150.1, 'group').kind, 'group', 'SONG-DND-029: midpoint jitter keeps group intent stable');
   assert.equal(chordDropIntent(100, 100, 101, 'group').position, 'before');
   assert.equal(chordDropIntent(100, 100, 199, 'group').position, 'after');
 });

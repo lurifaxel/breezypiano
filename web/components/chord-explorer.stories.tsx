@@ -50,7 +50,7 @@ const resetStoryData = async (fixture: SongFixture) => {
 const waitForLane = async (canvasElement: HTMLElement) => {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     const lane = canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
-    const items = lane?.querySelectorAll<HTMLElement>('[data-lane-item]');
+    const items = lane?.querySelectorAll<HTMLElement>('[data-lane-item]:not([data-lane-item] [data-lane-item])');
     if (lane && items?.length) return { lane, items: [...items] };
     await new Promise((resolve) => window.setTimeout(resolve, 50));
   }
@@ -59,11 +59,14 @@ const waitForLane = async (canvasElement: HTMLElement) => {
 
 const replayDragPath = async (
   canvasElement: HTMLElement,
-  sourceIndex: number,
+  sourceIndex: number | string,
   path: (items: HTMLElement[]) => Array<{ x: number; y: number }>,
+  directTargetSelector?: string,
 ) => {
   const { items } = await waitForLane(canvasElement);
-  const source = items[sourceIndex];
+  const source = typeof sourceIndex === 'number'
+    ? items[sourceIndex]
+    : canvasElement.querySelector<HTMLElement>(sourceIndex);
   if (!source) throw new Error(`Missing drag source ${sourceIndex}.`);
   const dataTransfer = new DataTransfer();
   const start = source.getBoundingClientRect();
@@ -79,23 +82,19 @@ const replayDragPath = async (
   await new Promise((resolve) => window.setTimeout(resolve, 50));
   const points = centers(items);
   const lane = canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
-  const firstGap = { x: (points[1]!.x + points[2]!.x) / 2, y: points[1]!.y };
-  lane?.dispatchEvent(
-    new DragEvent('dragover', {
-      bubbles: true,
-      cancelable: true,
-      dataTransfer,
-      clientX: firstGap.x,
-      clientY: firstGap.y,
-    }),
-  );
-  await new Promise((resolve) => window.setTimeout(resolve, 50));
+  if (typeof sourceIndex === 'number') {
+    const firstGap = { x: (points[1]!.x + points[2]!.x) / 2, y: points[1]!.y };
+    lane?.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true, cancelable: true, dataTransfer,
+      clientX: firstGap.x, clientY: firstGap.y,
+    }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+  }
   for (const point of path(items)) {
-    const target =
-      document
-        .elementFromPoint(point.x, point.y)
-        ?.closest<HTMLElement>('[data-lane-item]') ??
-      canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
+    const target = directTargetSelector
+      ? canvasElement.querySelector<HTMLElement>(directTargetSelector)
+      : document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-lane-item]')
+        ?? canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
     target?.dispatchEvent(
       new DragEvent('dragover', {
         bubbles: true,
@@ -181,4 +180,49 @@ export const PauseAcrossRowBreak: Story = {
       const points = centers(items);
       return [points[3]!, points[4]!, points[5]!, points[5]!];
     }),
+};
+
+export const MidDragCreateGroup: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F Dm Em')),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-chord-index="0"]', (items) => {
+      const target = items[1]!.getBoundingClientRect();
+      const x = target.left + target.width / 2;
+      const y = target.top + target.height / 2;
+      return Array.from({ length: 20 }, (_, index) => ({ x: x + (index % 2 ? 1 : -1), y }));
+    });
+    const source = canvasElement.querySelector<HTMLElement>('[data-chord-index="0"]');
+    const target = canvasElement.querySelector<HTMLElement>('[data-chord-index="1"]');
+    if (source && getComputedStyle(source).display !== 'none') throw new Error('SONG-DND-030: the dragged shard remains visible at its source.');
+    if (target?.dataset.dragPreview !== 'group') throw new Error('SONG-DND-029: midpoint jitter cancelled the group preview.');
+    if (!canvasElement.querySelector('[data-testid="group-target-preview"] [data-drag-group-placeholder]')) throw new Error('SONG-DND-032: the target does not show a two-shard group preview.');
+  },
+};
+
+export const MidDragReorderInsideGroup: Story = {
+  beforeEach: () =>
+    resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [1, 2], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="1"] button', () => {
+      const target = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="2"]')!;
+      const bounds = target.getBoundingClientRect();
+      return Array.from({ length: 20 }, () => ({ x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }));
+    }, '[data-testid="left-hand-group"] [data-chord-index="2"]');
+    const group = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
+    if (group?.dataset.dragPreview !== 'reorder') throw new Error('SONG-DND-031: the within-group reorder target is unstable.');
+  },
+};
+
+export const MidDragReorderWholeGroup: Story = {
+  beforeEach: () =>
+    resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"]', (items) => {
+      const target = centers(items);
+      return [...target.slice(2, 5), ...target.slice(2, 5).reverse()];
+    });
+    const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
+    if (source && getComputedStyle(source).display !== 'none') throw new Error('SONG-DND-033: the dragged group remains visible at its source.');
+    if (!canvasElement.querySelector('[data-drag-preview="reorder"]')) throw new Error('SONG-DND-033: the destination reorder preview disappeared.');
+  },
 };
