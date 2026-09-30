@@ -42,14 +42,14 @@ export function sequenceName(notes: readonly MidiSequenceNote[]): string {
 
 export async function playMidiSequence(
   notes: readonly MidiSequenceNote[],
-  playNote: (pitch: number, duration: number) => void | Promise<void>,
+  playNote: (pitch: number, duration: number, start: number) => void | Promise<void>,
   wait: (milliseconds: number) => Promise<void> = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   shouldContinue: () => boolean = () => true,
 ): Promise<void> {
   const started = Date.now();
   await Promise.all(notes.map(async (note) => {
     await wait(Math.max(0, note.start - (Date.now() - started)));
-    if (shouldContinue()) await playNote(note.pitch, note.duration);
+    if (shouldContinue()) await playNote(note.pitch, note.duration, note.start);
   }));
   const end = Math.max(0, ...notes.map((note) => note.start + note.duration));
   await wait(Math.max(0, end - (Date.now() - started)));

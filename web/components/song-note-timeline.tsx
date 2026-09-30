@@ -1,6 +1,7 @@
 'use client';
 
-import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
 import { VexFlowSongStaff } from './vexflow-song-staff';
 
 type SongNoteTimelineProps = {
@@ -9,6 +10,7 @@ type SongNoteTimelineProps = {
   playing?: boolean;
   guided?: boolean;
   playedNotes?: number[];
+  playbackFrame?: SongPlaybackFrame;
 };
 
 const pianoStart = 21;
@@ -28,23 +30,28 @@ const pitchLabel = (pitch: number) => {
   return names[pitch % 12] + (Math.floor(pitch / 12) - 1);
 };
 
-export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
-  const notes = buildSongNoteTimeline({ ...song, sections: [section] });
+export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps) {
+  const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
+  const sectionStart = songSectionStartMs(song, section.id, songNotes);
+  const notes = songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart }));
+  const sectionEnd = Math.max(sectionStart, ...songNotes.filter((note) => note.sectionId === section.id).map((note) => note.start + note.duration));
+  const sectionFrame = playbackFrame ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
-  return <div className="mt-3 bg-zinc-950/70 py-3" data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'}>
+  const activeOccurrences = new Set(sectionFrame?.active.map((note) => songPlaybackOccurrenceId(note)) ?? []);
+  return <div className="mt-3 bg-zinc-950/70 py-3" data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-cursor-ms={playbackFrame?.cursorMs}>
     <div className="relative h-64 overflow-hidden bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-amber-300/20 via-teal-300/10 to-transparent" aria-hidden="true" />
       {notes.map((note, index) => {
         const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));
-        const active = playedNotes.includes(note.pitch);
-        return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} className={'absolute top-0 overflow-hidden rounded-full border text-center text-[9px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing ? ' animate-[note-fall_linear_infinite]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: Math.max(14, (note.duration / duration) * 240) + 'px', top: playing ? '0px' : (note.start / duration) * 240 + 'px', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms' }}>{pitchLabel(note.pitch)}</span>;
+        const active = activeOccurrences.has(songPlaybackOccurrenceId(note)) || playedNotes.includes(note.pitch);
+        return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} data-note-active={active ? 'true' : undefined} className={'absolute top-0 overflow-hidden rounded-full border text-center text-[9px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing ? ' animate-[note-fall_linear_infinite]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: Math.max(14, (note.duration / duration) * 240) + 'px', top: playing ? '0px' : (note.start / duration) * 240 + 'px', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms' }}>{pitchLabel(note.pitch)}</span>;
       })}
     </div>
   </div>;
 }
 
-export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [] }: SongNoteTimelineProps) {
-  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} />;
+export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps) {
+  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} playbackFrame={playbackFrame} />;
   /*
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));

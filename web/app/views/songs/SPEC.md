@@ -231,6 +231,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-REPEAT-004: Chords mode displays an inner repeated pattern compactly with a repeat count while section repeats retain their section-level control.
 - SONG-REPEAT-005: Classical Notes mode renders standard repeat barlines for repeat regions; falling notes and playback expand those regions.
 - SONG-REPEAT-006: An ambiguous AI repeat request asks for clarification; a confirmed repeat edit applies atomically and never deletes duplicate notes or chords.
+- SONG-REPEAT-007: Guided targets map to the first inner-repeat occurrence within their selected section-repeat pass.
 
 ## Guided song playback
 
@@ -263,6 +264,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-012: The Songs view remains usable when no chord is selected.
 - SONG-VIEW-013: Classical Notes and Falling notes are independently controlled by build-time feature flags, and disabled modes are not rendered or selectable.
 - SONG-VIEW-014: When both optional notes-view flags are disabled, the Songs view hides the display-mode toggle while Chords remains the active presentation.
+- SONG-VIEW-015: Classical Notes and Falling notes are enabled by default and can each be disabled with their build-time flag set to `0`.
 
 ## Chord projection
 
@@ -298,10 +300,11 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.
 - SONG-NOTES-003: Note events include transposition and configured repeats when deriving the playable arrangement.
-- SONG-NOTES-004: Playback uses one shared cursor and note-highlight state across all three display modes.
+- SONG-NOTES-004: Playback exposes one canonical cursor and active note-occurrence set; Chords, Notes, and Falling notes derive highlights from that state and retain its position when views change.
 - SONG-NOTES-005: During guided playback, the current target and user progress overlay the selected representation rather than creating a fourth display mode.
 - SONG-NOTES-006: Note-level guidance requires every simultaneous note in the current note cluster before advancing.
 - SONG-NOTES-007: Chord-level guidance uses the existing chord-matching rules against the canonical note events.
+- SONG-NOTES-020: Completing the final note-guidance cluster preserves the terminal chord-guide index when switching to Chords.
 
 - `SONG-PLAY-001`: Each song has a persisted BPM setting, defaulting to 100 BPM when absent.
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.

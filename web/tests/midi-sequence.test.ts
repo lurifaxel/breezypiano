@@ -40,3 +40,13 @@ void test('plays simultaneous notes together and keeps the full recorded duratio
   assert.ok(Date.now() - started >= 280);
   assert.ok(waits.length >= 3);
 });
+
+void test('reports each sequence note offset to playback callbacks', async () => {
+  const starts: number[] = [];
+  await playMidiSequence(
+    [{ pitch: 60, start: 0, duration: 100 }, { pitch: 64, start: 150, duration: 100 }],
+    (_pitch, _duration, start) => { starts.push(start); },
+    async () => {},
+  );
+  assert.deepEqual(starts, [0, 150]);
+});

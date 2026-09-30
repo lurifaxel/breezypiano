@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { Accidental, BarlineType, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
-import { buildSongNoteTimeline, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
+import { songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
 
 type Props = {
   song: NoteTimelineSong;
@@ -10,6 +11,7 @@ type Props = {
   playing?: boolean;
   guided?: boolean;
   playedNotes?: number[];
+  playbackFrame?: SongPlaybackFrame;
 };
 
 const pitchNames = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
@@ -27,7 +29,7 @@ const makeNote = (pitch: number, beats: number, active: boolean, clef: 'treble' 
 
 const addRest = (beats: number) => new StaveNote({ keys: ['b/4'], duration: durationName(beats) + 'r' });
 
-const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, events: ReturnType<typeof buildSongNoteTimeline>, startBeat: number, beatMs: number, activePitches: number[], hand: 'left' | 'right') => {
+const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, events: ReturnType<typeof buildSongNoteTimeline>, startBeat: number, beatMs: number, activePitches: number[], activeOccurrences: Set<string>, hand: 'left' | 'right') => {
   const endBeat = startBeat + 4;
   const clef = hand === 'right' ? 'treble' : 'bass';
   const handEvents = events.filter((event) => (event.hand === hand || (!event.hand && hand === 'right')) && event.start / beatMs >= startBeat && event.start / beatMs < endBeat);
@@ -40,7 +42,8 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
       tickables.push(addRest(Math.min(beat - cursor, 4)));
       tickableEvents.push(undefined);
     }
-    tickables.push(makeNote(event.pitch, event.duration / beatMs, activePitches.includes(event.pitch), clef));
+    const active = activePitches.includes(event.pitch) || activeOccurrences.has(songPlaybackOccurrenceId(event));
+    tickables.push(makeNote(event.pitch, event.duration / beatMs, active, clef));
     tickableEvents.push(event);
     cursor = Math.max(cursor, beat + event.duration / beatMs);
   }
@@ -66,7 +69,8 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
     if (svg && event) {
       svg.setAttribute('data-note-pitch', pitchLabel(event.pitch));
       svg.setAttribute('data-note-hand', hand);
-      if (activePitches.includes(event.pitch)) svg.setAttribute('data-note-active', 'true');
+      if (activePitches.includes(event.pitch) || activeOccurrences.has(songPlaybackOccurrenceId(event))) svg.setAttribute('data-note-active', 'true');
+      if (activeOccurrences.has(songPlaybackOccurrenceId(event))) svg.setAttribute('data-note-occurrence-active', 'true');
       if (event.duration / beatMs < 3.5) {
         const stemMarker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         stemMarker.setAttribute('data-note-stem', 'true');
@@ -77,9 +81,14 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
   return tickables;
 };
 
-export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [] }: Props) {
+export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [], playbackFrame }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const notes = buildSongNoteTimeline({ ...song, sections: [section] });
+  const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
+  const sectionStart = songSectionStartMs(song, section.id, songNotes);
+  const notes = songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart }));
+  const sectionEnd = Math.max(sectionStart, ...songNotes.filter((note) => note.sectionId === section.id).map((note) => note.start + note.duration));
+  const sectionFrame = playbackFrame ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
+  const playbackCursorMs = playbackFrame?.cursorMs;
   const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   const measures = Math.max(1, Math.ceil(duration / (beatMs * 4)));
@@ -88,6 +97,7 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
   const hasTuplet = notes.filter((note) => note.duration / beatMs <= 0.5).length >= 3;
   const hasLedger = notes.some((note) => note.pitch > 81 || note.pitch < 55);
   const dynamic = notes.some((note) => typeof note.velocity === 'number' && note.velocity < 0.45) ? 'p' : null;
+  const activeOccurrenceKey = sectionFrame?.active.map((note) => songPlaybackOccurrenceId(note)).join('\n') ?? '';
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -99,6 +109,7 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
     renderer.resize(width, height);
     const context = renderer.getContext();
     context.setFillStyle('#f4f4f5').setStrokeStyle('#f4f4f5');
+    const activeOccurrences = new Set(activeOccurrenceKey ? activeOccurrenceKey.split('\n') : []);
     const left = 54;
     const measureWidth = (width - left - 18) / measures;
     let topFirst: Stave | undefined;
@@ -121,11 +132,22 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
       }
       top.setEndBarType(repeatEnds.length ? BarlineType.REPEAT_END : BarlineType.SINGLE).setContext(context).draw();
       bottom.setEndBarType(repeatEnds.length ? BarlineType.REPEAT_END : BarlineType.SINGLE).setContext(context).draw();
-      renderVoice(context, top, notes, measure * 4, beatMs, playedNotes, 'right');
-      renderVoice(context, bottom, notes, measure * 4, beatMs, playedNotes, 'left');
+      renderVoice(context, top, notes, measure * 4, beatMs, playedNotes, activeOccurrences, 'right');
+      renderVoice(context, bottom, notes, measure * 4, beatMs, playedNotes, activeOccurrences, 'left');
     }
     if (topFirst && bottomFirst) new StaveConnector(topFirst, bottomFirst).setType(StaveConnector.type.BRACE).setContext(context).draw();
-  }, [beatMs, measures, notes, playedNotes, section.repeatRegions, song.bpm]);
+    const currentNote = host.querySelector<SVGElement>('[data-note-occurrence-active="true"]');
+    if (currentNote && playbackCursorMs !== undefined) {
+      const marker = document.createElement('span');
+      const hostBounds = host.getBoundingClientRect();
+      const noteBounds = currentNote.getBoundingClientRect();
+      marker.dataset.testid = 'notation-playhead';
+      marker.dataset.cursorMs = String(playbackCursorMs);
+      marker.setAttribute('aria-hidden', 'true');
+      marker.style.cssText = `position:absolute;left:${noteBounds.left - hostBounds.left + noteBounds.width / 2}px;top:40px;height:280px;width:1px;background:rgba(252,211,77,.75);box-shadow:0 0 12px rgba(245,158,11,.35);pointer-events:none;z-index:30`;
+      host.appendChild(marker);
+    }
+  }, [activeOccurrenceKey, beatMs, measures, notes, playbackCursorMs, playedNotes, section.repeatRegions, song.bpm]);
 
   return <div className="mt-3 overflow-x-auto bg-zinc-950 py-4" data-testid="song-staff-notation" data-guided={guided ? 'true' : 'false'} data-staff-notation-version="vexflow">
     <div className="relative min-h-[22rem] min-w-[24rem] overflow-hidden bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,.045),transparent_52%),linear-gradient(180deg,#090a0f_0%,#07080c_100%)] px-4 pt-2" data-testid="staff-notation-system">
@@ -142,7 +164,6 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
       {hasLedger ? <span data-notation-ledger="true" className="sr-only" aria-hidden="true" /> : null}
       {section.repeatRegions?.length ? <span data-notation-repeat="true" data-repeat-count={section.repeatRegions.map((repeat) => repeat.times).join(',')} className="sr-only" aria-hidden="true" /> : null}
       {dynamic ? <span data-notation-dynamic="true" className="absolute left-[14%] top-[8rem] z-20 font-serif text-xl italic text-white/80" aria-hidden="true">{dynamic}</span> : null}
-      {playedNotes.length > 0 ? <span data-testid="notation-playhead" className="pointer-events-none absolute left-[15%] top-[4.6rem] z-30 h-[12.1rem] w-8 -translate-x-1/2 bg-amber-300/10 shadow-[0_0_24px_rgb(245_158_11/12%)]" aria-hidden="true" /> : null}
     </div>
   </div>;
 }

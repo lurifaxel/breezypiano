@@ -19,6 +19,7 @@ import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-pan
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
+import { songPlaybackFrameAt } from '../lib/song-playback';
 
 afterEach(() => cleanup());
 
@@ -307,6 +308,22 @@ describe('COMPONENT-004: note timeline', () => {
       screen.getByTestId('song-note-timeline').getAttribute('data-guided'),
     ).toBe('true');
     expect(screen.getByLabelText('Note C4')).toBeTruthy();
+  });
+
+  it('renders the active occurrence at the retained shared cursor', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'first', pitch: 60, start: 0, duration: 0.5, hand: 'right' as const },
+      { id: 'second', pitch: 72, start: 1, duration: 0.5, hand: 'right' as const },
+    ] }] };
+    const cursorMs = 500;
+    render(<SongNoteTimeline song={song} section={song.sections[0]!} playbackFrame={songPlaybackFrameAt([
+      { id: 'first', pitch: 60, start: 0, duration: 250, sectionId: 'verse', chordIndex: -1 },
+      { id: 'second', pitch: 72, start: 500, duration: 250, sectionId: 'verse', chordIndex: -1 },
+    ], cursorMs)} />);
+
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-cursor-ms')).toBe('500');
+    expect(screen.getByLabelText('Note C5').getAttribute('data-note-active')).toBe('true');
+    expect(screen.getByLabelText('Note C4').getAttribute('data-note-active')).toBeNull();
   });
 });
 
