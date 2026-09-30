@@ -214,6 +214,24 @@ type Story = StoryObj<typeof meta>;
 
 export const ClassicalScore: Story = {};
 
+const simultaneousChordSection = {
+  id: 'simultaneous-chord',
+  name: 'Verse',
+  progression: 'C',
+  noteEvents: [
+    { id: 'c4', pitch: 60, start: 0, duration: 2, hand: 'right' as const },
+    { id: 'e4', pitch: 64, start: 0, duration: 2, hand: 'right' as const },
+    { id: 'g4', pitch: 67, start: 0, duration: 2, hand: 'right' as const },
+  ],
+};
+
+export const SimultaneousChord: Story = {
+  args: {
+    song: { bpm: 84, sections: [simultaneousChordSection] },
+    section: simultaneousChordSection,
+  },
+};
+
 export const EmptySection: Story = {
   args: {
     song: { bpm: 100, sections: [{ id: 'empty', name: 'Verse', progression: '', noteEvents: [] }] },

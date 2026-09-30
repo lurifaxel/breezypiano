@@ -500,6 +500,21 @@ describe('COMPONENT-004: note timeline', () => {
 });
 
 describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', () => {
+  it('SONG-NOTES-021: engraves simultaneous notes in one hand as a chord', () => {
+    const score = normalizeScoreDraft({ title: 'Chord', sections: [{ id: 'verse', name: 'Verse', notes: [
+      { id: 'c4', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },
+      { id: 'e4', pitch: 64, startTick: 0, durationTicks: 960, hand: 'right' },
+      { id: 'g4', pitch: 67, startTick: 0, durationTicks: 960, hand: 'right' },
+    ] }] });
+    expect(score.ok).toBe(true);
+    if (!score.ok) return;
+    const { container } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [], score: score.value }}
+      section={{ id: 'verse', progression: '', noteEvents: [] }}
+    />);
+    expect(container.querySelector('[data-note-pitches="C4,E4,G4"]')).toBeTruthy();
+  });
+
   it('shows a horizontal-scroll cue on narrow score surfaces', () => {
     render(<SongStaffNotation song={{ bpm: 100, sections: [] }} section={{ id: 'empty', progression: '', noteEvents: [] }} />);
     expect(screen.getByText('Scroll to see full score').className).not.toContain('sm:hidden');

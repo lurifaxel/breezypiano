@@ -19,10 +19,13 @@ const pitchLabel = (pitch: number) => pitchNames[pitch % 12]!.replace('#', '♯'
 const keyForPitch = (pitch: number) => pitchNames[pitch % 12]! + '/' + (Math.floor(pitch / 12) - 1);
 const durationName = (beats: number) => beats >= 3.5 ? 'w' : beats >= 1.75 ? 'h' : beats >= 1.25 ? 'qd' : beats >= 0.75 ? 'q' : beats >= 0.375 ? '8' : '16';
 
-const makeNote = (pitch: number, beats: number, active: boolean, clef: 'treble' | 'bass') => {
-  const key = keyForPitch(pitch);
-  const note = new StaveNote({ keys: [key], duration: durationName(beats), clef, stemDirection: pitch >= 64 ? 1 : -1 });
-  if (pitchNames[pitch % 12]!.includes('#')) note.addModifier(new Accidental('#'), 0);
+const makeNote = (pitches: number[], beats: number, active: boolean, clef: 'treble' | 'bass') => {
+  const sortedPitches = [...pitches].sort((a, b) => a - b);
+  const stemDirection = sortedPitches.length > 1 ? clef === 'treble' ? 1 : -1 : sortedPitches[0]! >= 64 ? 1 : -1;
+  const note = new StaveNote({ keys: sortedPitches.map(keyForPitch), duration: durationName(beats), clef, stemDirection });
+  sortedPitches.forEach((pitch, index) => {
+    if (pitchNames[pitch % 12]!.includes('#')) note.addModifier(new Accidental('#'), index);
+  });
   if (active) note.setStyle({ fillStyle: '#fbbf24', strokeStyle: '#fbbf24' });
   return note;
 };
@@ -33,18 +36,25 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
   const endBeat = startBeat + 4;
   const clef = hand === 'right' ? 'treble' : 'bass';
   const handEvents = events.filter((event) => (event.hand === hand || (!event.hand && hand === 'right')) && event.start / beatMs >= startBeat && event.start / beatMs < endBeat);
-  const tickables: StaveNote[] = [];
-  const tickableEvents: Array<(typeof handEvents)[number] | undefined> = [];
-  let cursor = startBeat;
+  const eventGroups: Array<typeof handEvents> = [];
   for (const event of handEvents) {
+    const current = eventGroups.at(-1);
+    if (current?.[0]?.start === event.start && current[0].duration === event.duration) current.push(event);
+    else eventGroups.push([event]);
+  }
+  const tickables: StaveNote[] = [];
+  const tickableEvents: Array<typeof handEvents | undefined> = [];
+  let cursor = startBeat;
+  for (const group of eventGroups) {
+    const event = group[0]!;
     const beat = event.start / beatMs;
     if (beat > cursor) {
       tickables.push(addRest(Math.min(beat - cursor, 4), clef));
       tickableEvents.push(undefined);
     }
-    const active = activePitches.includes(event.pitch) || activeOccurrences.has(songPlaybackOccurrenceId(event));
-    tickables.push(makeNote(event.pitch, event.duration / beatMs, active, clef));
-    tickableEvents.push(event);
+    const active = group.some((item) => activePitches.includes(item.pitch) || activeOccurrences.has(songPlaybackOccurrenceId(item)));
+    tickables.push(makeNote(group.map((item) => item.pitch), event.duration / beatMs, active, clef));
+    tickableEvents.push(group);
     cursor = Math.max(cursor, beat + event.duration / beatMs);
   }
   if (cursor < endBeat) {
@@ -64,14 +74,18 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
   const notesById = new Map<string, StaveNote[]>();
   for (const [index, note] of tickables.entries()) {
     const svg = note.getSVGElement();
-    const event = tickableEvents[index];
-    if (svg && event) {
-      if (event.id) notesById.set(event.id, [...(notesById.get(event.id) ?? []), note]);
-      svg.setAttribute('data-note-pitch', pitchLabel(event.pitch));
+    const group = tickableEvents[index];
+    if (svg && group) {
+      const pitches = group.map((event) => event.pitch).sort((a, b) => a - b);
+      for (const event of group) {
+        if (event.id) notesById.set(event.id, [...(notesById.get(event.id) ?? []), note]);
+      }
+      svg.setAttribute('data-note-pitch', pitchLabel(pitches[0]!));
+      svg.setAttribute('data-note-pitches', pitches.map(pitchLabel).join(','));
       svg.setAttribute('data-note-hand', hand);
-      if (activePitches.includes(event.pitch) || activeOccurrences.has(songPlaybackOccurrenceId(event))) svg.setAttribute('data-note-active', 'true');
-      if (activeOccurrences.has(songPlaybackOccurrenceId(event))) svg.setAttribute('data-note-occurrence-active', 'true');
-      if (event.duration / beatMs < 3.5) {
+      if (group.some((event) => activePitches.includes(event.pitch) || activeOccurrences.has(songPlaybackOccurrenceId(event)))) svg.setAttribute('data-note-active', 'true');
+      if (group.some((event) => activeOccurrences.has(songPlaybackOccurrenceId(event)))) svg.setAttribute('data-note-occurrence-active', 'true');
+      if (group[0]!.duration / beatMs < 3.5) {
         const stemMarker = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         stemMarker.setAttribute('data-note-stem', 'true');
         svg.appendChild(stemMarker);

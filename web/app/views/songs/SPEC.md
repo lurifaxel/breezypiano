@@ -274,6 +274,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-017: Canonical note velocity can produce a restrained dynamic marking without changing note timing or pitch.
 - SONG-NOTES-018: The classical Notes surface uses a notation engraving renderer for note, beam, slur, rest, and barline geometry instead of independently positioned decorative shapes.
 - SONG-NOTES-019: Narrow sheet music surfaces keep the full score horizontally scrollable and show a visible cue that more score is available.
+- SONG-NOTES-021: Notes view engraves same-time notes for one hand as a chord with aligned noteheads.
 - SONG-NOTES-STORY-001: Storybook shows the sheet music in a Songs-view frame with empty, engraved, guided-highlight, and repeated-passage states; Notes is selected in its display-mode controls.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.

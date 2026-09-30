@@ -192,6 +192,8 @@ void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guid
   assert.match(stories, /export const ClassicalScore: Story = \{\};/);
   assert.match(stories, /export const GuidedPlayback:[\s\S]*?guided: true, playedNotes: \[72, 48\]/);
   assert.match(stories, /export const RepeatPassage:[\s\S]*?times: 4/);
+  assert.match(stories, /export const SimultaneousChord:/);
+  assert.match(stories, /const simultaneousChordSection = \{[\s\S]*?pitch: 67,[\s\S]*?start: 0/);
   assert.match(stories, /SongsViewFrame/);
   assert.match(stories, /max-w-6xl/);
   assert.match(stories, /Songs sidebar/);
