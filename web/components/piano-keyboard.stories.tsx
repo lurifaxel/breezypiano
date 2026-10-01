@@ -46,10 +46,11 @@ export const PreviewNotes: Story = {
 };
 
 export const SongPitchRange: Story = {
-  args: { activeNotes: [], centerNotes: [36, 48, 60, 72], fitToWidth: false, interactive: true },
+  args: { activeNotes: [], centerNotes: [36, 48, 60, 66, 72], fitToWidth: false, interactive: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'C2' })).toHaveAttribute('data-center', 'true');
+    await expect(canvasElement.querySelector('[data-midi="66"]')).toHaveAttribute('data-center', 'true');
     await expect(canvas.getByRole('button', { name: 'C5' })).toHaveAttribute('data-center', 'true');
     await new Promise(requestAnimationFrame);
     await expect(canvas.getByRole('application', { name: 'Piano keyboard scroll area' }).scrollLeft).toBeGreaterThan(0);

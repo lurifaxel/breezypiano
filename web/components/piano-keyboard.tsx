@@ -263,6 +263,7 @@ export function PianoKeyboard({
             const hint = hintNotes.includes(midi);
             const upcomingHint = !hint && upcomingHintNotes.includes(midi);
             const played = playedNotes.includes(midi);
+            const center = centerNotes.includes(midi);
             const classNames = cn(
               'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
               interactive &&
@@ -285,6 +286,7 @@ export function PianoKeyboard({
             const sharedProps = {
               'data-active': active ? ('true' as const) : undefined,
               'data-preview': preview ? ('true' as const) : undefined,
+              'data-center': center ? ('true' as const) : undefined,
               'data-played': played ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,

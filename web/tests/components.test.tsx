@@ -241,7 +241,7 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(onToggleNote).toHaveBeenCalledWith(62);
   });
 
-  it('SONG-VIEW-033: marks the song pitch range for centering without highlighting its keys', () => {
+  it('SONG-VIEW-033/044: marks white and black song pitches for centering without highlighting them', () => {
     const onScrollLeftChange = vi.fn();
     const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
     const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -252,8 +252,9 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
     const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
     try {
-      render(<PianoKeyboard activeNotes={[]} centerNotes={[36, 72]} interactive onScrollLeftChange={onScrollLeftChange} />);
+      const { container } = render(<PianoKeyboard activeNotes={[]} centerNotes={[36, 66, 72]} interactive onScrollLeftChange={onScrollLeftChange} />);
       expect(screen.getByRole('button', { name: 'C2' }).getAttribute('data-center')).toBe('true');
+      expect(container.querySelector('[data-midi="66"]')?.getAttribute('data-center')).toBe('true');
       expect(screen.getByRole('button', { name: 'C5' }).getAttribute('data-center')).toBe('true');
       expect(screen.getByRole('button', { name: 'C2' }).getAttribute('aria-pressed')).toBe('false');
       expect(onScrollLeftChange).toHaveBeenCalledWith(460);
