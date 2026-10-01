@@ -556,6 +556,34 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
     expect(container.querySelector('[data-chord-complete]')).toBeNull();
   });
 
+  it('SONG-NOTES-024: keeps the playhead visible when count-in clears note feedback', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const { container, rerender } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [section] }}
+      section={section}
+      guided
+      playedNotes={[60]}
+      targetPitches={[60]}
+      playbackFrame={songPlaybackFrameAt([
+        { id: 'c4', pitch: 60, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+      ], 0)}
+    />);
+    expect(container.querySelector('[data-testid="notation-playhead"]')).toBeTruthy();
+    rerender(<SongStaffNotation
+      song={{ bpm: 100, sections: [section] }}
+      section={section}
+      guided
+      playedNotes={[]}
+      targetPitches={[60]}
+      playbackFrame={songPlaybackFrameAt([
+        { id: 'c4', pitch: 60, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+      ], 0)}
+    />);
+    expect(container.querySelector('[data-testid="notation-playhead"]')).toBeTruthy();
+  });
+
   it('shows a horizontal-scroll cue on narrow score surfaces', () => {
     render(<SongStaffNotation song={{ bpm: 100, sections: [] }} section={{ id: 'empty', progression: '', noteEvents: [] }} />);
     expect(screen.getByText('Scroll to see full score').className).not.toContain('sm:hidden');

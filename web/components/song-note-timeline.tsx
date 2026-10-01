@@ -16,6 +16,8 @@ type SongNoteTimelineProps = {
   keyboardScrollLeft?: number;
   targetPitches?: number[];
   noteOnTimes?: Record<number, number>;
+  countInStartedAt?: number;
+  countInDurationMs?: number;
 };
 
 const pianoStart = 21;
@@ -93,8 +95,8 @@ export function SongNoteTimeline({ song, section, playing = false, guided = fals
   </div>;
 }
 
-export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame, targetPitches = [], noteOnTimes = {} }: SongNoteTimelineProps & { section: NoteTimelineSection }) {
-  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} playbackFrame={playbackFrame} targetPitches={targetPitches} noteOnTimes={noteOnTimes} />;
+export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame, targetPitches = [], noteOnTimes = {}, countInStartedAt, countInDurationMs }: SongNoteTimelineProps & { section: NoteTimelineSection }) {
+  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} playbackFrame={playbackFrame} targetPitches={targetPitches} noteOnTimes={noteOnTimes} countInStartedAt={countInStartedAt} countInDurationMs={countInDurationMs} />;
   /*
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));

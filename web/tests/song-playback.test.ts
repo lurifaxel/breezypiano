@@ -17,6 +17,7 @@ import {
   songPlaybackCursorAt,
   songPlaybackEndMs,
   songLeadInDurationMs,
+  songCountInCursorX,
   songPlaybackIndexAfterNoteCluster,
   songNoteStartAtSectionRepeat,
   songFallingCountInMs,
@@ -71,6 +72,12 @@ void test('SONG-NOTES-023: playback ends at the end of the final 4/4 bar', () =>
 void test('SONG-PLAY-027: lead-in lasts two 4/4 bars at the song tempo', () => {
   assert.equal(songLeadInDurationMs(120), 4000);
   assert.equal(songLeadInDurationMs(100), 4800);
+});
+
+void test('SONG-PLAY-028: count-in playhead keeps playback speed and starts offscreen when needed', () => {
+  assert.equal(songCountInCursorX(20, 0.02, 1000, 4000, 1000), -60);
+  assert.equal(songCountInCursorX(20, 0.02, 1000, 4000, 3000), -20);
+  assert.equal(songCountInCursorX(20, 0.02, 1000, 4000, 5000), 20);
 });
 
 void test('SONG-NOTES-004: shared playback frame identifies active and upcoming note occurrences', () => {

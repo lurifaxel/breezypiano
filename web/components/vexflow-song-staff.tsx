@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Accidental, BarlineType, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
 import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
-import { songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
+import { songCountInCursorX, songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
 
 type Props = {
   song: NoteTimelineSong;
@@ -13,6 +13,8 @@ type Props = {
   playedNotes?: number[];
   playbackFrame?: SongPlaybackFrame;
   targetPitches?: number[];
+  countInStartedAt?: number;
+  countInDurationMs?: number;
 };
 
 const pitchNames = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
@@ -128,7 +130,7 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
   return { tickables, notesById };
 };
 
-export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [], playbackFrame, targetPitches = [] }: Props) {
+export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [], playbackFrame, targetPitches = [], countInStartedAt, countInDurationMs = 0 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
   const sectionStart = songSectionStartMs(song, section.id, songNotes);
@@ -221,13 +223,28 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
     marker.setAttribute('aria-hidden', 'true');
     marker.style.cssText = `position:absolute;left:${before.x + (after.x - before.x) * ratio}px;top:40px;height:280px;width:1px;background:rgba(252,211,77,.75);box-shadow:0 0 12px rgba(245,158,11,.35);transition:left 110ms linear;pointer-events:none;z-index:30`;
     if (!marker.parentElement) host.appendChild(marker);
+    if (countInStartedAt !== undefined) {
+      const firstNote = noteGroups.find((note) => note.time >= cursorInSection) ?? after;
+      const nextNote = noteGroups.find((note) => note.time > firstNote.time);
+      const pixelsPerMs = nextNote
+        ? (nextNote.x - firstNote.x) / (nextNote.time - firstNote.time)
+        : Number(host.dataset.scoreEndX) / (measures * beatMs * 4);
+      let animationFrame = 0;
+      const updateCountInCursor = () => {
+        const now = Date.now();
+        marker.style.left = `${songCountInCursorX(firstNote.x, pixelsPerMs, countInStartedAt, countInDurationMs, now)}px`;
+        if (now < countInStartedAt + countInDurationMs) animationFrame = window.requestAnimationFrame(updateCountInCursor);
+      };
+      updateCountInCursor();
+      return () => window.cancelAnimationFrame(animationFrame);
+    }
     const viewport = host.parentElement?.parentElement;
     if (viewport) {
       const markerBounds = marker.getBoundingClientRect();
       const viewportBounds = viewport.getBoundingClientRect();
       if (markerBounds.left < viewportBounds.left || markerBounds.right > viewportBounds.right) viewport.scrollBy({ left: markerBounds.left < viewportBounds.left ? markerBounds.left - viewportBounds.left : markerBounds.right - viewportBounds.right, behavior: 'smooth' });
     }
-  }, [activeOccurrenceKey, beatMs, measures, playbackCursorMs, sectionIsActive, sectionStart]);
+  }, [activeOccurrenceKey, beatMs, countInDurationMs, countInStartedAt, measures, notes, playbackCursorMs, sectionIsActive, sectionStart]);
 
   const hasSlur = song.score?.relations.some((relation) => relation.type === 'slur') ?? false;
 

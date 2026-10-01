@@ -237,6 +237,10 @@ export const SharedPlaybackCursor: Story = {
   args: { playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 800) },
 };
 
+export const CountInPlayhead: Story = {
+  args: { guided: true, targetPitches: [72], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 0), countInStartedAt: Date.now() - 4300, countInDurationMs: 4800 },
+};
+
 export const GuidedPlayback: Story = {
   args: { playing: true, guided: true, playedNotes: [72, 48], targetPitches: [72] },
 };

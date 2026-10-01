@@ -85,6 +85,11 @@ export const songPlaybackEndMs = (notes: readonly NoteTimelineNote[], bpm: numbe
 
 export const songLeadInDurationMs = (bpm: number) => 480_000 / Math.max(1, bpm);
 
+export const songCountInCursorX = (targetX: number, pixelsPerMs: number, startedAt: number, durationMs: number, nowMs = Date.now()) => {
+  const remainingMs = Math.max(0, startedAt + durationMs - nowMs);
+  return targetX - pixelsPerMs * remainingMs;
+};
+
 export function scoreChordAnnotationAt(score: { notes: Array<{ id: string; sectionId: string }>; chordAnnotations: Array<{ id: string; label: string; noteIds: string[]; startTick: number }> }, sectionId: string, index: number) {
   const noteIds = new Set(score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.id));
   return score.chordAnnotations
