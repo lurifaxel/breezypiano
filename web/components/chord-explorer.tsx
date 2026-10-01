@@ -76,9 +76,9 @@ import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
 import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
-import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
+import { chordShardScoreNotes, chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
-import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster } from '@/lib/song-playback';
+import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster, songPlaybackIndexAt } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
@@ -255,14 +255,12 @@ const buildScoreForSections = (title: string, artist: string, sections: SongSect
       velocity: note.velocity,
     })) ?? parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).flatMap((chord, chordIndex) => {
       const startTick = chordIndex * SCORE_TICKS_PER_QUARTER * 4;
-      const pitches = chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? [];
-      const midiSequence = chord.midiSequence ?? [];
-      const sequence = chordShardSequence(pitches, defaultChordShardMode(chord.mode, midiSequence), midiSequence);
-      return sequence.map((note, noteIndex) => ({
+      const notes = chordShardScoreNotes(chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? [], chord.mode, chord.midiSequence);
+      return notes.map((note, noteIndex) => ({
         id: `${section.id}-note-${chordIndex}-${noteIndex}`,
         pitch: note.pitch,
-        startTick: startTick + Math.round((note.start / 600) * SCORE_TICKS_PER_QUARTER),
-        durationTicks: Math.max(1, Math.round((note.duration / 600) * SCORE_TICKS_PER_QUARTER)),
+        startTick: startTick + Math.round(note.startBeat * SCORE_TICKS_PER_QUARTER),
+        durationTicks: Math.max(1, Math.round(note.durationBeats * SCORE_TICKS_PER_QUARTER)),
         hand: note.pitch < 60 ? 'left' as const : 'right' as const,
       }));
     }),

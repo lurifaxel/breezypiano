@@ -78,6 +78,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-ADD-009: Two simultaneously held MIDI tones that form a power chord are added as that power chord, not as a single tone.
 - SONG-ADD-010: Add chord waits until all captured MIDI tones are released before parsing, so delayed finger additions become one chord or sequence.
 - SONG-ADD-011: Add chord accepts uppercase or lowercase scientific single tones and named power chords, and stores both in the section progression.
+- SONG-ADD-012: A captured MIDI shard in chord mode gives every chord tone one score onset; retained capture timing affects Notes view only when Sequence mode is selected.
 
 ## Chords
 
