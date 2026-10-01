@@ -27,6 +27,11 @@ const song = {
 };
 
 const defaultChordSong = { bpm: 96, sections: [{ id: 'default-chord', name: 'Chord', progression: 'C' }] };
+const countInSong = { bpm: 96, sections: [{ id: 'count-in-chord', progression: '', noteEvents: [
+  { id: 'count-in-c', pitch: 24, start: 0, duration: 2, hand: 'left' as const },
+  { id: 'count-in-e', pitch: 28, start: 0, duration: 2, hand: 'left' as const },
+  { id: 'count-in-g', pitch: 31, start: 0, duration: 2, hand: 'left' as const },
+] }] };
 
 function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
   const [keyboardScrollLeft, setKeyboardScrollLeft] = useState(0);
@@ -91,10 +96,35 @@ export const MidChordCorrectlyPlayed: Story = {
       await expect(note).toHaveAttribute('data-note-active', 'true');
     }
     await expect(canvas.getByLabelText('Note C3')).not.toHaveAttribute('data-note-active', 'true');
-    for (const label of ['C2', 'E2', 'G2']) {
-      const key = canvas.getByRole('button', { name: label });
-      await expect(key).toHaveAttribute('aria-pressed', 'true');
+    for (const pitch of [36, 40, 43]) {
+      const key = canvasElement.querySelector(`[data-midi="${pitch}"]`);
       await expect(key).toHaveAttribute('data-played', 'true');
+    }
+  },
+};
+
+export const GuidedChordFallsThroughPiano: Story = {
+  args: {
+    song: defaultChordSong,
+    section: defaultChordSong.sections[0],
+    playing: true,
+    guided: true,
+    playedNotes: [60, 64, 67],
+    playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(defaultChordSong), 600),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const timeline = canvas.getByTestId('song-note-timeline');
+    await expect(timeline).toHaveAttribute('data-falls-through', 'true');
+    for (const [label, pitch] of [['Note C4', 60], ['Note E4', 64], ['Note G4', 67]] as const) {
+      const note = canvas.getByLabelText(label);
+      const key = canvasElement.querySelector(`[data-midi="${pitch}"]`)!;
+      await expect(note).toHaveAttribute('data-note-active', 'true');
+      await expect(note.style.top).toBe('76%');
+      await expect(note.getBoundingClientRect().bottom).toBeGreaterThan(key.getBoundingClientRect().top);
+    }
+    for (const pitch of [60, 64, 67]) {
+      await expect(canvasElement.querySelector(`[data-midi="${pitch}"]`)).toHaveAttribute('data-played', 'true');
     }
   },
 };
@@ -119,19 +149,22 @@ export const ChordDefaultLength: Story = {
 };
 
 export const FallingCountIn: Story = {
-  args: { playing: true, playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), -250) },
+  args: { playing: true, guided: true, playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(countInSong), -1250), song: countInSong, section: countInSong.sections[0] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('song-note-timeline')).toHaveAttribute('data-count-in', 'true');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('song-note-timeline')).toHaveAttribute('data-count-in', 'true');
+    for (const label of ['Note C1', 'Note E1', 'Note G1']) await expect(canvas.getByLabelText(label).style.top).toBe('0%');
   },
 };
 
 export const ScrollableArrangement: Story = {
-  args: { song: { ...song, sections: [{ ...song.sections[0]!, noteEvents: [...song.sections[0]!.noteEvents, { id: 'late-note', pitch: 64, start: 12, duration: 1, hand: 'right' as const }] }] }, section: undefined, keyboardAligned: true },
+  args: { song: { ...song, sections: [{ ...song.sections[0]!, noteEvents: [...song.sections[0]!.noteEvents, { id: 'late-note', pitch: 31, start: 12, duration: 1, hand: 'right' as const }] }] }, section: undefined, keyboardAligned: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const timeline = canvas.getByRole('region', { name: 'Falling notes timeline' });
     await expect(timeline).toHaveAttribute('data-scrollable', 'true');
     await expect(timeline.scrollHeight).toBeGreaterThan(timeline.clientHeight);
+    await expect(timeline.scrollTop).toBe(timeline.scrollHeight - timeline.clientHeight);
   },
 };
 

@@ -20,6 +20,7 @@ import { parseNavigationState, serializeNavigationState, shouldShowAccountSettin
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
+import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 
 afterEach(() => cleanup());
 
@@ -350,6 +351,25 @@ describe('COMPONENT-004: note timeline', () => {
       expect(note.getAttribute('data-fallen-below-keyboard')).toBe('true');
       expect(note.isConnected).toBe(true);
     }
+  });
+
+  it('SONG-VIEW-017/021: a held correct chord falls through the keyboard during its full duration', () => {
+    const song = { bpm: 96, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'c', pitch: 60, start: 0, duration: 1.92, hand: 'right' as const },
+      { id: 'e', pitch: 64, start: 0, duration: 1.92, hand: 'right' as const },
+      { id: 'g', pitch: 67, start: 0, duration: 1.92, hand: 'right' as const },
+    ] }] };
+    const occurrences = buildSongNoteTimeline(song);
+    const { rerender } = render(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playing guided playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 600)} />);
+    const note = screen.getByLabelText('Note C4');
+
+    expect(note.getAttribute('data-note-active')).toBe('true');
+    expect(note.style.top).toBe('76%');
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-falls-through')).toBe('true');
+
+    rerender(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playing guided playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 1500)} />);
+    expect(screen.getByLabelText('Note C4').style.top).toBe('112%');
+    expect(screen.getByLabelText('Note C4').getAttribute('data-fallen-below-keyboard')).toBe('true');
   });
 
   it('SONG-VIEW-024: the idle falling timeline scrolls vertically, while guided playback stays fixed', () => {
