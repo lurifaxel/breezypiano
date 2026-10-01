@@ -78,7 +78,7 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardScoreNotes, chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
-import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songLeadInDurationMs, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackCursorAt, songPlaybackEndMs, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster, songPlaybackIndexAt } from '@/lib/song-playback';
+import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songLeadInDurationMs, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackCursorAt, songPlaybackEndMs, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
@@ -1563,6 +1563,7 @@ export function ChordExplorer({
     [selectedSong],
   );
   const songNoteTimelines = useMemo(() => new Map(songs.map((song) => [song.id, buildSongNoteTimeline(song)])), [songs]);
+  const songPlaybackFrames = useMemo(() => new Map(songs.map((song) => [song.id, songPlaybackFrameAt(songNoteTimelines.get(song.id) ?? [], songPlaybackCursorMs[song.id] ?? 0)])), [songNoteTimelines, songPlaybackCursorMs, songs]);
   const selectedSongNoteEvents = useMemo(() => selectedSong ? songNoteTimelines.get(selectedSong.id) ?? [] : [], [selectedSong, songNoteTimelines]);
   const selectedSongPlaybackCursorMs = selectedSongId ? songPlaybackCursorMs[selectedSongId] ?? 0 : 0;
   const selectedSongPlaybackFrame = useMemo(
