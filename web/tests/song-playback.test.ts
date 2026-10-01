@@ -23,6 +23,7 @@ import {
   songFallingCountInMs,
   songFallingCursorAt,
   rescaleSongPlaybackCursor,
+  songGuideHasReleasedNotes,
 } from '../lib/song-playback.ts';
 import { buildSongNoteTimeline, songSectionStartMs } from '../lib/song-note-timeline.ts';
 import { normalizeScoreDraft } from '../lib/score-graph.ts';
@@ -78,6 +79,14 @@ void test('SONG-PLAY-028: count-in playhead keeps playback speed and starts offs
   assert.equal(songCountInCursorX(20, 0.02, 1000, 4000, 1000), -60);
   assert.equal(songCountInCursorX(20, 0.02, 1000, 4000, 3000), -20);
   assert.equal(songCountInCursorX(20, 0.02, 1000, 4000, 5000), 20);
+});
+
+void test('SONG-PLAY-029: repeated chord targets wait until all notes from the matched press are released', () => {
+  const matchedNotes = [60, 64, 67];
+  assert.equal(songGuideHasReleasedNotes(matchedNotes, [60, 64, 67]), false);
+  assert.equal(songGuideHasReleasedNotes(matchedNotes, [60, 64]), false);
+  assert.equal(songGuideHasReleasedNotes(matchedNotes, [72]), true);
+  assert.equal(songGuideHasReleasedNotes(matchedNotes, []), true);
 });
 
 void test('SONG-NOTES-004: shared playback frame identifies active and upcoming note occurrences', () => {

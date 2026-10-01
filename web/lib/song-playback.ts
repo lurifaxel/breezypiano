@@ -77,6 +77,9 @@ export const songPlaybackCursorAfterTarget = (starts: readonly number[], index: 
 export const songPlaybackCursorAt = (startMs: number, elapsedMs: number, waitForNotes: boolean) =>
   waitForNotes ? startMs : Math.max(0, startMs + elapsedMs);
 
+export const songGuideHasReleasedNotes = (matchedNotes: readonly number[], activeNotes: readonly number[]) =>
+  matchedNotes.every((note) => !activeNotes.includes(note));
+
 export const songPlaybackEndMs = (notes: readonly NoteTimelineNote[], bpm: number, startMs = 0) => {
   const endMs = Math.max(0, ...notes.map((note) => note.start + note.duration));
   const barMs = 240_000 / Math.max(1, bpm);
