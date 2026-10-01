@@ -123,6 +123,28 @@ export const MidChordCorrectlyPlayed: Story = {
   },
 };
 
+export const NoteAtKeyboardContact: Story = {
+  args: {
+    song: defaultChordSong,
+    section: defaultChordSong.sections[0],
+    playing: true,
+    guided: true,
+    playedNotes: [60, 64, 67],
+    playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(defaultChordSong), 0),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const [label, pitch] of [['Note C4', 60], ['Note E4', 64], ['Note G4', 67]] as const) {
+      const note = canvas.getByLabelText(label);
+      await expect(note).toHaveAttribute('data-note-contact', 'true');
+      await expect(note).toHaveAttribute('data-note-active', 'true');
+      await expect(note.style.top).toBe('52%');
+      await expect(note.style.height).toBe('48%');
+      await expect(canvasElement.querySelector(`[data-midi="${pitch}"]`)).toHaveAttribute('data-played', 'true');
+    }
+  },
+};
+
 export const GuidedChordFallsThroughPiano: Story = {
   args: {
     song: defaultChordSong,
