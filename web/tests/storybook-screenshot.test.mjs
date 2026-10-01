@@ -35,6 +35,12 @@ void test('STORYBOOK-009: Storybook play assertions have a separate browser test
   assert.match(workflow, /deploy-production:[\s\S]*?needs:\s*\[verify, storybook-tests\]/);
 });
 
+void test('STORYBOOK-010: browser launch failure still stops Storybook', async () => {
+  const runner = await readFile(resolve(import.meta.dirname, '../scripts/test-storybook.mjs'), 'utf8');
+  assert.match(runner, /let browser;\s*try \{\s*browser = await chromium\.launch/);
+  assert.match(runner, /finally \{[\s\S]*?await browser\?\.close\(\);[\s\S]*?await service\.stop\(\);/);
+});
+
 void test('STORYBOOK-008: drag stories clear persisted browser state', async () => {
   const source = await readFile(stories, 'utf8');
   assert.match(source, /window\.localStorage\.clear\(\)/);

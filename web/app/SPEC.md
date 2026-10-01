@@ -107,6 +107,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - STORYBOOK-007: Browser errors and failed Storybook play assertions make story capture fail.
 - STORYBOOK-008: Drag story fixtures clear persisted local and session state before rendering.
 - STORYBOOK-009: Named Storybook play assertions run in a browser CI job without screenshot capture.
+- STORYBOOK-010: Storybook stops its managed server when Chromium fails to launch.
 
 ## Maintenance
 

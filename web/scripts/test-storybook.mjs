@@ -25,9 +25,9 @@ if (!storyIds.length) {
       logPath: resolve(tmpdir(), `breezypiano-storybook-test-${process.pid}.log`),
     },
   );
-  const browser = await chromium.launch({ headless: true });
-
+  let browser;
   try {
+    browser = await chromium.launch({ headless: true });
     const response = await fetch(`${baseUrl}/index.json`);
     const indexJson = await response.json();
     const missing = storyIds.filter((storyId) => !indexJson.entries?.[storyId]);
@@ -54,7 +54,10 @@ if (!storyIds.length) {
       console.log(`PASS: ${storyId}`);
     }
   } finally {
-    await browser.close();
-    await service.stop();
+    try {
+      await browser?.close();
+    } finally {
+      await service.stop();
+    }
   }
 }
