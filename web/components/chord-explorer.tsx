@@ -73,7 +73,7 @@ import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replac
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
-import { MidiChordLatch, parseMidiNoteMessage, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
+import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
@@ -3549,7 +3549,7 @@ export function ChordExplorer({
     ? notesInExpectedChord(midiHeldNotes, guideNotes, lenientMidiMatching)
     : isNoteGuideMode
       ? (isFallingNotesView ? midiHeldNotes : midiHeldNotes.filter((note) => noteGuideNotes.includes(note)))
-      : selectedKeys;
+      : heldKeyboardNotes(midiHeldNotes, selectedKeys);
   const globalKeyboardPlayedNotes = [...new Set([
     ...(activeView === 'songs' ? songSequencePlayedNotes : []),
     ...midiHeldNotes,

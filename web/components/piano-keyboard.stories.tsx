@@ -14,6 +14,15 @@ type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
 
+export const HeldNotesAfterPartialChordRelease: Story = {
+  args: { activeNotes: [60, 67], centerNotes: [60, 67], playedNotes: [60, 67], interactive: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const note of ['C4', 'G4']) await expect(canvas.getByRole('button', { name: note })).toHaveAttribute('data-active', 'true');
+    await expect(canvas.getByRole('button', { name: 'E4' })).not.toHaveAttribute('data-active', 'true');
+  },
+};
+
 export const Inactive: Story = {
   args: { activeNotes: [] },
 };
