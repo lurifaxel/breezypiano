@@ -399,10 +399,13 @@ describe('COMPONENT-004: note timeline', () => {
       { id: 'g', pitch: 67, start: 12, duration: 1, hand: 'right' as const },
     ] }] };
     const section = song.sections[0]!;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
     const { rerender } = render(<SongNoteTimeline song={song} section={section} keyboardAligned />);
 
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBe('true');
     expect(screen.getByRole('region', { name: 'Falling notes timeline' }).getAttribute('tabindex')).toBe('0');
+    expect(screen.getByRole('region', { name: 'Falling notes timeline' }).scrollTop).toBe(0);
 
     rerender(<SongNoteTimeline song={song} section={section} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt([], 0)} />);
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBeNull();

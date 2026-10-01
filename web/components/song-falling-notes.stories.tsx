@@ -182,7 +182,8 @@ export const ScrollableArrangement: Story = {
     const timeline = canvas.getByRole('region', { name: 'Falling notes timeline' });
     await expect(timeline).toHaveAttribute('data-scrollable', 'true');
     await expect(timeline.scrollHeight).toBeGreaterThan(timeline.clientHeight);
-    await expect(timeline.scrollTop).toBe(timeline.scrollHeight - timeline.clientHeight);
+    await expect(timeline.scrollTop).toBe(0);
+    await expect(canvas.getByLabelText('Note C2').getBoundingClientRect().top).toBeGreaterThanOrEqual(timeline.getBoundingClientRect().top);
     const finalNote = canvas.getByLabelText('Note G1');
     await expect(timeline.getBoundingClientRect().bottom - finalNote.getBoundingClientRect().bottom).toBeGreaterThan(380);
   },
