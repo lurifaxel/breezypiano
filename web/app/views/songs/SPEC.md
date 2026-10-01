@@ -291,14 +291,16 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-021: Correct notes held during their scheduled occurrence highlight the falling note in both song-wide and section timelines while all user-held notes remain highlighted on the global keyboard.
 - SONG-VIEW-022: Voice commands can start or stop the selected song's Falling notes playback.
 - SONG-VIEW-023: Chords without authored note durations use the established 1200 ms chord length in Falling notes.
-- SONG-VIEW-024: When Falling notes playback is stopped, its timeline opens at the bottom with the first notes beside the keyboard and scrolls upward through the song; guided playback keeps the viewport fixed.
+- SONG-VIEW-024: When Falling notes playback is stopped, its timeline opens at the first notes' count-in start position and scrolls upward through later notes; guided playback keeps the viewport fixed.
 - SONG-VIEW-025: The one-bar Falling count-in appears as an empty runway before the first chord reaches the keyboard.
-- SONG-VIEW-026: The paused Falling timeline reserves one empty 4/4 bar below the final note before the keyboard.
+- SONG-VIEW-026: The paused Falling timeline reserves one empty 4/4 bar between the first notes and the keyboard.
 - SONG-VIEW-027: Keyboard-aligned falling notes keep accessible pitch labels but do not print pitch names inside note blocks.
 - SONG-VIEW-028: The global keyboard dock paints an opaque background through the bottom edge of the screen.
 - SONG-VIEW-029: Falling playback reuses its derived note timeline while the song and section remain unchanged.
 - SONG-VIEW-030: Guided Falling playback renders notes near the playback cursor and omits notes outside its visible runway.
 - SONG-VIEW-031: Reloading Songs restores the selected song's visual mode, and Falling notes starts at the song beginning.
+- SONG-VIEW-032: Paused Falling notes includes the one-bar count-in runway, placing the first notes where they appear when guided playback starts.
+- SONG-VIEW-033: Starting Falling notes centers the global keyboard and note lanes on the selected song's pitch range.
 
 ## Chord projection
 

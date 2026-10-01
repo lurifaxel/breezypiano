@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import { PianoKeyboard } from './piano-keyboard';
 
 const meta = {
@@ -33,4 +34,15 @@ export const Hints: Story = {
 
 export const PreviewNotes: Story = {
   args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true },
+};
+
+export const SongPitchRange: Story = {
+  args: { activeNotes: [], centerNotes: [36, 48, 60, 72], fitToWidth: false, interactive: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'C2' })).toHaveAttribute('data-center', 'true');
+    await expect(canvas.getByRole('button', { name: 'C5' })).toHaveAttribute('data-center', 'true');
+    await new Promise(requestAnimationFrame);
+    await expect(canvas.getByRole('application', { name: 'Piano keyboard scroll area' }).scrollLeft).toBeGreaterThan(0);
+  },
 };

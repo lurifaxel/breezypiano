@@ -3532,6 +3532,9 @@ export function ChordExplorer({
 
   const selectedSongMode = selectedSongId ? songVisualModes[selectedSongId] ?? 'chords' : 'chords';
   const isFallingNotesView = activeView === 'songs' && selectedSongMode === 'falling-notes' && Boolean(selectedSongId);
+  const fallingKeyboardCenterNotes = useMemo(() => isFallingNotesView
+    ? [...new Set(selectedSongNoteEvents.map((note) => Math.max(21, Math.min(108, note.pitch))))]
+    : [], [isFallingNotesView, selectedSongNoteEvents]);
   const guideNotes = selectedSongUpcomingChord?.midiNotes?.length
     ? selectedSongUpcomingChord.midiNotes
     : selectedSongUpcomingChord ? projectChordNotesToVoicing(parseChord(selectedSongUpcomingChord.name)?.midiNotes ?? [], midiHeldNotes) : [];
@@ -3973,6 +3976,7 @@ export function ChordExplorer({
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={globalKeyboardPlayedNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? songPlaybackFrames.get(selectedSong.id) : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
+          centerNotes={fallingKeyboardCenterNotes}
           playedNotes={globalKeyboardPlayedNotes}
           playedNotesStrong={Boolean(midiMatchedChord)}
           hintNotes={globalKeyboardHints}

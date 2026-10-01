@@ -202,8 +202,7 @@ export const ScrollableArrangement: Story = {
     await expect(timeline.scrollHeight).toBeGreaterThan(timeline.clientHeight);
     await expect(timeline.scrollTop).toBe(timeline.scrollHeight - timeline.clientHeight);
     const firstNote = canvas.getByLabelText('Note C2').getBoundingClientRect();
-    await expect(firstNote.top).toBeGreaterThanOrEqual(timeline.getBoundingClientRect().top);
-    await expect(timeline.getBoundingClientRect().bottom - firstNote.bottom).toBeLessThanOrEqual(1);
+    await expect(Math.abs(firstNote.bottom - timeline.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
     timeline.scrollTop = timeline.scrollHeight - timeline.clientHeight;
     const finalNote = canvas.getByLabelText('Note G1');
     await expect(timeline.getBoundingClientRect().bottom - finalNote.getBoundingClientRect().bottom).toBeGreaterThan(380);
