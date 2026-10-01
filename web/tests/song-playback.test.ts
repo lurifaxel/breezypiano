@@ -15,6 +15,7 @@ import {
   scoreChordAnnotationAt,
   songPlaybackCursorAfterTarget,
   songPlaybackCursorAt,
+  songPlaybackEndMs,
   songPlaybackIndexAfterNoteCluster,
   songNoteStartAtSectionRepeat,
   songFallingCountInMs,
@@ -58,6 +59,12 @@ void test('SONG-PLAY-024: playback cursor advances continuously only when wait m
   assert.equal(songPlaybackCursorAt(500, 125, false), 625);
   assert.equal(songPlaybackCursorAt(500, 125, true), 500);
   assert.equal(songPlaybackCursorAt(0, -20, false), 0);
+});
+
+void test('SONG-NOTES-023: playback ends at the end of the final 4/4 bar', () => {
+  const notes = [{ id: 'last', pitch: 60, start: 0, duration: 1500, sectionId: 'verse', chordIndex: 0 }];
+  assert.equal(songPlaybackEndMs(notes, 120), 2000);
+  assert.equal(songPlaybackEndMs([{ ...notes[0]!, start: 0, duration: 2000 }], 120), 2000);
 });
 
 void test('SONG-NOTES-004: shared playback frame identifies active and upcoming note occurrences', () => {

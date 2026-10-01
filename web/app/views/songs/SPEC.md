@@ -276,8 +276,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-018: The classical Notes surface uses a notation engraving renderer for note, beam, slur, rest, and barline geometry instead of independently positioned decorative shapes.
 - SONG-NOTES-019: Narrow sheet music surfaces keep the full score horizontally scrollable and show a visible cue that more score is available.
 - SONG-NOTES-021: Notes view engraves same-time notes for one hand as a chord with aligned noteheads.
-- SONG-NOTES-022: [manual] Pressed pitches highlight matching noteheads; in guided play only active-target pitches highlight, and completing all target pitches gives a brief stronger chord flash.
-- SONG-NOTES-023: [manual] The sheet playhead sweeps continuously with playback, freezes on pause, resets on stop, and remains visible by scrolling the score.
+- SONG-NOTES-022: [manual] Guided target noteheads are outlined; correctly played target notes brighten and glow individually, while unrelated notes remain unlit.
+- SONG-NOTES-023: [manual] The playhead reaches the end of the final bar before song playback and its metronome stop; it remains visible and scrolls with the score.
 - SONG-PLAY-024: [manual] Sheet guided play offers wait-for-notes and tempo-following modes; tempo mode advances through missed targets without counting them correct, and the choice lasts for the app session.
 - SONG-PLAY-026: [manual] Voice commands can start or stop song playback and explicitly enable or disable wait-for-notes mode.
 - SONG-NOTES-STORY-001: Storybook shows the sheet music in a Songs-view frame with empty, engraved, guided-highlight, and repeated-passage states; Notes is selected in its display-mode controls.

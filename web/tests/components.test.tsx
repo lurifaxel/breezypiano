@@ -529,7 +529,7 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
     expect(container.querySelector('[data-note-pitches="C4,E4,G4"]')).toBeTruthy();
   });
 
-  it('SONG-NOTES-022: guided notation does not highlight playback notes before the player presses the active target', () => {
+  it('SONG-NOTES-022: outlines guided targets and brightens only the correctly played target note', () => {
     const section = { id: 'verse', progression: '', noteEvents: [
       { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
       { id: 'e4', pitch: 64, start: 0, duration: 1, hand: 'right' as const },
@@ -546,8 +546,13 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
     />);
     const chord = container.querySelector('[data-note-pitches="C4,E4"]');
     expect(chord?.getAttribute('data-note-active')).toBeNull();
+    expect(chord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-target')).toBe('true');
+    expect(chord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-correct')).toBeNull();
     rerender(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} guided playedNotes={[60]} targetPitches={[60, 64]} />);
-    expect(container.querySelector('[data-note-pitches="C4,E4"]')?.getAttribute('data-note-active')).toBe('true');
+    const updatedChord = container.querySelector('[data-note-pitches="C4,E4"]');
+    expect(updatedChord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-correct')).toBe('true');
+    expect(updatedChord?.querySelector('[data-notehead-pitch="E4"]')?.getAttribute('data-notehead-correct')).toBeNull();
+    expect(container.querySelector('[data-chord-complete]')).toBeNull();
   });
 
   it('shows a horizontal-scroll cue on narrow score surfaces', () => {

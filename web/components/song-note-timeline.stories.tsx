@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
-import { songPlaybackFrameAt } from '@/lib/song-playback';
+import { songPlaybackEndMs, songPlaybackFrameAt } from '@/lib/song-playback';
 import { GripVertical, Volume2 } from 'lucide-react';
 import { SongStaffNotation } from './song-note-timeline';
 import { PianoKeyboard } from './piano-keyboard';
@@ -242,16 +242,23 @@ export const GuidedPlayback: Story = {
 };
 
 export const PartialChordFeedback: Story = {
-  args: { song: { bpm: 84, sections: [simultaneousChordSection] }, section: simultaneousChordSection, playedNotes: [60], targetPitches: [60, 64, 67] },
+  args: { song: { bpm: 84, sections: [simultaneousChordSection] }, section: simultaneousChordSection, playedNotes: [60], targetPitches: [60, 64, 67], guided: true },
 };
 
 export const CompletedChordFeedback: Story = {
-  args: { song: { bpm: 84, sections: [simultaneousChordSection] }, section: simultaneousChordSection, playedNotes: [60, 64, 67], targetPitches: [60, 64, 67], noteOnTimes: { 60: 1, 64: 20, 67: 40 }, guided: true },
+  args: { song: { bpm: 84, sections: [simultaneousChordSection] }, section: simultaneousChordSection, playedNotes: [60, 64, 67], targetPitches: [60, 64, 67], guided: true },
 };
 
 export const TempoFollowingPlayback: Story = {
   args: { playing: true, guided: true, playedNotes: [72], targetPitches: [72], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 800) },
   render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0} initialWaitForNotes={false}><SongStaffNotation {...args} /></SongsViewFrame>,
+};
+
+export const FinalBarPlayhead: Story = {
+  args: {
+    playing: true,
+    playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), songPlaybackEndMs(buildSongNoteTimeline(song), song.bpm ?? 100) - 100),
+  },
 };
 
 export const RepeatPassage: Story = {

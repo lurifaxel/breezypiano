@@ -77,6 +77,12 @@ export const songPlaybackCursorAfterTarget = (starts: readonly number[], index: 
 export const songPlaybackCursorAt = (startMs: number, elapsedMs: number, waitForNotes: boolean) =>
   waitForNotes ? startMs : Math.max(0, startMs + elapsedMs);
 
+export const songPlaybackEndMs = (notes: readonly NoteTimelineNote[], bpm: number, startMs = 0) => {
+  const endMs = Math.max(0, ...notes.map((note) => note.start + note.duration));
+  const barMs = 240_000 / Math.max(1, bpm);
+  return startMs + Math.max(1, Math.ceil(endMs / barMs)) * barMs;
+};
+
 export function scoreChordAnnotationAt(score: { notes: Array<{ id: string; sectionId: string }>; chordAnnotations: Array<{ id: string; label: string; noteIds: string[]; startTick: number }> }, sectionId: string, index: number) {
   const noteIds = new Set(score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.id));
   return score.chordAnnotations
