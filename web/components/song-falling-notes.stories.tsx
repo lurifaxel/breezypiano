@@ -26,6 +26,8 @@ const song = {
   }],
 };
 
+const defaultChordSong = { bpm: 96, sections: [{ id: 'default-chord', name: 'Chord', progression: 'C' }] };
+
 function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
   const [keyboardScrollLeft, setKeyboardScrollLeft] = useState(0);
   return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
@@ -97,10 +99,39 @@ export const MidChordCorrectlyPlayed: Story = {
   },
 };
 
+export const ChordDefaultLength: Story = {
+  args: {
+    song: defaultChordSong,
+    section: defaultChordSong.sections[0],
+    keyboardAligned: true,
+    playing: true,
+    playedNotes: [60, 64, 67],
+    playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(defaultChordSong), 600),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const label of ['Note C4', 'Note E4', 'Note G4']) {
+      const note = canvas.getByLabelText(label);
+      await expect(note).toHaveAttribute('data-note-active', 'true');
+      await expect(note.style.height).toBe('48%');
+    }
+  },
+};
+
 export const FallingCountIn: Story = {
   args: { playing: true, playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), -250) },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('song-note-timeline')).toHaveAttribute('data-count-in', 'true');
+  },
+};
+
+export const ScrollableArrangement: Story = {
+  args: { song: { ...song, sections: [{ ...song.sections[0]!, noteEvents: [...song.sections[0]!.noteEvents, { id: 'late-note', pitch: 64, start: 12, duration: 1, hand: 'right' as const }] }] }, section: undefined, keyboardAligned: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const timeline = canvas.getByRole('region', { name: 'Falling notes timeline' });
+    await expect(timeline).toHaveAttribute('data-scrollable', 'true');
+    await expect(timeline.scrollHeight).toBeGreaterThan(timeline.clientHeight);
   },
 };
 

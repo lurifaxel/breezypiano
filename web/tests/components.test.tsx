@@ -351,6 +351,22 @@ describe('COMPONENT-004: note timeline', () => {
       expect(note.isConnected).toBe(true);
     }
   });
+
+  it('SONG-VIEW-024: the idle falling timeline scrolls vertically, while guided playback stays fixed', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'c', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'g', pitch: 67, start: 12, duration: 1, hand: 'right' as const },
+    ] }] };
+    const section = song.sections[0]!;
+    const { rerender } = render(<SongNoteTimeline song={song} section={section} keyboardAligned />);
+
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Falling notes timeline' }).getAttribute('tabindex')).toBe('0');
+
+    rerender(<SongNoteTimeline song={song} section={section} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt([], 0)} />);
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Falling notes timeline' })).toBeNull();
+  });
 });
 
 describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {

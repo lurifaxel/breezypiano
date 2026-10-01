@@ -41,18 +41,20 @@ export function SongNoteTimeline({ song, section, playing = false, guided = fals
   const sectionFrame = playbackFrame && section ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   const fallWindowMs = 240000 / Math.max(1, song.bpm ?? 100);
+  const scrollableNotes = keyboardAligned && !guided && playbackFrame === undefined;
+  const scrollHeightPx = duration / fallWindowMs * 384;
   const activeOccurrences = new Set(sectionFrame?.active.map((note) => songPlaybackOccurrenceId(note)) ?? []);
-  return <div className={keyboardAligned ? 'h-[calc(100dvh_-_27rem)] min-h-56 flex-none bg-zinc-950/70 sm:h-[calc(100dvh_-_26rem)] sm:min-h-64 lg:min-h-72' : 'mt-3 bg-zinc-950/70 py-3'} data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-cursor-ms={playbackFrame?.cursorMs} data-count-in={playbackFrame && playbackFrame.cursorMs < 0 ? 'true' : undefined} data-keyboard-aligned={keyboardAligned ? 'true' : 'false'}>
-    <div className={(keyboardAligned ? 'h-full' : 'h-64') + ' relative overflow-hidden bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]'}>
+  return <div className={(keyboardAligned ? 'h-[calc(100dvh_-_27rem)] min-h-56 flex-none bg-zinc-950/70 sm:h-[calc(100dvh_-_26rem)] sm:min-h-64 lg:min-h-72' : 'mt-3 bg-zinc-950/70 py-3') + (scrollableNotes ? ' overflow-x-hidden overflow-y-auto' : ' overflow-hidden')} data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-scrollable={scrollableNotes ? 'true' : undefined} data-cursor-ms={scrollableNotes ? undefined : playbackFrame?.cursorMs} data-count-in={!scrollableNotes && playbackFrame && playbackFrame.cursorMs < 0 ? 'true' : undefined} data-keyboard-aligned={keyboardAligned ? 'true' : 'false'} role={scrollableNotes ? 'region' : undefined} aria-label={scrollableNotes ? 'Falling notes timeline' : undefined} tabIndex={scrollableNotes ? 0 : undefined}>
+    <div className={(keyboardAligned ? scrollableNotes ? 'relative min-h-full' : 'h-full relative' : 'h-64 relative') + ' overflow-x-hidden ' + (scrollableNotes ? '' : 'overflow-y-hidden') + ' bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]'} style={scrollableNotes ? { minHeight: `max(100%, ${scrollHeightPx}px)` } : undefined}>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-amber-300/20 via-teal-300/10 to-transparent" aria-hidden="true" />
       {keyboardAligned ? <div className="absolute inset-y-0 left-[5px] w-[calc(100%-10px)] min-w-[1392px] sm:min-w-[2192px]" style={{ transform: `translateX(-${keyboardScrollLeft}px)` }}>
       {notes.length ? notes.map((note, index) => {
         const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));
-        const noteHeight = Math.max(3, note.duration / fallWindowMs * 100);
-        const cursorMs = playbackFrame?.cursorMs;
+        const noteHeight = scrollableNotes ? Math.max(14, note.duration / fallWindowMs * 384) : Math.max(3, note.duration / fallWindowMs * 100);
+        const cursorMs = scrollableNotes ? undefined : playbackFrame?.cursorMs;
         const noteEnd = note.start + note.duration;
         const top = cursorMs === undefined
-          ? playing ? 0 : note.start / duration * 100
+          ? scrollableNotes ? note.start / fallWindowMs * 384 : playing ? 0 : note.start / duration * 100
           : cursorMs < note.start
             ? 100 - noteHeight - (note.start - cursorMs) / fallWindowMs * 100
             : cursorMs < noteEnd
@@ -61,7 +63,7 @@ export function SongNoteTimeline({ song, section, playing = false, guided = fals
         const touchingKeyboard = cursorMs !== undefined && top <= 100 && top + noteHeight >= 100;
         const expectedNow = activeOccurrences.has(songPlaybackOccurrenceId(note));
         const active = expectedNow && playedNotes.includes(note.pitch);
-        return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} data-note-contact={touchingKeyboard ? 'true' : undefined} data-note-active={active ? 'true' : undefined} data-fallen-below-keyboard={cursorMs !== undefined && top > 100 ? 'true' : undefined} className={'absolute top-0 min-h-[14px] overflow-hidden rounded-full border text-center text-[10px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing && cursorMs === undefined ? ' animate-[note-fall-to-keyboard_linear_forwards]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: noteHeight + '%', top: top + '%', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms', '--falling-note-height': noteHeight + '%' } as CSSProperties}>{pitchLabel(note.pitch)}</span>;
+        return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} data-note-contact={touchingKeyboard ? 'true' : undefined} data-note-active={active ? 'true' : undefined} data-fallen-below-keyboard={cursorMs !== undefined && top > 100 ? 'true' : undefined} className={'absolute top-0 min-h-[14px] overflow-hidden rounded-full border text-center text-[10px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing && cursorMs === undefined ? ' animate-[note-fall-to-keyboard_linear_forwards]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: scrollableNotes ? noteHeight + 'px' : noteHeight + '%', top: scrollableNotes ? top + 'px' : top + '%', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms', '--falling-note-height': noteHeight + (scrollableNotes ? 'px' : '%') } as CSSProperties}>{pitchLabel(note.pitch)}</span>;
       }) : <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">No notes in this song yet.</p>}
       </div> : notes.length ? notes.map((note, index) => {
         const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));

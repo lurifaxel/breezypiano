@@ -290,6 +290,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-020: Starting Falling notes playback begins with one empty 4/4 bar at the song BPM, then advances automatically whether chords are hit or missed.
 - SONG-VIEW-021: Correct notes held during their scheduled occurrence highlight the falling note while all user-held notes remain highlighted on the global keyboard.
 - SONG-VIEW-022: Voice commands can start or stop the selected song's Falling notes playback.
+- SONG-VIEW-023: Chords without authored note durations use the established 1200 ms chord length in Falling notes.
+- SONG-VIEW-024: When Falling notes playback is stopped, its timeline scrolls vertically through the full song; guided playback keeps the viewport fixed.
 
 ## Chord projection
 
