@@ -36,6 +36,7 @@ const countInSong = { bpm: 96, sections: [{ id: 'count-in-chord', progression: '
 
 function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
   const [keyboardScrollLeft, setKeyboardScrollLeft] = useState(0);
+  const centerNotes = useMemo(() => [...new Set(buildSongNoteTimeline(props.song).map((note) => Math.max(21, Math.min(108, note.pitch))))], [props.song]);
   return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <header className="shrink-0 border-b border-white/8 bg-black/20 px-5 py-4 sm:px-8">
       <h1 className="font-heading text-lg font-semibold tracking-tight">Autumn practice</h1>
@@ -58,6 +59,7 @@ function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
       <SongNoteTimeline {...props} keyboardAligned keyboardScrollLeft={keyboardScrollLeft} />
       <PianoKeyboard
         activeNotes={props.playedNotes ?? []}
+        centerNotes={centerNotes}
         playedNotes={props.playedNotes}
         onScrollLeftChange={setKeyboardScrollLeft}
         scrollLeft={keyboardScrollLeft}
