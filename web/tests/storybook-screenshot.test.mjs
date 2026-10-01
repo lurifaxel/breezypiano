@@ -30,6 +30,7 @@ void test('STORYBOOK-009: Storybook play assertions have a separate browser test
   assert.doesNotMatch(runner, /page\.screenshot/);
   assert.match(workflow, /storybook-tests:[\s\S]*?playwright install --with-deps chromium[\s\S]*?npm run test:storybook/);
   assert.match(workflow, /songs-chord-shard-drag-and-drop--mid-drag-move-shard-out-of-group/);
+  assert.match(workflow, /songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-onto-single-chord/);
   assert.match(workflow, /deploy-production:[\s\S]*?needs:\s*\[verify, storybook-tests\]/);
 });
 

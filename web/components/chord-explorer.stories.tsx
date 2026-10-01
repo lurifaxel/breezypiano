@@ -301,6 +301,20 @@ export const MidDragMoveShardOutOfGroup: Story = {
         throw new Error('SONG-DND-037: stationary pointer reflow restores the source group mid-drag.');
       }
     }
+    lane.dispatchEvent(new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer,
+      clientX: point.x,
+      clientY: point.y,
+    }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+      throw new Error('SONG-DND-041: dropping in the lane commits the ungroup operation.');
+    }
+    if (!canvasElement.querySelector('[data-testid="right-hand-group"]')) {
+      throw new Error('SONG-GROUP-004: ungrouping preserves the other hand group.');
+    }
   },
 };
 
@@ -313,7 +327,7 @@ export const MidDragGroupedShardOntoSingleChord: Story = {
       const point = { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 };
       return Array.from({ length: 20 }, () => point);
     }, target, true);
-    const createdGroup = canvasElement.querySelector<HTMLElement>('[data-testid="right-hand-group"]');
+    const createdGroup = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
     if (!createdGroup?.querySelector('[data-chord-index="0"]') || !createdGroup.querySelector('[data-chord-index="2"]')) {
       throw new Error('SONG-GROUP-002: a grouped shard and the single target form a new group.');
     }
