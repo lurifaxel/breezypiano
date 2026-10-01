@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
@@ -27,6 +27,7 @@ const song = {
 };
 
 const defaultChordSong = { bpm: 96, sections: [{ id: 'default-chord', name: 'Chord', progression: 'C' }] };
+const benchmarkSong = { bpm: 96, sections: [{ id: 'benchmark', name: 'Benchmark', progression: '', noteEvents: Array.from({ length: 120 }, (_, index) => ({ id: 'benchmark-' + index, pitch: 36 + index % 48, start: index / 2, duration: 0.45, hand: index % 2 ? 'right' as const : 'left' as const })) }] };
 const countInSong = { bpm: 96, sections: [{ id: 'count-in-chord', progression: '', noteEvents: [
   { id: 'count-in-c', pitch: 24, start: 0, duration: 2, hand: 'left' as const },
   { id: 'count-in-e', pitch: 28, start: 0, duration: 2, hand: 'left' as const },
@@ -65,6 +66,23 @@ function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
       />
     </div>
   </div>;
+}
+
+function LiveFallingNotesFrame(props: Omit<ComponentProps<typeof SongNoteTimeline>, 'playbackFrame'>) {
+  const [cursorMs, setCursorMs] = useState(0);
+  const occurrences = useMemo(() => buildSongNoteTimeline(props.song), [props.song]);
+  const durationMs = Math.max(1, ...occurrences.map((note) => note.start + note.duration));
+  useEffect(() => {
+    let frame = 0;
+    const startedAt = performance.now();
+    const advance = (now: number) => {
+      setCursorMs((now - startedAt) % durationMs);
+      frame = requestAnimationFrame(advance);
+    };
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [durationMs]);
+  return <FallingNotesFrame {...props} guided playing playbackFrame={songPlaybackFrameAt(occurrences, cursorMs)} />;
 }
 
 const meta = {
@@ -187,6 +205,19 @@ export const ScrollableArrangement: Story = {
     const finalNote = canvas.getByLabelText('Note G1');
     await expect(timeline.getBoundingClientRect().bottom - finalNote.getBoundingClientRect().bottom).toBeGreaterThan(380);
   },
+};
+
+export const FallingSmoothnessScrollOnly: Story = {
+  args: { song: benchmarkSong, section: undefined, keyboardAligned: true },
+};
+
+export const FallingSmoothnessScrollAndFall: Story = {
+  args: { song: benchmarkSong, section: undefined, keyboardAligned: true, playing: true },
+};
+
+export const FallingSmoothnessPlayback: Story = {
+  args: { song: benchmarkSong, section: undefined, keyboardAligned: true, playedNotes: [] },
+  render: (args) => <LiveFallingNotesFrame {...args} />,
 };
 
 export const EmptySong: Story = {

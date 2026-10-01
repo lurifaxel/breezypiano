@@ -22,6 +22,7 @@
     "screenshot": "node scripts/capture-ui.mjs",
     "screenshot:storybook": "node scripts/capture-storybook.mjs",
     "test:storybook": "node scripts/test-storybook.mjs",
+    "benchmark:falling-notes": "node scripts/benchmark-falling-notes.mjs",
     "verify:quick": "npm run test:unit && npm run lint",
     "supabase:start": "node ../scripts/supabase-local.mjs start",
     "supabase:stop": "node ../scripts/supabase-local.mjs stop",
