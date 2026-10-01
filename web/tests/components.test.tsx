@@ -435,7 +435,9 @@ describe('COMPONENT-004: note timeline', () => {
 
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBe('true');
     expect(screen.getByRole('region', { name: 'Falling notes timeline' }).getAttribute('tabindex')).toBe('0');
-    expect(screen.getByRole('region', { name: 'Falling notes timeline' }).scrollTop).toBe(0);
+    const timeline = screen.getByRole('region', { name: 'Falling notes timeline' });
+    expect(timeline.scrollTop).toBe(timeline.scrollHeight - timeline.clientHeight);
+    expect(Number.parseFloat(screen.getByLabelText('Note C4').style.top)).toBeGreaterThan(Number.parseFloat(screen.getByLabelText('Note G4').style.top));
 
     rerender(<SongNoteTimeline song={song} section={section} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt([], 0)} />);
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBeNull();
