@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent } from '../lib/song-groups.ts';
+import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent, settledDragBounds } from '../lib/song-groups.ts';
 
 void test('assigns a chord to one hand and removes it from the other', () => {
   const groups = assignChordHand({ left: [0], right: [1] }, 1, 'left');
@@ -29,6 +29,13 @@ void test('reorders a chord inside its group', () => {
 
 void test('creates an implicit group when one chord is dropped on another', () => {
   assert.deepEqual(groupChordPair(emptyChordHandGroups(), 3, 1), { left: [1, 3], right: [] });
+});
+
+void test('SONG-GROUP-003: regrouping reuses the source hand and preserves the other group', () => {
+  assert.deepEqual(groupChordPair({ left: [0, 1], right: [2, 3] }, 2, 4, 'right'), {
+    left: [0, 1],
+    right: [2, 4],
+  });
 });
 
 void test('removes a grouped chord when it is dragged back to the single-chord lane', () => {
@@ -66,19 +73,23 @@ void test('describes the visible preview for each chord drop outcome', () => {
   assert.equal(chordDropPreview(groups, 4, 2, null, 3), 'group');
   assert.equal(chordDropPreview(groups, 4, 0, null, 1, 'left'), 'reorder');
   assert.equal(chordDropPreview(groups, 4, 2, null, 0, 'left'), 'move');
-  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'ungroup');
+  assert.equal(chordDropPreview(groups, 4, 0, null, 2), 'group', 'SONG-GROUP-002: a grouped shard can create a new pair');
   assert.equal(chordDropPreview(groups, 4, 0, 'left', 2), 'reorder');
 });
 
-void test('keeps the center grouping zone narrow and stable', () => {
+void test('SONG-DND-009: keeps rightward midpoint crossings as reorder intents', () => {
+  assert.equal(chordDropIntent(100, 100, 150.1, 'group', true).kind, 'reorder');
+  assert.equal(chordDropIntent(100, 100, 149.9, 'group', true).kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 150.1, 'group', true, true).kind, 'group', 'SONG-DND-029: an active group preview survives midpoint jitter');
+});
+
+void test('keeps the center grouping zone narrow and stable for other directions', () => {
   assert.equal(chordDropIntent(100, 100, 142.4, 'group').kind, 'reorder');
   assert.equal(chordDropIntent(100, 100, 142.5, 'group').kind, 'group');
   assert.equal(chordDropIntent(100, 100, 157.4, 'group').kind, 'group');
   assert.equal(chordDropIntent(100, 100, 157.6, 'group').kind, 'reorder');
-  assert.equal(chordDropIntent(100, 100, 149.9, 'group', true).kind, 'group');
-  assert.equal(chordDropIntent(100, 100, 150.1, 'group', true).kind, 'reorder');
-  assert.equal(chordDropIntent(100, 100, 150.1, 'group', false).kind, 'group');
-  assert.equal(chordDropIntent(100, 100, 149.9, 'group', false).kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 149.9, 'group').kind, 'group');
+  assert.equal(chordDropIntent(100, 100, 150.1, 'group').kind, 'group', 'SONG-DND-029: midpoint jitter keeps group intent stable');
   assert.equal(chordDropIntent(100, 100, 101, 'group').position, 'before');
   assert.equal(chordDropIntent(100, 100, 199, 'group').position, 'after');
 });
@@ -92,4 +103,12 @@ void test('keeps lane insertion stable while the pointer crosses a gap', () => {
   assert.deepEqual(chordLaneDropIntent(items, 158), { targetIndex: 1, position: 'before' });
   assert.deepEqual(chordLaneDropIntent(items, 165), { targetIndex: 1, position: 'before' });
   assert.deepEqual(chordLaneDropIntent(items, 225), { targetIndex: 2, position: 'before' });
+});
+
+void test('SONG-DND-028: uses settled shard bounds during sibling slide animations', () => {
+  const items = [
+    { index: 1, ...settledDragBounds({ left: 358, right: 400, top: 20, bottom: 52 }, 'matrix(1, 0, 0, 1, 46, 0)') },
+    { index: 2, left: 413, right: 455 },
+  ];
+  assert.deepEqual(chordLaneDropIntent(items, 380), { targetIndex: 2, position: 'before' });
 });

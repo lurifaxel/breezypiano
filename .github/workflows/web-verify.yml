@@ -54,7 +54,7 @@ jobs:
   deploy-production:
     name: Deploy Supabase migrations
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, storybook-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -125,3 +125,23 @@ jobs:
           }
           check_root https://breezypiano.com/
           check_root https://app.breezypiano.com/
+
+  storybook-tests:
+    name: Storybook interaction tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test mid-drag group interactions
+        run: npm run test:storybook -- --stories songs-chord-shard-drag-and-drop--mid-drag-reorder-inside-group,songs-chord-shard-drag-and-drop--mid-drag-move-shard-out-of-group,songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-onto-single-chord,songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-dropped-before-group-preview,songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-group-preview-collapses-source,songs-chord-shard-drag-and-drop--mid-drag-ungroup-shard-inside-compact-repeat,songs-chord-shard-drag-and-drop--mid-drag-group-preview-does-not-leak-to-next-chord

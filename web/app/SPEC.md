@@ -104,6 +104,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - STORYBOOK-004: Interactive assertions for component behavior run in the fast jsdom component suite.
 - STORYBOOK-005: Agents can capture named Storybook stories at desktop and mobile sizes as ignored artifacts.
 - STORYBOOK-006: Each worktree selects a fresh available Storybook port and stores the matching local MCP URL.
+- STORYBOOK-007: Browser errors and failed Storybook play assertions make story capture fail.
+- STORYBOOK-008: Drag story fixtures clear persisted local and session state before rendering.
+- STORYBOOK-009: Named Storybook play assertions run in a browser CI job without screenshot capture.
+- STORYBOOK-010: Storybook stops its managed server when Chromium fails to launch.
 
 ## Maintenance
 

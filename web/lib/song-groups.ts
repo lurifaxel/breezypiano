@@ -8,12 +8,12 @@ export const chordDropIntent = (
   clientX: number,
   baseKind: ChordDropPreview,
   sourceBeforeTarget: boolean | null = null,
+  groupHoverActive = false,
 ) => {
   const safeWidth = Math.max(width, 1);
   const relativeX = Math.max(0, Math.min(safeWidth, clientX - left));
-  const nearCenter = sourceBeforeTarget === true
-    ? relativeX >= safeWidth * 0.425 && relativeX <= safeWidth * 0.5
-    : relativeX >= safeWidth * 0.425 && relativeX <= safeWidth * 0.575;
+  const nearCenter = relativeX >= safeWidth * 0.425
+    && relativeX <= safeWidth * (sourceBeforeTarget && !groupHoverActive ? 0.5 : 0.575);
   const kind = baseKind === 'group' && !nearCenter ? 'reorder' : baseKind;
   const position: ChordDropPosition = kind === 'group' || kind === 'move' || kind === 'ungroup'
     ? 'over'
@@ -36,6 +36,19 @@ export const chordLaneDropIntent = (
     targetIndex: target.index,
     position: clientX < (target.left + target.right) / 2 ? 'before' as const : 'after' as const,
   };
+};
+
+export const settledDragBounds = (
+  bounds: { left: number; right: number; top: number; bottom: number },
+  transform: string,
+) => {
+  const match = transform.match(/^matrix(3d)?\((.+)\)$/);
+  if (!match) return bounds;
+  const values = match[2]!.split(',').map(Number);
+  const x = match[1] ? values[12] : values[4];
+  const y = match[1] ? values[13] : values[5];
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return bounds;
+  return { ...bounds, left: bounds.left - x!, right: bounds.right - x!, top: bounds.top - y!, bottom: bounds.bottom - y! };
 };
 
 export type ChordHandGroups = {
@@ -113,10 +126,17 @@ export const groupChordPair = (
   groups: ChordHandGroups,
   firstIndex: number,
   secondIndex: number,
+  preferredHand?: ChordHand,
 ): ChordHandGroups => {
   const normalized = normalizeChordHandGroups(groups);
-  const hand: ChordHand = normalized.left.length === 0 ? 'left' : normalized.right.length === 0 ? 'right' : 'left';
   const pair = [firstIndex, secondIndex].sort((a, b) => a - b);
+  if (preferredHand) {
+    return {
+      left: preferredHand === 'left' ? pair : normalized.left.filter((index) => !pair.includes(index)),
+      right: preferredHand === 'right' ? pair : normalized.right.filter((index) => !pair.includes(index)),
+    };
+  }
+  const hand: ChordHand = normalized.left.length === 0 ? 'left' : normalized.right.length === 0 ? 'right' : 'left';
   return {
     left: normalized.left.filter((index) => !pair.includes(index) && index !== (hand === 'left' ? normalized.left[0] : -1)),
     right: normalized.right.filter((index) => !pair.includes(index) && index !== (hand === 'right' ? normalized.right[0] : -1)),
@@ -195,5 +215,5 @@ export const chordDropPreview = (
     return members.length >= 2 && members.includes(sourceIndex);
   });
   if (targetHand) return sourceGroup === targetHand ? 'reorder' : 'move';
-  return sourceGroup ? 'ungroup' : 'group';
+  return 'group';
 };

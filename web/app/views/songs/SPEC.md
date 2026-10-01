@@ -162,6 +162,10 @@ Song view is the editable, playable representation of a song. A section contains
 - Do not render `L`, `R`, `left`, or `right` labels in the chord UI.
 - A group is visually indicated by one subtle teal box around exactly two chords.
 - SONG-GROUP-001: Each chord group contains at most two distinct chords; invalid legacy data is normalized before display.
+- SONG-GROUP-002: Dropping a grouped chord onto a single chord creates a group from those two chords.
+- SONG-GROUP-003: Regrouping a member of an existing hand group reuses that hand and preserves the other group.
+- SONG-GROUP-004: Dropping a grouped shard in the lane removes it from its group and preserves other groups.
+- SONG-GROUP-005: Dropping a grouped shard onto a single chord forms a group before the hover preview delay expires.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 
@@ -203,6 +207,20 @@ Song view is the editable, playable representation of a song. A section contains
 - [SONG-DND-025] Dropping a row's last chord before the next row's first chord moves only the dragged chord across the row break.
 - [SONG-DND-026] Dropping before the first chord of a lower row places only the dragged chord in that row.
 - [SONG-DND-027] Dropping onto a grouped chord in another row reorders across rows without changing group membership.
+- [SONG-DND-028] Active reorder targeting uses settled shard bounds while sibling slide animations are running.
+- [SONG-DND-029] Group creation remains previewed during midpoint jitter, while a rightward crossing past the target midpoint starts reorder immediately.
+- [SONG-DND-030] Group previews hide the dragged shard at its source while retaining the target group preview.
+- [SONG-DND-031] Reordering a chord inside a group retains the target sibling and an adjacent, shard-sized empty source slot until drop.
+- [SONG-DND-032] A group creation preview shows the target chord and an empty shard slot inside the finished group box.
+- [SONG-DND-033] A whole-group reorder preview hides the source group while showing its destination slot.
+- [SONG-DND-034] Group creation over a chord inside a compact repeat shows the finished group preview.
+- [SONG-DND-035] Moving a shard out of a chord group collapses the source group when one shard remains.
+- [SONG-DND-036] When a shard leaves a noncontiguous group, the remaining shard stays at its own lane position.
+- [SONG-DND-037] After a stationary pointer starts an ungroup preview at the source group's edge, lane reflow does not retarget it and restore the source group.
+- [SONG-DND-038] A grouped shard's preview over a single chord collapses its source group.
+- [SONG-DND-039] Ungrouping one member inside a compact repeat keeps the repeat region around the remaining shard.
+- [SONG-DND-040] A group hover preview applies only to its hovered chord; crossing the next chord's midpoint previews reorder.
+- [SONG-DND-041] Dropping a grouped shard in the lane commits the ungroup preview.
 - The live arrangement uses the same spacing and grouping shape as the finished result.
 - A chord group is draggable from its outer area; it has no separate drag handle.
 
