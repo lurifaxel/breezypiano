@@ -1551,12 +1551,13 @@ export function ChordExplorer({
     () => (selectedSong ? songGuideChords(selectedSong) : []),
     [selectedSong],
   );
-  const selectedSongNoteEvents = useMemo(() => selectedSong ? buildSongNoteTimeline(selectedSong) : [], [selectedSong]);
+  const songNoteTimelines = useMemo(() => new Map(songs.map((song) => [song.id, buildSongNoteTimeline(song)])), [songs]);
+  const selectedSongNoteEvents = useMemo(() => selectedSong ? songNoteTimelines.get(selectedSong.id) ?? [] : [], [selectedSong, songNoteTimelines]);
   const selectedSongPlaybackCursorMs = selectedSongId ? songPlaybackCursorMs[selectedSongId] ?? 0 : 0;
   const songPlaybackFrames = useMemo(() => new Map(songs.map((song) => [
     song.id,
-    songPlaybackFrameAt(buildSongNoteTimeline(song), songPlaybackCursorMs[song.id] ?? 0),
-  ])), [songs, songPlaybackCursorMs]);
+    songPlaybackFrameAt(songNoteTimelines.get(song.id) ?? [], songPlaybackCursorMs[song.id] ?? 0),
+  ])), [songs, songNoteTimelines, songPlaybackCursorMs]);
   const selectedSongGuideTargetStarts = useMemo(() => selectedSong
     ? selectedSongGuideChords.map((target) => songGuideTargetStart(selectedSong, target, selectedSongNoteEvents))
     : [], [selectedSong, selectedSongGuideChords, selectedSongNoteEvents]);
@@ -1695,7 +1696,6 @@ export function ChordExplorer({
     const countInMs = songFallingCountInMs(bpm);
     const endOfTimeline = selectedSongNoteEvents.reduce((end, note) => Math.max(end, note.start + note.duration), 0);
     let previousFrame: number | undefined;
-    let previousUpdate = Number.NEGATIVE_INFINITY;
     let frame = 0;
     const advance = (time: number) => {
       if (previousFrame !== undefined) fallingPlaybackElapsedRef.current[songId] = (fallingPlaybackElapsedRef.current[songId] ?? 0) + time - previousFrame;
@@ -1707,10 +1707,7 @@ export function ChordExplorer({
         setSongGuidePlaying((current) => ({ ...current, [songId]: false }));
         return;
       }
-      if (time - previousUpdate >= 30) {
-        previousUpdate = time;
-        setSongPlaybackCursorMs((current) => ({ ...current, [songId]: songFallingCursorAt(elapsed, bpm) }));
-      }
+      setSongPlaybackCursorMs((current) => ({ ...current, [songId]: songFallingCursorAt(elapsed, bpm) }));
       frame = window.requestAnimationFrame(advance);
     };
     frame = window.requestAnimationFrame(advance);

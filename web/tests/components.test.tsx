@@ -21,6 +21,7 @@ import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writ
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
+import * as songNoteTimelineModule from '../lib/song-note-timeline';
 
 afterEach(() => cleanup());
 
@@ -378,6 +379,29 @@ describe('COMPONENT-004: note timeline', () => {
     render(<SongNoteTimeline song={song} keyboardAligned guided playing playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 600)} />);
 
     for (const label of ['Note C4', 'Note E4', 'Note G4']) expect(screen.getByLabelText(label).getAttribute('data-note-active')).toBe('true');
+  });
+
+  it('SONG-VIEW-029: reuses the derived song timeline across playback cursor updates', () => {
+    const song = { bpm: 96, sections: [{ id: 'verse', name: 'Verse', progression: 'C' }] };
+    const occurrences = buildSongNoteTimeline(song);
+    const frame = songPlaybackFrameAt(occurrences, 0);
+    const build = vi.spyOn(songNoteTimelineModule, 'buildSongNoteTimeline');
+    const { rerender } = render(<SongNoteTimeline song={song} keyboardAligned guided playing playbackFrame={frame} />);
+    rerender(<SongNoteTimeline song={song} keyboardAligned guided playing playbackFrame={{ ...frame, cursorMs: 16 }} />);
+
+    expect(build).toHaveBeenCalledTimes(1);
+    build.mockRestore();
+  });
+
+  it('SONG-VIEW-030: omits guided notes outside the visible runway', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'near', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'far', pitch: 67, start: 24, duration: 1, hand: 'right' as const },
+    ] }] };
+    render(<SongNoteTimeline song={song} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt(buildSongNoteTimeline(song), 0)} />);
+
+    expect(screen.getByLabelText('Note C4')).toBeTruthy();
+    expect(screen.queryByLabelText('Note G4')).toBeNull();
   });
 
   it('SONG-VIEW-026/027: paused falling notes leave a bar of runway and keep pitch names accessible only', () => {

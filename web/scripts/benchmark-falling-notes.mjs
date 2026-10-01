@@ -20,11 +20,15 @@ async function measure(page, storyId, scrollEnabled) {
   await page.goto(`${baseUrl}/iframe.html?id=${storyId}&viewMode=story`, { waitUntil: 'networkidle' });
   await page.locator('[data-testid="song-note-timeline"]').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  return page.evaluate(async ({ durationMs: sampleDuration, scrollEnabled: doScroll }) => {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Performance.enable');
+  const before = await session.send('Performance.getMetrics');
+  const result = await page.evaluate(async ({ durationMs: sampleDuration, scrollEnabled: doScroll }) => {
     const percentile = (values, fraction) => values.length ? values[Math.min(values.length - 1, Math.ceil(values.length * fraction) - 1)] : 0;
     const timeline = document.querySelector('[data-testid="song-note-timeline"]');
     if (!timeline) throw new Error('Falling notes timeline did not render');
     if (doScroll && timeline.scrollHeight <= timeline.clientHeight) throw new Error('Scroll benchmark has no scrollable content');
+    const maxScroll = timeline.scrollHeight - timeline.clientHeight;
     const frameDeltas = [];
     const longTasks = [];
     const observer = PerformanceObserver.supportedEntryTypes.includes('longtask')
@@ -43,9 +47,10 @@ async function measure(page, storyId, scrollEnabled) {
           const elapsed = timestamp - startedAt;
           const phase = (elapsed % 2400) / 2400;
           const position = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
-          timeline.scrollTop = position * (timeline.scrollHeight - timeline.clientHeight);
-          totalScrollDistance += Math.abs(timeline.scrollTop - previousScroll);
-          previousScroll = timeline.scrollTop;
+          const nextScroll = position * maxScroll;
+          timeline.scrollTop = nextScroll;
+          totalScrollDistance += Math.abs(nextScroll - previousScroll);
+          previousScroll = nextScroll;
         }
         if (timestamp - startedAt < sampleDuration) requestAnimationFrame(sample);
         else resolve();
@@ -72,6 +77,17 @@ async function measure(page, storyId, scrollEnabled) {
       timeline: { noteCount: timeline.querySelectorAll('[aria-label^="Note "]').length, viewportHeight: timeline.clientHeight, contentHeight: timeline.scrollHeight },
     };
   }, { durationMs, scrollEnabled });
+  const after = await session.send('Performance.getMetrics');
+  await session.detach();
+  const metricValues = (snapshot) => new Map(snapshot.metrics.map(({ name, value }) => [name, value]));
+  const previous = metricValues(before);
+  const current = metricValues(after);
+  const delta = (name) => Number((((current.get(name) ?? 0) - (previous.get(name) ?? 0)) * (name.endsWith('Duration') ? 1000 : 1)).toFixed(2));
+  return { ...result, browserWork: {
+    layoutCount: delta('LayoutCount'), layoutMs: delta('LayoutDuration'),
+    styleRecalculationCount: delta('RecalcStyleCount'), styleRecalculationMs: delta('RecalcStyleDuration'),
+    scriptMs: delta('ScriptDuration'), taskMs: delta('TaskDuration'),
+  } };
 }
 
 async function measureBrowserBaseline(page) {

@@ -202,6 +202,7 @@ export const ScrollableArrangement: Story = {
     await expect(timeline.scrollHeight).toBeGreaterThan(timeline.clientHeight);
     await expect(timeline.scrollTop).toBe(0);
     await expect(canvas.getByLabelText('Note C2').getBoundingClientRect().top).toBeGreaterThanOrEqual(timeline.getBoundingClientRect().top);
+    timeline.scrollTop = timeline.scrollHeight - timeline.clientHeight;
     const finalNote = canvas.getByLabelText('Note G1');
     await expect(timeline.getBoundingClientRect().bottom - finalNote.getBoundingClientRect().bottom).toBeGreaterThan(380);
   },
@@ -218,6 +219,11 @@ export const FallingSmoothnessScrollAndFall: Story = {
 export const FallingSmoothnessPlayback: Story = {
   args: { song: benchmarkSong, section: undefined, keyboardAligned: true, playedNotes: [] },
   render: (args) => <LiveFallingNotesFrame {...args} />,
+  play: async ({ canvasElement }) => {
+    const renderedNotes = canvasElement.querySelectorAll('[aria-label^="Note "]');
+    await expect(renderedNotes.length).toBeGreaterThan(0);
+    await expect(renderedNotes.length).toBeLessThan(120);
+  },
 };
 
 export const EmptySong: Story = {
