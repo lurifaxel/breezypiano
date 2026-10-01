@@ -14,6 +14,13 @@ void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   assert.deepEqual(validateAiAction(edit), edit);
 });
 
+void test('SONG-VIEW-022: voice can start or stop song playback without confirmation', () => {
+  const action = { type: 'set_song_playback', songId: 'song-1', playing: true } as const;
+  assert.equal(requiresAiConfirmation(action), false);
+  assert.equal(describeAiAction(action), 'Start playback for song song-1');
+  assert.deepEqual(validateAiAction(action), action);
+});
+
 void test('AI-SAFETY-005: rejects incomplete or unknown actions', () => {
   assert.equal(validateAiAction({ type: 'delete_song' }), null);
   assert.equal(validateAiAction({ type: 'launch_rocket' }), null);

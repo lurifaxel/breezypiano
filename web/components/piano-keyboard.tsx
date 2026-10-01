@@ -147,6 +147,7 @@ export function PianoKeyboard({
         viewport.scrollTo({ left, behavior: 'smooth' });
       } else {
         viewport.scrollLeft = left;
+        onScrollLeftChange?.(left);
       }
       hasCenteredRef.current = true;
       if (isPreviewCentering) centeredPreviewRef.current = true;
@@ -154,7 +155,7 @@ export function PianoKeyboard({
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeNotes, centerActiveNotes, centeringKey, centeringNotes.length]);
+  }, [activeNotes, centerActiveNotes, centeringKey, centeringNotes.length, onScrollLeftChange]);
 
   useEffect(() => {
     if (!scrollViewportRef.current || scrollLeft === undefined) return;

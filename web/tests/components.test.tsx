@@ -325,6 +325,32 @@ describe('COMPONENT-004: note timeline', () => {
     expect(screen.getByLabelText('Note C5').getAttribute('data-note-active')).toBe('true');
     expect(screen.getByLabelText('Note C4').getAttribute('data-note-active')).toBeNull();
   });
+
+  it('SONG-VIEW-017/018: falling notes touch the keyboard only at their scheduled time and keep falling after it', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'c', pitch: 36, start: 0, duration: 1, hand: 'left' as const },
+      { id: 'e', pitch: 40, start: 0, duration: 1, hand: 'left' as const },
+      { id: 'g', pitch: 43, start: 0, duration: 1, hand: 'left' as const },
+      { id: 'future-c', pitch: 48, start: 1, duration: 1, hand: 'right' as const },
+    ] }] };
+    const occurrences = song.sections[0]!.noteEvents.map((note) => ({ ...note, start: note.start * 500, duration: 500, sectionId: 'verse', chordIndex: -1 }));
+    render(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playing playedNotes={[36, 40, 43, 48]} playbackFrame={songPlaybackFrameAt(occurrences, 250)} />);
+
+    for (const label of ['Note C2', 'Note E2', 'Note G2']) {
+      const note = screen.getByLabelText(label);
+      expect(note.getAttribute('data-note-contact')).toBe('true');
+      expect(note.getAttribute('data-note-active')).toBe('true');
+    }
+    expect(screen.getByLabelText('Note C3').getAttribute('data-note-active')).toBeNull();
+
+    cleanup();
+    render(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playbackFrame={songPlaybackFrameAt(occurrences, 1500)} />);
+    for (const label of ['Note C2', 'Note E2', 'Note G2']) {
+      const note = screen.getByLabelText(label);
+      expect(note.getAttribute('data-fallen-below-keyboard')).toBe('true');
+      expect(note.isConnected).toBe(true);
+    }
+  });
 });
 
 describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {

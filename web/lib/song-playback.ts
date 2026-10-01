@@ -15,6 +15,11 @@ export function normalizeSongBpm(value: unknown): number {
   return Math.min(SONG_BPM_MAX, Math.max(SONG_BPM_MIN, bpm));
 }
 
+export const songFallingCountInMs = (bpm: unknown) => 4 * 60000 / normalizeSongBpm(bpm);
+
+export const songFallingCursorAt = (elapsedMs: number, bpm: unknown) =>
+  Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0) - songFallingCountInMs(bpm);
+
 export function metronomeBeat(index: number): { beat: number; accented: boolean } {
   const beat = ((index % 4) + 4) % 4 + 1;
   return { beat, accented: beat === 1 || beat === 3 };
@@ -24,7 +29,7 @@ export const songPlaybackOccurrenceId = (note: NoteTimelineNote) =>
   `${note.id ?? `${note.sectionId}:${note.chordIndex}:${note.pitch}`}@${note.start}`;
 
 export function songPlaybackFrameAt(notes: readonly NoteTimelineNote[], timeMs: number) {
-  const cursorMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
+  const cursorMs = Number.isFinite(timeMs) ? timeMs : 0;
   const ordered = [...notes].sort((a, b) => a.start - b.start);
   const occurrence = (note: NoteTimelineNote) => ({ ...note, occurrenceId: songPlaybackOccurrenceId(note) });
   const nextStart = ordered.find((note) => note.start > cursorMs)?.start;

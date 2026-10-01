@@ -1,0 +1,109 @@
+import { useState, type ComponentProps } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
+import { songPlaybackFrameAt } from '@/lib/song-playback';
+import { PianoKeyboard } from './piano-keyboard';
+import { SongNoteTimeline } from './song-note-timeline';
+
+const song = {
+  bpm: 96,
+  sections: [{
+    id: 'falling-verse',
+    name: 'Verse',
+    progression: '',
+    noteEvents: [
+      { id: 'bass-c', pitch: 36, start: 0, duration: 2, hand: 'left' as const },
+      { id: 'bass-e', pitch: 40, start: 0, duration: 2, hand: 'left' as const },
+      { id: 'bass-g-chord', pitch: 43, start: 0, duration: 2, hand: 'left' as const },
+      { id: 'melody-c', pitch: 48, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'melody-e', pitch: 52, start: 1, duration: 1, hand: 'right' as const },
+      { id: 'bass-g', pitch: 55, start: 2, duration: 2, hand: 'left' as const },
+      { id: 'melody-g', pitch: 55, start: 2, duration: 1.5, hand: 'left' as const },
+      { id: 'melody-a', pitch: 57, start: 3.5, duration: 0.5, hand: 'right' as const },
+      { id: 'melody-c-high', pitch: 60, start: 4, duration: 2, hand: 'right' as const },
+    ],
+  }],
+};
+
+function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
+  const [keyboardScrollLeft, setKeyboardScrollLeft] = useState(0);
+  return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <header className="shrink-0 border-b border-white/8 bg-black/20 px-5 py-4 sm:px-8">
+      <h1 className="font-heading text-lg font-semibold tracking-tight">Autumn practice</h1>
+      <p className="text-xs text-muted-foreground">By Breezy Piano</p>
+    </header>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 pb-[calc(100dvh_-_283px)] sm:px-8 sm:pb-[calc(100dvh_-_227px)] lg:pb-[calc(100dvh_-_211px)]">
+      <section className="rounded-xl border border-white/8 bg-card/80 shadow-xl backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="rounded-lg border border-white/10 px-3 py-2 text-xs text-muted-foreground">Transpose 0 · pc 0</div>
+          <div className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-muted-foreground"><span>BPM</span><strong>{props.song.bpm ?? 100}</strong><button type="button" className="rounded-md border border-white/15 px-3 py-1 text-foreground">Play</button></div>
+          <div className="flex items-center gap-1 rounded-lg border border-white/10 p-1 text-xs"><span className="rounded bg-white/10 px-2 py-1 text-muted-foreground">Chords</span><span className="rounded bg-white/10 px-2 py-1 text-muted-foreground">Notes</span><span className="rounded bg-amber-300 px-2 py-1 font-medium text-zinc-950">Falling</span></div>
+        </div>
+      </section>
+    </main>
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
+      <div className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 text-sm">
+        <span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span>
+        <strong className="font-heading text-amber-200">C</strong>
+      </div>
+      <SongNoteTimeline {...props} keyboardAligned keyboardScrollLeft={keyboardScrollLeft} />
+      <PianoKeyboard
+        activeNotes={props.playedNotes ?? []}
+        playedNotes={props.playedNotes}
+        onScrollLeftChange={setKeyboardScrollLeft}
+        scrollLeft={keyboardScrollLeft}
+        ariaLabel="Global piano keyboard"
+        className="h-24 rounded-lg sm:h-32 lg:h-36"
+      />
+    </div>
+  </div>;
+}
+
+const meta = {
+  title: 'Songs/FallingNotes',
+  component: SongNoteTimeline,
+  parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
+  args: { song, section: song.sections[0] },
+  render: (args) => <FallingNotesFrame {...args} />,
+} satisfies Meta<typeof SongNoteTimeline>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Resting: Story = {};
+
+export const NotesBeingPlayed: Story = {
+  args: { playedNotes: [48, 55] },
+};
+
+export const MidChordCorrectlyPlayed: Story = {
+  args: { playing: true, playedNotes: [36, 40, 43], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 625) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('song-note-timeline')).not.toHaveAttribute('data-count-in', 'true');
+    for (const label of ['Note C2', 'Note E2', 'Note G2']) {
+      const note = canvas.getByLabelText(label);
+      await expect(note.isConnected).toBe(true);
+      await expect(note).toHaveAttribute('data-note-contact', 'true');
+      await expect(note).toHaveAttribute('data-note-active', 'true');
+    }
+    await expect(canvas.getByLabelText('Note C3')).not.toHaveAttribute('data-note-active', 'true');
+    for (const label of ['C2', 'E2', 'G2']) {
+      const key = canvas.getByRole('button', { name: label });
+      await expect(key).toHaveAttribute('aria-pressed', 'true');
+      await expect(key).toHaveAttribute('data-played', 'true');
+    }
+  },
+};
+
+export const FallingCountIn: Story = {
+  args: { playing: true, playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), -250) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('song-note-timeline')).toHaveAttribute('data-count-in', 'true');
+  },
+};
+
+export const EmptySong: Story = {
+  args: { song: { bpm: 96, sections: [] }, section: undefined },
+};

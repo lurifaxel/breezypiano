@@ -283,6 +283,13 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-013: Classical Notes and Falling notes are independently controlled by build-time feature flags, and disabled modes are not rendered or selectable.
 - SONG-VIEW-014: When both optional notes-view flags are disabled, the Songs view hides the display-mode toggle while Chords remains the active presentation.
 - SONG-VIEW-015: Classical Notes and Falling notes are enabled by default and can each be disabled with their build-time flag set to `0`.
+- SONG-VIEW-016 [manual]: Falling notes fill the available space directly above the global keyboard, and note columns stay aligned with its visible keys while scrolling.
+- SONG-VIEW-017: Falling notes follow the shared playback cursor, touch the keyboard at their scheduled time, and continue downward after passing it.
+- SONG-VIEW-018: A note highlights as correctly played only when its matching key is held during that note's scheduled time.
+- SONG-VIEW-019: The global keyboard highlights every user-held key during Falling Notes playback, alongside playback notes.
+- SONG-VIEW-020: Starting Falling notes playback begins with one empty 4/4 bar at the song BPM, then advances automatically whether chords are hit or missed.
+- SONG-VIEW-021: Correct notes held during their scheduled occurrence highlight the falling note while all user-held notes remain highlighted on the global keyboard.
+- SONG-VIEW-022: Voice commands can start or stop the selected song's Falling notes playback.
 
 ## Chord projection
 

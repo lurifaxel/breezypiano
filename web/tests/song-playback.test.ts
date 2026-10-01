@@ -16,6 +16,8 @@ import {
   songPlaybackCursorAfterTarget,
   songPlaybackIndexAfterNoteCluster,
   songNoteStartAtSectionRepeat,
+  songFallingCountInMs,
+  songFallingCursorAt,
 } from '../lib/song-playback.ts';
 import { buildSongNoteTimeline, songSectionStartMs } from '../lib/song-note-timeline.ts';
 import { normalizeScoreDraft } from '../lib/score-graph.ts';
@@ -34,6 +36,14 @@ void test('SONG-PLAY-006: accents beats one and three in a four-beat measure', (
     { beat: 3, accented: true },
     { beat: 4, accented: false },
   ]);
+});
+
+void test('SONG-VIEW-020: Falling playback has one 4/4 count-in bar and advances through misses', () => {
+  const countIn = songFallingCountInMs(120);
+  assert.equal(countIn, 2000);
+  assert.equal(songFallingCursorAt(0, 120), -countIn);
+  assert.equal(songFallingCursorAt(1500, 120), -500);
+  assert.equal(songFallingCursorAt(2500, 120), 500);
 });
 
 void test('SONG-PLAY-025: persisted chord mode takes precedence over captured sequence data', () => {
@@ -55,6 +65,10 @@ void test('SONG-NOTES-004: shared playback frame identifies active and upcoming 
   assert.deepEqual(frame.upcoming.map((event) => event.occurrenceId), ['c@1000']);
   assert.equal(frame.cursorMs, 500);
   assert.deepEqual(songPlaybackFrameAt(notes, 250).active.map((event) => event.occurrenceId), ['c@0']);
+});
+
+void test('SONG-VIEW-020: shared playback frame retains the negative count-in cursor', () => {
+  assert.equal(songPlaybackFrameAt([], -2000).cursorMs, -2000);
 });
 
 void test('SONG-NOTES-004: switching views derives each target from the retained cursor', () => {
