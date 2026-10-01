@@ -199,7 +199,7 @@ void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guid
   assert.match(stories, /Songs sidebar/);
   assert.match(stories, /Bottom piano keyboard/);
   assert.match(stories, /<h1 className="font-heading text-lg font-semibold tracking-tight">Notation sample<\/h1>/);
-  assert.match(stories, /<CardHeader className="pb-3">[\s\S]*Song transpose[\s\S]*Song playback[\s\S]*Song visual mode/);
+  assert.match(stories, /<CardHeader className="pb-3">[\s\S]*<SongPlaybackSettings[\s\S]*waitForNotes[\s\S]*onToggleWaitForNotes[\s\S]*Song visual mode/);
   assert.match(stories, /<CardContent className="space-y-3 pt-0">/);
   assert.match(stories, /SongsViewFrame bpm=\{args\.song\.bpm \?\? 100\} sectionName=\{args\.section\.name/);
 });

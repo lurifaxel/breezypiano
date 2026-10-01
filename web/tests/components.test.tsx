@@ -6,6 +6,7 @@ import {
 } from '../components/ai-visual-card';
 import { PianoKeyboard } from '../components/piano-keyboard';
 import { SongNoteTimeline, SongStaffNotation } from '../components/song-note-timeline';
+import { SongPlaybackSettings } from '../components/song-playback-settings';
 import { PracticeActivitySetting } from '../components/practice-activity-setting';
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
@@ -25,6 +26,19 @@ import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
 
 afterEach(() => cleanup());
+
+describe('SONG-PLAY-024: wait-for-notes setting', () => {
+  it('exposes the current mode and keeps the toggle beside Play', () => {
+    const onToggle = vi.fn();
+    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    const play = screen.getByRole('button', { name: 'Play song' });
+    const wait = screen.getByRole('button', { name: 'Wait for correct notes' });
+    expect(play.compareDocumentPosition(wait) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wait.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(wait);
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
+});
 
 describe('NAV-12: sidebar Breezy Piano branding', () => {
   it('keeps the round mark on mobile and collapsed headers', () => {
@@ -513,6 +527,27 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
       section={{ id: 'verse', progression: '', noteEvents: [] }}
     />);
     expect(container.querySelector('[data-note-pitches="C4,E4,G4"]')).toBeTruthy();
+  });
+
+  it('SONG-NOTES-022: guided notation does not highlight playback notes before the player presses the active target', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'e4', pitch: 64, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const { container, rerender } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [section] }}
+      section={section}
+      guided
+      targetPitches={[60, 64]}
+      playbackFrame={songPlaybackFrameAt([
+        { id: 'c4', pitch: 60, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+        { id: 'e4', pitch: 64, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+      ], 0)}
+    />);
+    const chord = container.querySelector('[data-note-pitches="C4,E4"]');
+    expect(chord?.getAttribute('data-note-active')).toBeNull();
+    rerender(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} guided playedNotes={[60]} targetPitches={[60, 64]} />);
+    expect(container.querySelector('[data-note-pitches="C4,E4"]')?.getAttribute('data-note-active')).toBe('true');
   });
 
   it('shows a horizontal-scroll cue on narrow score surfaces', () => {

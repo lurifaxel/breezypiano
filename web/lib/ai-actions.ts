@@ -30,6 +30,8 @@ export type AiAction =
   | { type: 'set_preference'; name: AiPreferenceName; value: boolean }
   | { type: 'set_song_bpm'; songId: string; bpm: number }
   | { type: 'set_song_playback'; songId: string; playing: boolean }
+  | { type: 'set_song_playing'; songId: string; playing: boolean }
+  | { type: 'set_song_wait_for_notes'; songId: string; waitForNotes: boolean }
   | { type: 'set_midi_device'; kind: 'input' | 'output'; deviceId: string }
   | { type: 'refresh_midi' }
   | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'notes' | 'falling-notes' }
@@ -58,7 +60,7 @@ const destructiveActions = new Set<AiAction['type']>([
   'delete_song', 'delete_section', 'delete_chord', 'delete_song_group', 'delete_guided_result',
 ]);
 
-const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'manage_chat', 'interact_with_dialog', 'select_chord', 'play_chord', 'set_song_playback']);
+const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'manage_chat', 'interact_with_dialog', 'select_chord', 'play_chord', 'set_song_playback', 'set_song_playing', 'set_song_wait_for_notes']);
 
 const isValidSequenceNotes = (value: unknown): value is Array<{ pitch: number; start: number; duration: number }> =>
   Array.isArray(value) && value.length > 0 && value.length <= 128 && value.every((note) => {
@@ -101,6 +103,8 @@ export const describeAiAction = (action: AiAction) => {
     case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
     case 'set_song_bpm': return `Set song ${action.songId} to ${action.bpm} BPM`;
     case 'set_song_playback': return `${action.playing ? 'Start' : 'Stop'} playback for song ${action.songId}`;
+    case 'set_song_playing': return `${action.playing ? 'Start' : 'Stop'} song ${action.songId}`;
+    case 'set_song_wait_for_notes': return `Set wait-for-notes mode ${action.waitForNotes ? 'on' : 'off'} for song ${action.songId}`;
     case 'set_midi_device': return `Select MIDI ${action.kind} ${action.deviceId || 'automatically'}`;
     case 'refresh_midi': return 'Refresh MIDI devices';
     case 'set_song_visual_mode': return `Show song ${action.songId} in ${action.mode} mode`;
@@ -183,6 +187,8 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'sidebarCollapsed'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
   if (action.type === 'set_song_bpm' && typeof action.songId === 'string' && Number.isInteger(action.bpm) && (action.bpm as number) >= 40 && (action.bpm as number) <= 240) return value as AiAction;
   if (action.type === 'set_song_playback' && typeof action.songId === 'string' && typeof action.playing === 'boolean') return value as AiAction;
+  if (action.type === 'set_song_playing' && typeof action.songId === 'string' && typeof action.playing === 'boolean') return value as AiAction;
+  if (action.type === 'set_song_wait_for_notes' && typeof action.songId === 'string' && typeof action.waitForNotes === 'boolean') return value as AiAction;
   if (action.type === 'set_midi_device' && (action.kind === 'input' || action.kind === 'output') && typeof action.deviceId === 'string') return value as AiAction;
   if (action.type === 'refresh_midi') return value as AiAction;
   if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'notes', 'falling-notes'].includes(action.mode)) return value as AiAction;

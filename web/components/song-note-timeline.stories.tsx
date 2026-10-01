@@ -1,14 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
 import { songPlaybackFrameAt } from '@/lib/song-playback';
-import { GripVertical, Minus, Plus, Volume2 } from 'lucide-react';
+import { GripVertical, Volume2 } from 'lucide-react';
 import { SongStaffNotation } from './song-note-timeline';
 import { PianoKeyboard } from './piano-keyboard';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Card, CardContent, CardHeader } from './ui/card';
+import { SongPlaybackSettings } from './song-playback-settings';
 
-function SongsViewFrame({ children, bpm, sectionName, transposeOffset }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number }) {
+function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWaitForNotes = true }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number; initialWaitForNotes?: boolean }) {
+  const [waitForNotes, setWaitForNotes] = useState(initialWaitForNotes);
+  const [playing, setPlaying] = useState(false);
   return <main className="min-h-screen overflow-hidden bg-background text-foreground">
     <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
     <div className="relative flex min-h-screen">
@@ -25,17 +29,7 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset }: { child
           <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
             <CardHeader className="pb-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div aria-label="Song transpose" className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground">
-                  <span className="px-1.5 tabular-nums">Transpose {transposeOffset > 0 ? '+' : ''}{transposeOffset} · pc {((transposeOffset % 12) + 12) % 12}</span>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down"><Minus /></Button>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up"><Plus /></Button>
-                  <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" disabled>Reset</Button>
-                </div>
-                <div aria-label="Song playback" className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground">
-                  <label htmlFor="storybook-song-bpm" className="whitespace-nowrap">BPM</label>
-                  <Input id="storybook-song-bpm" aria-label="Song BPM" type="number" min={40} max={240} step={1} value={bpm} readOnly className="h-7 w-16 border-white/10 bg-black/20 px-2 text-center tabular-nums" />
-                  <Button type="button" variant="outline" size="sm" aria-label="Play song">Play</Button>
-                </div>
+                <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} transposeOffset={transposeOffset} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${((transposeOffset % 12) + 12) % 12}`} onTranspose={() => undefined} />
                 <nav aria-label="Song visual mode" className="flex shrink-0 items-center gap-1">
                   <Button type="button" variant="outline" size="sm" aria-label="Show chords">Chords</Button>
                   <Button type="button" variant="default" size="sm" aria-label="Show classical notes" aria-pressed="true">Notes</Button>
@@ -244,7 +238,20 @@ export const SharedPlaybackCursor: Story = {
 };
 
 export const GuidedPlayback: Story = {
-  args: { playing: true, guided: true, playedNotes: [72, 48] },
+  args: { playing: true, guided: true, playedNotes: [72, 48], targetPitches: [72] },
+};
+
+export const PartialChordFeedback: Story = {
+  args: { song: { bpm: 84, sections: [simultaneousChordSection] }, section: simultaneousChordSection, playedNotes: [60], targetPitches: [60, 64, 67] },
+};
+
+export const CompletedChordFeedback: Story = {
+  args: { song: { bpm: 84, sections: [simultaneousChordSection] }, section: simultaneousChordSection, playedNotes: [60, 64, 67], targetPitches: [60, 64, 67], noteOnTimes: { 60: 1, 64: 20, 67: 40 }, guided: true },
+};
+
+export const TempoFollowingPlayback: Story = {
+  args: { playing: true, guided: true, playedNotes: [72], targetPitches: [72], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 800) },
+  render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0} initialWaitForNotes={false}><SongStaffNotation {...args} /></SongsViewFrame>,
 };
 
 export const RepeatPassage: Story = {

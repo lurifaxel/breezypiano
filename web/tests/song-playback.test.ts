@@ -14,6 +14,7 @@ import {
   songPlaybackSectionFrameAt,
   scoreChordAnnotationAt,
   songPlaybackCursorAfterTarget,
+  songPlaybackCursorAt,
   songPlaybackIndexAfterNoteCluster,
   songNoteStartAtSectionRepeat,
   songFallingCountInMs,
@@ -51,6 +52,12 @@ void test('SONG-PLAY-025: persisted chord mode takes precedence over captured se
   assert.equal(guideChordMode('chord', 3), 'chord');
   assert.equal(guideChordMode('sequence', 3), 'sequence');
   assert.equal(guideChordMode(undefined, 3), 'sequence');
+});
+
+void test('SONG-PLAY-024: playback cursor advances continuously only when wait mode is off', () => {
+  assert.equal(songPlaybackCursorAt(500, 125, false), 625);
+  assert.equal(songPlaybackCursorAt(500, 125, true), 500);
+  assert.equal(songPlaybackCursorAt(0, -20, false), 0);
 });
 
 void test('SONG-NOTES-004: shared playback frame identifies active and upcoming note occurrences', () => {
