@@ -288,11 +288,14 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-018: A note highlights as correctly played only when its matching key is held during that note's scheduled time.
 - SONG-VIEW-019: The global keyboard highlights every user-held key during Falling Notes playback, alongside playback notes.
 - SONG-VIEW-020: Starting Falling notes playback begins with one empty 4/4 bar at the song BPM, then advances automatically whether chords are hit or missed.
-- SONG-VIEW-021: Correct notes held during their scheduled occurrence highlight the falling note while all user-held notes remain highlighted on the global keyboard.
+- SONG-VIEW-021: Correct notes held during their scheduled occurrence highlight the falling note in both song-wide and section timelines while all user-held notes remain highlighted on the global keyboard.
 - SONG-VIEW-022: Voice commands can start or stop the selected song's Falling notes playback.
 - SONG-VIEW-023: Chords without authored note durations use the established 1200 ms chord length in Falling notes.
 - SONG-VIEW-024: When Falling notes playback is stopped, its timeline opens at the keyboard end and scrolls vertically through the song; guided playback keeps the viewport fixed.
 - SONG-VIEW-025: The one-bar Falling count-in appears as an empty runway before the first chord reaches the keyboard.
+- SONG-VIEW-026: The paused Falling timeline reserves one empty 4/4 bar below the final note before the keyboard.
+- SONG-VIEW-027: Keyboard-aligned falling notes keep accessible pitch labels but do not print pitch names inside note blocks.
+- SONG-VIEW-028: The global keyboard dock paints an opaque background through the bottom edge of the screen.
 
 ## Chord projection
 

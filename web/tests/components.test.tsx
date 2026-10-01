@@ -372,6 +372,27 @@ describe('COMPONENT-004: note timeline', () => {
     expect(screen.getByLabelText('Note C4').getAttribute('data-fallen-below-keyboard')).toBe('true');
   });
 
+  it('SONG-VIEW-021: global falling playback highlights correctly held song-wide occurrences', () => {
+    const song = { bpm: 96, sections: [{ id: 'verse', name: 'Verse', progression: 'C' }] };
+    const occurrences = buildSongNoteTimeline(song);
+    render(<SongNoteTimeline song={song} keyboardAligned guided playing playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 600)} />);
+
+    for (const label of ['Note C4', 'Note E4', 'Note G4']) expect(screen.getByLabelText(label).getAttribute('data-note-active')).toBe('true');
+  });
+
+  it('SONG-VIEW-026/027: paused falling notes leave a bar of runway and keep pitch names accessible only', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'first', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'last', pitch: 67, start: 12, duration: 1, hand: 'right' as const },
+    ] }] };
+    render(<SongNoteTimeline song={song} keyboardAligned />);
+    const timeline = screen.getByTestId('song-note-timeline');
+
+    expect(screen.getByLabelText('Note C4').textContent).toBe('');
+    expect(screen.getByLabelText('Note C4').getAttribute('aria-label')).toBe('Note C4');
+    expect((timeline.firstElementChild as HTMLElement).style.minHeight).toBe('max(100%, 1632px)');
+  });
+
   it('SONG-VIEW-024: the idle falling timeline scrolls vertically, while guided playback stays fixed', () => {
     const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
       { id: 'c', pitch: 60, start: 0, duration: 1, hand: 'right' as const },

@@ -3960,7 +3960,7 @@ export function ChordExplorer({
         activityUserId={activityUserId}
         onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined))}
       />
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:px-3 sm:pt-3 sm:pb-0">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={globalKeyboardPlayedNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? songPlaybackFrames.get(selectedSong.id) : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
         <PianoKeyboard

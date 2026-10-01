@@ -49,7 +49,7 @@ function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
         </div>
       </section>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-2 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:p-3">
+    <div data-testid="global-keyboard-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:px-3 sm:pt-3 sm:pb-0">
       <div className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 text-sm">
         <span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span>
         <strong className="font-heading text-amber-200">C</strong>
@@ -120,12 +120,30 @@ export const GuidedChordFallsThroughPiano: Story = {
       const note = canvas.getByLabelText(label);
       const key = canvasElement.querySelector(`[data-midi="${pitch}"]`)!;
       await expect(note).toHaveAttribute('data-note-active', 'true');
+      await expect(note.textContent).toBe('');
       await expect(note.style.top).toBe('76%');
       await expect(note.getBoundingClientRect().bottom).toBeGreaterThan(key.getBoundingClientRect().top);
     }
     for (const pitch of [60, 64, 67]) {
       await expect(canvasElement.querySelector(`[data-midi="${pitch}"]`)).toHaveAttribute('data-played', 'true');
     }
+  },
+};
+
+export const GlobalChordCorrectlyPlayed: Story = {
+  args: {
+    song: defaultChordSong,
+    section: undefined,
+    playing: true,
+    guided: true,
+    playedNotes: [60, 64, 67],
+    playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(defaultChordSong), 600),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const label of ['Note C4', 'Note E4', 'Note G4']) await expect(canvas.getByLabelText(label)).toHaveAttribute('data-note-active', 'true');
+    await expect(getComputedStyle(canvas.getByTestId('global-keyboard-dock')).backgroundColor).toBe('rgb(9, 9, 11)');
+    await expect(canvas.getByTestId('global-keyboard-dock').getBoundingClientRect().bottom).toBe(window.innerHeight);
   },
 };
 
@@ -165,6 +183,8 @@ export const ScrollableArrangement: Story = {
     await expect(timeline).toHaveAttribute('data-scrollable', 'true');
     await expect(timeline.scrollHeight).toBeGreaterThan(timeline.clientHeight);
     await expect(timeline.scrollTop).toBe(timeline.scrollHeight - timeline.clientHeight);
+    const finalNote = canvas.getByLabelText('Note G1');
+    await expect(timeline.getBoundingClientRect().bottom - finalNote.getBoundingClientRect().bottom).toBeGreaterThan(380);
   },
 };
 
