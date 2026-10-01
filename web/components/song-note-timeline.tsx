@@ -3,14 +3,17 @@
 import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
 import { songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
 import { VexFlowSongStaff } from './vexflow-song-staff';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 type SongNoteTimelineProps = {
   song: NoteTimelineSong;
-  section: NoteTimelineSection;
+  section?: NoteTimelineSection;
   playing?: boolean;
   guided?: boolean;
   playedNotes?: number[];
   playbackFrame?: SongPlaybackFrame;
+  keyboardAligned?: boolean;
+  keyboardScrollLeft?: number;
 };
 
 const pianoStart = 21;
@@ -30,27 +33,65 @@ const pitchLabel = (pitch: number) => {
   return names[pitch % 12] + (Math.floor(pitch / 12) - 1);
 };
 
-export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps) {
-  const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
-  const sectionStart = songSectionStartMs(song, section.id, songNotes);
-  const notes = songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart }));
-  const sectionEnd = Math.max(sectionStart, ...songNotes.filter((note) => note.sectionId === section.id).map((note) => note.start + note.duration));
-  const sectionFrame = playbackFrame ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
-  const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
-  const activeOccurrences = new Set(sectionFrame?.active.map((note) => songPlaybackOccurrenceId(note)) ?? []);
-  return <div className="mt-3 bg-zinc-950/70 py-3" data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-cursor-ms={playbackFrame?.cursorMs}>
-    <div className="relative h-64 overflow-hidden bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]">
+export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame, keyboardAligned = false, keyboardScrollLeft = 0 }: SongNoteTimelineProps) {
+  const songNotes = useMemo(() => buildSongNoteTimeline(section ? { ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] } : song), [section, song]);
+  const sectionStart = useMemo(() => section ? songSectionStartMs(song, section.id, songNotes) : 0, [section, song, songNotes]);
+  const notes = useMemo(() => section ? songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart })) : songNotes, [section, sectionStart, songNotes]);
+  const sectionEnd = useMemo(() => section ? Math.max(sectionStart, ...songNotes.filter((note) => note.sectionId === section.id).map((note) => note.start + note.duration)) : Math.max(0, ...songNotes.map((note) => note.start + note.duration)), [section, sectionStart, songNotes]);
+  const sectionFrame = playbackFrame && section ? songPlaybackSectionFrameAt(notes, playbackFrame.cursorMs, sectionStart, sectionEnd) : undefined;
+  const duration = useMemo(() => Math.max(1, ...notes.map((note) => note.start + note.duration)), [notes]);
+  const fallWindowMs = 240000 / Math.max(1, song.bpm ?? 100);
+  const scrollableNotes = keyboardAligned && !guided && playbackFrame === undefined;
+  const fallsThrough = keyboardAligned && guided && playbackFrame !== undefined;
+  const activeOccurrences = new Set((section ? sectionFrame?.active : playbackFrame?.active)?.map((note) => songPlaybackOccurrenceId(note)) ?? []);
+  const visibleNotes = useMemo(() => fallsThrough && playbackFrame
+    ? notes.filter((note) => note.start <= playbackFrame.cursorMs + fallWindowMs && note.start + note.duration >= playbackFrame.cursorMs - fallWindowMs)
+    : notes, [fallsThrough, fallWindowMs, notes, playbackFrame]);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const [fallingRunwayPx, setFallingRunwayPx] = useState(384);
+  const scrollHeightPx = (duration + fallWindowMs) / fallWindowMs * fallingRunwayPx;
+  useLayoutEffect(() => {
+    if (!scrollableNotes) return;
+    const updateRunway = () => setFallingRunwayPx(timelineRef.current?.clientHeight || 384);
+    updateRunway();
+    window.addEventListener('resize', updateRunway);
+    return () => window.removeEventListener('resize', updateRunway);
+  }, [scrollableNotes]);
+  useLayoutEffect(() => {
+    if (scrollableNotes && timelineRef.current) timelineRef.current.scrollTop = timelineRef.current.scrollHeight - timelineRef.current.clientHeight;
+  }, [scrollableNotes, song, section, fallingRunwayPx]);
+  return <div ref={timelineRef} className={(keyboardAligned ? 'h-[calc(100dvh_-_27rem)] min-h-56 flex-none bg-zinc-950/70 sm:h-[calc(100dvh_-_26rem)] sm:min-h-64 lg:min-h-72' : 'mt-3 bg-zinc-950/70 py-3') + (scrollableNotes ? ' overflow-x-hidden overflow-y-auto' : fallsThrough ? ' overflow-x-clip overflow-y-visible' : ' overflow-hidden')} data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-scrollable={scrollableNotes ? 'true' : undefined} data-falls-through={fallsThrough ? 'true' : undefined} data-cursor-ms={scrollableNotes ? undefined : playbackFrame?.cursorMs} data-count-in={!scrollableNotes && playbackFrame && playbackFrame.cursorMs < 0 ? 'true' : undefined} data-keyboard-aligned={keyboardAligned ? 'true' : 'false'} role={scrollableNotes ? 'region' : undefined} aria-label={scrollableNotes ? 'Falling notes timeline' : undefined} tabIndex={scrollableNotes ? 0 : undefined}>
+    <div className={(keyboardAligned ? scrollableNotes ? 'relative min-h-full' : 'h-full relative' : 'h-64 relative') + (fallsThrough ? ' overflow-x-clip overflow-y-visible' : ' overflow-x-hidden ' + (scrollableNotes ? '' : 'overflow-y-hidden')) + ' bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]'} style={scrollableNotes ? { minHeight: `max(100%, ${scrollHeightPx}px)` } : undefined}>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-amber-300/20 via-teal-300/10 to-transparent" aria-hidden="true" />
-      {notes.map((note, index) => {
+      {keyboardAligned ? <div className="absolute inset-y-0 left-[5px] w-[calc(100%-10px)] min-w-[1392px] sm:min-w-[2192px]" style={{ transform: `translateX(-${keyboardScrollLeft}px)` }}>
+      {visibleNotes.length ? visibleNotes.map((note, index) => {
+        const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));
+        const noteHeight = scrollableNotes ? Math.max(14, note.duration / fallWindowMs * fallingRunwayPx) : Math.max(3, note.duration / fallWindowMs * 100);
+        const cursorMs = scrollableNotes ? undefined : playbackFrame?.cursorMs;
+        const noteEnd = note.start + note.duration;
+        const top = cursorMs === undefined
+          ? scrollableNotes ? note.start / fallWindowMs * 384 : playing ? 0 : note.start / duration * 100
+          : cursorMs < note.start
+            ? 100 - noteHeight - (note.start - cursorMs) / fallWindowMs * 100
+            : cursorMs < noteEnd
+              ? 100 - noteHeight + (cursorMs - note.start) / note.duration * noteHeight
+              : 100 + (cursorMs - noteEnd) / fallWindowMs * 100;
+        const touchingKeyboard = cursorMs !== undefined && top <= 100 && top + noteHeight >= 100;
+        const expectedNow = activeOccurrences.has(songPlaybackOccurrenceId(note));
+        const active = expectedNow && playedNotes.includes(note.pitch);
+        const scrollableTop = scrollHeightPx - fallingRunwayPx - note.start / fallWindowMs * fallingRunwayPx - noteHeight;
+        return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} data-note-contact={touchingKeyboard ? 'true' : undefined} data-note-active={active ? 'true' : undefined} data-fallen-below-keyboard={cursorMs !== undefined && top > 100 ? 'true' : undefined} className={'absolute top-0 min-h-[14px] overflow-hidden rounded-full border text-center text-[10px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing && cursorMs === undefined ? ' animate-[note-fall-to-keyboard_linear_forwards]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: scrollableNotes ? noteHeight + 'px' : noteHeight + '%', top: scrollableNotes ? scrollableTop + 'px' : top + '%', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms', '--falling-note-height': noteHeight + (scrollableNotes ? 'px' : '%') } as CSSProperties}>{keyboardAligned ? null : pitchLabel(note.pitch)}</span>;
+      }) : <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">No notes in this song yet.</p>}
+      </div> : notes.length ? notes.map((note, index) => {
         const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));
         const active = activeOccurrences.has(songPlaybackOccurrenceId(note)) || playedNotes.includes(note.pitch);
         return <span key={note.id ?? note.pitch + '-' + note.start + '-' + index} aria-label={'Note ' + pitchLabel(note.pitch)} data-note-active={active ? 'true' : undefined} className={'absolute top-0 overflow-hidden rounded-full border text-center text-[9px] font-medium leading-5 text-zinc-950 shadow-[0_0_14px_rgb(45_212_191/30%)] ' + (note.hand === 'left' ? 'border-teal-100/80 bg-gradient-to-b from-teal-100 via-cyan-300 to-teal-500' : 'border-amber-100/80 bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500') + (active ? ' brightness-150 shadow-[0_0_22px_rgb(253_224_71/80%)]' : '') + (playing ? ' animate-[note-fall_linear_infinite]' : '')} style={{ left: geometry.left + '%', width: geometry.width + '%', minWidth: '8px', height: Math.max(14, (note.duration / duration) * 240) + 'px', top: playing ? '0px' : (note.start / duration) * 240 + 'px', animationDuration: Math.max(1200, duration) + 'ms', animationDelay: playing ? -note.start + 'ms' : '0ms' }}>{pitchLabel(note.pitch)}</span>;
-      })}
+      }) : <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">No notes in this section yet.</p>}
     </div>
   </div>;
 }
 
-export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps) {
+export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps & { section: NoteTimelineSection }) {
   return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} playbackFrame={playbackFrame} />;
   /*
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });

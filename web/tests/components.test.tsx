@@ -20,6 +20,8 @@ import { parseNavigationState, serializeNavigationState, shouldShowAccountSettin
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
+import { buildSongNoteTimeline } from '../lib/song-note-timeline';
+import * as songNoteTimelineModule from '../lib/song-note-timeline';
 
 afterEach(() => cleanup());
 
@@ -142,6 +144,12 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(parseNavigationState(JSON.stringify({ activeView: 'settings' }))?.settingsReturnView).toBe('chord-explorer');
   });
 
+  it('SONG-VIEW-031: restores the selected Falling mode after reload', () => {
+    const saved = serializeNavigationState({ activeView: 'songs', selectedSongId: 'song-1', settingsReturnView: 'chord-explorer', selectedSongVisualMode: 'falling-notes' });
+    expect(parseNavigationState(saved)).toMatchObject({ activeView: 'songs', selectedSongId: 'song-1', selectedSongVisualMode: 'falling-notes' });
+    expect(parseNavigationState(JSON.stringify({ activeView: 'songs', selectedSongVisualMode: 'invalid' }))).not.toHaveProperty('selectedSongVisualMode');
+  });
+
   it('SETTINGS-29: hides the New song shortcut while Settings replaces app navigation', () => {
     expect(shouldShowNewSongShortcut('settings')).toBe(false);
     expect(shouldShowNewSongShortcut('songs')).toBe(true);
@@ -231,6 +239,58 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     ).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'D4' }));
     expect(onToggleNote).toHaveBeenCalledWith(62);
+  });
+
+  it('SONG-VIEW-033/044: marks white and black song pitches for centering without highlighting them', () => {
+    const onScrollLeftChange = vi.fn();
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect((midi - 21) * 20, 0, 20, 100) : new DOMRect();
+    });
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
+    try {
+      const { container } = render(<PianoKeyboard activeNotes={[]} centerNotes={[36, 66, 72]} interactive onScrollLeftChange={onScrollLeftChange} />);
+      expect(screen.getByRole('button', { name: 'C2' }).getAttribute('data-center')).toBe('true');
+      expect(container.querySelector('[data-midi="66"]')?.getAttribute('data-center')).toBe('true');
+      expect(screen.getByRole('button', { name: 'C5' }).getAttribute('data-center')).toBe('true');
+      expect(screen.getByRole('button', { name: 'C2' }).getAttribute('aria-pressed')).toBe('false');
+      expect(onScrollLeftChange).toHaveBeenCalledWith(460);
+    } finally {
+      requestFrame.mockRestore();
+      bounds.mockRestore();
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
+    }
+  });
+
+  it('SONG-VIEW-034: does not re-center the song pitch range when held notes remain safely visible', () => {
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const originalScrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo');
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect(200 + (midi - 60) * 20, 0, 20, 100) : new DOMRect();
+    });
+    try {
+      const { rerender } = render(<PianoKeyboard activeNotes={[]} centerNotes={[60, 62]} interactive />);
+      rerender(<PianoKeyboard activeNotes={[60]} centerNotes={[60, 62]} interactive />);
+      expect(scrollTo).not.toHaveBeenCalled();
+      now.mockReturnValue(500);
+      rerender(<PianoKeyboard activeNotes={[21]} centerNotes={[60, 62]} interactive />);
+      expect(scrollTo).toHaveBeenCalledOnce();
+    } finally {
+      requestFrame.mockRestore();
+      now.mockRestore();
+      if (originalScrollTo) Object.defineProperty(HTMLElement.prototype, 'scrollTo', originalScrollTo);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+      bounds.mockRestore();
+    }
   });
 });
 
@@ -324,6 +384,117 @@ describe('COMPONENT-004: note timeline', () => {
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-cursor-ms')).toBe('500');
     expect(screen.getByLabelText('Note C5').getAttribute('data-note-active')).toBe('true');
     expect(screen.getByLabelText('Note C4').getAttribute('data-note-active')).toBeNull();
+  });
+
+  it('SONG-VIEW-017/018: falling notes touch the keyboard only at their scheduled time and keep falling after it', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'c', pitch: 36, start: 0, duration: 1, hand: 'left' as const },
+      { id: 'e', pitch: 40, start: 0, duration: 1, hand: 'left' as const },
+      { id: 'g', pitch: 43, start: 0, duration: 1, hand: 'left' as const },
+      { id: 'future-c', pitch: 48, start: 1, duration: 1, hand: 'right' as const },
+    ] }] };
+    const occurrences = song.sections[0]!.noteEvents.map((note) => ({ ...note, start: note.start * 500, duration: 500, sectionId: 'verse', chordIndex: -1 }));
+    render(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playing playedNotes={[36, 40, 43, 48]} playbackFrame={songPlaybackFrameAt(occurrences, 250)} />);
+
+    for (const label of ['Note C2', 'Note E2', 'Note G2']) {
+      const note = screen.getByLabelText(label);
+      expect(note.getAttribute('data-note-contact')).toBe('true');
+      expect(note.getAttribute('data-note-active')).toBe('true');
+    }
+    expect(screen.getByLabelText('Note C3').getAttribute('data-note-active')).toBeNull();
+
+    cleanup();
+    render(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playbackFrame={songPlaybackFrameAt(occurrences, 1500)} />);
+    for (const label of ['Note C2', 'Note E2', 'Note G2']) {
+      const note = screen.getByLabelText(label);
+      expect(note.getAttribute('data-fallen-below-keyboard')).toBe('true');
+      expect(note.isConnected).toBe(true);
+    }
+  });
+
+  it('SONG-VIEW-017/021: a held correct chord falls through the keyboard during its full duration', () => {
+    const song = { bpm: 96, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'c', pitch: 60, start: 0, duration: 1.92, hand: 'right' as const },
+      { id: 'e', pitch: 64, start: 0, duration: 1.92, hand: 'right' as const },
+      { id: 'g', pitch: 67, start: 0, duration: 1.92, hand: 'right' as const },
+    ] }] };
+    const occurrences = buildSongNoteTimeline(song);
+    const { rerender } = render(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playing guided playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 600)} />);
+    const note = screen.getByLabelText('Note C4');
+
+    expect(note.getAttribute('data-note-active')).toBe('true');
+    expect(note.style.top).toBe('76%');
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-falls-through')).toBe('true');
+
+    rerender(<SongNoteTimeline song={song} section={song.sections[0]!} keyboardAligned playing guided playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 1500)} />);
+    expect(screen.getByLabelText('Note C4').style.top).toBe('112%');
+    expect(screen.getByLabelText('Note C4').getAttribute('data-fallen-below-keyboard')).toBe('true');
+  });
+
+  it('SONG-VIEW-021: global falling playback highlights correctly held song-wide occurrences', () => {
+    const song = { bpm: 96, sections: [{ id: 'verse', name: 'Verse', progression: 'C' }] };
+    const occurrences = buildSongNoteTimeline(song);
+    render(<SongNoteTimeline song={song} keyboardAligned guided playing playedNotes={[60, 64, 67]} playbackFrame={songPlaybackFrameAt(occurrences, 600)} />);
+
+    for (const label of ['Note C4', 'Note E4', 'Note G4']) expect(screen.getByLabelText(label).getAttribute('data-note-active')).toBe('true');
+  });
+
+  it('SONG-VIEW-029: reuses the derived song timeline across playback cursor updates', () => {
+    const song = { bpm: 96, sections: [{ id: 'verse', name: 'Verse', progression: 'C' }] };
+    const occurrences = buildSongNoteTimeline(song);
+    const frame = songPlaybackFrameAt(occurrences, 0);
+    const build = vi.spyOn(songNoteTimelineModule, 'buildSongNoteTimeline');
+    const { rerender } = render(<SongNoteTimeline song={song} keyboardAligned guided playing playbackFrame={frame} />);
+    rerender(<SongNoteTimeline song={song} keyboardAligned guided playing playbackFrame={{ ...frame, cursorMs: 16 }} />);
+
+    expect(build).toHaveBeenCalledTimes(1);
+    build.mockRestore();
+  });
+
+  it('SONG-VIEW-030: omits guided notes outside the visible runway', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'near', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'far', pitch: 67, start: 24, duration: 1, hand: 'right' as const },
+    ] }] };
+    render(<SongNoteTimeline song={song} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt(buildSongNoteTimeline(song), 0)} />);
+
+    expect(screen.getByLabelText('Note C4')).toBeTruthy();
+    expect(screen.queryByLabelText('Note G4')).toBeNull();
+  });
+
+  it('SONG-VIEW-026/027: paused falling notes leave a bar of runway and keep pitch names accessible only', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'first', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'last', pitch: 67, start: 12, duration: 1, hand: 'right' as const },
+    ] }] };
+    render(<SongNoteTimeline song={song} keyboardAligned />);
+    const timeline = screen.getByTestId('song-note-timeline');
+
+    expect(screen.getByLabelText('Note C4').textContent).toBe('');
+    expect(screen.getByLabelText('Note C4').getAttribute('aria-label')).toBe('Note C4');
+    expect((timeline.firstElementChild as HTMLElement).style.minHeight).toBe('max(100%, 1632px)');
+  });
+
+  it('SONG-VIEW-024: the idle falling timeline scrolls vertically, while guided playback stays fixed', () => {
+    const song = { bpm: 120, sections: [{ id: 'verse', progression: '', noteEvents: [
+      { id: 'c', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'g', pitch: 67, start: 12, duration: 1, hand: 'right' as const },
+    ] }] };
+    const section = song.sections[0]!;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
+    const { rerender } = render(<SongNoteTimeline song={song} section={section} keyboardAligned />);
+
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Falling notes timeline' }).getAttribute('tabindex')).toBe('0');
+    const timeline = screen.getByRole('region', { name: 'Falling notes timeline' });
+    expect(timeline.scrollTop).toBe(timeline.scrollHeight - timeline.clientHeight);
+    expect(Number.parseFloat(screen.getByLabelText('Note C4').style.top)).toBeGreaterThan(Number.parseFloat(screen.getByLabelText('Note G4').style.top));
+    expect(screen.getByLabelText('Note C4').style.top).toBe('1500px');
+
+    rerender(<SongNoteTimeline song={song} section={section} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt([], 0)} />);
+    expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Falling notes timeline' })).toBeNull();
   });
 });
 

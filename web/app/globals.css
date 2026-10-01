@@ -24,6 +24,11 @@
   to { opacity: 1; transform: translateY(280px); }
 }
 
+@keyframes note-fall-to-keyboard {
+  from { opacity: 0.2; top: calc(0% - var(--falling-note-height)); }
+  to { opacity: 1; top: 100%; }
+}
+
 @keyframes ai-thinking-shimmer {
   from { background-position: 150% 0; }
   to { background-position: -150% 0; }

@@ -9,7 +9,7 @@ void test('CHORD-EXPLORER-SHARD-12: infers speaker mode from legacy shard timing
   assert.equal(defaultChordShardMode('chord', [{ pitch: 60, start: 0, duration: 100 }]), 'chord');
 });
 
-void test('SONG-SHARD-006: creates simultaneous standard-duration timing for chord mode', () => {
+void test('SONG-SHARD-006/SONG-VIEW-023: creates simultaneous default-length notes for chord mode', () => {
   assert.deepEqual(chordShardSequence([60, 64, 67]), [
     { pitch: 60, start: 0, duration: CHORD_SHARD_DURATION_MS },
     { pitch: 64, start: 0, duration: CHORD_SHARD_DURATION_MS },

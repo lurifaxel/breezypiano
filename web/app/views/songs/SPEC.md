@@ -283,6 +283,35 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-013: Classical Notes and Falling notes are independently controlled by build-time feature flags, and disabled modes are not rendered or selectable.
 - SONG-VIEW-014: When both optional notes-view flags are disabled, the Songs view hides the display-mode toggle while Chords remains the active presentation.
 - SONG-VIEW-015: Classical Notes and Falling notes are enabled by default and can each be disabled with their build-time flag set to `0`.
+- SONG-VIEW-016 [manual]: Falling notes fill the available space directly above the global keyboard, and note columns stay aligned with its visible keys while scrolling.
+- SONG-VIEW-017: Falling notes follow the shared playback cursor, touch and pass through the keyboard at their scheduled time, then continue downward behind it.
+- SONG-VIEW-018: A note highlights as correctly played only when its matching key is held during that note's scheduled time.
+- SONG-VIEW-019: The global keyboard highlights every user-held key during Falling Notes playback, alongside playback notes.
+- SONG-VIEW-020: Starting Falling notes playback begins with one empty 4/4 bar at the song BPM, then advances automatically whether chords are hit or missed.
+- SONG-VIEW-021: Correct notes held during their scheduled occurrence highlight the falling note in both song-wide and section timelines while all user-held notes remain highlighted on the global keyboard.
+- SONG-VIEW-022: Voice commands can start or stop the selected song's Falling notes playback.
+- SONG-VIEW-023: Chords without authored note durations use the established 1200 ms chord length in Falling notes.
+- SONG-VIEW-024: When Falling notes playback is stopped, its timeline opens at the first notes' count-in start position and scrolls upward through later notes; guided playback keeps the viewport fixed.
+- SONG-VIEW-025: The one-bar Falling count-in appears as an empty runway before the first chord reaches the keyboard.
+- SONG-VIEW-026: The paused Falling timeline reserves one empty 4/4 bar between the first notes and the keyboard.
+- SONG-VIEW-027: Keyboard-aligned falling notes keep accessible pitch labels but do not print pitch names inside note blocks.
+- SONG-VIEW-028: The global keyboard dock paints an opaque background through the bottom edge of the screen.
+- SONG-VIEW-029: Falling playback reuses its derived note timeline while the song and section remain unchanged.
+- SONG-VIEW-030: Guided Falling playback renders notes near the playback cursor and omits notes outside its visible runway.
+- SONG-VIEW-031: Reloading Songs restores the selected song's visual mode, and Falling notes starts at the song beginning.
+- SONG-VIEW-032: Paused Falling notes includes the one-bar count-in runway, placing the first notes where they appear when guided playback starts.
+- SONG-VIEW-033: Starting Falling notes centers the global keyboard and note lanes on the selected song's pitch range.
+- SONG-VIEW-034: The global keyboard centers the song pitch range on entry, then stays still until active notes approach the visible edges.
+- SONG-VIEW-035: Falling playback uses the selected song BPM for canonical and projected score notes.
+- SONG-VIEW-036: Changing BPM during Falling playback preserves the current musical position.
+- SONG-VIEW-037: Voice playback selects the requested song and rejects Falling playback when that mode is disabled.
+- SONG-VIEW-038: Falling keyboard hints show the currently sounding note cluster.
+- SONG-VIEW-039: Preview audio never counts as a user's correctly played Falling note.
+- SONG-VIEW-040: Song display changes do not pause or rewind active Falling playback.
+- SONG-VIEW-041: Generated score notes and chord annotations use the same selected chord sequence.
+- SONG-VIEW-042: Falling playback derives frames only for the active song.
+- SONG-VIEW-043: Falling benchmark task measurements include only tasks inside its sampling window, and clean up Storybook if browser launch fails.
+- SONG-VIEW-044: Song centering includes pitch ranges made entirely of black keys.
 
 ## Chord projection
 
@@ -353,6 +382,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - SONG-KEYBOARD-002: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
+- SONG-KEYBOARD-003: The global keyboard highlights currently held MIDI keys instead of stale selected chord notes while MIDI keys are held.
 - SONG-GUIDE-001: Guided practice uses the global bottom keyboard without a separate heading or status header above the keyboard.
 - During guided practice and song playback, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.

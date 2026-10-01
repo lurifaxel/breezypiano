@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   MidiChordLatch,
+  heldKeyboardNotes,
   parseMidiNoteMessage,
   shouldUseMidiPlayback,
   sendMidiNote,
@@ -91,4 +92,9 @@ void test('resets held and latched notes when a new capture starts', () => {
   latch.handle({ type: 'noteon', note: 64, velocity: 100 });
   latch.reset();
   assert.deepEqual(latch.handle({ type: 'noteon', note: 67, velocity: 100 }), [67]);
+});
+
+void test('SONG-KEYBOARD-003: held keys replace stale selected chord notes on the global keyboard', () => {
+  assert.deepEqual(heldKeyboardNotes([60, 67], [60, 64, 67]), [60, 67]);
+  assert.deepEqual(heldKeyboardNotes([], [60, 64, 67]), [60, 64, 67]);
 });

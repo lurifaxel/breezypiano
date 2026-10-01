@@ -1,7 +1,7 @@
 import { identifyChord, noteNames, parseChord } from './chords.ts';
 import { CHORD_SHARD_DURATION_MS } from './song-shards.ts';
 import type { MidiSequenceNote } from './midi-sequence.ts';
-import type { ScoreGraph } from './score-graph.ts';
+import { SCORE_TICKS_PER_QUARTER, type ScoreGraph } from './score-graph.ts';
 import { compilePerformanceProjection } from './score-projections.ts';
 
 const CHORD_GAP_MS = 1000;
@@ -63,7 +63,10 @@ export const projectNoteEventsToChordLabels = (notes: readonly NoteTimelineNote[
 const shifted = (pitch: number, offset: number) => pitch + offset;
 
 export const buildSongNoteTimeline = (song: NoteTimelineSong): NoteTimelineNote[] => {
-  if (song.score) return compilePerformanceProjection(song.score).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: note.startMs, duration: note.durationMs, sectionId: note.sectionId, chordIndex: -1, sectionRepeatIndex: note.sectionRepeatIndex, hand: note.hand, velocity: note.velocity }));
+  if (song.score) {
+    const millisecondsPerTick = 60000 / (Math.max(1, song.bpm ?? 100) * SCORE_TICKS_PER_QUARTER);
+    return compilePerformanceProjection(song.score).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: note.startTick * millisecondsPerTick, duration: note.durationTicks * millisecondsPerTick, sectionId: note.sectionId, chordIndex: -1, sectionRepeatIndex: note.sectionRepeatIndex, hand: note.hand, velocity: note.velocity }));
+  }
   const notes: NoteTimelineNote[] = [];
   let cursor = 0;
   const offset = song.transposeOffset ?? 0;
@@ -133,7 +136,7 @@ export const songSectionStartMs = (song: NoteTimelineSong, sectionId: string, no
   const sourceStartMs = section?.noteEvents?.length
     ? Math.min(...section.noteEvents.map((note) => note.start)) * (60000 / Math.max(1, song.bpm ?? 100))
     : song.score
-      ? Math.min(...song.score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.startTick)) * (60000 / (Math.max(1, song.score.tempoMap[0]?.bpm ?? 100) * song.score.ticksPerQuarter))
+      ? Math.min(...song.score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.startTick)) * (60000 / (Math.max(1, song.bpm ?? song.score.tempoMap[0]?.bpm ?? 100) * song.score.ticksPerQuarter))
       : 0;
   return Number.isFinite(firstTimelineNote) ? firstTimelineNote - sourceStartMs : 0;
 };

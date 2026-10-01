@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import { PianoKeyboard } from './piano-keyboard';
 
 const meta = {
@@ -12,6 +13,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
+
+export const HeldNotesAfterPartialChordRelease: Story = {
+  args: { activeNotes: [60, 67], centerNotes: [60, 67], playedNotes: [60, 67], interactive: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const note of ['C4', 'G4']) await expect(canvas.getByRole('button', { name: note })).toHaveAttribute('data-active', 'true');
+    await expect(canvas.getByRole('button', { name: 'E4' })).not.toHaveAttribute('data-active', 'true');
+  },
+};
 
 export const Inactive: Story = {
   args: { activeNotes: [] },
@@ -33,4 +43,16 @@ export const Hints: Story = {
 
 export const PreviewNotes: Story = {
   args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true },
+};
+
+export const SongPitchRange: Story = {
+  args: { activeNotes: [], centerNotes: [36, 48, 60, 66, 72], fitToWidth: false, interactive: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'C2' })).toHaveAttribute('data-center', 'true');
+    await expect(canvasElement.querySelector('[data-midi="66"]')).toHaveAttribute('data-center', 'true');
+    await expect(canvas.getByRole('button', { name: 'C5' })).toHaveAttribute('data-center', 'true');
+    await new Promise(requestAnimationFrame);
+    await expect(canvas.getByRole('application', { name: 'Piano keyboard scroll area' }).scrollLeft).toBeGreaterThan(0);
+  },
 };
