@@ -94,7 +94,7 @@ void test('resets held and latched notes when a new capture starts', () => {
   assert.deepEqual(latch.handle({ type: 'noteon', note: 67, velocity: 100 }), [67]);
 });
 
-void test('SONG-KEYBOARD-003: held keys replace stale selected chord notes on the global keyboard', () => {
-  assert.deepEqual(heldKeyboardNotes([60, 67], [60, 64, 67]), [60, 67]);
-  assert.deepEqual(heldKeyboardNotes([], [60, 64, 67]), [60, 64, 67]);
+void test('SONG-KEYBOARD-004: global piano activity comes only from currently held MIDI keys', () => {
+  assert.deepEqual(heldKeyboardNotes([60, 67]), [60, 67]);
+  assert.deepEqual(heldKeyboardNotes([]), []);
 });

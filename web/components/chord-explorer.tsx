@@ -3686,12 +3686,12 @@ export function ChordExplorer({
     ? notesInExpectedChord(midiHeldNotes, guideNotes, lenientMidiMatching)
     : isNoteGuideMode
       ? (isFallingNotesView ? midiHeldNotes : midiHeldNotes.filter((note) => noteGuideNotes.includes(note)))
-      : heldKeyboardNotes(midiHeldNotes, selectedKeys);
+      : heldKeyboardNotes(midiHeldNotes);
   const globalKeyboardPlayedNotes = [...new Set([
     ...(activeView === 'songs' ? songSequencePlayedNotes : []),
     ...midiHeldNotes,
   ])];
-  const keyboardPlayingNotes = midiHeldNotes.length ? midiHeldNotes : selectedKeys;
+  const keyboardPlayingNotes = midiHeldNotes;
   const parsedKeyboardChord = identifyChord(keyboardPlayingNotes);
   const keyboardPlayingLabel = parsedKeyboardChord?.name ?? (keyboardPlayingNotes.length === 1 ? noteNames(keyboardPlayingNotes)[0] ?? '--' : keyboardPlayingNotes.length ? '?' : '--');
 

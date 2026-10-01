@@ -395,6 +395,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - SONG-KEYBOARD-002: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - SONG-KEYBOARD-003: The global keyboard highlights currently held MIDI keys instead of stale selected chord notes while MIDI keys are held.
+- SONG-KEYBOARD-004: With no MIDI keys held, the global piano and its Playing indicator remain inactive even when a chord is selected; held MIDI keys alone drive both.
 - SONG-GUIDE-001: Guided practice uses the global bottom keyboard without a separate heading or status header above the keyboard.
 - During guided practice and song playback, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
