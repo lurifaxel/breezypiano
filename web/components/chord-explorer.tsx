@@ -1593,8 +1593,7 @@ export function ChordExplorer({
   const selectedSongNoteGuideCluster = selectedSongNoteClusters[selectedSongNoteGuideIndex] ?? null;
   const selectedSongGuideMatched = Boolean(
     selectedSongUpcomingChord
-    && ((songWaitForNotes[selectedSongId ?? ''] ?? true) === false
-      || songGuideHasReleasedNotes(songGuideReleaseNotes[selectedSongId ?? ''] ?? [], midiActiveNotes))
+    && songGuideHasReleasedNotes(songGuideReleaseNotes[selectedSongId ?? ''] ?? [], midiActiveNotes)
     && matchesSongGuideChord(selectedSongUpcomingChord.name, midiActiveNotes, lenientMidiMatching, selectedSongUpcomingChord.midiNotes),
   );
 
@@ -1784,6 +1783,7 @@ export function ChordExplorer({
         ...current,
         [selectedSongId]: { guideIndex: selectedSongGuideIndex, sectionId: selectedSongUpcomingChord.sectionId, chordIndex: selectedSongUpcomingChord.chordIndex, notes: midiActiveNotes },
       }));
+      setSongGuideReleaseNotes((current) => ({ ...current, [selectedSongId]: midiActiveNotes }));
       const timingEvent = { time: Date.now(), source: 'midi' as const };
       setTimingEvents((current) => ({ ...current, [selectedSongId]: [...(current[selectedSongId] ?? []), timingEvent] }));
       logGuideEvent('guideEvaluation', { songId: selectedSongId, guideIndex: selectedSongGuideIndex, chord: selectedSongUpcomingChord.name, detectedNotes: midiActiveNotes, matched: true });
@@ -1797,9 +1797,8 @@ export function ChordExplorer({
          timestamp: Date.now(),
          timingOffsetMs: guideStartedAtRef.current ? Math.round(timingEvent.time - (guideStartedAtRef.current + (60000 / normalizeSongBpm(selectedSong?.bpm)) * (selectedSongGuideIndex + 1))) : undefined,
          timingSource: 'midi',
-       }]);
+      }]);
       if (songWaitForNotes[selectedSongId] !== false) {
-        setSongGuideReleaseNotes((current) => ({ ...current, [selectedSongId]: midiActiveNotes }));
         const nextGuideIndex = selectedSongGuideIndex + 1;
         setSongGuideTargetIndexes((current) => ({ ...current, [selectedSongId]: nextGuideIndex }));
         if (nextGuideIndex < selectedSongGuideChords.length) {
@@ -1834,11 +1833,13 @@ export function ChordExplorer({
     if (!selectedSongId || !selectedSong || (songVisualModes[selectedSongId] ?? 'chords') === 'chords' || (songVisualModes[selectedSongId] ?? 'chords') === 'falling-notes' || !songGuidePlaying[selectedSongId] || songGuideCountingIn[selectedSongId] || !selectedSongNoteGuideCluster) return;
     const expected = new Set(selectedSongNoteGuideCluster.map((note) => note.pitch));
     const played = new Set(midiActiveNotes);
+    if (!songGuideHasReleasedNotes(songGuideReleaseNotes[selectedSongId] ?? [], midiActiveNotes)) return;
     if (expected.size !== played.size || [...expected].some((note) => !played.has(note))) return;
     const matchKey = `notes:${selectedSongId}:${selectedSongNoteGuideIndex}:${[...expected].join(',')}`;
     if (songGuideAdvanceKey === matchKey) return;
     const frame = window.requestAnimationFrame(() => {
       setSongGuideAdvanceKey(matchKey);
+      setSongGuideReleaseNotes((current) => ({ ...current, [selectedSongId]: midiActiveNotes }));
       if (songWaitForNotes[selectedSongId] === false) {
         const targetChord = selectedSongUpcomingChord?.name ?? [...expected].join('+');
         setGuidedResults((current) => [...current, { id: `guide-result-${Date.now()}-${current.length}`, songId: selectedSongId, sectionId: selectedSongNoteGuideCluster[0]!.sectionId, targetChord, playedNotes: [...midiActiveNotes], matched: true, timestamp: Date.now(), timingSource: 'midi' }]);
@@ -1851,7 +1852,7 @@ export function ChordExplorer({
       else setSongGuideTailPlaying((current) => ({ ...current, [selectedSongId]: true }));
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [midiActiveNotes, selectedSong, selectedSongGuideTargetStarts, selectedSongId, selectedSongNoteClusters, selectedSongNoteEvents, selectedSongNoteGuideCluster, selectedSongNoteGuideIndex, selectedSongUpcomingChord, songGuideAdvanceKey, songGuideCountingIn, songGuidePlaying, songVisualModes, songWaitForNotes]);
+  }, [midiActiveNotes, selectedSong, selectedSongGuideTargetStarts, selectedSongId, selectedSongNoteClusters, selectedSongNoteEvents, selectedSongNoteGuideCluster, selectedSongNoteGuideIndex, selectedSongUpcomingChord, songGuideAdvanceKey, songGuideCountingIn, songGuidePlaying, songGuideReleaseNotes, songVisualModes, songWaitForNotes]);
 
   useEffect(() => {
     activeViewRef.current = activeView;
@@ -3577,7 +3578,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} playing={Boolean(songGuidePlaying[song.id])} guided={Boolean(songGuidePlaying[song.id])} playedNotes={songGuideCountingIn[song.id] ? [] : midiHeldNotes} targetPitches={selectedSongId === song.id ? selectedSongNoteGuideCluster?.filter((note) => note.sectionId === section.id).map((note) => note.pitch) : []} playbackFrame={songPlaybackFrames.get(song.id)} countInStartedAt={songGuideCountingIn[song.id] ? (guideStartedAt[song.id] ?? 0) - songLeadInDurationMs(normalizeSongBpm(song.bpm)) : undefined} countInDurationMs={songLeadInDurationMs(normalizeSongBpm(song.bpm))} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
+      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} playing={Boolean(songGuidePlaying[song.id])} guided={Boolean(songGuidePlaying[song.id])} playedNotes={songGuideCountingIn[song.id] || (songGuidePlaying[song.id] && !songGuideHasReleasedNotes(songGuideReleaseNotes[song.id] ?? [], midiHeldNotes)) ? [] : midiHeldNotes} targetPitches={selectedSongId === song.id ? selectedSongNoteGuideCluster?.filter((note) => note.sectionId === section.id).map((note) => note.pitch) : []} playbackFrame={songPlaybackFrames.get(song.id)} countInStartedAt={songGuideCountingIn[song.id] ? (guideStartedAt[song.id] ?? 0) - songLeadInDurationMs(normalizeSongBpm(song.bpm)) : undefined} countInDurationMs={songLeadInDurationMs(normalizeSongBpm(song.bpm))} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
           const chordNotes = chord.midiNotes ?? chordData?.midiNotes ?? [];
