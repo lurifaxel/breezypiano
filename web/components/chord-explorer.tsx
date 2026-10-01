@@ -108,7 +108,7 @@ import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
 import { writeBrowserCredentials } from '@/lib/browser-persistence';
-import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, type AppView } from '@/lib/navigation-state';
+import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, type AppView, type SongVisualMode } from '@/lib/navigation-state';
 import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-track-controls';
 import { SongHeaderLayout, SongPlaybackSettings } from './song-playback-settings';
 import { SpotifyTrackMenu } from './spotify-track-menu';
@@ -1452,7 +1452,7 @@ export function ChordExplorer({
   const [pendingChordRowBreakBySection, setPendingChordRowBreakBySection] = useState<Record<string, number | null>>({});
   const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
-  const [songVisualModes, setSongVisualModes] = useState<Record<string, 'chords' | 'notes' | 'falling-notes' | 'keyboards' | 'guide' | 'note-guide'>>({});
+  const [songVisualModes, setSongVisualModes] = useState<Record<string, SongVisualMode>>({});
   const [globalKeyboardScrollLeft, setGlobalKeyboardScrollLeft] = useState<number>();
   const [songPlaybackCursorMs, setSongPlaybackCursorMs] = useState<Record<string, number>>({});
   const [songGuideTargetIndexes, setSongGuideTargetIndexes] = useState<Record<string, number>>({});
@@ -1997,9 +1997,13 @@ export function ChordExplorer({
       if (storedNavigation) {
         const navigation = parseNavigationState(storedNavigation);
         if (navigation) {
+          const { selectedSongId: restoredSongId, selectedSongVisualMode: restoredVisualMode } = navigation;
           setActiveView(navigation.activeView);
-          setSelectedSongId(navigation.selectedSongId);
+          setSelectedSongId(restoredSongId);
           setSettingsReturnView(navigation.settingsReturnView);
+          if (restoredSongId && restoredVisualMode) {
+            setSongVisualModes((current) => ({ ...current, [restoredSongId]: restoredVisualMode }));
+          }
         }
       }
       navigationRestoredRef.current = true;
@@ -2008,8 +2012,15 @@ export function ChordExplorer({
 
   useEffect(() => {
     if (!navigationRestoredRef.current) return;
-    try { window.sessionStorage.setItem(navigationKey, serializeNavigationState({ activeView, selectedSongId, settingsReturnView })); } catch { /* session storage is optional */ }
-  }, [activeView, selectedSongId, settingsReturnView]);
+    try {
+      window.sessionStorage.setItem(navigationKey, serializeNavigationState({
+        activeView,
+        selectedSongId,
+        settingsReturnView,
+        ...(selectedSongId ? { selectedSongVisualMode: songVisualModes[selectedSongId] ?? 'chords' } : {}),
+      }));
+    } catch { /* session storage is optional */ }
+  }, [activeView, selectedSongId, settingsReturnView, songVisualModes]);
 
   useEffect(() => {
     logAppEvent('navigation.view_changed', { view: activeView, hasSelectedSong: Boolean(selectedSongId) });

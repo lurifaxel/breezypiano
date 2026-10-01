@@ -9,7 +9,10 @@ export type NavigationState = {
   activeView: AppView;
   selectedSongId: string | null;
   settingsReturnView: Exclude<AppView, 'settings'>;
+  selectedSongVisualMode?: SongVisualMode;
 };
+
+export type SongVisualMode = 'chords' | 'notes' | 'falling-notes' | 'keyboards' | 'guide' | 'note-guide';
 
 export const shouldShowNewSongShortcut = (activeView: AppView) =>
   activeView !== 'settings' && activeView !== 'songs-create';
@@ -31,6 +34,10 @@ function isAppView(value: unknown): value is AppView {
   return typeof value === 'string' && appViews.includes(value as AppView);
 }
 
+function isSongVisualMode(value: unknown): value is SongVisualMode {
+  return value === 'chords' || value === 'notes' || value === 'falling-notes' || value === 'keyboards' || value === 'guide' || value === 'note-guide';
+}
+
 export function parseNavigationState(serialized: string | null): NavigationState | null {
   if (!serialized) return null;
   try {
@@ -49,6 +56,7 @@ export function parseNavigationState(serialized: string | null): NavigationState
       activeView,
       selectedSongId: typeof stored.selectedSongId === 'string' ? stored.selectedSongId : null,
       settingsReturnView,
+      ...(isSongVisualMode(stored.selectedSongVisualMode) ? { selectedSongVisualMode: stored.selectedSongVisualMode } : {}),
     };
   } catch {
     return null;

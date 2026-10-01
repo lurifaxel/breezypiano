@@ -298,6 +298,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-028: The global keyboard dock paints an opaque background through the bottom edge of the screen.
 - SONG-VIEW-029: Falling playback reuses its derived note timeline while the song and section remain unchanged.
 - SONG-VIEW-030: Guided Falling playback renders notes near the playback cursor and omits notes outside its visible runway.
+- SONG-VIEW-031: Reloading Songs restores the selected song's visual mode, and Falling notes starts at the song beginning.
 
 ## Chord projection
 

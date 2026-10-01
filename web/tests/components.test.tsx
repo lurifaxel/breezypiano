@@ -144,6 +144,12 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(parseNavigationState(JSON.stringify({ activeView: 'settings' }))?.settingsReturnView).toBe('chord-explorer');
   });
 
+  it('SONG-VIEW-031: restores the selected Falling mode after reload', () => {
+    const saved = serializeNavigationState({ activeView: 'songs', selectedSongId: 'song-1', settingsReturnView: 'chord-explorer', selectedSongVisualMode: 'falling-notes' });
+    expect(parseNavigationState(saved)).toMatchObject({ activeView: 'songs', selectedSongId: 'song-1', selectedSongVisualMode: 'falling-notes' });
+    expect(parseNavigationState(JSON.stringify({ activeView: 'songs', selectedSongVisualMode: 'invalid' }))).not.toHaveProperty('selectedSongVisualMode');
+  });
+
   it('SETTINGS-29: hides the New song shortcut while Settings replaces app navigation', () => {
     expect(shouldShowNewSongShortcut('settings')).toBe(false);
     expect(shouldShowNewSongShortcut('songs')).toBe(true);
