@@ -9,12 +9,8 @@ await mkdir(artifactRoot, { recursive: true });
 const outputDir = await mkdtemp(resolve(artifactRoot, 'falling-smoothness-'));
 const port = await availablePort();
 const baseUrl = `http://127.0.0.1:${port}`;
-const service = await managedService(resolve(webRoot, 'node_modules/.bin/storybook'), ['dev', '--ci', '--port', String(port), '--no-open'], {
-  cwd: webRoot,
-  url: `${baseUrl}/index.json`,
-  logPath: resolve(outputDir, 'storybook.log'),
-});
-const browser = await chromium.launch({ headless: true });
+let service;
+let browser;
 
 async function measure(page, storyId, scrollEnabled) {
   await page.goto(`${baseUrl}/iframe.html?id=${storyId}&viewMode=story`, { waitUntil: 'networkidle' });
@@ -31,14 +27,17 @@ async function measure(page, storyId, scrollEnabled) {
     const maxScroll = timeline.scrollHeight - timeline.clientHeight;
     const frameDeltas = [];
     const longTasks = [];
+    const startedAt = performance.now();
+    const collectLongTasks = (entries) => longTasks.push(...entries
+      .filter(({ startTime }) => startTime >= startedAt && startTime < startedAt + sampleDuration)
+      .map(({ startTime, duration }) => ({ startTime, duration })));
     const observer = PerformanceObserver.supportedEntryTypes.includes('longtask')
-      ? new PerformanceObserver((list) => longTasks.push(...list.getEntries().map(({ startTime, duration }) => ({ startTime, duration }))))
+      ? new PerformanceObserver((list) => collectLongTasks(list.getEntries()))
       : null;
-    observer?.observe({ type: 'longtask', buffered: true });
+    observer?.observe({ type: 'longtask', buffered: false });
     let previousFrame;
     let previousScroll = timeline.scrollTop;
     let totalScrollDistance = 0;
-    const startedAt = performance.now();
     await new Promise((resolve) => {
       const sample = (timestamp) => {
         if (previousFrame !== undefined) frameDeltas.push(timestamp - previousFrame);
@@ -57,7 +56,10 @@ async function measure(page, storyId, scrollEnabled) {
       };
       requestAnimationFrame(sample);
     });
-    observer?.disconnect();
+    if (observer) {
+      collectLongTasks(observer.takeRecords());
+      observer.disconnect();
+    }
     frameDeltas.sort((a, b) => a - b);
     const missedFrames = frameDeltas.filter((delta) => delta > 20).length;
     return {
@@ -112,6 +114,12 @@ async function measureBrowserBaseline(page) {
 }
 
 try {
+  service = await managedService(resolve(webRoot, 'node_modules/.bin/storybook'), ['dev', '--ci', '--port', String(port), '--no-open'], {
+    cwd: webRoot,
+    url: `${baseUrl}/index.json`,
+    logPath: resolve(outputDir, 'storybook.log'),
+  });
+  browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const browserBaseline = await measureBrowserBaseline(page);
   const scrollOnly = await measure(page, 'songs-fallingnotes--falling-smoothness-scroll-only', true);
@@ -128,6 +136,6 @@ try {
   await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ outputDir, reportPath, ...report }, null, 2));
 } finally {
-  await browser.close();
-  await service.stop();
+  await browser?.close();
+  await service?.stop();
 }
