@@ -165,6 +165,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-GROUP-002: Dropping a grouped chord onto a single chord creates a group from those two chords.
 - SONG-GROUP-003: Regrouping a member of an existing hand group reuses that hand and preserves the other group.
 - SONG-GROUP-004: Dropping a grouped shard in the lane removes it from its group and preserves other groups.
+- SONG-GROUP-005: Dropping a grouped shard onto a single chord forms a group before the hover preview delay expires.
 - A single chord never has a grouping box.
 - Groups have clearly visible internal padding and a larger gap from neighboring groups/single chords.
 

@@ -3304,7 +3304,7 @@ export function ChordExplorer({
           const sourceIndexes = chordIndexesForHand(chordGroups, draggedGroupHand, chords.length);
           reorderSectionItems(song.id, section, Math.min(...sourceIndexes), index);
         } else if (draggedChord && dragPreview?.kind === 'reorder' && !isPendingGroup) reorderChords(song.id, section, dragPreview.index ?? index, dragPreview.position === 'after' ? 'after' : 'before');
-        else if (draggedChord && isGroupedChord(draggedChord.index) && dragPreview?.kind === 'group') groupDraggedChordWith(song.id, section, index);
+        else if (draggedChord && isGroupedChord(draggedChord.index) && (dragPreview?.kind === 'group' || isPendingGroup)) groupDraggedChordWith(song.id, section, index);
         else if (draggedChord && isGroupedChord(draggedChord.index)) ungroupDraggedChord(song.id, section);
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();

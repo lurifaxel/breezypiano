@@ -334,6 +334,21 @@ export const MidDragGroupedShardOntoSingleChord: Story = {
   },
 };
 
+export const MidDragGroupedShardDroppedBeforeGroupPreview: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F', { chordGroups: { left: [0, 1], right: [] } })),
+  play: async ({ canvasElement }) => {
+    const target = '[data-chord-index="2"]';
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="0"] button', () => {
+      const bounds = canvasElement.querySelector<HTMLElement>(target)!.getBoundingClientRect();
+      return [{ x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }];
+    }, target, true);
+    const createdGroup = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
+    if (!createdGroup?.querySelector('[data-chord-index="0"]') || !createdGroup.querySelector('[data-chord-index="2"]')) {
+      throw new Error('SONG-GROUP-005: dropping before the preview delay still forms the group.');
+    }
+  },
+};
+
 export const MidDragGroupedShardGroupPreviewCollapsesSource: Story = {
   beforeEach: () => resetStoryData(song('C G Am F', { chordGroups: { left: [0, 1], right: [] } })),
   play: async ({ canvasElement }) => {
