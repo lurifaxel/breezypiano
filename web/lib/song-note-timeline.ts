@@ -136,7 +136,7 @@ export const songSectionStartMs = (song: NoteTimelineSong, sectionId: string, no
   const sourceStartMs = section?.noteEvents?.length
     ? Math.min(...section.noteEvents.map((note) => note.start)) * (60000 / Math.max(1, song.bpm ?? 100))
     : song.score
-      ? Math.min(...song.score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.startTick)) * (60000 / (Math.max(1, song.score.tempoMap[0]?.bpm ?? 100) * song.score.ticksPerQuarter))
+      ? Math.min(...song.score.notes.filter((note) => note.sectionId === sectionId).map((note) => note.startTick)) * (60000 / (Math.max(1, song.bpm ?? song.score.tempoMap[0]?.bpm ?? 100) * song.score.ticksPerQuarter))
       : 0;
   return Number.isFinite(firstTimelineNote) ? firstTimelineNote - sourceStartMs : 0;
 };

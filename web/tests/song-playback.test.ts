@@ -82,9 +82,11 @@ void test('SONG-VIEW-035: canonical Falling notes follow the selected song BPM',
   });
   assert.equal(result.ok, true);
   if (!result.ok) return;
-  const notes = buildSongNoteTimeline({ sections: [], score: result.value, bpm: 200 });
+  const song = { sections: [{ id: 'verse', progression: '' }], score: result.value, bpm: 200 };
+  const notes = buildSongNoteTimeline(song);
   assert.equal(notes[0]?.start, 1200);
   assert.equal(notes[0]?.duration, 300);
+  assert.equal(songSectionStartMs(song, 'verse', notes), 0, 'SONG-VIEW-035: section offsets use the selected song BPM');
 });
 
 void test('SONG-VIEW-036: BPM edits preserve the cursor position in beats', () => {
