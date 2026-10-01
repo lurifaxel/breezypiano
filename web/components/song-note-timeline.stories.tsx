@@ -49,7 +49,7 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWa
         </section>
       </div>
       <div aria-label="Bottom piano keyboard" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-3 shadow-xl">
-        <PianoKeyboard activeNotes={[]} fitToWidth ariaLabel="Global piano keyboard" className="h-24" />
+        <PianoKeyboard activeNotes={[]} ariaLabel="Global piano keyboard" className="h-24" />
       </div>
     </div>
   </main>;

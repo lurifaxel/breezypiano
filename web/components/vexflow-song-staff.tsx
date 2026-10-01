@@ -98,7 +98,16 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
         const target = guided && targetPitches.includes(pitch);
         const correct = activePitches.includes(pitch) && (!guided || target);
         head.dataset.noteheadPitch = pitchLabel(pitch);
-        if (target) head.dataset.noteheadTarget = 'true';
+        if (target) {
+          head.dataset.noteheadTarget = 'true';
+          if (!correct) {
+            const glyph = head.querySelector('text');
+            glyph?.setAttribute('fill', 'transparent');
+            glyph?.setAttribute('stroke', '#fbbf24');
+            glyph?.setAttribute('stroke-width', '1.25');
+            glyph?.setAttribute('paint-order', 'stroke fill');
+          }
+        }
         if (correct) {
           head.dataset.noteheadCorrect = 'true';
           head.style.filter = 'drop-shadow(0 0 5px rgba(250,204,21,.9))';
@@ -238,6 +247,6 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
       {section.repeatRegions?.length ? <span data-notation-repeat="true" data-repeat-count={section.repeatRegions.map((repeat) => repeat.times).join(',')} className="sr-only" aria-hidden="true" /> : null}
       {dynamic ? <span data-notation-dynamic="true" className="absolute left-[14%] top-[8rem] z-20 font-serif text-xl italic text-white/80" aria-hidden="true">{dynamic}</span> : null}
     </div>
-    <span className="pointer-events-none absolute bottom-5 right-2 z-40 rounded bg-zinc-950/90 px-2 py-1 text-[10px] text-white/75">Scroll to see full score</span>
+    <span className="pointer-events-none absolute left-4 top-10 z-40 rounded bg-zinc-950/90 px-2 py-1 text-[10px] text-white/75">Scroll to see full score</span>
   </section>;
 }

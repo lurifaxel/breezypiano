@@ -16,6 +16,7 @@ import {
   songPlaybackCursorAfterTarget,
   songPlaybackCursorAt,
   songPlaybackEndMs,
+  songLeadInDurationMs,
   songPlaybackIndexAfterNoteCluster,
   songNoteStartAtSectionRepeat,
   songFallingCountInMs,
@@ -65,6 +66,11 @@ void test('SONG-NOTES-023: playback ends at the end of the final 4/4 bar', () =>
   const notes = [{ id: 'last', pitch: 60, start: 0, duration: 1500, sectionId: 'verse', chordIndex: 0 }];
   assert.equal(songPlaybackEndMs(notes, 120), 2000);
   assert.equal(songPlaybackEndMs([{ ...notes[0]!, start: 0, duration: 2000 }], 120), 2000);
+});
+
+void test('SONG-PLAY-027: lead-in lasts two 4/4 bars at the song tempo', () => {
+  assert.equal(songLeadInDurationMs(120), 4000);
+  assert.equal(songLeadInDurationMs(100), 4800);
 });
 
 void test('SONG-NOTES-004: shared playback frame identifies active and upcoming note occurrences', () => {

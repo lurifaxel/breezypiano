@@ -548,6 +548,7 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
     expect(chord?.getAttribute('data-note-active')).toBeNull();
     expect(chord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-target')).toBe('true');
     expect(chord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-correct')).toBeNull();
+    expect(chord?.querySelector('[data-notehead-pitch="E4"] text')?.getAttribute('stroke')).toBe('#fbbf24');
     rerender(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} guided playedNotes={[60]} targetPitches={[60, 64]} />);
     const updatedChord = container.querySelector('[data-note-pitches="C4,E4"]');
     expect(updatedChord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-correct')).toBe('true');
