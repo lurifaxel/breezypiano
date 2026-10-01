@@ -264,6 +264,33 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
       scrollWidth.mockRestore();
     }
   });
+
+  it('SONG-VIEW-034: does not re-center the song pitch range when held notes remain safely visible', () => {
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const originalScrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo');
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect(200 + (midi - 60) * 20, 0, 20, 100) : new DOMRect();
+    });
+    try {
+      const { rerender } = render(<PianoKeyboard activeNotes={[]} centerNotes={[60, 62]} interactive />);
+      rerender(<PianoKeyboard activeNotes={[60]} centerNotes={[60, 62]} interactive />);
+      expect(scrollTo).not.toHaveBeenCalled();
+      now.mockReturnValue(500);
+      rerender(<PianoKeyboard activeNotes={[21]} centerNotes={[60, 62]} interactive />);
+      expect(scrollTo).toHaveBeenCalledOnce();
+    } finally {
+      requestFrame.mockRestore();
+      now.mockRestore();
+      if (originalScrollTo) Object.defineProperty(HTMLElement.prototype, 'scrollTo', originalScrollTo);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+      bounds.mockRestore();
+    }
+  });
 });
 
 describe('COMPONENT-003: AI chord visual', () => {

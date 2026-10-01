@@ -109,6 +109,7 @@ export function PianoKeyboard({
   const hasCenteredRef = useRef(false);
   const lastRecenterAtRef = useRef(0);
   const centeredPreviewRef = useRef(false);
+  const centeredSongPitchRangeRef = useRef('');
   const previousActiveLengthRef = useRef(activeNotes.length);
   const centralNotes = centralActiveNotes(activeNotes);
   const centralPreviewNotes = centralActiveNotes(previewNotes);
@@ -120,14 +121,16 @@ export function PianoKeyboard({
 
   useEffect(() => {
     const viewport = scrollViewportRef.current;
+    if (!isCenteringSongNotes) centeredSongPitchRangeRef.current = '';
     if (!viewport || !centeringNotes.length || (!centerActiveNotes && !isCenteringSongNotes)) return;
 
     const frame = window.requestAnimationFrame(() => {
       const isPreviewCentering = !activeNotes.length && !isCenteringSongNotes;
+      const initialSongCentering = isCenteringSongNotes && centeredSongPitchRangeRef.current !== centeringKey;
       const playbackStarted = activeNotes.length > 0 && previousActiveLengthRef.current === 0;
       previousActiveLengthRef.current = activeNotes.length;
-      if (playbackStarted && centeredPreviewRef.current) return;
-      const selector = isCenteringSongNotes ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"]';
+      if (playbackStarted && centeredPreviewRef.current && !initialSongCentering) return;
+      const selector = initialSongCentering ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"]';
       const activeElements = [...viewport.querySelectorAll<HTMLElement>(selector)];
       if (!activeElements.length) return;
       const activeBounds = activeElements.reduce((bounds, element) => {
@@ -136,9 +139,10 @@ export function PianoKeyboard({
       }, { left: Infinity, right: -Infinity });
       const activeCenter = (activeBounds.left + activeBounds.right) / 2;
       const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
-      if (!isCenteringSongNotes && !shouldRecenterKeyboard({
+      if (!initialSongCentering && !shouldRecenterKeyboard({
         hasCentered: hasCenteredRef.current,
-        activeCenter,
+        activeLeft: activeBounds.left,
+        activeRight: activeBounds.right,
         viewportLeft: viewport.getBoundingClientRect().left,
         viewportWidth: viewport.clientWidth,
         now: performance.now(),
@@ -154,6 +158,7 @@ export function PianoKeyboard({
         onScrollLeftChange?.(left);
       }
       hasCenteredRef.current = true;
+      if (initialSongCentering) centeredSongPitchRangeRef.current = centeringKey;
       if (isPreviewCentering) centeredPreviewRef.current = true;
       lastRecenterAtRef.current = performance.now();
     });

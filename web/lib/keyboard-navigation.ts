@@ -1,6 +1,7 @@
 export const shouldRecenterKeyboard = ({
   hasCentered,
-  activeCenter,
+  activeLeft,
+  activeRight,
   viewportLeft,
   viewportWidth,
   now,
@@ -8,13 +9,15 @@ export const shouldRecenterKeyboard = ({
   throttleMs = 120,
 }: {
   hasCentered: boolean;
-  activeCenter: number;
+  activeLeft: number;
+  activeRight: number;
   viewportLeft: number;
   viewportWidth: number;
   now: number;
   lastRecenterAt: number;
   throttleMs?: number;
-}) => !hasCentered
-  || (now - lastRecenterAt >= throttleMs
-    && (activeCenter < viewportLeft + viewportWidth * 0.25
-      || activeCenter > viewportLeft + viewportWidth * 0.75));
+}) => {
+  const margin = Math.min(80, viewportWidth * 0.08);
+  return !hasCentered || (now - lastRecenterAt >= throttleMs
+    && (activeLeft < viewportLeft + margin || activeRight > viewportLeft + viewportWidth - margin));
+};
