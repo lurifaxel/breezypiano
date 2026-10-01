@@ -18,6 +18,7 @@ import {
   songNoteStartAtSectionRepeat,
   songFallingCountInMs,
   songFallingCursorAt,
+  rescaleSongPlaybackCursor,
 } from '../lib/song-playback.ts';
 import { buildSongNoteTimeline, songSectionStartMs } from '../lib/song-note-timeline.ts';
 import { normalizeScoreDraft } from '../lib/score-graph.ts';
@@ -69,6 +70,32 @@ void test('SONG-NOTES-004: shared playback frame identifies active and upcoming 
 
 void test('SONG-VIEW-020: shared playback frame retains the negative count-in cursor', () => {
   assert.equal(songPlaybackFrameAt([], -2000).cursorMs, -2000);
+});
+
+void test('SONG-VIEW-035: canonical Falling notes follow the selected song BPM', () => {
+  const result = normalizeScoreDraft({
+    title: 'Tempo override',
+    sections: [{ id: 'verse', name: 'Verse', notes: [
+      { id: 'late', pitch: 60, startTick: 3840, durationTicks: 960, hand: 'right' },
+    ] }],
+    tempoMap: [{ startTick: 0, bpm: 100 }],
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const notes = buildSongNoteTimeline({ sections: [], score: result.value, bpm: 200 });
+  assert.equal(notes[0]?.start, 1200);
+  assert.equal(notes[0]?.duration, 300);
+});
+
+void test('SONG-VIEW-036: BPM edits preserve the cursor position in beats', () => {
+  assert.equal(rescaleSongPlaybackCursor(3000, 40, 240), 500);
+  assert.equal(rescaleSongPlaybackCursor(-3000, 40, 240), -500);
+});
+
+void test('SONG-VIEW-038: Falling hints stay on the currently sounding cluster', () => {
+  const starts = [0, 500, 1000];
+  assert.equal(songPlaybackContainingIndexAt(starts, 100), 0);
+  assert.equal(songPlaybackContainingIndexAt(starts, 500), 1);
 });
 
 void test('SONG-NOTES-004: switching views derives each target from the retained cursor', () => {

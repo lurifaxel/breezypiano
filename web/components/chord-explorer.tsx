@@ -78,7 +78,7 @@ import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceN
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
-import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster, songPlaybackIndexAt } from '@/lib/song-playback';
+import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster, songPlaybackIndexAt } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
@@ -269,10 +269,13 @@ const buildScoreForSections = (title: string, artist: string, sections: SongSect
   })),
   chordAnnotations: sections.flatMap((section) => parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes).map((chord, chordIndex) => {
     const prefix = `${section.id}-note-${chordIndex}-`;
+    const midiSequence = chord.midiSequence ?? [];
+    const pitches = chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? [];
+    const sequence = chordShardSequence(pitches, defaultChordShardMode(chord.mode, midiSequence), midiSequence);
     const noteIds = section.noteEvents
       ?.filter((note) => Math.round(note.start * SCORE_TICKS_PER_QUARTER) === chordIndex * SCORE_TICKS_PER_QUARTER * 4)
       .map((note) => note.id)
-      ?? (chord.midiSequence?.length ? chord.midiSequence : chord.midiNotes ?? parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? []).map((_, noteIndex) => `${prefix}${noteIndex}`);
+      ?? sequence.map((_, noteIndex) => `${prefix}${noteIndex}`);
     return { id: `${section.id}-chord-${chordIndex}`, label: chord.name, noteIds, startTick: chordIndex * SCORE_TICKS_PER_QUARTER * 4, durationTicks: SCORE_TICKS_PER_QUARTER * 4, provenance: 'authored' as const };
   }).filter((annotation) => annotation.noteIds.length)),
   repeats: sections.flatMap((section) => (section.repeatRegions ?? []).map((repeat) => ({ id: repeat.id, startMeasureId: `${section.id}-measure-${repeat.startMeasureIndex + 1}`, endMeasureId: `${section.id}-measure-${repeat.endMeasureIndex + 1}`, times: repeat.times }))),
@@ -1485,6 +1488,9 @@ export function ChordExplorer({
   const metronomeTimerRef = useRef<number | null>(null);
   const metronomeBeatRef = useRef(0);
   const fallingPlaybackElapsedRef = useRef<Record<string, number>>({});
+  const fallingPlaybackBpmRef = useRef<Record<string, number>>({});
+  const fallingPlaybackCursorRef = useRef<Record<string, number>>({});
+  const fallingPlaybackActiveRef = useRef<Record<string, boolean>>({});
   const guideStartedAtRef = useRef(0);
   const microphoneStreamRef = useRef<MediaStream | null>(null);
   const microphoneTimerRef = useRef<number | null>(null);
@@ -1554,10 +1560,10 @@ export function ChordExplorer({
   const songNoteTimelines = useMemo(() => new Map(songs.map((song) => [song.id, buildSongNoteTimeline(song)])), [songs]);
   const selectedSongNoteEvents = useMemo(() => selectedSong ? songNoteTimelines.get(selectedSong.id) ?? [] : [], [selectedSong, songNoteTimelines]);
   const selectedSongPlaybackCursorMs = selectedSongId ? songPlaybackCursorMs[selectedSongId] ?? 0 : 0;
-  const songPlaybackFrames = useMemo(() => new Map(songs.map((song) => [
-    song.id,
-    songPlaybackFrameAt(songNoteTimelines.get(song.id) ?? [], songPlaybackCursorMs[song.id] ?? 0),
-  ])), [songs, songNoteTimelines, songPlaybackCursorMs]);
+  const selectedSongPlaybackFrame = useMemo(
+    () => songPlaybackFrameAt(selectedSongNoteEvents, selectedSongPlaybackCursorMs),
+    [selectedSongNoteEvents, selectedSongPlaybackCursorMs],
+  );
   const selectedSongGuideTargetStarts = useMemo(() => selectedSong
     ? selectedSongGuideChords.map((target) => songGuideTargetStart(selectedSong, target, selectedSongNoteEvents))
     : [], [selectedSong, selectedSongGuideChords, selectedSongNoteEvents]);
@@ -1575,7 +1581,7 @@ export function ChordExplorer({
     : null, [guideStartedAt, selectedSong, selectedSongId, timingEvents]);
   const selectedSongFollowingChord = selectedSongGuideChords[selectedSongGuideIndex + 1] ?? null;
   const selectedSongNoteClusters = useMemo(() => noteTimelineClusters(selectedSongNoteEvents), [selectedSongNoteEvents]);
-  const selectedSongNoteGuideIndex = songPlaybackIndexAt(selectedSongNoteClusters.map((cluster) => cluster[0]?.start ?? 0), selectedSongPlaybackCursorMs);
+  const selectedSongNoteGuideIndex = songPlaybackContainingIndexAt(selectedSongNoteClusters.map((cluster) => cluster[0]?.start ?? 0), selectedSongPlaybackCursorMs);
   const selectedSongNoteGuideCluster = selectedSongNoteClusters[selectedSongNoteGuideIndex] ?? null;
   const selectedSongGuideMatched = Boolean(
     selectedSongUpcomingChord
@@ -1690,11 +1696,19 @@ export function ChordExplorer({
   }, [playMetronomeTick, selectedSongGuideIsPlaying, selectedSongId, songs]);
 
   useEffect(() => {
-    if (!selectedSongId || !selectedSong || !songGuidePlaying[selectedSongId] || activeView !== 'songs' || (songVisualModes[selectedSongId] ?? 'chords') !== 'falling-notes') return;
+    if (!selectedSongId || !selectedSong || !songGuidePlaying[selectedSongId] || !fallingPlaybackActiveRef.current[selectedSongId]) return;
     const songId = selectedSongId;
     const bpm = normalizeSongBpm(selectedSong.bpm);
     const countInMs = songFallingCountInMs(bpm);
     const endOfTimeline = selectedSongNoteEvents.reduce((end, note) => Math.max(end, note.start + note.duration), 0);
+    const previousBpm = fallingPlaybackBpmRef.current[songId];
+    if (previousBpm && previousBpm !== bpm) {
+      const cursor = rescaleSongPlaybackCursor(fallingPlaybackCursorRef.current[songId] ?? 0, previousBpm, bpm);
+      fallingPlaybackCursorRef.current[songId] = cursor;
+      fallingPlaybackElapsedRef.current[songId] = cursor + countInMs;
+      setSongPlaybackCursorMs((current) => ({ ...current, [songId]: cursor }));
+    }
+    fallingPlaybackBpmRef.current[songId] = bpm;
     let previousFrame: number | undefined;
     let frame = 0;
     const advance = (time: number) => {
@@ -1702,17 +1716,20 @@ export function ChordExplorer({
       previousFrame = time;
       const elapsed = fallingPlaybackElapsedRef.current[songId] ?? 0;
       if (elapsed >= countInMs + endOfTimeline) {
+        fallingPlaybackCursorRef.current[songId] = endOfTimeline;
         setSongPlaybackCursorMs((current) => ({ ...current, [songId]: endOfTimeline }));
         logGuideEvent('guideComplete', { songId, guideLength: selectedSongNoteClusters.length, automaticStop: true });
         setSongGuidePlaying((current) => ({ ...current, [songId]: false }));
         return;
       }
-      setSongPlaybackCursorMs((current) => ({ ...current, [songId]: songFallingCursorAt(elapsed, bpm) }));
+      const cursor = songFallingCursorAt(elapsed, bpm);
+      fallingPlaybackCursorRef.current[songId] = cursor;
+      setSongPlaybackCursorMs((current) => ({ ...current, [songId]: cursor }));
       frame = window.requestAnimationFrame(advance);
     };
     frame = window.requestAnimationFrame(advance);
     return () => window.cancelAnimationFrame(frame);
-  }, [activeView, selectedSong, selectedSongId, selectedSongNoteClusters.length, selectedSongNoteEvents, songGuidePlaying, songVisualModes]);
+  }, [selectedSong, selectedSongId, selectedSongNoteClusters.length, selectedSongNoteEvents, songGuidePlaying, songVisualModes]);
 
   useEffect(() => {
     if (
@@ -2118,7 +2135,7 @@ export function ChordExplorer({
     }
   };
 
-  const toggleSongGuidePlayback = (song: Song) => {
+  const toggleSongGuidePlayback = (song: Song, forceFalling = false) => {
     const playing = songGuidePlaying[song.id] ?? false;
     if (playing) {
       logGuideEvent('guideStop', { songId: song.id, reason: 'user' });
@@ -2131,6 +2148,7 @@ export function ChordExplorer({
       }
       setSongGuideTargetIndexes((current) => ({ ...current, [song.id]: 0 }));
       setSongGuidePlaying((current) => ({ ...current, [song.id]: false }));
+      fallingPlaybackActiveRef.current[song.id] = false;
       return;
     }
     startGuideRun();
@@ -2152,8 +2170,14 @@ export function ChordExplorer({
         })),
       }),
     });
-    setSongPlaybackCursorMs((current) => ({ ...current, [song.id]: songVisualModes[song.id] === 'falling-notes' ? songFallingCursorAt(0, song.bpm) : 0 }));
+    const bpm = normalizeSongBpm(song.bpm);
+    const falling = forceFalling || songVisualModes[song.id] === 'falling-notes';
+    const initialCursor = falling ? songFallingCursorAt(0, bpm) : 0;
+    setSongPlaybackCursorMs((current) => ({ ...current, [song.id]: initialCursor }));
     fallingPlaybackElapsedRef.current[song.id] = 0;
+    fallingPlaybackBpmRef.current[song.id] = bpm;
+    fallingPlaybackCursorRef.current[song.id] = initialCursor;
+    fallingPlaybackActiveRef.current[song.id] = falling;
     setSongGuideTargetIndexes((current) => ({ ...current, [song.id]: 0 }));
     setSongGuideLastMatched((current) => ({ ...current, [song.id]: null }));
     setSongGuideAdvanceKey(null);
@@ -2943,8 +2967,20 @@ export function ChordExplorer({
     if (action.type === 'set_song_playback') {
       if (!song) return fail(`Song ${action.songId} was not found`);
       if (action.playing) {
+        if (!songViewFeatures.fallingNotes) return fail('Falling notes playback is disabled');
+        setActiveView('songs');
+        setSelectedSongId(song.id);
+        setSidebarOpen(false);
+        fallingPlaybackActiveRef.current[song.id] = true;
         setSongVisualModes((current) => ({ ...current, [action.songId]: 'falling-notes' }));
-        if (!songGuidePlaying[action.songId]) toggleSongGuidePlayback(song);
+        if (songGuidePlaying[action.songId]) {
+          const bpm = normalizeSongBpm(song.bpm);
+          const cursor = songFallingCursorAt(0, bpm);
+          fallingPlaybackElapsedRef.current[song.id] = 0;
+          fallingPlaybackBpmRef.current[song.id] = bpm;
+          fallingPlaybackCursorRef.current[song.id] = cursor;
+          setSongPlaybackCursorMs((current) => ({ ...current, [song.id]: cursor }));
+        } else toggleSongGuidePlayback(song, true);
       } else if (songGuidePlaying[action.songId]) toggleSongGuidePlayback(song);
       return done();
     }
@@ -3441,7 +3477,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} guided={Boolean(songGuidePlaying[song.id])} playedNotes={midiHeldNotes} playbackFrame={songPlaybackFrames.get(song.id)} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
+      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} guided={Boolean(songGuidePlaying[song.id])} playedNotes={midiHeldNotes} playbackFrame={song.id === selectedSongId ? selectedSongPlaybackFrame : undefined} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
           const chordNotes = chord.midiNotes ?? chordData?.midiNotes ?? [];
@@ -3973,7 +4009,7 @@ export function ChordExplorer({
       />
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] backdrop-blur-xl sm:px-3 sm:pt-3 sm:pb-0">
         <div data-testid="global-keyboard-chord" className="pointer-events-none mb-2 flex items-baseline gap-2 rounded-md border border-white/10 bg-zinc-950/80 px-2 py-1 backdrop-blur"><span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span><strong className="font-heading text-sm text-amber-200">{keyboardPlayingLabel}</strong></div>
-        {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={globalKeyboardPlayedNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? songPlaybackFrames.get(selectedSong.id) : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
+        {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
           centerNotes={fallingKeyboardCenterNotes}

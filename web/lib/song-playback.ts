@@ -20,6 +20,9 @@ export const songFallingCountInMs = (bpm: unknown) => 4 * 60000 / normalizeSongB
 export const songFallingCursorAt = (elapsedMs: number, bpm: unknown) =>
   Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0) - songFallingCountInMs(bpm);
 
+export const rescaleSongPlaybackCursor = (cursorMs: number, fromBpm: unknown, toBpm: unknown) =>
+  cursorMs * normalizeSongBpm(fromBpm) / normalizeSongBpm(toBpm);
+
 export function metronomeBeat(index: number): { beat: number; accented: boolean } {
   const beat = ((index % 4) + 4) % 4 + 1;
   return { beat, accented: beat === 1 || beat === 3 };
