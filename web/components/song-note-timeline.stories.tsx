@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
 import { songPlaybackEndMs, songPlaybackFrameAt } from '@/lib/song-playback';
 import { GripVertical, Volume2 } from 'lucide-react';
@@ -10,7 +11,7 @@ import { Input } from './ui/input';
 import { Card, CardContent, CardHeader } from './ui/card';
 import { SongPlaybackSettings } from './song-playback-settings';
 
-function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWaitForNotes = true }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number; initialWaitForNotes?: boolean }) {
+function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWaitForNotes = true, playedNotes = [], targetPitches = [], bpmDisabled = false }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number; initialWaitForNotes?: boolean; playedNotes?: number[]; targetPitches?: number[]; bpmDisabled?: boolean }) {
   const [waitForNotes, setWaitForNotes] = useState(initialWaitForNotes);
   const [playing, setPlaying] = useState(false);
   return <main className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -29,7 +30,7 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWa
           <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
             <CardHeader className="pb-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} transposeOffset={transposeOffset} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${((transposeOffset % 12) + 12) % 12}`} onTranspose={() => undefined} />
+                <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} transposeOffset={transposeOffset} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${((transposeOffset % 12) + 12) % 12}`} onTranspose={() => undefined} />
                 <nav aria-label="Song visual mode" className="flex shrink-0 items-center gap-1">
                   <Button type="button" variant="outline" size="sm" aria-label="Show chords">Chords</Button>
                   <Button type="button" variant="default" size="sm" aria-label="Show classical notes" aria-pressed="true">Notes</Button>
@@ -49,7 +50,8 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWa
         </section>
       </div>
       <div aria-label="Bottom piano keyboard" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-3 shadow-xl">
-        <PianoKeyboard activeNotes={[]} ariaLabel="Global piano keyboard" className="h-24" />
+        <div className="mb-2 rounded-lg border border-white/10 px-2 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground" aria-live="polite">{playedNotes.length ? `Playing ${playedNotes.map((note) => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][note % 12] + (Math.floor(note / 12) - 1)).join(' ')}` : 'Ready'}</div>
+        <PianoKeyboard activeNotes={playedNotes.filter((note) => targetPitches.includes(note))} playedNotes={playedNotes} hintNotes={targetPitches} ariaLabel="Global piano keyboard" className="h-24 sm:h-32 lg:h-36" />
       </div>
     </div>
   </main>;
@@ -199,14 +201,36 @@ const meta = {
   title: 'Songs/Sheet Music',
   component: SongStaffNotation,
   parameters: { a11y: { test: 'error' }, layout: 'fullscreen' },
-  render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0}><SongStaffNotation {...args} /></SongsViewFrame>,
+  render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0} playedNotes={args.playedNotes} targetPitches={args.targetPitches}><SongStaffNotation {...args} /></SongsViewFrame>,
   args: { song, section: song.sections[0] },
 } satisfies Meta<typeof SongStaffNotation>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function LiveCountInStory({ args }: { args: ComponentProps<typeof SongStaffNotation> }) {
+  const [countInStartedAt] = useState(() => Date.now() + 3000);
+  return <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0} playedNotes={args.playedNotes} targetPitches={args.targetPitches} bpmDisabled>
+    <SongStaffNotation {...args} countInStartedAt={countInStartedAt} />
+  </SongsViewFrame>;
+}
+
 export const ClassicalScore: Story = {};
+
+export const MixedDurationChord: Story = {
+  args: {
+    song: { bpm: 100, sections: [{ id: 'mixed', name: 'Mixed duration', progression: '', noteEvents: [
+      { id: 'sustained-c', pitch: 60, start: 0, duration: 2, hand: 'right' },
+      { id: 'quarter-e', pitch: 64, start: 0, duration: 1, hand: 'right' },
+      { id: 'next-g', pitch: 67, start: 1, duration: 1, hand: 'right' },
+    ] }] },
+    section: { id: 'mixed', name: 'Mixed duration', progression: '', noteEvents: [
+      { id: 'sustained-c', pitch: 60, start: 0, duration: 2, hand: 'right' },
+      { id: 'quarter-e', pitch: 64, start: 0, duration: 1, hand: 'right' },
+      { id: 'next-g', pitch: 67, start: 1, duration: 1, hand: 'right' },
+    ] },
+  },
+};
 
 const simultaneousChordSection = {
   id: 'simultaneous-chord',
@@ -238,11 +262,12 @@ export const SharedPlaybackCursor: Story = {
 };
 
 export const CountInPlayhead: Story = {
-  args: { guided: true, targetPitches: [72], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 0), countInStartedAt: Date.now() - 4300, countInDurationMs: 4800 },
+  args: { guided: true, targetPitches: [72], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 0), countInDurationMs: 4800 },
+  render: (args) => <LiveCountInStory args={args} />,
 };
 
 export const GuidedPlayback: Story = {
-  args: { playing: true, guided: true, playedNotes: [72, 48], targetPitches: [72] },
+  args: { playing: true, guided: true, playedNotes: [72, 48], targetPitches: [72], targetStartMs: 0 },
 };
 
 export const PartialChordFeedback: Story = {
@@ -255,7 +280,7 @@ export const CompletedChordFeedback: Story = {
 
 export const TempoFollowingPlayback: Story = {
   args: { playing: true, guided: true, playedNotes: [72], targetPitches: [72], playbackFrame: songPlaybackFrameAt(buildSongNoteTimeline(song), 800) },
-  render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0} initialWaitForNotes={false}><SongStaffNotation {...args} /></SongsViewFrame>,
+  render: (args) => <SongsViewFrame bpm={args.song.bpm ?? 100} sectionName={args.section.name ?? 'Section'} transposeOffset={args.song.transposeOffset ?? 0} initialWaitForNotes={false} playedNotes={args.playedNotes} targetPitches={args.targetPitches}><SongStaffNotation {...args} /></SongsViewFrame>,
 };
 
 export const FinalBarPlayhead: Story = {

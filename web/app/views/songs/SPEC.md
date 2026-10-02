@@ -275,7 +275,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-017: Canonical note velocity can produce a restrained dynamic marking without changing note timing or pitch.
 - SONG-NOTES-018: The classical Notes surface uses a notation engraving renderer for note, beam, slur, rest, and barline geometry instead of independently positioned decorative shapes.
 - SONG-NOTES-019: Narrow sheet music surfaces keep the full score horizontally scrollable and show a visible cue that more score is available.
-- SONG-NOTES-021: Notes view engraves same-time notes for one hand as a chord with aligned noteheads.
+- SONG-NOTES-021: Notes view aligns same-time notes for one hand, preserving independent durations.
 - SONG-NOTES-022: [manual] Guided target noteheads are outlined; correctly played target notes brighten and glow individually, while unrelated notes remain unlit.
 - SONG-NOTES-023: [manual] The playhead reaches the end of the final bar before song playback and its metronome stop; it remains visible and scrolls with the score.
 - SONG-PLAY-027: [manual] Song guidance ignores played notes during a two-bar count-in, then begins tracking at the first target.
@@ -284,6 +284,12 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-024: The playhead remains visible during count-in and after note-feedback redraws of the score.
 - SONG-NOTES-025: Playback cursor updates move the playhead without re-engraving unchanged score notation.
 - SONG-NOTES-026: Playback note changes update active-note highlighting without re-engraving the score.
+- SONG-NOTES-027: Long scores allocate at least 180 pixels per measure and remain horizontally scrollable.
+- SONG-NOTES-028: The playhead begins at the score's left edge during an opening rest.
+- SONG-NOTES-029: Guided notehead feedback applies only to the current note occurrence.
+- SONG-NOTES-030: Section playheads stop when the next section begins.
+- SONG-PLAY-031: Song BPM cannot change during count-in.
+- SONG-NOTES-STORY-002: Sheet music stories reproduce the Songs view keyboard shell and guided keyboard feedback.
 - SONG-PLAY-024: [manual] Sheet guided play offers wait-for-notes and tempo-following modes; tempo mode advances through missed targets without counting them correct, and the choice lasts for the app session.
 - SONG-PLAY-026: [manual] Voice commands can start or stop song playback and explicitly enable or disable wait-for-notes mode.
 - SONG-NOTES-STORY-001: Storybook shows the sheet music in a Songs-view frame with empty, engraved, guided-highlight, and repeated-passage states; Notes is selected in its display-mode controls.

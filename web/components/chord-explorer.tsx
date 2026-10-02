@@ -884,7 +884,6 @@ export function ChordExplorer({
 
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
-    setMidiHeldNotes(nextKeys);
     setMidiActiveNotes(nextKeys);
     setMidiAnalysisPending(true);
     selectedKeysRef.current = nextKeys;
@@ -945,7 +944,7 @@ export function ChordExplorer({
       ? midiHeldNotesRef.current.filter((note) => note !== message.note)
       : [...new Set([...midiHeldNotesRef.current, message.note])].sort((a, b) => a - b);
     midiHeldNotesRef.current = nextHeldNotes;
-    setMidiHeldNotes(nextHeldNotes);
+    setMidiHeldNotes([...new Set([...nextHeldNotes, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
     if (message.type === 'noteoff') {
       setMidiActiveNotes(nextHeldNotes);
       selectedKeysRef.current = nextHeldNotes;
@@ -1166,6 +1165,7 @@ export function ChordExplorer({
       if (note === null) return;
       event.preventDefault();
       computerHeldNotesRef.current.set(event.code, note);
+      setMidiHeldNotes([...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
       const activityNote = { id: crypto.randomUUID(), pitch: note, velocity: 100 };
       computerActivityNotesRef.current.set(event.code, activityNote);
       recordActivityRef.current({ kind: 'note_on', source: 'computer-keyboard', noteId: activityNote.id, pitch: note, velocity: activityNote.velocity }, performance.timeOrigin + event.timeStamp);
@@ -1174,6 +1174,7 @@ export function ChordExplorer({
     const handleComputerNoteUp = (event: KeyboardEvent) => {
       if (!computerHeldNotesRef.current.has(event.code)) return;
       computerHeldNotesRef.current.delete(event.code);
+      setMidiHeldNotes([...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
       const activityNote = computerActivityNotesRef.current.get(event.code);
       if (activityNote) recordActivityRef.current({ kind: 'note_off', source: 'computer-keyboard', noteId: activityNote.id, pitch: activityNote.pitch, velocity: 0 }, performance.timeOrigin + event.timeStamp);
       computerActivityNotesRef.current.delete(event.code);
@@ -2210,7 +2211,9 @@ export function ChordExplorer({
       return;
     }
     startGuideRun();
-    const countInDuration = songLeadInDurationMs(normalizeSongBpm(song.bpm));
+    const bpm = normalizeSongBpm(song.bpm);
+    const falling = forceFalling || songVisualModes[song.id] === 'falling-notes';
+    const countInDuration = falling ? songFallingCountInMs(bpm) : songLeadInDurationMs(bpm);
     const startedAt = currentTimestamp() + countInDuration;
     guideStartedAtRef.current = startedAt;
     setGuideStartedAt((current) => ({ ...current, [song.id]: startedAt }));
@@ -2229,8 +2232,6 @@ export function ChordExplorer({
         })),
       }),
     });
-    const bpm = normalizeSongBpm(song.bpm);
-    const falling = forceFalling || songVisualModes[song.id] === 'falling-notes';
     const initialCursor = falling ? songFallingCursorAt(0, bpm) : 0;
     setSongPlaybackCursorMs((current) => ({ ...current, [song.id]: initialCursor }));
     fallingPlaybackElapsedRef.current[song.id] = 0;
@@ -3047,6 +3048,11 @@ export function ChordExplorer({
     }
     if (action.type === 'set_song_playing') {
       if (!song) return fail(`Song ${action.songId} was not found`);
+      if (action.playing) {
+        setActiveView('songs');
+        setSelectedSongId(song.id);
+        setSidebarOpen(false);
+      }
       setSongGuidePlayback(song, action.playing);
       return done();
     }
@@ -3584,7 +3590,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} playing={Boolean(songGuidePlaying[song.id])} guided={Boolean(songGuidePlaying[song.id])} playedNotes={songGuideCountingIn[song.id] || (songGuidePlaying[song.id] && !songGuideHasReleasedNotes(songGuideReleaseNotes[song.id] ?? [], midiHeldNotes)) ? EMPTY_PITCHES : midiHeldNotes} targetPitches={selectedSongId === song.id ? selectedSongNoteGuidePitchesBySection.get(section.id) ?? EMPTY_PITCHES : EMPTY_PITCHES} playbackFrame={songPlaybackFrames.get(song.id)} countInStartedAt={songGuideCountingIn[song.id] ? (guideStartedAt[song.id] ?? 0) - songLeadInDurationMs(normalizeSongBpm(song.bpm)) : undefined} countInDurationMs={songLeadInDurationMs(normalizeSongBpm(song.bpm))} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
+      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} playing={Boolean(songGuidePlaying[song.id])} guided={Boolean(songGuidePlaying[song.id])} playedNotes={songGuideCountingIn[song.id] || (songGuidePlaying[song.id] && !songGuideHasReleasedNotes(songGuideReleaseNotes[song.id] ?? [], midiHeldNotes)) ? EMPTY_PITCHES : midiHeldNotes} targetPitches={selectedSongId === song.id ? selectedSongNoteGuidePitchesBySection.get(section.id) ?? EMPTY_PITCHES : EMPTY_PITCHES} targetStartMs={selectedSongId === song.id ? selectedSongNoteGuideCluster?.find((note) => note.sectionId === section.id)?.start : undefined} playbackFrame={songPlaybackFrames.get(song.id)} countInStartedAt={songGuideCountingIn[song.id] ? (guideStartedAt[song.id] ?? 0) - songLeadInDurationMs(normalizeSongBpm(song.bpm)) : undefined} countInDurationMs={songLeadInDurationMs(normalizeSongBpm(song.bpm))} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
           const chordNotes = chord.midiNotes ?? chordData?.midiNotes ?? [];
@@ -3753,7 +3759,7 @@ export function ChordExplorer({
                   return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
                       <SongHeaderLayout
-                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${transposeDisplay.pitchClass}${transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}`} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} />}
+                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${transposeDisplay.pitchClass}${transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}`} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} />}
                         actions={
                           <>
                           <div className="flex items-start gap-1">
