@@ -5,7 +5,8 @@ import {
   AiVisualFeedbackContext,
 } from '../components/ai-visual-card';
 import { PianoKeyboard } from '../components/piano-keyboard';
-import { SongNoteTimeline } from '../components/song-note-timeline';
+import { SongNoteTimeline, SongStaffNotation } from '../components/song-note-timeline';
+import { SongPlaybackSettings } from '../components/song-playback-settings';
 import { PracticeActivitySetting } from '../components/practice-activity-setting';
 import { Button } from '../components/ui/button';
 import { SpotifyConnection } from '../components/spotify-connection';
@@ -22,8 +23,27 @@ import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
+import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
 
 afterEach(() => cleanup());
+
+describe('SONG-PLAY-024: wait-for-notes setting', () => {
+  it('exposes the current mode and keeps the toggle beside Play', () => {
+    const onToggle = vi.fn();
+    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    const play = screen.getByRole('button', { name: 'Play song' });
+    const wait = screen.getByRole('button', { name: 'Wait for correct notes' });
+    expect(play.compareDocumentPosition(wait) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wait.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(wait);
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
+
+  it('SONG-PLAY-031: disables tempo edits during count-in', () => {
+    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    expect(screen.getByRole('spinbutton', { name: 'Song BPM' })).toHaveProperty('disabled', true);
+  });
+});
 
 describe('NAV-12: sidebar Breezy Piano branding', () => {
   it('keeps the round mark on mobile and collapsed headers', () => {
@@ -495,6 +515,207 @@ describe('COMPONENT-004: note timeline', () => {
     rerender(<SongNoteTimeline song={song} section={section} keyboardAligned guided playing playbackFrame={songPlaybackFrameAt([], 0)} />);
     expect(screen.getByTestId('song-note-timeline').getAttribute('data-scrollable')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Falling notes timeline' })).toBeNull();
+  });
+});
+
+describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', () => {
+  it('SONG-NOTES-025: moves the playhead without re-engraving unchanged notation', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const song = { bpm: 100, sections: [section] };
+    const notes = buildSongNoteTimeline(song);
+    const { container, rerender } = render(<SongStaffNotation
+      song={song}
+      section={section}
+      playing
+      playbackFrame={songPlaybackFrameAt(notes, 0)}
+    />);
+    const renderer = container.querySelector('[data-notation-renderer]')!;
+    const redraw = vi.spyOn(renderer, 'replaceChildren');
+
+    rerender(<SongStaffNotation song={song} section={section} playing playbackFrame={songPlaybackFrameAt(notes, 16)} />);
+
+    expect(redraw).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="notation-playhead"]')?.getAttribute('data-cursor-ms')).toBe('16');
+  });
+
+  it('SONG-NOTES-026: advances active-note feedback without re-engraving at a note boundary', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'e4', pitch: 64, start: 1, duration: 1, hand: 'right' as const },
+    ] };
+    const song = { bpm: 100, sections: [section] };
+    const notes = buildSongNoteTimeline(song);
+    const { container, rerender } = render(<SongStaffNotation song={song} section={section} playing playbackFrame={songPlaybackFrameAt(notes, 0)} />);
+    const renderer = container.querySelector('[data-notation-renderer]')!;
+    const redraw = vi.spyOn(renderer, 'replaceChildren');
+
+    rerender(<SongStaffNotation song={song} section={section} playing playbackFrame={songPlaybackFrameAt(notes, 600)} />);
+
+    expect(redraw).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-note-pitch="C4"]')?.getAttribute('data-note-occurrence-active')).toBeNull();
+    expect(container.querySelector('[data-note-pitch="E4"]')?.getAttribute('data-note-occurrence-active')).toBe('true');
+  });
+
+  it('SONG-NOTES-021: engraves simultaneous notes in one hand as a chord', () => {
+    const score = normalizeScoreDraft({ title: 'Chord', sections: [{ id: 'verse', name: 'Verse', notes: [
+      { id: 'c4', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },
+      { id: 'e4', pitch: 64, startTick: 0, durationTicks: 960, hand: 'right' },
+      { id: 'g4', pitch: 67, startTick: 0, durationTicks: 960, hand: 'right' },
+    ] }] });
+    expect(score.ok).toBe(true);
+    if (!score.ok) return;
+    const { container } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [], score: score.value }}
+      section={{ id: 'verse', progression: '', noteEvents: [] }}
+    />);
+    expect(container.querySelector('[data-note-pitches="C4,E4,G4"]')).toBeTruthy();
+  });
+
+  it('SONG-NOTES-027: aligns simultaneous notes with independent durations', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 2, hand: 'right' as const },
+      { id: 'e4', pitch: 64, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const { container } = render(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} />);
+    const sustained = container.querySelector('[data-note-pitch="C4"]')!;
+    const quarter = container.querySelector('[data-note-pitch="E4"]')!;
+    expect(sustained.getAttribute('data-note-x')).toBe(quarter.getAttribute('data-note-x'));
+    expect(sustained.getAttribute('data-note-end')).not.toBe(quarter.getAttribute('data-note-end'));
+  });
+
+  it('SONG-NOTES-027: sizes long scores to keep measures legible', () => {
+    const section = { id: 'verse', progression: '', noteEvents: Array.from({ length: 64 }, (_, index) => ({ id: `n${index}`, pitch: 60, start: index, duration: 1, hand: 'right' as const })) };
+    const { container } = render(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} />);
+    expect(Number((container.querySelector('[data-notation-renderer]') as HTMLElement)?.dataset.scoreWidth)).toBeGreaterThanOrEqual(16 * 180);
+  });
+
+  it('SONG-NOTES-028: interpolates the opening-rest playhead from the score edge', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [{ id: 'first', pitch: 60, start: 1, duration: 1, hand: 'right' as const }] };
+    const { container } = render(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} playbackFrame={songPlaybackFrameAt(buildSongNoteTimeline({ bpm: 100, sections: [section] }), 100)} />);
+    const cursorX = Number(container.querySelector('[data-testid="notation-playhead"]')?.getAttribute('data-cursor-x'));
+    const firstNoteX = Number(container.querySelector('[data-note-pitch="C4"]')?.getAttribute('data-note-x'));
+    expect(cursorX).toBeGreaterThan(54);
+    expect(cursorX).toBeLessThan(firstNoteX);
+  });
+
+  it('SONG-NOTES-030: ends one section cursor when the next section starts', () => {
+    const first = { id: 'first', progression: '', noteEvents: [{ id: 'a', pitch: 60, start: 0, duration: 1, hand: 'right' as const }] };
+    const second = { id: 'second', progression: '', noteEvents: [{ id: 'b', pitch: 64, start: 0, duration: 1, hand: 'right' as const }] };
+    const song = { bpm: 100, sections: [first, second] };
+    const timeline = buildSongNoteTimeline(song);
+    const { container } = render(<SongStaffNotation song={song} section={first} playbackFrame={songPlaybackFrameAt(timeline, 2000)} />);
+    expect(container.querySelector('[data-testid="notation-playhead"]')).toBeNull();
+  });
+
+  it('SONG-NOTES-022: outlines guided targets and brightens only the correctly played target note', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'e4', pitch: 64, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const { container, rerender } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [section] }}
+      section={section}
+      guided
+      targetPitches={[60, 64]}
+      playbackFrame={songPlaybackFrameAt([
+        { id: 'c4', pitch: 60, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+        { id: 'e4', pitch: 64, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+      ], 0)}
+    />);
+    const chord = container.querySelector('[data-note-pitches="C4,E4"]');
+    expect(chord?.getAttribute('data-note-active')).toBeNull();
+    expect(chord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-target')).toBe('true');
+    expect(chord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-correct')).toBeNull();
+    expect(chord?.querySelector('[data-notehead-pitch="E4"] text')?.getAttribute('stroke')).toBe('#fbbf24');
+    rerender(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} guided playedNotes={[60]} targetPitches={[60, 64]} />);
+    const updatedChord = container.querySelector('[data-note-pitches="C4,E4"]');
+    expect(updatedChord?.querySelector('[data-notehead-pitch="C4"]')?.getAttribute('data-notehead-correct')).toBe('true');
+    expect(updatedChord?.querySelector('[data-notehead-pitch="E4"]')?.getAttribute('data-notehead-correct')).toBeNull();
+    expect(container.querySelector('[data-chord-complete]')).toBeNull();
+  });
+
+  it('SONG-NOTES-029: limits repeated-pitch guidance to the current occurrence', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4-1', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'c4-2', pitch: 60, start: 1, duration: 1, hand: 'right' as const },
+    ] };
+    const { container } = render(<SongStaffNotation song={{ bpm: 100, sections: [section] }} section={section} guided playedNotes={[60]} targetPitches={[60]} targetStartMs={0} />);
+    const noteGroups = container.querySelectorAll('[data-note-pitch="C4"]');
+    expect(noteGroups[0]?.querySelector('[data-notehead-correct="true"]')).toBeTruthy();
+    expect(noteGroups[1]?.querySelector('[data-notehead-target="true"]')).toBeNull();
+  });
+
+  it('SONG-NOTES-024: keeps the playhead visible when count-in clears note feedback', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const { container, rerender } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [section] }}
+      section={section}
+      guided
+      playedNotes={[60]}
+      targetPitches={[60]}
+      playbackFrame={songPlaybackFrameAt([
+        { id: 'c4', pitch: 60, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+      ], 0)}
+    />);
+    expect(container.querySelector('[data-testid="notation-playhead"]')).toBeTruthy();
+    rerender(<SongStaffNotation
+      song={{ bpm: 100, sections: [section] }}
+      section={section}
+      guided
+      playedNotes={[]}
+      targetPitches={[60]}
+      playbackFrame={songPlaybackFrameAt([
+        { id: 'c4', pitch: 60, start: 0, duration: 600, sectionId: 'verse', chordIndex: 0 },
+      ], 0)}
+    />);
+    expect(container.querySelector('[data-testid="notation-playhead"]')).toBeTruthy();
+  });
+
+  it('SONG-NOTES-019: shows a horizontal-scroll cue only when the score overflows', async () => {
+    const { container } = render(<SongStaffNotation song={{ bpm: 100, sections: [] }} section={{ id: 'empty', progression: '', noteEvents: [] }} />);
+    const surface = container.querySelector('[data-testid="song-staff-notation"]')!;
+    vi.spyOn(surface, 'scrollWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(surface, 'clientWidth', 'get').mockReturnValue(600);
+    fireEvent(window, new Event('resize'));
+    expect(await screen.findByText('Scroll to see full score')).toBeTruthy();
+  });
+
+  it('does not infer phrase slurs from note count alone', () => {
+    const { container } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [] }}
+      section={{ id: 'verse', progression: '', noteEvents: [
+        { id: 'n1', pitch: 60, start: 0, duration: 1, hand: 'right' },
+        { id: 'n2', pitch: 62, start: 1, duration: 1, hand: 'right' },
+        { id: 'n3', pitch: 64, start: 2, duration: 1, hand: 'right' },
+      ] }}
+    />);
+    expect(container.querySelector('[data-notation-slur]')).toBeNull();
+  });
+
+  it('SONG-NOTES-014: renders a source-authored slur relation as an engraved curve', () => {
+    const draft: ScoreGraphDraft = { title: 'Slur', sections: [{ id: 'verse', name: 'Verse', notes: [
+      { id: 'n1', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },
+      { id: 'n2', pitch: 62, startTick: 960, durationTicks: 960, hand: 'right' },
+    ] }] };
+    const plainScore = normalizeScoreDraft(draft);
+    const slurredScore = normalizeScoreDraft({ ...draft, relations: [{ id: 'phrase-1', type: 'slur', noteIds: ['n1', 'n2'] }] });
+    expect(plainScore.ok && slurredScore.ok).toBe(true);
+    if (!plainScore.ok || !slurredScore.ok) return;
+    const { container, rerender } = render(<SongStaffNotation
+      song={{ bpm: 100, sections: [], score: plainScore.value }}
+      section={{ id: 'verse', progression: '', noteEvents: [] }}
+    />);
+    const plainPathCount = container.querySelectorAll('[data-notation-renderer] svg path').length;
+    rerender(<SongStaffNotation
+      song={{ bpm: 100, sections: [], score: slurredScore.value }}
+      section={{ id: 'verse', progression: '', noteEvents: [] }}
+    />);
+    expect(container.querySelector('[data-notation-slur]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-notation-renderer] svg path').length).toBeGreaterThan(plainPathCount);
   });
 });
 

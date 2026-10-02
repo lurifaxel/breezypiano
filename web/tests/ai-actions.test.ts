@@ -27,6 +27,17 @@ void test('AI-SAFETY-005: rejects incomplete or unknown actions', () => {
   assert.equal(validateAiAction({ type: 'edit_song_chord', songId: 's', sectionId: 'x', chordIndex: '0', chord: 'C' }), null);
 });
 
+void test('SONG-PLAY-026: voice actions explicitly control playback and wait mode', () => {
+  for (const action of [
+    { type: 'set_song_playing', songId: 'song-1', playing: true },
+    { type: 'set_song_wait_for_notes', songId: 'song-1', waitForNotes: false },
+  ] as const) {
+    assert.deepEqual(validateAiAction(action), action);
+    assert.equal(requiresAiConfirmation(action), false);
+  }
+  assert.equal(validateAiAction({ type: 'set_song_wait_for_notes', songId: 'song-1', waitForNotes: 'no' }), null);
+});
+
 void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {
   const action = {
     type: 'create_song',

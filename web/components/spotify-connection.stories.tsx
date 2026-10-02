@@ -155,7 +155,7 @@ function SpotifySongView({
       <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
         <CardHeader className="pb-3">
           <SongHeaderLayout
-            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} transposeLabel="Transpose 0 · pc 0" transposeOffset={0} onTranspose={() => {}} />}
+            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeLabel="Transpose 0 · pc 0" transposeOffset={0} onTranspose={() => {}} />}
             actions={
               <>
               <SpotifyTrackMenu

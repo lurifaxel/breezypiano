@@ -10,8 +10,7 @@ export type MidiOutputLike = {
   connection?: 'open' | 'closed' | 'pending';
 };
 
-export const heldKeyboardNotes = (heldNotes: number[], selectedNotes: number[]) =>
-  heldNotes.length ? heldNotes : selectedNotes;
+export const heldKeyboardNotes = (heldNotes: number[]) => heldNotes;
 
 /** Decide whether app playback should use the connected MIDI output. */
 export function shouldUseMidiPlayback(

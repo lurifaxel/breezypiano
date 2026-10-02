@@ -182,6 +182,28 @@ void test('SONG-SPOTIFY-018: Spotify playback states render in the Songs app fra
   assert.match(stories, /<SongPlaybackSettings/);
 });
 
+void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guidance, and repeats', async () => {
+  const stories = await readFile(
+    resolve(root, 'components/song-note-timeline.stories.tsx'),
+    'utf8',
+  );
+  assert.match(stories, /export const EmptySection:[\s\S]*?noteEvents: \[\]/);
+  assert.match(stories, /args: \{ song, section: song\.sections\[0\] \}/);
+  assert.match(stories, /export const ClassicalScore: Story = \{\};/);
+  assert.match(stories, /export const GuidedPlayback:[\s\S]*?guided: true, playedNotes: \[72, 48\]/);
+  assert.match(stories, /export const RepeatPassage:[\s\S]*?times: 4/);
+  assert.match(stories, /export const SimultaneousChord:/);
+  assert.match(stories, /const simultaneousChordSection = \{[\s\S]*?pitch: 67,[\s\S]*?start: 0/);
+  assert.match(stories, /SongsViewFrame/);
+  assert.match(stories, /max-w-6xl/);
+  assert.match(stories, /Songs sidebar/);
+  assert.match(stories, /Bottom piano keyboard/);
+  assert.match(stories, /<h1 className="font-heading text-lg font-semibold tracking-tight">Notation sample<\/h1>/);
+  assert.match(stories, /<CardHeader className="pb-3">[\s\S]*<SongPlaybackSettings[\s\S]*waitForNotes[\s\S]*onToggleWaitForNotes[\s\S]*Song visual mode/);
+  assert.match(stories, /<CardContent className="space-y-3 pt-0">/);
+  assert.match(stories, /SongsViewFrame bpm=\{args\.song\.bpm \?\? 100\} sectionName=\{args\.section\.name/);
+});
+
 void test('TEST-ARCH-002: component interactions run in jsdom instead of Storybook browser play tests', async () => {
   const tests = await readFile(
     resolve(root, 'tests/components.test.tsx'),

@@ -78,6 +78,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-ADD-009: Two simultaneously held MIDI tones that form a power chord are added as that power chord, not as a single tone.
 - SONG-ADD-010: Add chord waits until all captured MIDI tones are released before parsing, so delayed finger additions become one chord or sequence.
 - SONG-ADD-011: Add chord accepts uppercase or lowercase scientific single tones and named power chords, and stores both in the section progression.
+- SONG-ADD-012: A captured MIDI shard in chord mode gives every chord tone one score onset; retained capture timing affects Notes view only when Sequence mode is selected.
 
 ## Chords
 
@@ -268,11 +269,30 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-NOTES-011: Classical Notes presents treble and bass as one grand-staff system with a connecting brace and shared vertical barlines.
 - SONG-NOTES-012: Grand-staff measure lines align both hands to the same canonical timing boundaries.
 - SONG-NOTES-013: The classical Notes surface renders inferred rests, dotted noteheads, and tuplet labels from canonical timing gaps and subdivisions.
-- SONG-NOTES-014: The classical Notes surface renders phrase slurs above connected note groups without changing canonical note timing.
+- SONG-NOTES-014: The classical Notes surface renders slurs only for source-authored phrase relations and never infers them from note count.
 - SONG-NOTES-015: During playback or active guidance, a translucent vertical playhead aligns with the active canonical note time.
 - SONG-NOTES-016: Notes outside either five-line staff receive ledger lines at the correct pitch positions.
 - SONG-NOTES-017: Canonical note velocity can produce a restrained dynamic marking without changing note timing or pitch.
 - SONG-NOTES-018: The classical Notes surface uses a notation engraving renderer for note, beam, slur, rest, and barline geometry instead of independently positioned decorative shapes.
+- SONG-NOTES-019: Narrow sheet music surfaces keep the full score horizontally scrollable and show a visible cue that more score is available.
+- SONG-NOTES-021: Notes view aligns same-time notes for one hand, preserving independent durations.
+- SONG-NOTES-022: [manual] Guided target noteheads are outlined; correctly played target notes brighten and glow individually, while unrelated notes remain unlit.
+- SONG-NOTES-023: [manual] The playhead reaches the end of the final bar before song playback and its metronome stop; it remains visible and scrolls with the score.
+- SONG-PLAY-027: [manual] Song guidance ignores played notes during a two-bar count-in, then begins tracking at the first target.
+- SONG-PLAY-028: During the two-bar count-in, the Notes playhead moves at playback speed and may begin outside the visible score.
+- SONG-PLAY-029: In guided playback, every matched chord or note cluster requires all notes from that press to be released before another target can match or show correct-note feedback, in either playback mode.
+- SONG-NOTES-024: The playhead remains visible during count-in and after note-feedback redraws of the score.
+- SONG-NOTES-025: Playback cursor updates move the playhead without re-engraving unchanged score notation.
+- SONG-NOTES-026: Playback note changes update active-note highlighting without re-engraving the score.
+- SONG-NOTES-027: Long scores allocate at least 180 pixels per measure and remain horizontally scrollable.
+- SONG-NOTES-028: The playhead begins at the score's left edge during an opening rest.
+- SONG-NOTES-029: Guided notehead feedback applies only to the current note occurrence.
+- SONG-NOTES-030: Section playheads stop when the next section begins.
+- SONG-PLAY-031: Song BPM cannot change during count-in.
+- SONG-NOTES-STORY-002: Sheet music stories reproduce the Songs view keyboard shell and guided keyboard feedback.
+- SONG-PLAY-024: [manual] Sheet guided play offers wait-for-notes and tempo-following modes; tempo mode advances through missed targets without counting them correct, and the choice lasts for the app session.
+- SONG-PLAY-026: [manual] Voice commands can start or stop song playback and explicitly enable or disable wait-for-notes mode.
+- SONG-NOTES-STORY-001: Storybook shows the sheet music in a Songs-view frame with empty, engraved, guided-highlight, and repeated-passage states; Notes is selected in its display-mode controls.
 - SONG-VIEW-006: Falling notes mode shows timed vertical notes falling toward the global bottom keyboard.
 - SONG-VIEW-007: Switching display modes changes presentation only and never changes song data.
 - SONG-VIEW-008: The Songs view does not show a separate song keyboard or Chord Explorer panel.
@@ -357,7 +377,7 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-PLAY-002`: The Songs view provides a BPM control that accepts values from 40 through 240 BPM.
 - `SONG-PLAY-003`: Changing the BPM control updates and persists only the current song's BPM.
 - `SONG-PLAY-004`: The Songs view provides a toggleable `Play` control for guided song playback.
-- `SONG-PLAY-005`: Activating `Play` starts the metronome and guided chord tracking from the first playable chord.
+- `SONG-PLAY-005`: Activating `Play` starts a two-bar metronome lead-in before guided chord tracking begins at the first playable chord.
 - `SONG-PLAY-006`: The metronome ticks on every beat at the configured BPM and accents beats 1 and 3 in each four-beat measure.
 - `SONG-PLAY-007`: Guided playback identifies the current chord and the following chord in song order.
 - `SONG-PLAY-008`: Guided playback uses the existing chord-matching rules to evaluate the user's played notes.
@@ -383,6 +403,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-KEYBOARD-001: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - SONG-KEYBOARD-002: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - SONG-KEYBOARD-003: The global keyboard highlights currently held MIDI keys instead of stale selected chord notes while MIDI keys are held.
+- SONG-KEYBOARD-004: With no MIDI keys held, the global piano and its Playing indicator remain inactive even when a chord is selected; held MIDI keys alone drive both.
 - SONG-GUIDE-001: Guided practice uses the global bottom keyboard without a separate heading or status header above the keyboard.
 - During guided practice and song playback, every outlined target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.

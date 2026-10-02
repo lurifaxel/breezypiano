@@ -14,11 +14,16 @@ type SongNoteTimelineProps = {
   playbackFrame?: SongPlaybackFrame;
   keyboardAligned?: boolean;
   keyboardScrollLeft?: number;
+  targetPitches?: number[];
+  countInStartedAt?: number;
+  countInDurationMs?: number;
+  targetStartMs?: number;
 };
 
 const pianoStart = 21;
 const pianoEnd = 108;
 const blackPitchClasses = new Set([1, 3, 6, 8, 10]);
+const EMPTY_PITCHES: number[] = [];
 const whiteKeyIndex = (pitch: number) => Array.from({ length: pitch - pianoStart + 1 }, (_, index) => pianoStart + index).filter((midi) => !blackPitchClasses.has(midi % 12)).length;
 const fallingKeyGeometry = (pitch: number) => {
   const whiteKeys = 52;
@@ -91,8 +96,8 @@ export function SongNoteTimeline({ song, section, playing = false, guided = fals
   </div>;
 }
 
-export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame }: SongNoteTimelineProps & { section: NoteTimelineSection }) {
-  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} playbackFrame={playbackFrame} />;
+export function SongStaffNotation({ song, section, playing = false, guided = false, playedNotes = EMPTY_PITCHES, playbackFrame, targetPitches = EMPTY_PITCHES, targetStartMs, countInStartedAt, countInDurationMs }: SongNoteTimelineProps & { section: NoteTimelineSection }) {
+  return <VexFlowSongStaff song={song} section={section} playing={playing} guided={guided} playedNotes={playedNotes} playbackFrame={playbackFrame} targetPitches={targetPitches} targetStartMs={targetStartMs} countInStartedAt={countInStartedAt} countInDurationMs={countInDurationMs} />;
   /*
   const notes = buildSongNoteTimeline({ ...song, sections: [section] });
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
