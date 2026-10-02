@@ -282,6 +282,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-PLAY-028: During the two-bar count-in, the Notes playhead moves at playback speed and may begin outside the visible score.
 - SONG-PLAY-029: In guided playback, every matched chord or note cluster requires all notes from that press to be released before another target can match or show correct-note feedback, in either playback mode.
 - SONG-NOTES-024: The playhead remains visible during count-in and after note-feedback redraws of the score.
+- SONG-NOTES-025: Playback cursor updates move the playhead without re-engraving unchanged score notation.
 - SONG-PLAY-024: [manual] Sheet guided play offers wait-for-notes and tempo-following modes; tempo mode advances through missed targets without counting them correct, and the choice lasts for the app session.
 - SONG-PLAY-026: [manual] Voice commands can start or stop song playback and explicitly enable or disable wait-for-notes mode.
 - SONG-NOTES-STORY-001: Storybook shows the sheet music in a Songs-view frame with empty, engraved, guided-highlight, and repeated-passage states; Notes is selected in its display-mode controls.

@@ -133,6 +133,7 @@ const sidebarCollapsedKey = 'breezypiano-sidebar-collapsed';
 const guidedResultsKey = 'breezypiano-guided-results';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
+const EMPTY_PITCHES: number[] = [];
 let accountPersistenceMode: 'browser' | 'account' = 'browser';
 let accountSettings: Record<string, unknown> = {};
 
@@ -1591,6 +1592,11 @@ export function ChordExplorer({
   const selectedSongNoteClusters = useMemo(() => noteTimelineClusters(selectedSongNoteEvents), [selectedSongNoteEvents]);
   const selectedSongNoteGuideIndex = songPlaybackContainingIndexAt(selectedSongNoteClusters.map((cluster) => cluster[0]?.start ?? 0), selectedSongPlaybackCursorMs);
   const selectedSongNoteGuideCluster = selectedSongNoteClusters[selectedSongNoteGuideIndex] ?? null;
+  const selectedSongNoteGuidePitchesBySection = useMemo(() => {
+    const pitches = new Map<string, number[]>();
+    for (const note of selectedSongNoteGuideCluster ?? []) pitches.set(note.sectionId, [...(pitches.get(note.sectionId) ?? []), note.pitch]);
+    return pitches;
+  }, [selectedSongNoteGuideCluster]);
   const selectedSongGuideMatched = Boolean(
     selectedSongUpcomingChord
     && songGuideHasReleasedNotes(songGuideReleaseNotes[selectedSongId ?? ''] ?? [], midiActiveNotes)
@@ -3578,7 +3584,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:text-red-300 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/section:opacity-100"><Trash2 className="size-3.5" /></button>
       </div>
       {collapsed ? null : <>
-      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} playing={Boolean(songGuidePlaying[song.id])} guided={Boolean(songGuidePlaying[song.id])} playedNotes={songGuideCountingIn[song.id] || (songGuidePlaying[song.id] && !songGuideHasReleasedNotes(songGuideReleaseNotes[song.id] ?? [], midiHeldNotes)) ? [] : midiHeldNotes} targetPitches={selectedSongId === song.id ? selectedSongNoteGuideCluster?.filter((note) => note.sectionId === section.id).map((note) => note.pitch) : []} playbackFrame={songPlaybackFrames.get(song.id)} countInStartedAt={songGuideCountingIn[song.id] ? (guideStartedAt[song.id] ?? 0) - songLeadInDurationMs(normalizeSongBpm(song.bpm)) : undefined} countInDurationMs={songLeadInDurationMs(normalizeSongBpm(song.bpm))} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
+      {rawMode === 'notes' ? <SongStaffNotation song={song} section={section} playing={Boolean(songGuidePlaying[song.id])} guided={Boolean(songGuidePlaying[song.id])} playedNotes={songGuideCountingIn[song.id] || (songGuidePlaying[song.id] && !songGuideHasReleasedNotes(songGuideReleaseNotes[song.id] ?? [], midiHeldNotes)) ? EMPTY_PITCHES : midiHeldNotes} targetPitches={selectedSongId === song.id ? selectedSongNoteGuidePitchesBySection.get(section.id) ?? EMPTY_PITCHES : EMPTY_PITCHES} playbackFrame={songPlaybackFrames.get(song.id)} countInStartedAt={songGuideCountingIn[song.id] ? (guideStartedAt[song.id] ?? 0) - songLeadInDurationMs(normalizeSongBpm(song.bpm)) : undefined} countInDurationMs={songLeadInDurationMs(normalizeSongBpm(song.bpm))} /> : String(mode) === 'keyboards' ? <div className="mt-3 space-y-2">
         {chords.map((chord, index) => {
           const chordData = parseChord(chord.name);
           const chordNotes = chord.midiNotes ?? chordData?.midiNotes ?? [];

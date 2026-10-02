@@ -514,6 +514,27 @@ describe('COMPONENT-004: note timeline', () => {
 });
 
 describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', () => {
+  it('SONG-NOTES-025: moves the playhead without re-engraving unchanged notation', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+    ] };
+    const song = { bpm: 100, sections: [section] };
+    const notes = buildSongNoteTimeline(song);
+    const { container, rerender } = render(<SongStaffNotation
+      song={song}
+      section={section}
+      playing
+      playbackFrame={songPlaybackFrameAt(notes, 0)}
+    />);
+    const renderer = container.querySelector('[data-notation-renderer]')!;
+    const redraw = vi.spyOn(renderer, 'replaceChildren');
+
+    rerender(<SongStaffNotation song={song} section={section} playing playbackFrame={songPlaybackFrameAt(notes, 16)} />);
+
+    expect(redraw).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="notation-playhead"]')?.getAttribute('data-cursor-ms')).toBe('16');
+  });
+
   it('SONG-NOTES-021: engraves simultaneous notes in one hand as a chord', () => {
     const score = normalizeScoreDraft({ title: 'Chord', sections: [{ id: 'verse', name: 'Verse', notes: [
       { id: 'c4', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },

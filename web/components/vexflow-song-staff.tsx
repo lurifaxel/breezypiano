@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Accidental, BarlineType, Beam, Curve, Formatter, Renderer, Stave, StaveConnector, StaveNote, Voice } from 'vexflow';
 import { buildSongNoteTimeline, songSectionStartMs, type NoteTimelineSection, type NoteTimelineSong } from '@/lib/song-note-timeline';
 import { songCountInCursorX, songPlaybackOccurrenceId, songPlaybackSectionFrameAt, type SongPlaybackFrame } from '@/lib/song-playback';
@@ -21,6 +21,7 @@ const pitchNames = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 
 const pitchLabel = (pitch: number) => pitchNames[pitch % 12]!.replace('#', '♯').toUpperCase() + (Math.floor(pitch / 12) - 1);
 const keyForPitch = (pitch: number) => pitchNames[pitch % 12]! + '/' + (Math.floor(pitch / 12) - 1);
 const durationName = (beats: number) => beats >= 3.5 ? 'w' : beats >= 1.75 ? 'h' : beats >= 1.25 ? 'qd' : beats >= 0.75 ? 'q' : beats >= 0.375 ? '8' : '16';
+const EMPTY_PITCHES: number[] = [];
 
 const makeNote = (pitches: number[], beats: number, activePitches: number[], targetPitches: number[], guided: boolean, clef: 'treble' | 'bass') => {
   const sortedPitches = [...pitches].sort((a, b) => a - b);
@@ -130,11 +131,12 @@ const renderVoice = (context: ReturnType<Renderer['getContext']>, stave: Stave, 
   return { tickables, notesById };
 };
 
-export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = [], playbackFrame, targetPitches = [], countInStartedAt, countInDurationMs = 0 }: Props) {
+export function VexFlowSongStaff({ song, section, playing: _playing = false, guided = false, playedNotes = EMPTY_PITCHES, playbackFrame, targetPitches = EMPTY_PITCHES, countInStartedAt, countInDurationMs = 0 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const songNotes = buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] });
-  const sectionStart = songSectionStartMs(song, section.id, songNotes);
-  const notes = songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart }));
+  const playheadAnchorsRef = useRef<Array<{ time: number; x: number }>>([]);
+  const songNotes = useMemo(() => buildSongNoteTimeline({ ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] }), [section, song]);
+  const sectionStart = useMemo(() => songSectionStartMs(song, section.id, songNotes), [section.id, song, songNotes]);
+  const notes = useMemo(() => songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart })), [section.id, sectionStart, songNotes]);
   const beatMs = 60000 / Math.max(1, song.bpm ?? 100);
   const duration = Math.max(1, ...notes.map((note) => note.start + note.duration));
   const measures = Math.max(1, Math.ceil(duration / (beatMs * 4)));
@@ -198,6 +200,12 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
         if (phrase.length >= 2) new Curve(phrase[0], phrase.at(-1), { position: Curve.Position.NEAR_TOP, positionEnd: Curve.Position.NEAR_TOP }).setContext(context).draw();
       }
     }
+    const hostLeft = host.getBoundingClientRect().left;
+    playheadAnchorsRef.current = [...host.querySelectorAll<SVGElement>('[data-note-start]')].map((element) => ({
+      time: Number(element.dataset.noteStart),
+      x: element.getBoundingClientRect().left - hostLeft + element.getBoundingClientRect().width / 2,
+    })).sort((a, b) => a.time - b.time);
+    playheadAnchorsRef.current.push({ time: measures * beatMs * 4, x: Number(host.dataset.scoreEndX) });
   }, [activeOccurrenceKey, beatMs, measures, notes, playedNotes, section.repeatRegions, song.bpm, song.score?.relations, targetPitches, guided]);
 
   useLayoutEffect(() => {
@@ -207,11 +215,7 @@ export function VexFlowSongStaff({ song, section, playing: _playing = false, gui
       return;
     }
     const cursorInSection = playbackCursorMs - sectionStart;
-    const noteGroups = [...host.querySelectorAll<SVGElement>('[data-note-start]')].map((element) => ({
-      time: Number(element.dataset.noteStart),
-      x: element.getBoundingClientRect().left - host.getBoundingClientRect().left + element.getBoundingClientRect().width / 2,
-    })).sort((a, b) => a.time - b.time);
-      noteGroups.push({ time: measures * beatMs * 4, x: Number(host.dataset.scoreEndX) });
+    const noteGroups = playheadAnchorsRef.current;
       const nextIndex = noteGroups.findIndex((note) => note.time >= cursorInSection);
     const before = noteGroups[nextIndex < 0 ? noteGroups.length - 1 : Math.max(0, nextIndex - 1)];
     const after = noteGroups[nextIndex < 0 ? noteGroups.length - 1 : nextIndex];
