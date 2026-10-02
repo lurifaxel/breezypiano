@@ -115,6 +115,7 @@ import { SpotifyTrackMenu } from './spotify-track-menu';
 import { SettingsSidebarButton, SettingsSidebarMenu, type SettingsSection } from './settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import type { AccountData } from '@/lib/account-persistence';
+import { isBrowserPersistenceMode, updateAccountPersistenceMode } from '@/lib/account-persistence-mode';
 
 const currentTimestamp = () => Date.now();
 
@@ -134,7 +135,6 @@ const guidedResultsKey = 'breezypiano-guided-results';
 const MIDI_ANALYSIS_DEBOUNCE_MS = 400;
 const MIDI_CAPTURE_SETTLE_MS = 900;
 const EMPTY_PITCHES: number[] = [];
-let accountPersistenceMode: 'browser' | 'account' = 'browser';
 let accountSettings: Record<string, unknown> = {};
 
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricsByRow?: string[]; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
@@ -429,7 +429,7 @@ const saveSettings = (update: Record<string, boolean | string>) => {
   accountSettings = { ...accountSettings, ...update };
   try {
     const current = readStored<Record<string, unknown>>(settingsKey, {});
-    if (accountPersistenceMode === 'browser') window.localStorage.setItem(settingsKey, JSON.stringify({ ...current, ...update }));
+    if (isBrowserPersistenceMode()) window.localStorage.setItem(settingsKey, JSON.stringify({ ...current, ...update }));
     if (['openAiKey', 'selectedMidiInputId', 'selectedMidiOutputId'].some((key) => key in update)) {
       writeBrowserCredentials(Object.fromEntries(['openAiKey', 'selectedMidiInputId', 'selectedMidiOutputId'].filter((key) => key in update).map((key) => [key, update[key]])));
     }
@@ -441,7 +441,6 @@ const saveSettings = (update: Record<string, boolean | string>) => {
 };
 
 const setAccountPersistenceMode = (mode: 'browser' | 'account') => {
-  accountPersistenceMode = mode;
   if (mode === 'browser') accountSettings = {};
   window.dispatchEvent(new Event('breezypiano-settings-change'));
 };
@@ -1358,7 +1357,10 @@ export function ChordExplorer({
       window.clearTimeout(browserPersistTimerRef.current);
       browserPersistTimerRef.current = null;
     }
-    setAccountMode(mode);
+    updateAccountPersistenceMode(mode, (next) => {
+      setAccountPersistenceMode(next);
+      setAccountMode(next);
+    });
   }, []);
   const openSettings = () => {
     navigationRestoredRef.current = true;
@@ -1382,7 +1384,6 @@ export function ChordExplorer({
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [activeView, closeSettings]);
-  useEffect(() => { setAccountPersistenceMode(accountMode); }, [accountMode]);
   useEffect(() => {
     const refresh = () => setSettingsRevision((revision) => revision + 1);
     window.addEventListener('breezypiano-settings-change', refresh);

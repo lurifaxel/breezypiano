@@ -179,7 +179,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-055: Concurrent session initialization notifications start at most one account sync per authenticated user.
 - ACCOUNT-056: Authenticated users can read their own paid entitlement to initialize account sync.
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
-- ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; successful account activation leaves no persisted account-data copy in browser storage.
+- ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
