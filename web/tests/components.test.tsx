@@ -535,6 +535,24 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
     expect(container.querySelector('[data-testid="notation-playhead"]')?.getAttribute('data-cursor-ms')).toBe('16');
   });
 
+  it('SONG-NOTES-026: advances active-note feedback without re-engraving at a note boundary', () => {
+    const section = { id: 'verse', progression: '', noteEvents: [
+      { id: 'c4', pitch: 60, start: 0, duration: 1, hand: 'right' as const },
+      { id: 'e4', pitch: 64, start: 1, duration: 1, hand: 'right' as const },
+    ] };
+    const song = { bpm: 100, sections: [section] };
+    const notes = buildSongNoteTimeline(song);
+    const { container, rerender } = render(<SongStaffNotation song={song} section={section} playing playbackFrame={songPlaybackFrameAt(notes, 0)} />);
+    const renderer = container.querySelector('[data-notation-renderer]')!;
+    const redraw = vi.spyOn(renderer, 'replaceChildren');
+
+    rerender(<SongStaffNotation song={song} section={section} playing playbackFrame={songPlaybackFrameAt(notes, 600)} />);
+
+    expect(redraw).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-note-pitch="C4"]')?.getAttribute('data-note-occurrence-active')).toBeNull();
+    expect(container.querySelector('[data-note-pitch="E4"]')?.getAttribute('data-note-occurrence-active')).toBe('true');
+  });
+
   it('SONG-NOTES-021: engraves simultaneous notes in one hand as a chord', () => {
     const score = normalizeScoreDraft({ title: 'Chord', sections: [{ id: 'verse', name: 'Verse', notes: [
       { id: 'c4', pitch: 60, startTick: 0, durationTicks: 960, hand: 'right' },
