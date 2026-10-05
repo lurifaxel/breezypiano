@@ -55,7 +55,7 @@ async function judgeSequence(scenario, visual) {
       model:
         process.env.OPENAI_EVAL_MODEL ??
         process.env.OPENAI_MODEL ??
-        'gpt-5.6-luna',
+        'gpt-6-luna',
       store: false,
       text: {
         format: {

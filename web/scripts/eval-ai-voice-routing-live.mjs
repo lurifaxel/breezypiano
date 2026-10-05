@@ -29,7 +29,7 @@ const requestOpenAi = async (utterance, choices) => {
     method: 'POST',
     headers: { authorization: `Bearer ${openAiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? 'gpt-5.6-luna',
+      model: process.env.OPENAI_MODEL ?? 'gpt-6-luna',
       reasoning: { effort: 'medium' },
       store: false,
       input: [
@@ -73,7 +73,7 @@ const requestJev = async (utterance) => {
 
 const prices = {
   jev: { input: Number(process.env.TYPESAFE_INPUT_USD_PER_MILLION ?? 0.042), output: 0 },
-  openai: { input: Number(process.env.OPENAI_INPUT_USD_PER_MILLION ?? 0.2), output: Number(process.env.OPENAI_OUTPUT_USD_PER_MILLION ?? 1.2) },
+  openai: { input: Number(process.env.OPENAI_INPUT_USD_PER_MILLION ?? 0.1), output: Number(process.env.OPENAI_OUTPUT_USD_PER_MILLION ?? 0.5) },
 };
 const samples = [];
 for (const [utterance, jevExpected, openAiExpected = jevExpected] of cases) {
@@ -107,7 +107,7 @@ for (const [utterance, jevExpected, openAiExpected = jevExpected] of cases) {
 const sortedLatencies = samples.map(({ latencyMs }) => latencyMs).sort((a, b) => a - b);
 console.log(JSON.stringify({
   provider,
-  model: provider === 'jev' ? 'jev-latest' : process.env.OPENAI_MODEL ?? 'gpt-5.6-luna',
+  model: provider === 'jev' ? 'jev-latest' : process.env.OPENAI_MODEL ?? 'gpt-6-luna',
   threshold: provider === 'jev' ? 0.85 : null,
   pricingUsdPerMillionTokens: prices,
   cases: samples,

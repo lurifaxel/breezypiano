@@ -200,7 +200,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-PROVIDER-001: The app uses OpenAI as its initial AI provider.
 - AI-PROVIDER-002: AI requests cross a server-side application route.
 - AI-PROVIDER-003: Provider-specific code is isolated behind a switchable provider adapter.
-- AI-PROVIDER-004: The initial model configuration uses the valid `gpt-5.6-luna` model with medium reasoning effort when supported by the configured provider.
+- AI-PROVIDER-004: The initial model configuration uses the valid `gpt-6-luna` model with medium reasoning effort when supported by the configured provider.
 - AI-PROVIDER-005: The initial integration supports bring-your-own-key credentials without persisting keys in the application database.
 - AI-CHAT-089: If image text triggers provider filtering, the assistant posts a regular chat message explaining that it cannot reproduce the text and suggesting creation from chords only.
 - AI-CHAT-090: Chat request errors remain visible as assistant messages and are included in the next AI request's conversation context.
@@ -423,6 +423,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-EVAL-005: The opt-in live model eval checks a qualitative slow-and-flowing request with timing rules and an LLM judge.
 - AI-EVAL-006: The opt-in live model eval checks an even, detached exercise with timing rules and an LLM judge.
 - AI-EVAL-007: The evaluation rejects incomplete, malformed, or out-of-range LLM judge results.
+- AI-EVAL-008: The live song-sequence eval supplies the song read result before checking that the model adds the exact requested note sequence.
 - AI-EVAL-009: The live voice-routing eval reports Jev command-intent and action confidence for each case, including fallback cases.
 - AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
 - AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.

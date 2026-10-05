@@ -120,7 +120,7 @@ void test('AI-PROVIDER-004: uses the valid Luna model ID with medium reasoning',
     if (originalModel === undefined) delete process.env.OPENAI_MODEL;
     else process.env.OPENAI_MODEL = originalModel;
   }
-  assert.equal(requestBody.model, 'gpt-5.6-luna');
+  assert.equal(requestBody.model, 'gpt-6-luna');
   assert.equal(requestBody.reasoning?.effort, 'medium');
 });
 

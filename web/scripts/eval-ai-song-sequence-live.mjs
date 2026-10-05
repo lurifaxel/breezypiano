@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { functionCalls, requestLiveAiResponse } from './ai-live-eval.mjs';
+import { completedToolExchange, functionCalls, requestLiveAiResponse } from './ai-live-eval.mjs';
 
 const apiKey = process.env.OPENAI_API_KEY?.trim();
 if (!apiKey)
@@ -24,14 +24,28 @@ const context = {
 };
 const prompt =
   'The lesson explicitly asks for right hand A4–B♭4–B4–C5 as a gentle chromatic climb. Add those exact four notes to the Intro of Imagine as one sequence.';
-const response = await requestLiveAiResponse(
+let response = await requestLiveAiResponse(
   apiKey,
   [{ role: 'user', content: prompt }],
   prompt,
   undefined,
   context,
 );
-const calls = functionCalls(response);
+let calls = functionCalls(response);
+const readCalls = calls.filter((item) => item.name === 'read_app');
+if (readCalls.length) {
+  response = await requestLiveAiResponse(
+    apiKey,
+    [{ role: 'user', content: prompt }],
+    prompt,
+    completedToolExchange(readCalls, readCalls.map((call) => {
+      const request = JSON.parse(call.arguments);
+      return request.query === 'song' && request.songId === song.id ? { song } : { error: 'Unexpected read request.' };
+    })),
+    context,
+  );
+  calls = [...calls, ...functionCalls(response)];
+}
 const call = calls.findLast((item) => item.name === 'add_sequence');
 assert.ok(
   call,
