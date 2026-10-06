@@ -96,6 +96,7 @@ import { readBrowserData, writeBrowserData } from '@/lib/browser-persistence';
 import { isOpenAiTranscriptionEnabled } from '@/lib/voice-activity';
 
 import { PianoKeyboard } from './piano-keyboard';
+import { SongChordOverview } from './song-chord-overview';
 import { PracticeActivitySetting } from './practice-activity-setting';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -103,6 +104,7 @@ import { AiCoach } from './ai-coach';
 import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
+import { buildSongChordOverview, songKeyForEdit, songKeyFromSignature, transposeSongKey } from '@/lib/song-chord-overview';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
@@ -138,7 +140,7 @@ const EMPTY_PITCHES: number[] = [];
 let accountSettings: Record<string, unknown> = {};
 
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricsByRow?: string[]; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; chordTimings?: Array<{ startTick: number; durationTicks: number; noteIds?: string[] }>; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
-type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; transposeOffset?: number; bpm?: number; spotifyTrackUrl?: string };
+type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; songKey?: string; transposeOffset?: number; bpm?: number; spotifyTrackUrl?: string };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
 type ActiveChordInput = { songId: string; sectionId: string; rowStartIndex: number };
@@ -1484,6 +1486,9 @@ export function ChordExplorer({
   const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [songVisualModes, setSongVisualModes] = useState<Record<string, SongVisualMode>>({});
+  const [songChordOverviewExpanded, setSongChordOverviewExpanded] = useState<Record<string, boolean>>({});
+  const [songKeyEditorCommand, setSongKeyEditorCommand] = useState<{ songId: string; id: number; operation: 'open' | 'fill' | 'save' | 'cancel'; songKey?: string | null } | null>(null);
+  const songKeyEditorCommandIdRef = useRef(0);
   const [globalKeyboardScrollLeft, setGlobalKeyboardScrollLeft] = useState<number>();
   const [songPlaybackCursorMs, setSongPlaybackCursorMs] = useState<Record<string, number>>({});
   const [songGuideTargetIndexes, setSongGuideTargetIndexes] = useState<Record<string, number>>({});
@@ -2159,6 +2164,29 @@ export function ChordExplorer({
       const scoreResult = buildScoreForSections(next.title, next.artist, next.sections);
       return scoreResult.ok ? { ...next, score: scoreResult.value } : next;
     }));
+  };
+
+  const setSongChordOverviewExpandedState = (songId: string, expanded: boolean) => {
+    setSongChordOverviewExpanded((current) => ({ ...current, [songId]: expanded }));
+    logAppEvent(`song.chord_overview.${expanded ? 'expanded' : 'collapsed'}`, { songId });
+  };
+
+  const songChordOverviewFor = (song: Song, transposeOffset: number) => {
+    const firstSection = song.score?.sections[0];
+    const firstMeasure = (firstSection
+      ? song.score?.measures.find((measure) => measure.id === firstSection.measureIds[0])
+      : undefined) ?? song.score?.measures[0];
+    const signature = firstMeasure?.keySignature ?? { fifths: 0, mode: 'major' as const };
+    const storedKey = song.songKey ?? songKeyFromSignature(signature.fifths, signature.mode);
+    const displayedKey = transposeSongKey(storedKey, transposeOffset);
+    const chordNames = song.sections.flatMap((section) => parseProgression(
+      section.progression,
+      section.chordVoicings,
+      section.midiSequences,
+      transposeOffset,
+      section.chordModes,
+    ).filter((chord) => chord.mode === 'chord').map((chord) => chord.name));
+    return { key: displayedKey, ...buildSongChordOverview(chordNames, displayedKey) };
   };
 
   const openSpotifyTrack = (song: Song) => {
@@ -3170,6 +3198,29 @@ export function ChordExplorer({
       setSongVisualModes((current) => ({ ...current, [action.songId]: action.mode }));
       return done();
     }
+    if (action.type === 'set_song_chord_overview') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      if (action.expanded) {
+        setActiveView('songs');
+        setSelectedSongId(song.id);
+        setSidebarOpen(false);
+        setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }));
+      }
+      setSongChordOverviewExpandedState(song.id, action.expanded);
+      return done();
+    }
+    if (action.type === 'set_song_key_editor') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      if (action.operation === 'fill' && typeof action.songKey !== 'string') return fail('Filling the song key editor requires a key');
+      setActiveView('songs');
+      setSelectedSongId(song.id);
+      setSidebarOpen(false);
+      setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }));
+      setSongChordOverviewExpandedState(song.id, true);
+      songKeyEditorCommandIdRef.current += 1;
+      setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: action.operation, songKey: action.songKey });
+      return done();
+    }
     if (action.type === 'set_song_playback') {
       if (!song) return fail(`Song ${action.songId} was not found`);
       if (action.playing) {
@@ -3895,6 +3946,7 @@ export function ChordExplorer({
                   const mode = resolveSongViewMode(songVisualModes[song.id], songViewFeatures);
                   const transposeOffset = song.transposeOffset ?? 0;
                   const transposeDisplay = transposeOffsetDisplay(transposeOffset);
+                  const chordOverview = mode === 'chords' ? songChordOverviewFor(song, transposeOffset) : null;
                   return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
                     <CardHeader className="pb-3">
                       <SongHeaderLayout
@@ -3913,6 +3965,22 @@ export function ChordExplorer({
                       />
                     </CardHeader>
                     {!isFallingNotesView ? <CardContent className="space-y-3 pt-0">
+                      {chordOverview?.chords.length ? <SongChordOverview
+                        songKey={chordOverview.key}
+                        chords={chordOverview.chords}
+                        range={chordOverview}
+                        showNoteNames={showNoteNames}
+                        expanded={songChordOverviewExpanded[song.id] ?? true}
+                        onExpandedChange={(expanded) => setSongChordOverviewExpandedState(song.id, expanded)}
+                        onSongKeyChange={(displayedKey) => {
+                          const songKey = songKeyForEdit(displayedKey, transposeOffset);
+                          if (!songKey) return;
+                          updateSong(song.id, { songKey });
+                          logAppEvent('song.chord_overview.key_edit_saved', { songId: song.id, songKey: displayedKey });
+                        }}
+                        onInvalidSongKey={(reason) => logAppEvent('song.chord_overview.key_edit_rejected', { songId: song.id, reason })}
+                        keyEditorCommand={songKeyEditorCommand?.songId === song.id ? songKeyEditorCommand : undefined}
+                      /> : null}
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
                     </CardContent> : null}

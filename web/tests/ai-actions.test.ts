@@ -38,6 +38,27 @@ void test('SONG-PLAY-026: voice actions explicitly control playback and wait mod
   assert.equal(validateAiAction({ type: 'set_song_wait_for_notes', songId: 'song-1', waitForNotes: 'no' }), null);
 });
 
+void test('PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overview without confirmation', () => {
+  for (const expanded of [true, false]) {
+    const action = { type: 'set_song_chord_overview', songId: 'song-1', expanded } as const;
+    assert.deepEqual(validateAiAction(action), action);
+    assert.equal(requiresAiConfirmation(action), false);
+    assert.match(describeAiAction(action), expanded ? /Expand chord overview/ : /Collapse chord overview/);
+  }
+  assert.equal(validateAiAction({ type: 'set_song_chord_overview', songId: 'song-1', expanded: 'yes' }), null);
+});
+
+void test('PIA-30-OVERVIEW-011: voice can operate the song key editor', () => {
+  for (const operation of ['open', 'fill', 'save', 'cancel'] as const) {
+    const action = { type: 'set_song_key_editor', songId: 'song-1', operation, songKey: operation === 'fill' ? 'D' : null } as const;
+    assert.deepEqual(validateAiAction(action), action);
+    assert.equal(requiresAiConfirmation(action), false);
+  }
+  const setKey = { type: 'set_song_key_editor', songId: 'song-1', operation: 'save', songKey: 'F#m' } as const;
+  assert.deepEqual(validateAiAction(setKey), setKey);
+  assert.equal(validateAiAction({ type: 'set_song_key_editor', songId: 'song-1', operation: 'fill', songKey: 12 }), null);
+});
+
 void test('AI-COACH-006: validates complete AI-created song sections and sequences', () => {
   const action = {
     type: 'create_song',

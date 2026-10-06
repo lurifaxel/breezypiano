@@ -64,14 +64,15 @@ try {
   assert.deepEqual(otherActivity, [], 'ACTIVITY-009: another user cannot read activity details');
 
   const score = { schemaVersion: 1, ticksPerQuarter: 960, title: 'Local RLS proof', artist: 'Harness', sections: [], measures: [], staves: [], voices: [], notes: [], rests: [], chordAnnotations: [], relations: [], tempoMap: [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
-  const song = { user_id: created[0], id: `${fixtureId}-song`, title: 'Local RLS proof', artist: 'Harness', score, spotify_track_url: null };
+  const song = { user_id: created[0], id: `${fixtureId}-song`, title: 'Local RLS proof', artist: 'Harness', song_key: 'F#m', score, spotify_track_url: null };
   const { error: insertError } = await clients[0].from('songs').upsert(song);
   assert.equal(insertError, null, 'HARNESS-SUPABASE-003: user can write own normalized song');
 
-  const { data: ownData, error: ownReadError } = await clients[0].from('songs').select('title,score,spotify_track_url').eq('id', song.id).single();
+  const { data: ownData, error: ownReadError } = await clients[0].from('songs').select('title,score,song_key,spotify_track_url').eq('id', song.id).single();
   assert.equal(ownReadError, null, 'HARNESS-SUPABASE-003: user can read own normalized song');
   assert.equal(ownData.title, song.title, 'HARNESS-SUPABASE-003: normalized song round-trips');
   assert.deepEqual(ownData.score, score, 'ACCOUNT-035: canonical score graph round-trips');
+  assert.equal(ownData.song_key, 'F#m', 'PIA-30-OVERVIEW-013: song key round-trips in normalized song data');
   assert.equal(ownData.spotify_track_url, null, 'ACCOUNT-035: optional Spotify track URL round-trips');
 
   const groupId = `${fixtureId}-group`;
@@ -91,6 +92,9 @@ try {
     },
   });
   assert.equal(snapshotError, null, 'ACCOUNT-028: paid account replacement is atomic');
+  const { data: snapshotSong, error: snapshotSongError } = await clients[0].from('songs').select('song_key').eq('id', song.id).single();
+  assert.equal(snapshotSongError, null, 'PIA-30-OVERVIEW-013: account snapshot restores a song key');
+  assert.equal(snapshotSong.song_key, 'F#m', 'PIA-30-OVERVIEW-013: account snapshot preserves the edited song key');
 
   for (const table of ['user_settings', 'songs', 'song_groups', 'song_group_members', 'pinned_chords', 'practice_results', 'conversations', 'messages', 'ai_memories']) {
     const { error } = await clients[0].from(table).select('*').eq('user_id', created[0]);

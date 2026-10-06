@@ -35,6 +35,15 @@ A pitched sound with its own start and duration on the playback timeline.
 **Chord annotation**:
 A named harmony span with an independent start, duration, and links to its chord tones.
 
+**Chord voicing**:
+The ordering, octave placement, and spacing of a chord's tones. An inversion is one kind of voicing.
+
+**Song key**:
+The song's tonal center and mode used as the reference for chord relationships. It is distinct from a measure's key signature.
+
+**Key signature**:
+The notated sharp or flat pattern that applies within a measure.
+
 **Linked chord tone**:
 A note assigned to a chord annotation; its harmony playback follows that annotation's span.
 

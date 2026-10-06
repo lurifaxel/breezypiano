@@ -22,6 +22,12 @@ void test('LOG-002/004/005: app log entries preserve safe metadata and redact se
   assert.equal(entry.sessionId, 'session-1');
 });
 
+void test('PIA-30-OVERVIEW-012: normalized song keys are loggable while generic key fields stay omitted', () => {
+  const entry = createAppLogEntry('song.chord_overview.key_edit_saved', { songId: 'song-1', songKey: 'F#m', key: 'secret-like-input' });
+  assert.equal(entry.context.songKey, 'F#m');
+  assert.equal('key' in entry.context, false);
+});
+
 void test('LOG-008/009: app logs serialize as JSON Lines without raw chat text', () => {
   const entry = createAppLogEntry('ai.response.completed', { textChars: 42 }, {
     timestamp: '2026-09-10T12:00:00.000Z',

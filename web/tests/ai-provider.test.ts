@@ -45,6 +45,17 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /show_sequence/i);
 });
 
+void test('PIA-30-OVERVIEW-011: voice has a safe action for expanding and collapsing the chord overview', () => {
+  const tool = aiTools.find((candidate) => candidate.name === 'set_song_chord_overview');
+  assert.ok(tool);
+  assert.match(JSON.stringify(tool.parameters), /expanded/);
+  assert.match(aiCoachInstructions, /set_song_chord_overview/);
+  const editor = aiTools.find((candidate) => candidate.name === 'set_song_key_editor');
+  assert.ok(editor);
+  assert.match(JSON.stringify(editor.parameters), /open.*fill.*save.*cancel/);
+  assert.match(aiCoachInstructions, /set_song_key_editor/);
+});
+
 void test('AI-ACTIVITY-004: the coach has read-only tools for practice history', () => {
   const readApp = aiTools.find((tool) => tool.name === 'read_app');
   const parameters = readApp?.parameters as unknown as { properties?: Record<string, { enum?: string[] }> } | undefined;

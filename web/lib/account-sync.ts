@@ -1,5 +1,6 @@
 import type { AccountData } from './account-persistence';
 import { normalizeSpotifyTrackUrl } from './spotify.ts';
+import { parseSongKey } from './song-chord-overview.ts';
 import { SCORE_SCHEMA_VERSION, SCORE_TICKS_PER_QUARTER, validateScoreGraph, type ScoreGraph } from './score-graph.ts';
 
 type Row = Record<string, unknown>;
@@ -66,7 +67,10 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
     const rawSpotifyUrl = song.spotifyTrackUrl;
     const spotifyTrackUrl = rawSpotifyUrl === undefined || rawSpotifyUrl === null || rawSpotifyUrl === '' ? null : normalizeSpotifyTrackUrl(rawSpotifyUrl);
     if (rawSpotifyUrl && !spotifyTrackUrl) throw new Error(`Song ${songId} has an invalid Spotify track URL`);
-    rows.songs.push({ user_id: userId, id: songId, title: string(song.title), artist: string(song.artist), bpm: number(song.bpm, 100), transpose_offset: number(song.transposeOffset), score, spotify_track_url: spotifyTrackUrl });
+    const rawSongKey = song.songKey;
+    const songKey = rawSongKey === undefined || rawSongKey === null || rawSongKey === '' ? null : parseSongKey(string(rawSongKey))?.label;
+    if (rawSongKey && !songKey) throw new Error(`Song ${songId} has an invalid song key`);
+    rows.songs.push({ user_id: userId, id: songId, title: string(song.title), artist: string(song.artist), transpose_offset: number(song.transposeOffset), bpm: number(song.bpm, 100), song_key: songKey, score, spotify_track_url: spotifyTrackUrl });
   });
 
   array(data.songGroups).forEach((groupValue, groupIndex) => {

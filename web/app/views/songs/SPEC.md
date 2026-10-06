@@ -83,6 +83,19 @@ Song view is the editable, playable representation of a song. A section contains
 ## Chords
 
 - A chord represents notes played together.
+- PIA-30-OVERVIEW-001: In Chords mode, an expanded `Chords in this song` overview appears before the song sections and can be collapsed; it is expanded by default.
+- PIA-30-OVERVIEW-002: The overview shows each distinct chord identity once across the song, ordered by first appearance; chord quality, extensions, and slash bass distinguish identities, while octave and voicing do not.
+- PIA-30-OVERVIEW-003: Each overview row shows the chord name and a compact piano keyboard in standard root position; all rows share the same pitch range, centered near the song tonic and padded by two semitones beyond the chord tones.
+- PIA-30-OVERVIEW-004: The song key label appears once above the keyboard key matching its tonic, aligned with the shared pitch range; no vertical guide line is shown.
+- PIA-30-OVERVIEW-005: A song without an explicitly edited song key derives its key from the first measure's key signature, then applies the song transpose offset.
+- PIA-30-OVERVIEW-006: Double-clicking or tapping the song-key label opens an accessible key editor; Enter or Save commits a valid major or minor key, Escape or Cancel discards the draft, and invalid input preserves the prior key.
+- PIA-30-OVERVIEW-007: The editable song key persists separately from measure key signatures and affects overview theory only; it does not change song notes or playback.
+- PIA-30-OVERVIEW-008: Editing a transposed song key sets the currently displayed key; later transpose changes shift the displayed key.
+- PIA-30-OVERVIEW-009: Hover and keyboard focus reveal a chord's Roman numeral, quality, and inversion; chromatic roots show accidentals, and alternate bass shows its scale degree.
+- PIA-30-OVERVIEW-010: Touching a chord row toggles its Roman numeral detail; note names appear only when the global `Show note names` setting is enabled.
+- PIA-30-OVERVIEW-011: Voice commands can expand or collapse the overview and can open, fill, save, or cancel the key editor.
+- PIA-30-OVERVIEW-012: Structured diagnostics record overview expand/collapse, accepted song-key edits with the normalized `songKey`, and invalid-key rejection reasons without raw invalid input.
+- PIA-30-OVERVIEW-013: The overview reflects saved chord changes and transposition after browser or account data reload.
 - SONG-LAYOUT-001: On desktop, the selected song content fills the available middle pane width without reserving an empty secondary column.
 - SONG-LAYOUT-002: The selected song's main card is the only enclosing Songs-view panel; sections, lyrics, and display surfaces inside it use spacing instead of box borders.
 - SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.
