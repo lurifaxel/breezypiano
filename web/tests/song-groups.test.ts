@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, swapChordGroups, chordLaneDropIntent, settledDragBounds } from '../lib/song-groups.ts';
+import { assignChordHand, chordDropIntent, chordDropPreview, chordIndexesForHand, emptyChordHandGroups, groupChordPair, moveChordToHand, normalizeChordHandGroups, removeChordFromGroups, reorderChordInHand, reorderChordItems, reorderChordTimings, swapChordGroups, chordLaneDropIntent, settledDragBounds } from '../lib/song-groups.ts';
 
 void test('assigns a chord to one hand and removes it from the other', () => {
   const groups = assignChordHand({ left: [0], right: [1] }, 1, 'left');
@@ -66,6 +66,16 @@ void test('supports explicit after insertion while preserving group membership',
     order: [0, 3, 1, 2],
     groups: { left: [2, 3], right: [] },
   });
+});
+
+void test('PIA-28-011: chord timing spans follow their chords when reordered', () => {
+  assert.deepEqual(reorderChordTimings([1, 0], [
+    { startTick: 0, durationTicks: 5, noteIds: ['c-tone'] },
+    { startTick: 5, durationTicks: 2, noteIds: ['g-tone'] },
+  ], 4), [
+    { startTick: 0, durationTicks: 2, noteIds: ['g-tone'] },
+    { startTick: 2, durationTicks: 5, noteIds: ['c-tone'] },
+  ]);
 });
 
 void test('describes the visible preview for each chord drop outcome', () => {

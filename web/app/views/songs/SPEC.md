@@ -377,6 +377,8 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-007: Chord duration widths are visually independent; dots count denominator units, a line marks one measure, and multipliers mark multiple measures.
 - PIA-28-008: Timing control lifecycle events are logged when existing diagnostics do not cover edit start, commit, and failure.
 - PIA-28-009: Chord duration markers expose a right-edge resize cursor and keyboard adjustment, without visible picker, slider, or start-position controls.
+- PIA-28-010: Duration changes only during a pressed pointer drag; bar-and-beat feedback appears only after dragging begins, and the marker never starts chord reordering.
+- PIA-28-011: Reordering chords carries each chord's duration with it.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

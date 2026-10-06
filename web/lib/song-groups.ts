@@ -194,6 +194,22 @@ export const reorderChordItems = (
   };
 };
 
+export type ChordTimingSpan = { startTick: number; durationTicks: number; noteIds?: string[] };
+
+export const reorderChordTimings = (
+  order: number[],
+  timings: Array<ChordTimingSpan | undefined>,
+  defaultDurationTicks: number,
+): ChordTimingSpan[] => {
+  let cursor = 0;
+  return order.map((index) => {
+    const timing = timings[index] ?? { startTick: index * defaultDurationTicks, durationTicks: defaultDurationTicks };
+    const reordered = { ...timing, startTick: cursor };
+    cursor += timing.durationTicks;
+    return reordered;
+  });
+};
+
 /** Describe the same operation that the song view performs on drop. */
 export const chordDropPreview = (
   groups: ChordHandGroups,

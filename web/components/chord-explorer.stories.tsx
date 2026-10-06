@@ -454,9 +454,20 @@ export const ChordDurationResize: Story = {
     if (canvasElement.querySelector('select[aria-label^="Duration for"], input[type="range"], select[aria-label^="Start position for"]')) {
       throw new Error('PIA-28-009: duration and start-position editor controls are hidden.');
     }
+    const durationDragEvent = new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+    duration.dispatchEvent(durationDragEvent);
+    if (!durationDragEvent.defaultPrevented) throw new Error('PIA-28-010: dragging the duration marker does not start chord reordering.');
     const bounds = duration.getBoundingClientRect();
-    duration.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: bounds.right - 2 }));
-    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: bounds.right + 22 }));
+    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, clientX: bounds.right + 22 }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (Number(duration.dataset.durationUnits) !== 4 || canvasElement.querySelector('output[aria-live="polite"]')) {
+      throw new Error('PIA-28-010: hovering without a pressed pointer does not edit duration.');
+    }
+    duration.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: bounds.right - 2 }));
+    if (canvasElement.querySelector('output[aria-live="polite"]')) {
+      throw new Error('PIA-28-010: no bar-and-beat feedback appears before the duration moves.');
+    }
+    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: bounds.right + 22 }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     if (canvasElement.querySelector('output[aria-live="polite"]')?.textContent !== '2:2') {
       throw new Error('PIA-28-005: drag feedback shows the exact bar and beat position.');
@@ -466,6 +477,10 @@ export const ChordDurationResize: Story = {
     if (Number(duration.dataset.durationUnits) !== 6) {
       throw new Error('PIA-28-002/006: dragging right commits a longer duration.');
     }
+    const chordOrderAfterResize = [...canvasElement.querySelectorAll('[data-chord-lane] button:not([aria-label])')]
+      .map((button) => button.textContent)
+      .join(',');
+    if (chordOrderAfterResize !== 'C,G') throw new Error('PIA-28-010: resizing duration leaves chord order unchanged.');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 100));
     if (Number(duration.dataset.durationUnits) !== 4) {
@@ -497,8 +512,8 @@ export const MidEditChordDuration: Story = {
     const drag = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
     if (!drag) throw new Error('PIA-28-001: the duration marker provides the resize handle.');
     const bounds = drag.getBoundingClientRect();
-    drag.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: bounds.right - 2 }));
-    drag.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: bounds.right + 22 }));
+    drag.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: bounds.right - 2 }));
+    drag.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: bounds.right + 22 }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     if (canvasElement.querySelector('output[aria-live="polite"]')?.textContent !== '2:2') {
       throw new Error('PIA-28-005: mid-edit state displays the current bar and beat.');

@@ -77,7 +77,7 @@ import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiNote, 
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardScoreNotes, chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
-import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
+import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, reorderChordTimings, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songLeadInDurationMs, songGuideHasReleasedNotes, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackCursorAt, songPlaybackEndMs, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster } from '@/lib/song-playback';
 import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
@@ -2356,7 +2356,6 @@ export function ChordExplorer({
     const history = songHistoryRef.current;
     history.groupedEditStart ??= history.present ?? JSON.stringify(songs);
     logAppEvent('song.chord_timing.drag_started', { songId, sectionId: section.id, chordIndex, durationUnits: units });
-    setDurationDrag({ songId, sectionId: section.id, chordIndex, units });
   };
 
   const endChordDurationDrag = () => {
@@ -2660,7 +2659,7 @@ export function ChordExplorer({
       chordVoicings: result.order.map((index) => chords[index]?.midiNotes ?? []),
       midiSequences: result.order.map((index) => chords[index]?.midiSequence ?? []),
       chordModes: result.order.map((index) => chords[index]?.mode ?? 'chord'),
-      chordTimings: result.order.map((index) => section.chordTimings?.[index] ?? { startTick: index * 4 * SCORE_TICKS_PER_QUARTER, durationTicks: 4 * SCORE_TICKS_PER_QUARTER }).reduce<Array<{ startTick: number; durationTicks: number }>>((items, timing) => { items.push({ ...timing, startTick: items.reduce((cursor, prior) => cursor + prior.durationTicks, 0) }); return items; }, []),
+      chordTimings: reorderChordTimings(result.order, section.chordTimings ?? [], 4 * SCORE_TICKS_PER_QUARTER),
       chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord?.index ?? sourceIndex, targetIndex),
       chordGroups: result.groups,
     });
@@ -2678,7 +2677,7 @@ export function ChordExplorer({
       chordVoicings: reorderedChords.map((chord) => chord.midiNotes ?? []),
       midiSequences: reorderedChords.map((chord) => chord.midiSequence ?? []),
       chordModes: reorderedChords.map((chord) => chord.mode),
-      chordTimings: result.order.map((index) => section.chordTimings?.[index] ?? { startTick: index * 4 * SCORE_TICKS_PER_QUARTER, durationTicks: 4 * SCORE_TICKS_PER_QUARTER }).reduce<Array<{ startTick: number; durationTicks: number }>>((items, timing) => { items.push({ ...timing, startTick: items.reduce((cursor, prior) => cursor + prior.durationTicks, 0) }); return items; }, []),
+      chordTimings: reorderChordTimings(result.order, section.chordTimings ?? [], 4 * SCORE_TICKS_PER_QUARTER),
       chordRowBreaks: reorderChordRowBreaks(section.chordRowBreaks ?? [], result.order, draggedChord.index, targetIndex),
       chordGroups: result.groups,
     });
@@ -3554,7 +3553,7 @@ export function ChordExplorer({
       const durationMultiplier = durationUnits > unitsPerMeasure ? Math.ceil(durationUnits / unitsPerMeasure) : null;
       const editingName = inlineSongChordEdit?.songId === song.id && inlineSongChordEdit.sectionId === section.id && inlineSongChordEdit.chordIndex === index;
       const durationColor = sectionPlaybackState === 'current' || isLastMatched ? 'text-amber-200' : sectionPlaybackState === 'following' || guideState === 'following' ? 'text-teal-300' : guideState === 'current' || midiChordMatches(chord.name) || isSelectedSongChord(song.id, section.id, index) ? 'text-amber-300' : selectedChord?.name === chord.name ? 'text-amber-300/45' : 'text-white/20';
-      return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDragStart={(event) => { startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
+      return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDragStart={(event) => { if ((event.target as HTMLElement).closest('[data-duration-handle]')) { event.preventDefault(); event.stopPropagation(); return; } startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
         if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node)) return;
         if (groupPreviewTimerRef.current?.targetKey === targetKey) clearGroupPreviewTimer();
         if (dragPreview?.kind === 'group' && dragPreview.songId === song.id && dragPreview.sectionId === section.id && dragPreview.index === index) setDragPreview(null);
@@ -3612,7 +3611,8 @@ export function ChordExplorer({
       {editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>}
       <button type="button" aria-label={`Remove ${chord.name}`} onClick={(event) => { event.stopPropagation(); removeChordFromSection(song.id, section, index); }} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>
-      <button type="button" aria-label={`Duration for ${chord.name}, ${Math.floor((durationUnits - 1) / unitsPerMeasure) + 1} bars and ${(durationUnits - 1) % unitsPerMeasure + 1} beats`} aria-keyshortcuts="ArrowLeft ArrowRight" data-duration-units={durationUnits} title="Drag the right edge or use the left and right arrow keys to change duration" onPointerDown={(event) => {
+      <button type="button" draggable={false} data-duration-handle aria-label={`Duration for ${chord.name}, ${Math.floor((durationUnits - 1) / unitsPerMeasure) + 1} bars and ${(durationUnits - 1) % unitsPerMeasure + 1} beats`} aria-keyshortcuts="ArrowLeft ArrowRight" data-duration-units={durationUnits} title="Drag the right edge or use the left and right arrow keys to change duration" onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }} onPointerDown={(event) => {
+        event.preventDefault();
         event.stopPropagation();
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.button !== 0 || event.clientX < bounds.right - 12) return;
@@ -3622,10 +3622,12 @@ export function ChordExplorer({
       }} onPointerMove={(event) => {
         const start = durationDragStartRef.current;
         if (!start || start.pointerId !== event.pointerId) return;
+        if (!(event.buttons & 1)) { endChordDurationDrag(); return; }
         event.stopPropagation();
         const units = Math.max(1, Math.min(16, start.units + Math.round((event.clientX - start.clientX) / 12)));
-        if (units === durationDrag?.units) return;
+        if (event.clientX === start.clientX) return;
         setDurationDrag({ songId: start.songId, sectionId: start.section.id, chordIndex: start.chordIndex, units });
+        if (units === durationDrag?.units || units === durationUnits) return;
         updateChordDuration(start.songId, start.section, start.chordIndex, units, false);
       }} onPointerUp={(event) => { event.stopPropagation(); if (durationDragStartRef.current?.pointerId === event.pointerId) endChordDurationDrag(); }} onPointerCancel={endChordDurationDrag} onKeyDown={(event) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
