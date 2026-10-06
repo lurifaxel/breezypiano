@@ -368,14 +368,15 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SCORE-015: Existing stored songs migrate forward to canonical chord spans; invalid songs report their ID and validation paths without silent omission.
 - SONG-SCORE-016: Legacy chord progressions migrate to one measure per chord using the measure time signature at each chord start.
 - SONG-SCORE-017: Chord span edits preserve linked sequence-note offsets and durations, while unlinked melody timing remains unchanged.
-- PIA-28-001: Chords view duration and boundary controls edit contiguous standard progressions in denominator-unit increments, with a one-unit minimum.
+- PIA-28-001: Chord duration markers are the only visible timing controls; dragging their right edge adjusts duration in denominator-unit increments, with a one-unit minimum.
 - PIA-28-002: Duration edits shift following chords to remain contiguous; shortening removes empty trailing measures.
-- PIA-28-003: Boundary edits change the selected chord start and preceding duration, preserve selected duration, and keep later chords fixed.
+- PIA-28-003: Chord timing edits keep the progression contiguous; the Chords view does not expose controls for creating gaps or moving chord starts independently.
 - PIA-28-004: Chord order equals playback order; reordering carries each span and makes progression spans contiguous.
-- PIA-28-005: Chord timing controls show exact bar and beat positions while dragging and support a tap picker.
+- PIA-28-005: Timing drag feedback shows the exact bar and beat while editing; duration dots, bars, and multipliers reflect the committed span.
 - PIA-28-006: Timing edits update all song views immediately and commit as one undoable action.
 - PIA-28-007: Chord duration widths are visually independent; dots count denominator units, a line marks one measure, and multipliers mark multiple measures.
 - PIA-28-008: Timing control lifecycle events are logged when existing diagnostics do not cover edit start, commit, and failure.
+- PIA-28-009: Chord duration markers expose a right-edge resize cursor and keyboard adjustment, without visible picker, slider, or start-position controls.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.
