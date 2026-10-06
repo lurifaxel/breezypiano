@@ -395,6 +395,10 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-025: The duration resize cue is taller than the marker while remaining below the chord shard.
 - PIA-28-026: Section speaker playback sustains chord notes through MIDI or app audio for each chord's configured duration.
 - PIA-28-027: The Add chord input aligns with the chord chip top, not the combined chip-and-duration block.
+- PIA-28-028: Lyrics render below their chord row and its duration markers.
+- PIA-28-029: Chord duration markers sit half as far below their shards as before the spacing adjustment.
+- PIA-28-030: The visible Add chord input aligns with the chord chip top.
+- PIA-28-031: Sequence-backed section playback sustains each chord tone through its configured chord span and advances at that span's end.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

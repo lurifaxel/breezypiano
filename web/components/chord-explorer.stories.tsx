@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent } from 'storybook/test';
 import { ChordExplorer } from './chord-explorer';
 
 type SongFixture = {
@@ -10,6 +11,7 @@ type SongFixture = {
     id: string;
     name: string;
     progression: string;
+    lyrics?: string;
     chordRowBreaks?: number[];
     chordGroups?: { left: number[]; right: number[] };
     repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
@@ -18,7 +20,7 @@ type SongFixture = {
 
 type SongSectionOptions = Pick<
   SongFixture['sections'][number],
-  'chordRowBreaks' | 'chordGroups' | 'repeatRegions'
+  'chordRowBreaks' | 'chordGroups' | 'repeatRegions' | 'lyrics'
 >;
 
 const song = (
@@ -526,7 +528,7 @@ export const MidEditChordDuration: Story = {
 };
 
 export const ChordDurationSizing: Story = {
-  beforeEach: () => resetStoryData(song('C Gsus2')),
+  beforeEach: () => resetStoryData(song('C Gsus2', { chordGroups: { left: [], right: [] } })),
   play: async ({ canvasElement }) => {
     await waitForLane(canvasElement);
     const c = canvasElement.querySelector('[data-chord-index="0"] button:not([aria-label])') as HTMLElement | null;
@@ -535,7 +537,7 @@ export const ChordDurationSizing: Story = {
     if (!c || !gsus2 || !duration) throw new Error('PIA-28-017: chord shards and duration marker render.');
     if (c.getBoundingClientRect().width < gsus2.getBoundingClientRect().width) throw new Error('PIA-28-017: the smallest chord shard matches Gsus2 width.');
     if (duration.getBoundingClientRect().width > c.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: the duration marker has visible padding at both shard edges.');
-    if (duration.getBoundingClientRect().top - c.getBoundingClientRect().bottom < 12) throw new Error('PIA-28-018: the duration marker sits below the chord shard with clear spacing.');
+    if (duration.getBoundingClientRect().top - c.getBoundingClientRect().bottom < 6) throw new Error('PIA-28-018/029: the duration marker retains visible spacing below the chord shard.');
     const addChord = c.closest('[data-chord-row]')?.querySelector('[data-chord-row-start]') as HTMLElement | null;
     if (!addChord || Math.abs(addChord.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-023: Add chord aligns with the top of the chord shards (${addChord?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
     const addChordFrame = c.closest('[data-chord-row]')?.querySelector('[data-chord-input]') as HTMLElement | null;
@@ -592,5 +594,32 @@ export const ChordDurationSizing: Story = {
     focusedAddChord?.focus();
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     if (canvasElement.ownerDocument.activeElement !== focusedAddChord) throw new Error('PIA-28-027: the aligned Add chord input remains focusable.');
+  },
+};
+
+export const ChordLaneLayout: Story = {
+  beforeEach: () => resetStoryData(song('C C^7 F F C', { lyrics: 'Hello there', chordGroups: { left: [], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+    const shards = [...canvasElement.querySelectorAll<HTMLElement>('[data-chord-index] button:not([aria-label])')];
+    const durations = [...canvasElement.querySelectorAll<HTMLElement>('[data-chord-index] [data-duration-handle]')];
+    const addChord = canvasElement.querySelector('[data-chord-input] input') as HTMLElement | null;
+    const lyrics = canvasElement.querySelector('[data-testid="lyrics-editor"]') as HTMLElement | null;
+    if (!shards.length || shards.length !== durations.length || !addChord || !lyrics) throw new Error('PIA-28-028/030: chords, durations, Add chord, and lyrics render.');
+    const lastShard = shards.at(-1)!;
+    if (Math.abs(addChord.getBoundingClientRect().top - lastShard.getBoundingClientRect().top) > 1) {
+      throw new Error(`PIA-28-030: Add chord aligns with the last shard in its row (${addChord.getBoundingClientRect().top}, ${lastShard.getBoundingClientRect().top}).`);
+    }
+    for (const [index, duration] of durations.entries()) {
+      if (duration.getBoundingClientRect().top - shards[index]!.getBoundingClientRect().bottom > 10) {
+        throw new Error(`PIA-28-029: duration marker ${index} has half-sized spacing below its chord shard.`);
+      }
+    }
+    if (lyrics.getBoundingClientRect().top <= durations.at(-1)!.getBoundingClientRect().bottom) {
+      throw new Error('PIA-28-028: lyrics render below the chord and duration row.');
+    }
+    await userEvent.hover(addChord);
+    addChord.focus();
   },
 };

@@ -50,3 +50,20 @@ void test('reports each sequence note offset to playback callbacks', async () =>
   );
   assert.deepEqual(starts, [0, 150]);
 });
+
+void test('PIA-28-031: sustains sequence notes through the configured chord span', async () => {
+  const played: Array<{ pitch: number; duration: number; start: number }> = [];
+  const waits: number[] = [];
+  await playMidiSequence(
+    [{ pitch: 60, start: 0, duration: 150 }, { pitch: 64, start: 400, duration: 150 }],
+    (pitch, duration, start) => { played.push({ pitch, duration, start }); },
+    async (milliseconds) => { waits.push(milliseconds); },
+    undefined,
+    1000,
+  );
+  assert.deepEqual(played, [
+    { pitch: 60, duration: 1000, start: 0 },
+    { pitch: 64, duration: 600, start: 400 },
+  ], 'PIA-28-031: each note-off reaches the chord span end');
+  assert.ok(waits.at(-1)! >= 900, 'PIA-28-031: playback waits through the remaining configured span');
+});
