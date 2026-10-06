@@ -400,6 +400,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-030: The visible Add chord input aligns with the chord chip top.
 - PIA-28-031: Sequence-backed section playback keeps every tone audible through its configured chord span, preserves overlapping tones, and advances at that span's end.
 - PIA-28-032: App-audio chord playback keeps the rendered level within 3 dB through the chord body and across the next chord attack.
+- PIA-28-033: When BREEZYPIANO_AUDIO_SUSTAIN_MODE=loop at build time, app audio loops detected sustain regions when every chord note supports one, then releases at note-off; otherwise the entire chord uses the oscillator bridge.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

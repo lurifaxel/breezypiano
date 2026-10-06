@@ -10,7 +10,10 @@ const sampleBytes = process.argv.includes('--real')
   ])))
   : null;
 const source = await readFile(new URL('../lib/chord-audio.ts', import.meta.url), 'utf8');
-const input = source.replace("import { logAppEvent } from './app-logger.ts';", 'const logAppEvent = () => {};');
+const sustainMode = process.argv.includes('--loop') ? 'loop' : 'oscillator';
+const input = source
+  .replace("import { logAppEvent } from './app-logger.ts';", 'const logAppEvent = () => {};')
+  .replace('process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE', JSON.stringify(sustainMode));
 const code = ts.transpileModule(input, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
 }).outputText;
@@ -18,7 +21,7 @@ const browser = await chromium.launch({ headless: true });
 
 try {
   const page = await browser.newPage();
-  const measurements = await page.evaluate(async ({ code, sampleBytes }) => {
+  const measurements = await page.evaluate(async ({ code, sampleBytes, sustainMode }) => {
     Math.random = () => 0.5;
     const results = [];
     for (const duration of [1.2, 4, 8]) {
@@ -45,6 +48,10 @@ try {
         };
       }
 
+      const sampleLoops = await Promise.all([57, 60, 64, 67].map(async (midi) => {
+        const { sampleMidi, loop } = await audioModule.loadPianoSample(context, midi);
+        return { midi, sampleMidi, loop };
+      }));
       await audioModule.playSampledChord(context, [57, 60, 64], duration);
       clock = duration;
       await audioModule.playSampledChord(context, [60, 64, 67], duration);
@@ -79,6 +86,10 @@ try {
       const newPeak = Math.max(...trace.filter(({ offsetMs }) => offsetMs >= 0 && offsetMs <= 150).map(({ relativeDb }) => relativeDb));
       results.push({
         durationSeconds: duration,
+        strategy: sustainMode === 'loop' && sampleLoops.every(({ loop }) => loop && duration > loop.end + 0.05)
+          ? 'sampled-loop'
+          : 'sampled-with-oscillator-bridge',
+        sampleLoops,
         referenceDbfs: Number(referenceDb.toFixed(1)),
         chordCurve,
         lateVsEarlyDb: Number((chordCurve.at(-2).dbfs - chordCurve[0].dbfs).toFixed(1)),
@@ -90,8 +101,8 @@ try {
       });
     }
     return results;
-  }, { code, sampleBytes });
-  console.log(JSON.stringify({ requirement: 'PIA-28-032', source: sampleBytes ? 'Salamander A3/C4/D#4/F#4/D#5 samples' : 'synthetic sustained samples', windowMs: 50, measurements }, null, 2));
+  }, { code, sampleBytes, sustainMode });
+  console.log(JSON.stringify({ requirement: sustainMode === 'loop' ? 'PIA-28-033' : 'PIA-28-032', mode: sustainMode, source: sampleBytes ? 'Salamander A3/C4/D#4/F#4/D#5 samples' : 'synthetic sustained samples', windowMs: 50, measurements }, null, 2));
   if (measurements.some(({ pass }) => !pass)) process.exitCode = 1;
 } finally {
   await browser.close();

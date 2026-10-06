@@ -23,7 +23,7 @@ import {
   demoOptions,
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
-import { createChordPlaybackPlan, scheduleChordNoteEnvelope } from '../lib/chord-audio.ts';
+import { createChordPlaybackPlan, findPianoSampleLoopPoints, scheduleChordNoteEnvelope } from '../lib/chord-audio.ts';
 import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '../lib/song-edit.ts';
 
 void test('parses major and minor chord names', () => {
@@ -260,4 +260,20 @@ void test('PIA-28-026: chord envelope holds audible gain through note-off and re
     ['set', 0.5, 6],
     ['ramp', 0.0001, 6.2],
   ], 'PIA-28-026: envelope stays at its audible level until note-off');
+});
+
+void test('PIA-28-033: detects a seamless sustain loop in periodic piano audio', () => {
+  const sampleRate = 44100;
+  const data = Float32Array.from({ length: sampleRate * 3 }, (_, index) =>
+    Math.sin(index * 2 * Math.PI * 220 / sampleRate) * (0.8 + index / sampleRate * 0.02));
+  const buffer = {
+    sampleRate,
+    duration: 3,
+    numberOfChannels: 1,
+    getChannelData: () => data,
+  } as unknown as AudioBuffer;
+  const loop = findPianoSampleLoopPoints(buffer);
+  assert.ok(loop, 'PIA-28-033: a stable repeated waveform has loop points');
+  assert.ok(loop.end > loop.start, 'PIA-28-033: loop end follows loop start');
+  assert.ok(loop.correlation >= 0.8, 'PIA-28-033: loop boundary waveforms align');
 });

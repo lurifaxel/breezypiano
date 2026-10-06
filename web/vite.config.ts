@@ -95,9 +95,14 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     ?? process.env.VERCEL_ENV
     ?? fileEnv.NEXT_PUBLIC_SENTRY_ENVIRONMENT
     ?? fileEnv.VERCEL_ENV;
-  const clientDefines = clientSentryEnvironment
-    ? { 'process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT': JSON.stringify(clientSentryEnvironment) }
-    : {};
+  const clientDefines = {
+    'process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE': JSON.stringify(
+      process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE ?? fileEnv.BREEZYPIANO_AUDIO_SUSTAIN_MODE ?? 'oscillator',
+    ),
+    ...(clientSentryEnvironment
+      ? { 'process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT': JSON.stringify(clientSentryEnvironment) }
+      : {}),
+  };
   const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN ?? fileEnv.SENTRY_AUTH_TOKEN;
   const isVercelBuild =
     process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1' || fileEnv.NITRO_PRESET === 'vercel';

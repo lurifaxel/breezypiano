@@ -14,6 +14,8 @@ const SAMPLE_POINTS: readonly SamplePoint[] = [
 ] as const;
 
 const sampleCache = new Map<number, Promise<AudioBuffer>>();
+const sampleLoopCache = new WeakMap<AudioBuffer, PianoSampleLoopPoints | null>();
+const useSampleLoops = process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE === 'loop';
 let playbackRequest = 0;
 let activePlayback: {
   context: AudioContext;
@@ -42,6 +44,62 @@ export type ChordPlaybackNote = {
   detune: number;
   levelScale: number;
 };
+
+export type PianoSampleLoopPoints = {
+  start: number;
+  end: number;
+  rms: number;
+  correlation: number;
+};
+
+export function findPianoSampleLoopPoints(sample: AudioBuffer): PianoSampleLoopPoints | null {
+  const data = sample.getChannelData(0);
+  const sampleRate = sample.sampleRate;
+  if (sample.duration < 1.4 || data.length < sampleRate * 1.4) return null;
+
+  const stride = Math.max(1, Math.round(sampleRate / 11_025));
+  const windowSize = Math.round(sampleRate * 0.012 / stride);
+  const startStep = Math.round(sampleRate * 0.012);
+  const loopStep = Math.round(sampleRate * 0.004);
+  const firstStart = Math.round(sampleRate * 0.2);
+  const lastStart = Math.min(Math.round(sampleRate * 1.5), data.length - sampleRate * 0.4);
+  let best: PianoSampleLoopPoints & { score: number } | null = null;
+
+  for (let start = firstStart; start < lastStart; start += startStep) {
+    for (let length = Math.round(sampleRate * 0.08); length <= sampleRate * 0.3; length += loopStep) {
+      const end = start + length;
+      if (end + windowSize * stride >= data.length) continue;
+      let product = 0;
+      let firstEnergy = 0;
+      let lastEnergy = 0;
+      for (let index = 0; index < windowSize; index += 1) {
+        const first = data[start + index * stride] ?? 0;
+        const last = data[end - windowSize * stride + index * stride] ?? 0;
+        product += first * last;
+        firstEnergy += first * first;
+        lastEnergy += last * last;
+      }
+      const rms = Math.sqrt((firstEnergy + lastEnergy) / (2 * windowSize));
+      if (rms < 0.0005) continue;
+      const correlation = product / Math.sqrt(firstEnergy * lastEnergy);
+      const discontinuity = Math.abs((data[end - 1] ?? 0) - (data[start] ?? 0)) / rms;
+      const score = correlation - discontinuity * 0.2;
+      if (!best || score > best.score) {
+        best = {
+          start: start / sampleRate,
+          end: end / sampleRate,
+          rms,
+          correlation,
+          score,
+        };
+      }
+    }
+  }
+
+  return best && best.correlation >= 0.8 && best.score >= 0.7
+    ? { start: best.start, end: best.end, rms: best.rms, correlation: best.correlation }
+    : null;
+}
 
 const randomBetween = (random: () => number, minimum: number, maximum: number) =>
   minimum + (maximum - minimum) * random();
@@ -97,7 +155,14 @@ export const loadPianoSample = async (
       .then((data) => context.decodeAudioData(data));
     sampleCache.set(sampleMidi, pending);
   }
-  return { buffer: await pending, sampleMidi };
+  const buffer = await pending;
+  if (!useSampleLoops) return { buffer, sampleMidi, loop: null };
+  let loop = sampleLoopCache.get(buffer);
+  if (loop === undefined) {
+    loop = findPianoSampleLoopPoints(buffer);
+    sampleLoopCache.set(buffer, loop);
+  }
+  return { buffer, sampleMidi, loop };
 };
 
 const createRoomImpulse = (context: BaseAudioContext, duration = 1.2) => {
@@ -166,6 +231,10 @@ export async function playSampledChord(
   const level = 0.25 / Math.sqrt(midiNotes.length);
   const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const samples = await Promise.all(plan.map(({ midi }) => loadPianoSample(context, midi)));
+  const useLoopMode = useSampleLoops && samples.every(({ loop }, index) => {
+    const note = plan[index];
+    return Boolean(loop && note && note.duration > loop.end + 0.05);
+  });
   if (request !== playbackRequest) {
     logAppEvent('audio.playback.cancelled', { reason: 'superseded', route: 'sampled' });
     return;
@@ -182,8 +251,8 @@ export async function playSampledChord(
   const sources: AudioScheduledSourceNode[] = [];
   if (!activePlayback || activePlayback.context !== context) activePlayback = { context, masters: [], sources: [] };
   activePlayback.masters.push(master);
-  logAppEvent('audio.playback.started', { route: 'sampled', noteCount: plan.length, durationSeconds: durationSeconds ?? null, overlap });
-  samples.forEach(({ buffer, sampleMidi }, index) => {
+  logAppEvent('audio.playback.started', { route: useLoopMode ? 'sampled-loop' : 'sampled', noteCount: plan.length, durationSeconds: durationSeconds ?? null, overlap });
+  samples.forEach(({ buffer, sampleMidi, loop }, index) => {
     const note = plan[index];
     if (!note) return;
     const source = context.createBufferSource();
@@ -194,15 +263,31 @@ export async function playSampledChord(
     source.detune.value = note.detune;
     pan.pan.value = midiNotes.length === 1 ? 0 : (index / (midiNotes.length - 1)) * 0.5 - 0.25;
     const start = now + note.startOffset;
-    scheduleChordNoteEnvelope(envelope.gain, start, note.duration, level * note.levelScale, 0.25, 0.012);
+    const useLoop = Boolean(useLoopMode && loop);
+    if (useLoop && loop) {
+      source.loop = true;
+      source.loopStart = loop.start;
+      source.loopEnd = loop.end;
+      const sustainGain = Math.min(1, 0.018 / Math.sqrt(midiNotes.length) / loop.rms);
+      const rampStart = Math.min(0.1, loop.end * 0.2);
+      envelope.gain.setValueAtTime(0.0001, start);
+      const loopAttackLevel = 0.18 / Math.sqrt(midiNotes.length) * note.levelScale;
+      envelope.gain.exponentialRampToValueAtTime(loopAttackLevel, start + 0.012);
+      envelope.gain.setValueAtTime(loopAttackLevel, start + rampStart);
+      envelope.gain.exponentialRampToValueAtTime(sustainGain, start + loop.end);
+      envelope.gain.setValueAtTime(sustainGain, start + note.duration);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration + 0.2);
+    } else {
+      scheduleChordNoteEnvelope(envelope.gain, start, note.duration, level * note.levelScale, 0.25, 0.012);
+    }
     source.connect(envelope).connect(pan).connect(dry);
     pan.connect(reverb);
     source.start(start);
-    source.stop(start + note.duration + 0.55);
+    source.stop(start + note.duration + (useLoop ? 0.25 : 0.55));
     sources.push(source);
 
     // Piano samples decay naturally, so a quiet held tone maintains a steady chord bed.
-    if (note.duration > 0.05) {
+    if (!useLoop && note.duration > 0.05) {
       const sustain = context.createOscillator();
       const sustainEnvelope = context.createGain();
       sustain.type = 'triangle';
