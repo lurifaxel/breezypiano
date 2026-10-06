@@ -134,6 +134,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SHARD-003: Linked chord tones follow their chord annotation's start and duration for harmony playback.
 - SONG-SHARD-004: Sequence notes move with their chord while preserving internal offsets and durations; unlinked melody notes retain timing.
 - SONG-SHARD-005: Saving and reopening a song preserves shard pitches, timing, duration, and display mode.
+- SONG-CHORD-EDIT-001: Double-clicking a chord chip opens inline name editing; Enter saves a valid chord, and Escape cancels.
 
 ## Sequence preview in Chord Explorer
 

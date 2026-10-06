@@ -479,5 +479,34 @@ export const ChordDurationPicker: Story = {
     if (!next) throw new Error('PIA-28-001: the following chord exposes an accessible duration picker.');
     const boundary = canvasElement.querySelector('[aria-label="Start position for G"]') as HTMLSelectElement | null;
     if (!boundary) throw new Error('PIA-28-005: later chords expose an accessible start-position picker.');
+    const chordButton = canvasElement.querySelector('[data-chord-index="1"] button:not([aria-label])');
+    chordButton?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const nameInput = canvasElement.querySelector('[aria-label="Edit chord G"]') as HTMLInputElement | null;
+    if (!nameInput) throw new Error('SONG-CHORD-EDIT-001: double-click opens inline chord-name editing.');
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(nameInput, 'am');
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    if (canvasElement.querySelector('[data-chord-index="1"] button:not([aria-label])')?.textContent !== 'Am') {
+      throw new Error('SONG-CHORD-EDIT-001: edited chord names are saved and normalized.');
+    }
+  },
+};
+
+export const MidEditChordDuration: Story = {
+  beforeEach: () => resetStoryData(song('C G')),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const drag = canvasElement.querySelector('[aria-label="Drag duration for C"]') as HTMLInputElement | null;
+    if (!drag) throw new Error('PIA-28-001: the duration drag handle is available.');
+    drag.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(drag, '6');
+    drag.dispatchEvent(new Event('input', { bubbles: true }));
+    drag.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (canvasElement.querySelector('output[aria-live="polite"]')?.textContent !== '2:2') {
+      throw new Error('PIA-28-005: mid-edit state displays the current bar and beat.');
+    }
   },
 };
