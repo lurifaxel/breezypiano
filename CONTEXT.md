@@ -56,6 +56,8 @@ Text associated with one chord row and displayed beneath that row.
 **Chord duration marker**:
 The dots, bar, and optional multiplier beneath a chord chip; dragging its right edge changes the chord's duration in denominator units. Section playback sustains chord notes for that duration through MIDI or app audio.
 
+App audio holds each note's envelope through note-off, then releases it. Sampled piano playback adds a quiet sustained tone beneath the naturally decaying sample. Sequence tones may overlap in one playback run; a new preview or explicit stop cancels the active run.
+
 **Overlap**:
 Two chord annotation spans sharing score time. Chord annotations in one section cannot overlap.
 

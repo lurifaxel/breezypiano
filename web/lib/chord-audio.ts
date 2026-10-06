@@ -17,9 +17,23 @@ const sampleCache = new Map<number, Promise<AudioBuffer>>();
 let playbackRequest = 0;
 let activePlayback: {
   context: AudioContext;
-  master: GainNode;
+  masters: GainNode[];
   sources: AudioScheduledSourceNode[];
 } | null = null;
+
+export function scheduleChordNoteEnvelope(
+  gain: GainNode['gain'],
+  start: number,
+  duration: number,
+  peak: number,
+  release: number,
+  attack = 0.02,
+) {
+  gain.setValueAtTime(0.0001, start);
+  gain.exponentialRampToValueAtTime(peak, start + attack);
+  gain.setValueAtTime(peak, start + duration);
+  gain.exponentialRampToValueAtTime(0.0001, start + duration + release);
+}
 
 export type ChordPlaybackNote = {
   midi: number;
@@ -98,15 +112,15 @@ const createRoomImpulse = (context: BaseAudioContext, duration = 1.2) => {
   return impulse;
 };
 
-const stopActivePlayback = (context: AudioContext) => {
-  if (!activePlayback || activePlayback.context !== context) return;
-  const now = context.currentTime;
-  activePlayback.master.gain.cancelScheduledValues(now);
-  activePlayback.master.gain.setValueAtTime(
-    Math.max(activePlayback.master.gain.value, 0.0001),
-    now,
-  );
-  activePlayback.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+const stopActivePlayback = (reason: 'replaced' | 'requested' = 'replaced') => {
+  if (!activePlayback) return;
+  const now = activePlayback.context.currentTime;
+  logAppEvent('audio.playback.stopped', { reason, sourceCount: activePlayback.sources.length });
+  activePlayback.masters.forEach((master) => {
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+  });
   activePlayback.sources.forEach((source) => {
     try {
       source.stop(now + 0.08);
@@ -119,18 +133,20 @@ const stopActivePlayback = (context: AudioContext) => {
 
 export const stopPianoPlayback = () => {
   ++playbackRequest;
-  if (activePlayback) stopActivePlayback(activePlayback.context);
+  if (activePlayback) stopActivePlayback('requested');
 };
 
 export async function playSampledChord(
   context: AudioContext,
   midiNotes: number[],
   durationSeconds?: number,
+  overlap = false,
 ) {
   if (!midiNotes.length) return;
-  const request = ++playbackRequest;
+  const request = overlap ? playbackRequest : ++playbackRequest;
   await context.resume();
-  stopActivePlayback(context);
+  if (request !== playbackRequest) return;
+  if (!overlap) stopActivePlayback();
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -18;
   compressor.knee.value = 18;
@@ -150,7 +166,10 @@ export async function playSampledChord(
   const level = 0.34 / Math.sqrt(midiNotes.length);
   const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const samples = await Promise.all(plan.map(({ midi }) => loadPianoSample(context, midi)));
-  if (request !== playbackRequest) return;
+  if (request !== playbackRequest) {
+    logAppEvent('audio.playback.cancelled', { reason: 'superseded', route: 'sampled' });
+    return;
+  }
   await context.resume();
   const now = context.currentTime;
   const master = context.createGain();
@@ -161,7 +180,9 @@ export async function playSampledChord(
   wet.disconnect(compressor);
   wet.connect(master);
   const sources: AudioScheduledSourceNode[] = [];
-  activePlayback = { context, master, sources };
+  if (!activePlayback || activePlayback.context !== context) activePlayback = { context, masters: [], sources: [] };
+  activePlayback.masters.push(master);
+  logAppEvent('audio.playback.started', { route: 'sampled', noteCount: plan.length, durationSeconds: durationSeconds ?? null, overlap });
   samples.forEach(({ buffer, sampleMidi }, index) => {
     const note = plan[index];
     if (!note) return;
@@ -173,29 +194,53 @@ export async function playSampledChord(
     source.detune.value = note.detune;
     pan.pan.value = midiNotes.length === 1 ? 0 : (index / (midiNotes.length - 1)) * 0.5 - 0.25;
     const start = now + note.startOffset;
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(level * note.levelScale, start + 0.012);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration + 0.25);
+    scheduleChordNoteEnvelope(envelope.gain, start, note.duration, level * note.levelScale, 0.25, 0.012);
     source.connect(envelope).connect(pan).connect(dry);
     pan.connect(reverb);
     source.start(start);
     source.stop(start + note.duration + 0.55);
     sources.push(source);
+
+    // Piano samples decay naturally; a quiet held tone bridges long authored durations.
+    const sustainDelay = Math.min(0.5, note.duration * 0.25);
+    if (note.duration > sustainDelay + 0.05) {
+      const sustain = context.createOscillator();
+      const sustainEnvelope = context.createGain();
+      sustain.type = 'triangle';
+      sustain.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
+      sustain.detune.value = note.detune;
+      scheduleChordNoteEnvelope(
+        sustainEnvelope.gain,
+        start + sustainDelay,
+        note.duration - sustainDelay,
+        0.04 / Math.sqrt(midiNotes.length),
+        0.2,
+        Math.min(0.5, (note.duration - sustainDelay) * 0.5),
+      );
+      sustain.connect(sustainEnvelope).connect(dry);
+      sustain.start(start + sustainDelay);
+      sustain.stop(start + note.duration + 0.25);
+      sources.push(sustain);
+    }
   });
+  activePlayback?.sources.push(...sources);
 }
 
-export async function playFallbackChord(context: AudioContext, midiNotes: number[], durationSeconds?: number) {
+export async function playFallbackChord(context: AudioContext, midiNotes: number[], durationSeconds?: number, overlap = false) {
   if (!midiNotes.length) return;
-  ++playbackRequest;
+  const request = overlap ? playbackRequest : ++playbackRequest;
   await context.resume();
-  stopActivePlayback(context);
+  if (request !== playbackRequest) return;
+  if (!overlap) stopActivePlayback();
   const now = context.currentTime;
   const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const master = context.createGain();
   master.gain.value = 0.18 / Math.sqrt(midiNotes.length);
   master.connect(context.destination);
   const sources: AudioScheduledSourceNode[] = [];
-  activePlayback = { context, master, sources };
+  if (!activePlayback || activePlayback.context !== context) activePlayback = { context, masters: [], sources: [] };
+  activePlayback.masters.push(master);
+  logAppEvent('audio.playback.started', { route: 'fallback', noteCount: plan.length, durationSeconds: durationSeconds ?? null, overlap });
   plan.forEach((note) => {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
@@ -203,14 +248,13 @@ export async function playFallbackChord(context: AudioContext, midiNotes: number
     oscillator.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
     oscillator.detune.value = note.detune;
     const start = now + note.startOffset;
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(note.levelScale, start + 0.02);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration + 0.25);
+    scheduleChordNoteEnvelope(envelope.gain, start, note.duration, note.levelScale, 0.25);
     oscillator.connect(envelope).connect(master);
     oscillator.start(start);
     oscillator.stop(start + note.duration + 0.55);
     sources.push(oscillator);
   });
+  activePlayback?.sources.push(...sources);
 }
 
 export async function playFallbackSequence(
@@ -218,15 +262,17 @@ export async function playFallbackSequence(
   notes: readonly { pitch: number; start: number; duration: number }[],
 ) {
   if (!notes.length) return;
-  ++playbackRequest;
+  const request = ++playbackRequest;
   await context.resume();
-  stopActivePlayback(context);
+  if (request !== playbackRequest) return;
+  stopActivePlayback();
   const now = context.currentTime;
   const master = context.createGain();
   master.gain.value = 0.18;
   master.connect(context.destination);
   const sources: AudioScheduledSourceNode[] = [];
-  activePlayback = { context, master, sources };
+  activePlayback = { context, masters: [master], sources };
+  logAppEvent('audio.playback.started', { route: 'fallback-sequence', noteCount: notes.length });
   notes.forEach((note) => {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
@@ -234,9 +280,7 @@ export async function playFallbackSequence(
     oscillator.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
     const start = now + note.start / 1000;
     const end = start + note.duration / 1000;
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.exponentialRampToValueAtTime(0.22, start + 0.01);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, end + 0.04);
+    scheduleChordNoteEnvelope(envelope.gain, start, note.duration / 1000, 0.22, 0.04, 0.01);
     oscillator.connect(envelope).connect(master);
     oscillator.start(start);
     oscillator.stop(end + 0.06);

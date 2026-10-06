@@ -856,7 +856,7 @@ export function ChordExplorer({
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
   };
 
-  const playChord = useCallback(async (midiNotes: number[], durationMs?: number) => {
+  const playChord = useCallback(async (midiNotes: number[], durationMs?: number, overlap = false) => {
     if (!midiNotes.length) return;
     const output = midiOutputRef.current;
     if (shouldUseMidiPlayback(playSpeakerThroughMidi, output)) {
@@ -874,14 +874,14 @@ export function ChordExplorer({
     const context = audioContextRef.current ?? new AudioContextConstructor();
     audioContextRef.current = context;
     try {
-      await playSampledChord(context, midiNotes, durationMs === undefined ? undefined : durationMs / 1000);
+      await playSampledChord(context, midiNotes, durationMs === undefined ? undefined : durationMs / 1000, overlap);
     } catch {
       // Keep the preview usable when the external sample host is unavailable.
-      await playFallbackChord(context, midiNotes, durationMs === undefined ? undefined : durationMs / 1000);
+      await playFallbackChord(context, midiNotes, durationMs === undefined ? undefined : durationMs / 1000, overlap);
     }
   }, [playSpeakerThroughMidi]);
 
-  const playSequenceNote = async (notes: MidiSequenceNote[]) => {
+  const playSequenceNote = async (notes: MidiSequenceNote[], overlap = false) => {
     setSongSequencePlayedNotes(notes.map((note) => note.pitch));
     if (songSequencePlayedNotesTimerRef.current !== null) window.clearTimeout(songSequencePlayedNotesTimerRef.current);
     songSequencePlayedNotesTimerRef.current = window.setTimeout(() => {
@@ -900,7 +900,7 @@ export function ChordExplorer({
         // Fall through to app audio when the MIDI output disappears.
       }
     }
-    await playChord(notes.map((note) => note.pitch), Math.max(1, ...notes.map((note) => note.duration)));
+    await playChord(notes.map((note) => note.pitch), Math.max(1, ...notes.map((note) => note.duration)), overlap);
   };
 
   const applyMidiNotes = (notes: Iterable<number>) => {
@@ -2859,7 +2859,7 @@ export function ChordExplorer({
           chord.midiSequence,
           (pitch, duration, start) => {
             if (song && target) setSongPlaybackCursorMs((current) => ({ ...current, [song.id]: songGuideTargetStart(song, target, timeline) + start }));
-            return playSequenceNote([{ pitch, start: 0, duration }]);
+            return playSequenceNote([{ pitch, start: 0, duration }], true);
           },
           (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds)),
           () => sectionPlaybackRef.current === playbackId,

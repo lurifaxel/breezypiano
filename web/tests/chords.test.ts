@@ -23,7 +23,7 @@ import {
   demoOptions,
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
-import { createChordPlaybackPlan } from '../lib/chord-audio.ts';
+import { createChordPlaybackPlan, scheduleChordNoteEnvelope } from '../lib/chord-audio.ts';
 import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '../lib/song-edit.ts';
 
 void test('parses major and minor chord names', () => {
@@ -245,4 +245,19 @@ void test('gives each MIDI chord preview a subtly varied three-to-four-second pl
 void test('PIA-28-026: section chord audio honors the authored note duration', () => {
   const plan = createChordPlaybackPlan([60, 64, 67], () => 0.5, 6.25);
   assert.deepEqual(plan.map((note) => note.duration), [6.25, 6.25, 6.25]);
+});
+
+void test('PIA-28-026: chord envelope holds audible gain through note-off and releases', () => {
+  const events: Array<[string, number, number]> = [];
+  const gain = {
+    setValueAtTime: (value: number, time: number) => events.push(['set', value, time]),
+    exponentialRampToValueAtTime: (value: number, time: number) => events.push(['ramp', value, time]),
+  };
+  scheduleChordNoteEnvelope(gain as unknown as GainNode['gain'], 2, 4, 0.5, 0.2);
+  assert.deepEqual(events, [
+    ['set', 0.0001, 2],
+    ['ramp', 0.5, 2.02],
+    ['set', 0.5, 6],
+    ['ramp', 0.0001, 6.2],
+  ], 'PIA-28-026: envelope stays at its audible level until note-off');
 });
