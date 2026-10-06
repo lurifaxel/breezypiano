@@ -31,7 +31,7 @@ const song = (
   title: 'Autumn Leaves',
   artist: 'Joseph Kosma',
   bpm: 84,
-  sections: [{ id: 'verse', name: 'Verse', progression, ...options }],
+  sections: [{ id: 'verse', name: 'Verse', progression, chordGroups: { left: [], right: [] }, ...options }],
 });
 
 const resetStoryData = async (fixture: SongFixture) => {
@@ -396,11 +396,12 @@ export const MidDragGroupPreviewDoesNotLeakToNextChord: Story = {
     const bounds = secondTarget.getBoundingClientRect();
     await replayDragPath(canvasElement, '[data-chord-index="0"]', (items) => {
       const target = items[1]!.getBoundingClientRect();
-      const point = { x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 };
+      const point = { x: target.left + target.width * 0.48, y: (target.top + target.bottom) / 2 };
       return Array.from({ length: 20 }, () => point);
     }, firstTarget);
     if (!canvasElement.querySelector('[data-testid="group-target-preview"]')) {
-      throw new Error('SONG-DND-040: the first target shows its completed group preview.');
+      const preview = canvasElement.querySelector<HTMLElement>(firstTarget)?.dataset.dragPreview ?? 'none';
+      throw new Error(`SONG-DND-040: the first target shows its completed group preview (got ${preview}).`);
     }
     secondTarget.dispatchEvent(new DragEvent('dragover', {
       bubbles: true,
