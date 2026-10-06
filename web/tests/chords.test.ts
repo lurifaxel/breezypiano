@@ -241,3 +241,8 @@ void test('gives each MIDI chord preview a subtly varied three-to-four-second pl
   assert.ok(plan.every((note) => note.levelScale >= 0.96 && note.levelScale <= 1.04));
   assert.notDeepEqual(plan, createChordPlaybackPlan([60, 64, 67], () => 1));
 });
+
+void test('PIA-28-026: section chord audio honors the authored note duration', () => {
+  const plan = createChordPlaybackPlan([60, 64, 67], () => 0.5, 6.25);
+  assert.deepEqual(plan.map((note) => note.duration), [6.25, 6.25, 6.25]);
+});

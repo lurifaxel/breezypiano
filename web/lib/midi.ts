@@ -37,6 +37,19 @@ export function sendMidiNote(
   output.send([(type === 'noteon' ? 0x90 : 0x80) | channel, note, velocity]);
 }
 
+/** Play a chord through MIDI and release it after the requested duration. */
+export function sendMidiChord(
+  output: MidiOutputLike,
+  notes: number[],
+  durationMs: number,
+  schedule: (callback: () => void, delayMs: number) => void = (callback, delayMs) => { window.setTimeout(callback, delayMs); },
+): void {
+  for (const note of notes) sendMidiNote(output, note, 100, 'noteon');
+  schedule(() => {
+    for (const note of notes) sendMidiNote(output, note, 0, 'noteoff');
+  }, Math.max(1, durationMs));
+}
+
 /** Preserve a chord until every physical key has been released. */
 export class MidiChordLatch {
   private readonly heldNotes = new Set<number>();

@@ -35,6 +35,7 @@ const randomBetween = (random: () => number, minimum: number, maximum: number) =
 export function createChordPlaybackPlan(
   midiNotes: number[],
   random: () => number = Math.random,
+  durationSeconds?: number,
 ): ChordPlaybackNote[] {
   return midiNotes.map((midi, index) => ({
     midi,
@@ -42,7 +43,7 @@ export function createChordPlaybackPlan(
       0,
       index * 0.006 + randomBetween(random, -0.004, 0.004),
     ),
-    duration: randomBetween(random, 3, 4),
+    duration: durationSeconds ?? randomBetween(random, 3, 4),
     detune: (index % 2 === 0 ? -2 : 2) + randomBetween(random, -1.2, 1.2),
     levelScale: randomBetween(random, 0.96, 1.04),
   }));
@@ -124,6 +125,7 @@ export const stopPianoPlayback = () => {
 export async function playSampledChord(
   context: AudioContext,
   midiNotes: number[],
+  durationSeconds?: number,
 ) {
   if (!midiNotes.length) return;
   const request = ++playbackRequest;
@@ -146,7 +148,7 @@ export async function playSampledChord(
   compressor.connect(context.destination);
 
   const level = 0.34 / Math.sqrt(midiNotes.length);
-  const plan = createChordPlaybackPlan(midiNotes);
+  const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const samples = await Promise.all(plan.map(({ midi }) => loadPianoSample(context, midi)));
   if (request !== playbackRequest) return;
   await context.resume();
@@ -182,13 +184,13 @@ export async function playSampledChord(
   });
 }
 
-export async function playFallbackChord(context: AudioContext, midiNotes: number[]) {
+export async function playFallbackChord(context: AudioContext, midiNotes: number[], durationSeconds?: number) {
   if (!midiNotes.length) return;
   ++playbackRequest;
   await context.resume();
   stopActivePlayback(context);
   const now = context.currentTime;
-  const plan = createChordPlaybackPlan(midiNotes);
+  const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const master = context.createGain();
   master.gain.value = 0.18 / Math.sqrt(midiNotes.length);
   master.connect(context.destination);

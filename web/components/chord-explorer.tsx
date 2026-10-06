@@ -73,7 +73,7 @@ import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replac
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
-import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
+import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiChord, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
 import { chordShardScoreNotes, chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
@@ -856,15 +856,12 @@ export function ChordExplorer({
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
   };
 
-  const playChord = useCallback(async (midiNotes: number[]) => {
+  const playChord = useCallback(async (midiNotes: number[], durationMs?: number) => {
     if (!midiNotes.length) return;
     const output = midiOutputRef.current;
     if (shouldUseMidiPlayback(playSpeakerThroughMidi, output)) {
       try {
-        for (const note of midiNotes) sendMidiNote(output, note, 100, 'noteon');
-        window.setTimeout(() => {
-          for (const note of midiNotes) sendMidiNote(output, note, 0, 'noteoff');
-        }, 1200);
+        sendMidiChord(output, midiNotes, durationMs ?? 1200);
         return;
       } catch {
         // Fall through to app audio when the MIDI output disappears.
@@ -877,10 +874,10 @@ export function ChordExplorer({
     const context = audioContextRef.current ?? new AudioContextConstructor();
     audioContextRef.current = context;
     try {
-      await playSampledChord(context, midiNotes);
+      await playSampledChord(context, midiNotes, durationMs === undefined ? undefined : durationMs / 1000);
     } catch {
       // Keep the preview usable when the external sample host is unavailable.
-      await playFallbackChord(context, midiNotes);
+      await playFallbackChord(context, midiNotes, durationMs === undefined ? undefined : durationMs / 1000);
     }
   }, [playSpeakerThroughMidi]);
 
@@ -1419,6 +1416,7 @@ export function ChordExplorer({
   const [songs, setSongs] = useState<Song[]>([]);
   const songHistoryRef = useRef<SongHistory>({ present: null, past: [], future: [], undoTarget: null, redoTarget: null, groupedEditStart: null });
   const [durationDrag, setDurationDrag] = useState<{ songId: string; sectionId: string; chordIndex: number; units: number } | null>(null);
+  const [hoveredDurationHandle, setHoveredDurationHandle] = useState<string | null>(null);
   const durationDragStartRef = useRef<{ clientX: number; units: number; songId: string; section: SongSection; chordIndex: number; pointerId: number } | null>(null);
   const [songGroups, setSongGroups] = useState<SongGroup[]>([]);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
@@ -2867,10 +2865,14 @@ export function ChordExplorer({
       } else {
         const parsedChord = parseChord(chord.name.replace(/\*$/, ''));
         if (!parsedChord) continue;
+        const durationTicks = section.chordTimings?.[index]?.durationTicks ?? SCORE_TICKS_PER_QUARTER * 4;
+        const durationMs = durationTicks / SCORE_TICKS_PER_QUARTER * 60_000 / (song?.bpm ?? 120);
         setSongSequencePlayedNotes(parsedChord.midiNotes);
         if (songSequencePlayedNotesTimerRef.current !== null) window.clearTimeout(songSequencePlayedNotesTimerRef.current);
-        songSequencePlayedNotesTimerRef.current = window.setTimeout(() => { setSongSequencePlayedNotes([]); songSequencePlayedNotesTimerRef.current = null; }, 1200);
-        await playChord(parsedChord.midiNotes);
+        songSequencePlayedNotesTimerRef.current = window.setTimeout(() => { setSongSequencePlayedNotes([]); songSequencePlayedNotesTimerRef.current = null; }, durationMs);
+        await playChord(parsedChord.midiNotes, durationMs);
+        await new Promise((resolve) => window.setTimeout(resolve, durationMs));
+        continue;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
@@ -3550,7 +3552,12 @@ export function ChordExplorer({
         && lastMatched.notes.every((note) => midiHeldNotes.includes(note));
       const previewClass = groupTargetPreview ? 'px-2 py-2 -mx-2 -my-2' : preview === 'group' ? `rounded-xl bg-teal-300/10 shadow-[0_0_18px_rgb(45_212_191/20%)] ring-2 ring-inset ring-teal-300 ${previewGroupHand === 'left' ? 'ring-offset-1 ring-offset-sky-300/40' : ''}` : preview === 'move' ? 'rounded-xl bg-teal-300/10 ring-2 ring-inset ring-teal-300' : preview === 'ungroup' ? 'ring-2 ring-inset ring-amber-300/80' : groupHand ? '' : 'px-2 py-2 -mx-2 -my-2';
       const durationUnits = Math.max(1, Math.round((section.chordTimings?.[index]?.durationTicks ?? unitTicks * unitsPerMeasure) / unitTicks));
-      const durationMultiplier = durationUnits > unitsPerMeasure ? Math.ceil(durationUnits / unitsPerMeasure) : null;
+      const isEditingDuration = durationDrag?.songId === song.id && durationDrag.sectionId === section.id && durationDrag.chordIndex === index;
+      const displayedDurationUnits = isEditingDuration ? durationDrag.units : durationUnits;
+      const durationBars = Math.floor(displayedDurationUnits / unitsPerMeasure);
+      const durationBeats = displayedDurationUnits % unitsPerMeasure;
+      const durationMultiplier = durationBars > 1 ? durationBars : null;
+      const durationDescription = `${durationBars} ${durationBars === 1 ? 'bar' : 'bars'} and ${durationBeats} ${durationBeats === 1 ? 'beat' : 'beats'}`;
       const editingName = inlineSongChordEdit?.songId === song.id && inlineSongChordEdit.sectionId === section.id && inlineSongChordEdit.chordIndex === index;
       const durationColor = sectionPlaybackState === 'current' || isLastMatched ? 'text-amber-200' : sectionPlaybackState === 'following' || guideState === 'following' ? 'text-teal-300' : guideState === 'current' || midiChordMatches(chord.name) || isSelectedSongChord(song.id, section.id, index) ? 'text-amber-300' : selectedChord?.name === chord.name ? 'text-amber-300/45' : 'text-white/20';
       return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDragStart={(event) => { if ((event.target as HTMLElement).closest('[data-duration-handle]')) { event.preventDefault(); event.stopPropagation(); return; } startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
@@ -3606,12 +3613,11 @@ export function ChordExplorer({
         else if (draggedChord && isGroupedChord(draggedChord.index)) ungroupDraggedChord(song.id, section);
         else if (draggedChord) groupDraggedChordWith(song.id, section, index);
         clearDragPreview();
-      }} data-drag-preview={preview ?? undefined} data-dragging={isDragged ? 'true' : undefined} className={`group/chord relative flex cursor-grab flex-col items-center gap-0.5 rounded-md ${previewClass} ${isDragged && dragPreview?.kind ? 'hidden' : ''}`}>
-      <span className="relative inline-flex items-center">
-      {editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>}
-      <button type="button" aria-label={`Remove ${chord.name}`} onClick={(event) => { event.stopPropagation(); removeChordFromSection(song.id, section, index); }} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
+      }} data-drag-preview={preview ?? undefined} data-dragging={isDragged ? 'true' : undefined} className={`group/chord relative flex cursor-grab flex-col items-center gap-4 rounded-md ${previewClass} ${isDragged && dragPreview?.kind ? 'hidden' : ''}`}>
+      <span className="relative inline-grid -translate-y-4 justify-items-center">
+      {editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} className={`min-w-[4.25rem] rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-amber-200 bg-amber-300 text-zinc-950 shadow-[0_0_22px_rgb(245_158_11/70%)]' : sectionPlaybackState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>}
       </span>
-      <button type="button" draggable={false} data-duration-handle aria-label={`Duration for ${chord.name}, ${Math.floor((durationUnits - 1) / unitsPerMeasure) + 1} bars and ${(durationUnits - 1) % unitsPerMeasure + 1} beats`} aria-keyshortcuts="ArrowLeft ArrowRight" data-duration-units={durationUnits} title="Drag the right edge or use the left and right arrow keys to change duration" onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }} onPointerDown={(event) => {
+      <button type="button" draggable={false} data-duration-handle aria-label={`Duration for ${chord.name}, ${durationDescription}`} aria-keyshortcuts="ArrowLeft ArrowRight" data-duration-units={durationUnits} title={`Chord duration:\n${durationDescription}`} onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }} onPointerDown={(event) => {
         event.preventDefault();
         event.stopPropagation();
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -3638,13 +3644,14 @@ export function ChordExplorer({
         beginChordDurationDrag(song.id, section, index, durationUnits);
         updateChordDuration(song.id, section, index, units, false);
         endChordDurationDrag();
-      }} className={`relative flex h-3 items-center justify-center gap-1 border-0 bg-transparent p-0 ${durationColor} cursor-default touch-none outline-none focus-visible:ring-1 focus-visible:ring-amber-300`} style={{ width: `${Math.max(24, durationUnits < unitsPerMeasure ? durationUnits * 6 + (durationUnits - 1) * 4 : 48)}px` }}>
-        {durationUnits < unitsPerMeasure ? Array.from({ length: durationUnits }, (_, dot) => <span key={dot} aria-hidden="true" className="size-1.5 rounded-full bg-current" />) : <span aria-hidden="true" className="h-0 w-12 border-t-2 border-current" />}
-        {durationMultiplier ? <span aria-hidden="true" className="text-[9px] leading-none">×{durationMultiplier}</span> : null}
-        <span aria-hidden="true" className="absolute -right-0.5 top-0 h-full w-3 cursor-ew-resize" />
+      }} className={`relative mx-auto -translate-y-4 flex h-3 items-center border-0 bg-transparent p-0 ${durationColor} cursor-default touch-none outline-none focus-visible:ring-1 focus-visible:ring-amber-300 ${durationBars === 0 ? 'justify-center gap-[7px]' : 'justify-start gap-0.5'}`} style={{ width: 'calc(100% - 24px)' }}>
+        {durationBars > 0 ? <span aria-hidden="true" data-duration-bar className="h-0 min-w-0 flex-1 border-t-2 border-current" /> : null}
+        {durationMultiplier ? <span aria-hidden="true" data-duration-multiplier className="shrink-0 text-[9px] leading-none">×{durationMultiplier}</span> : null}
+        {Array.from({ length: durationBeats || (durationBars === 0 ? durationUnits : 0) }, (_, dot) => <span key={dot} aria-hidden="true" data-duration-dot className="size-1.5 shrink-0 rounded-full bg-current" />)}
+        <span aria-hidden="true" data-duration-resize-edge onPointerEnter={() => setHoveredDurationHandle(targetKey)} onPointerLeave={() => setHoveredDurationHandle((current) => current === targetKey ? null : current)} className="absolute -right-3 top-0 h-5 w-3 cursor-ew-resize border-r transition-colors" style={{ borderRightColor: hoveredDurationHandle === targetKey ? 'currentColor' : 'transparent' }} />
+        {isEditingDuration ? <output aria-live="polite" className="absolute left-1/2 top-full z-10 -translate-x-1/2 whitespace-nowrap text-center text-[9px] leading-tight text-amber-100"><span className="block">Chord duration:</span><span className="block">{durationDescription}</span></output> : null}
       </button>
-      {durationDrag?.songId === song.id && durationDrag.sectionId === section.id && durationDrag.chordIndex === index ? <output aria-live="polite" className="text-[9px] text-amber-100">{Math.floor((durationDrag.units - 1) / unitsPerMeasure) + 1}:{(durationDrag.units - 1) % unitsPerMeasure + 1}</output> : null}
-      <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
+      <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 -translate-y-4 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };
     const renderChordGroupTargetPreview = (chord: ProgressionChord, index: number) => <span data-lane-item data-chord-index={index} data-testid="group-target-preview" data-drag-preview="group" onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); if (preserveStationaryUngroupPreview(event)) return; updateDragPreview({ songId: song.id, sectionId: section.id, index, hand: null, kind: 'group', position: 'over' }); }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); groupDraggedChordWith(song.id, section, index); clearDragPreview(); }} className="relative inline-flex items-center gap-2 rounded-md border border-teal-300/25 bg-teal-300/5 px-4 py-4"><span className="flex items-center gap-1.5">{draggedChord && draggedChord.index < index ? <span data-drag-group-placeholder data-drag-placeholder aria-hidden="true" className="shrink-0 rounded-md border border-teal-300/20 bg-teal-300/10" style={dragPlaceholderStyle} /> : null}{renderChordChip(chord, index, undefined, true)}{draggedChord && draggedChord.index > index ? <span data-drag-group-placeholder data-drag-placeholder aria-hidden="true" className="shrink-0 rounded-md border border-teal-300/20 bg-teal-300/10" style={dragPlaceholderStyle} /> : null}</span></span>;
@@ -3745,7 +3752,7 @@ export function ChordExplorer({
           return <div key={`chord-row-${rowIndex}`} data-chord-row className="group/chord-row space-y-1">
             {rowIndex > 0 ? <span data-chord-row-break="true" className="block h-0" aria-hidden="true" /> : null}
             {renderLyricsEditor(rowIndex)}
-            <div className="flex min-h-10 flex-wrap items-center gap-4">
+            <div className="flex min-h-10 flex-wrap items-start gap-4">
               {rowItems.map((item) => {
                 const repeat = compactRepeatByStart.get(item.index);
                 const hiddenByRepeat = compactRepeatRanges.some((candidate) => item.index > candidate.startMeasureIndex && item.index <= candidate.endMeasureIndex);

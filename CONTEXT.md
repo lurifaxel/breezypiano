@@ -51,7 +51,7 @@ A span of score time with no chord annotation. The score model permits gaps.
 An ordered chord sequence where each chord begins when the preceding chord ends.
 
 **Chord duration marker**:
-The dots, bar, and optional multiplier beneath a chord chip; dragging its right edge changes the chord's duration in denominator units.
+The dots, bar, and optional multiplier beneath a chord chip; dragging its right edge changes the chord's duration in denominator units. Section playback sustains chord notes for that duration through MIDI or app audio.
 
 **Overlap**:
 Two chord annotation spans sharing score time. Chord annotations in one section cannot overlap.

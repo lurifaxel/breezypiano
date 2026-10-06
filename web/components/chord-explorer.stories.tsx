@@ -469,8 +469,8 @@ export const ChordDurationResize: Story = {
     }
     duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: bounds.right + 22 }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
-    if (canvasElement.querySelector('output[aria-live="polite"]')?.textContent !== '2:2') {
-      throw new Error('PIA-28-005: drag feedback shows the exact bar and beat position.');
+    if ((canvasElement.querySelector('output[aria-live="polite"]') as HTMLElement | null)?.innerText !== 'Chord duration:\n1 bar and 2 beats') {
+      throw new Error('PIA-28-016: drag feedback shows the exact chord duration.');
     }
     duration.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 100));
@@ -512,11 +512,85 @@ export const MidEditChordDuration: Story = {
     const drag = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
     if (!drag) throw new Error('PIA-28-001: the duration marker provides the resize handle.');
     const bounds = drag.getBoundingClientRect();
+    const chord = canvasElement.querySelector('[data-chord-index="0"] button:not([aria-label])') as HTMLElement | null;
+    if (!chord) throw new Error('PIA-28-012: the chord shard is present before resizing.');
+    const chordTop = chord.getBoundingClientRect().top;
     drag.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: bounds.right - 2 }));
-    drag.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: bounds.right + 22 }));
+    drag.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: bounds.right + 118 }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
-    if (canvasElement.querySelector('output[aria-live="polite"]')?.textContent !== '2:2') {
-      throw new Error('PIA-28-005: mid-edit state displays the current bar and beat.');
+    if ((canvasElement.querySelector('output[aria-live="polite"]') as HTMLElement | null)?.innerText !== 'Chord duration:\n3 bars and 2 beats') {
+      throw new Error('PIA-28-016: mid-edit feedback describes the current chord duration.');
     }
+    if (chord.getBoundingClientRect().top !== chordTop) throw new Error('PIA-28-012: showing drag feedback does not move the chord shard vertically.');
+  },
+};
+
+export const ChordDurationSizing: Story = {
+  beforeEach: () => resetStoryData(song('C Gsus2')),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const c = canvasElement.querySelector('[data-chord-index="0"] button:not([aria-label])') as HTMLElement | null;
+    const gsus2 = canvasElement.querySelector('[data-chord-index="1"] button:not([aria-label])') as HTMLElement | null;
+    const duration = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+    if (!c || !gsus2 || !duration) throw new Error('PIA-28-017: chord shards and duration marker render.');
+    if (c.getBoundingClientRect().width < gsus2.getBoundingClientRect().width) throw new Error('PIA-28-017: the smallest chord shard matches Gsus2 width.');
+    if (duration.getBoundingClientRect().width > c.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: the duration marker has visible padding at both shard edges.');
+    if (duration.getBoundingClientRect().top - c.getBoundingClientRect().bottom < 12) throw new Error('PIA-28-018: the duration marker sits below the chord shard with clear spacing.');
+    const addChord = c.closest('[data-chord-row]')?.querySelector('[data-chord-row-start]') as HTMLElement | null;
+    if (!addChord || Math.abs(addChord.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-023: Add chord aligns with the top of the chord shards (${addChord?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
+    const addChordFrame = c.closest('[data-chord-row]')?.querySelector('[data-chord-input]') as HTMLElement | null;
+    if (!addChordFrame || Math.abs(addChordFrame.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-027: the Add chord input frame aligns to the shard rather than its duration (${addChordFrame?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
+    if (addChordFrame && Number.parseFloat(getComputedStyle(addChordFrame).marginTop) > 0) throw new Error('PIA-28-027: the Add chord input has no vertical offset below its shard row.');
+    for (const chordName of ['C', 'Gsus2']) {
+      if (canvasElement.querySelectorAll(`button[aria-label="Remove ${chordName}"]`).length !== 1) throw new Error(`PIA-28-020: ${chordName} shows only one remove control.`);
+    }
+    if (duration.title !== 'Chord duration:\n1 bar and 0 beats') throw new Error('PIA-28-016: the duration tooltip names the current chord duration.');
+    const edge = duration.querySelector('[data-duration-resize-edge]') as HTMLElement | null;
+    if (!edge) throw new Error('PIA-28-019: the right edge provides a hover-only vertical resize cue.');
+    if (Math.abs(edge.getBoundingClientRect().right - c.getBoundingClientRect().right) > 1) throw new Error('PIA-28-022: the vertical resize cue reaches the chord shard edge.');
+    if (edge.getBoundingClientRect().height < 18) throw new Error('PIA-28-025: the hover resize cue is taller than the duration marker.');
+    if (edge.getBoundingClientRect().top < duration.getBoundingClientRect().top) throw new Error('PIA-28-025: the resize cue stays below the chord shard.');
+    edge.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    if (edge.style.borderRightColor !== 'currentcolor') throw new Error('PIA-28-019: hovering reveals the vertical resize cue.');
+    edge.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }));
+    const line = duration.querySelector('[data-duration-bar]') as HTMLElement | null;
+    if (line && line.getBoundingClientRect().width > c.getBoundingClientRect().width) throw new Error('PIA-28-017: a measure line never exceeds the smallest chord shard width.');
+    duration.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 2 }));
+    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 14 }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const threeDotsMarker = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+    const threeDots = [...(threeDotsMarker?.querySelectorAll<HTMLElement>('[data-duration-dot]') ?? [])];
+    const threeDotSpacing = threeDots[1]!.getBoundingClientRect().left - threeDots[0]!.getBoundingClientRect().left;
+    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 26 }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const beatOnlyMarker = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+    const dots = [...(beatOnlyMarker?.querySelectorAll<HTMLElement>('[data-duration-dot]') ?? [])];
+    const twoDotSpacing = dots[1]!.getBoundingClientRect().left - dots[0]!.getBoundingClientRect().left;
+    if (dots.length !== 2 || Math.abs(twoDotSpacing - threeDotSpacing) > 1) throw new Error('PIA-28-021: two beat dots use the same spacing as three beat dots.');
+    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right + 118 }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const resized = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+    if (!resized?.querySelector('[data-duration-bar]') || resized.querySelector('[data-duration-multiplier]')?.textContent !== '×3' || resized.querySelectorAll('[data-duration-dot]').length !== 2) {
+      throw new Error('PIA-28-013/015: three bars and two beats show a line, multiplier, and two dots.');
+    }
+    const bar = resized.querySelector('[data-duration-bar]')!.getBoundingClientRect();
+    const multiplier = resized.querySelector('[data-duration-multiplier]')!.getBoundingClientRect();
+    if (Math.abs((bar.top + bar.height / 2) - (multiplier.top + multiplier.height / 2)) > 2) throw new Error('PIA-28-024: the multiplier is vertically centered on the bar.');
+    if (resized.title !== 'Chord duration:\n3 bars and 2 beats' || resized.getAttribute('aria-label') !== 'Duration for C, 3 bars and 2 beats') throw new Error('PIA-28-015/016: tooltip and accessible label show total chord duration.');
+    if ((canvasElement.querySelector('output[aria-live="polite"]') as HTMLElement | null)?.innerText !== 'Chord duration:\n3 bars and 2 beats') throw new Error('PIA-28-016: live feedback matches the duration tooltip.');
+    const resizedChord = canvasElement.querySelector('[data-chord-index="0"] button:not([aria-label])') as HTMLElement | null;
+    if (resizedChord && resized.getBoundingClientRect().width > resizedChord.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: resizing keeps the duration marker inset from the chord shard edges.');
+    resized?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    const committedBounds = resized?.getBoundingClientRect();
+    if (resized && committedBounds) {
+      resized.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: committedBounds.right - 2 }));
+      resized.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: committedBounds.right - 146 }));
+      resized.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    }
+    const focusedAddChord = canvasElement.querySelector('[data-chord-row-start]') as HTMLElement | null;
+    focusedAddChord?.focus();
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (canvasElement.ownerDocument.activeElement !== focusedAddChord) throw new Error('PIA-28-027: the aligned Add chord input remains focusable.');
   },
 };

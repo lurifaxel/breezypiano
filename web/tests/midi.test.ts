@@ -6,6 +6,7 @@ import {
   heldKeyboardNotes,
   parseMidiNoteMessage,
   shouldUseMidiPlayback,
+  sendMidiChord,
   sendMidiNote,
 } from '../lib/midi.ts';
 
@@ -28,6 +29,21 @@ void test('sends note-on and note-off messages to a MIDI output', () => {
     [0x92, 60, 96],
     [0x82, 60, 0],
   ]);
+});
+
+void test('PIA-28-026: releases speaker-played chord notes after their requested duration', () => {
+  const messages: number[][] = [];
+  const output = { send: (message: number[]) => messages.push(message) };
+  let release: (() => void) | undefined;
+  let releaseAfterMs = 0;
+  sendMidiChord(output, [60, 64, 67], 1750, (callback, delayMs) => {
+    release = callback;
+    releaseAfterMs = delayMs;
+  });
+  assert.equal(releaseAfterMs, 1750, 'PIA-28-026: MIDI note-off uses the configured chord duration');
+  assert.deepEqual(messages, [[0x90, 60, 100], [0x90, 64, 100], [0x90, 67, 100]]);
+  release?.();
+  assert.deepEqual(messages.slice(3), [[0x80, 60, 0], [0x80, 64, 0], [0x80, 67, 0]]);
 });
 
 void test('parses note-on messages across MIDI channels', () => {

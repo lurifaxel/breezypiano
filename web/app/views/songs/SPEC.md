@@ -379,6 +379,22 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-009: Chord duration markers expose a right-edge resize cursor and keyboard adjustment, without visible picker, slider, or start-position controls.
 - PIA-28-010: Duration changes only during a pressed pointer drag; bar-and-beat feedback appears only after dragging begins, and the marker never starts chord reordering.
 - PIA-28-011: Reordering chords carries each chord's duration with it.
+- PIA-28-012: Duration edit feedback does not change chord lane layout or vertically move the chord while dragging.
+- PIA-28-013: Multi-measure duration markers show the measure line, multiplier, and remaining beat dots.
+- PIA-28-014: Chord shards are at least as wide as the minor-chord label, and duration markers remain within their shard width.
+- PIA-28-015: Duration markers and their readouts show the chord's total bars and remaining beats, not its ending position.
+- PIA-28-016: The duration tooltip and live edit feedback use the label "Chord duration:" followed by the current bars and beats.
+- PIA-28-017: Chord shards are at least as wide as Gsus2, and duration markers are inset slightly from both shard edges.
+- PIA-28-018: Beat-only duration dots are centered and spread across the marker; duration markers have clear vertical spacing below chord shards.
+- PIA-28-019: A vertical resize cue appears while hovering over the duration marker's right-edge drag target.
+- PIA-28-020: Each chord shard shows one remove control.
+- PIA-28-021: Two beat dots use the same center spacing as three beat dots.
+- PIA-28-022: The vertical resize cue aligns with the chord shard's right edge.
+- PIA-28-023: The add-chord control aligns with the top of chord shards in its row, independent of duration-marker height.
+- PIA-28-024: Duration multipliers are vertically centered on their measure line.
+- PIA-28-025: The duration resize cue is taller than the marker while remaining below the chord shard.
+- PIA-28-026: Section speaker playback sustains chord notes through MIDI or app audio for each chord's configured duration.
+- PIA-28-027: The Add chord input aligns with the chord chip top, not the combined chip-and-duration block.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.
