@@ -163,7 +163,7 @@ export async function playSampledChord(
   reverb.connect(wet).connect(compressor);
   compressor.connect(context.destination);
 
-  const level = 0.34 / Math.sqrt(midiNotes.length);
+  const level = 0.25 / Math.sqrt(midiNotes.length);
   const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const samples = await Promise.all(plan.map(({ midi }) => loadPianoSample(context, midi)));
   if (request !== playbackRequest) {
@@ -201,9 +201,8 @@ export async function playSampledChord(
     source.stop(start + note.duration + 0.55);
     sources.push(source);
 
-    // Piano samples decay naturally; a quiet held tone bridges long authored durations.
-    const sustainDelay = Math.min(0.5, note.duration * 0.25);
-    if (note.duration > sustainDelay + 0.05) {
+    // Piano samples decay naturally, so a quiet held tone maintains a steady chord bed.
+    if (note.duration > 0.05) {
       const sustain = context.createOscillator();
       const sustainEnvelope = context.createGain();
       sustain.type = 'triangle';
@@ -211,14 +210,14 @@ export async function playSampledChord(
       sustain.detune.value = note.detune;
       scheduleChordNoteEnvelope(
         sustainEnvelope.gain,
-        start + sustainDelay,
-        note.duration - sustainDelay,
+        start,
+        note.duration,
         0.04 / Math.sqrt(midiNotes.length),
         0.2,
-        Math.min(0.5, (note.duration - sustainDelay) * 0.5),
+        Math.min(0.12, note.duration * 0.2),
       );
       sustain.connect(sustainEnvelope).connect(dry);
-      sustain.start(start + sustainDelay);
+      sustain.start(start);
       sustain.stop(start + note.duration + 0.25);
       sources.push(sustain);
     }

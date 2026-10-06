@@ -74,21 +74,25 @@ try {
         const offsetMs = -200 + index * 50;
         return { offsetMs, relativeDb: Number((rmsDb(duration + offsetMs / 1000) - referenceDb).toFixed(1)) };
       });
+      const midChordDip = Number((chordCurve.find(({ timeSeconds }) => timeSeconds === 0.5).dbfs - chordCurve[0].dbfs).toFixed(1));
       const trough = Math.min(...trace.filter(({ offsetMs }) => offsetMs >= -100 && offsetMs <= 200).map(({ relativeDb }) => relativeDb));
-      const newPeak = Math.max(...trace.filter(({ offsetMs }) => offsetMs >= 150 && offsetMs <= 450).map(({ relativeDb }) => relativeDb));
+      const newPeak = Math.max(...trace.filter(({ offsetMs }) => offsetMs >= 0 && offsetMs <= 150).map(({ relativeDb }) => relativeDb));
       results.push({
         durationSeconds: duration,
         referenceDbfs: Number(referenceDb.toFixed(1)),
         chordCurve,
         lateVsEarlyDb: Number((chordCurve.at(-2).dbfs - chordCurve[0].dbfs).toFixed(1)),
+        midChordDipDb: midChordDip,
         transitionDipDb: trough,
         nextChordRiseDb: newPeak,
         trace,
+        pass: midChordDip >= -3 && Number((chordCurve.at(-2).dbfs - chordCurve[0].dbfs).toFixed(1)) >= -3 && trough >= -3 && newPeak <= 3,
       });
     }
     return results;
   }, { code, sampleBytes });
-  console.log(JSON.stringify({ source: sampleBytes ? 'Salamander A3/C4/D#4/F#4/D#5 samples' : 'synthetic sustained samples', windowMs: 50, measurements }, null, 2));
+  console.log(JSON.stringify({ requirement: 'PIA-28-032', source: sampleBytes ? 'Salamander A3/C4/D#4/F#4/D#5 samples' : 'synthetic sustained samples', windowMs: 50, measurements }, null, 2));
+  if (measurements.some(({ pass }) => !pass)) process.exitCode = 1;
 } finally {
   await browser.close();
 }

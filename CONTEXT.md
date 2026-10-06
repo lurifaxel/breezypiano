@@ -58,6 +58,8 @@ The dots, bar, and optional multiplier beneath a chord chip; dragging its right 
 
 App audio holds each note's envelope through note-off, then releases it. Sampled piano playback adds a quiet sustained tone beneath the naturally decaying sample. Sequence tones may overlap in one playback run; a new preview or explicit stop cancels the active run.
 
+Speaker playback tuning compares 50 ms RMS windows: chord-body dips and transition attack peaks should stay within 3 dB of the preceding level.
+
 **Overlap**:
 Two chord annotation spans sharing score time. Chord annotations in one section cannot overlap.
 

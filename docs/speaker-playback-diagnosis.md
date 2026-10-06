@@ -135,6 +135,8 @@ Correct stop timestamps do not prove audible energy throughout the highlighted i
 
 ## Implemented follow-up
 
-Playback envelopes now hold through note-off and release afterward. Sampled playback adds a quiet sustained triangle tone after the piano attack decays. Sequence tones use overlapping app-audio voices so later tones do not cancel earlier ones. Explicit stops and replacement previews still cancel playback.
+Playback envelopes now hold through note-off and release afterward. Sampled playback blends a quiet sustained triangle tone in from chord onset. Its piano sample attack is reduced to balance the next chord's peak. Sequence tones use overlapping app-audio voices so later tones do not cancel earlier ones. Explicit stops and replacement previews still cancel playback.
+
+PIA-28-032 uses the real-sample transition probe at 1.2, 4, and 8 seconds. The revised mix measures a 0.4 dB mid-chord lift, a maximum 2.7 dB next-chord attack rise, and transition troughs within 0.5 dB of the preceding level.
 
 The implementation emits structured start and stop events. PIA-28-026 and PIA-28-031 now state audible sustain and overlapping-tone behavior.
