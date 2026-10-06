@@ -206,6 +206,15 @@ export const validateScoreGraph = (score: ScoreGraph): ScoreValidationError[] =>
     if (!Number.isInteger(annotation.startTick) || annotation.startTick < 0) errors.push(error(`chordAnnotations[${index}].startTick`, 'start tick must be a non-negative integer'));
     if (!Number.isInteger(annotation.durationTicks) || annotation.durationTicks <= 0) errors.push(error(`chordAnnotations[${index}].durationTicks`, 'duration ticks must be a positive integer'));
   });
+  for (const section of score.sections) {
+    const spans = score.chordAnnotations
+      .filter((annotation) => annotation.noteIds.some((id) => score.notes.some((note) => note.id === id && note.sectionId === section.id)))
+      .sort((a, b) => a.startTick - b.startTick);
+    spans.slice(1).forEach((span, index) => {
+      const previous = spans[index]!;
+      if (span.startTick < previous.startTick + previous.durationTicks) errors.push(error(`chordAnnotations.${span.id}.startTick`, 'chord annotations in a section cannot overlap'));
+    });
+  }
   score.relations.forEach((relation, index) => {
     register(relation.id, `relations[${index}].id`);
     relation.noteIds.forEach((noteId, noteIndex) => {

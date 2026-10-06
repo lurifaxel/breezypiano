@@ -23,3 +23,53 @@ _Avoid_: Inferred attempt
 **Activity summary**:
 A concise account of practice activity supplied privately to the AI coach.
 _Avoid_: Chat message, transcript
+
+## Song timing
+
+**Score graph**:
+The canonical, versioned song model containing sections, measures, notes, and chord annotations.
+
+**Note event**:
+A pitched sound with its own start and duration on the playback timeline.
+
+**Chord annotation**:
+A named harmony span with an independent start, duration, and links to its chord tones.
+
+**Linked chord tone**:
+A note assigned to a chord annotation; its harmony playback follows that annotation's span.
+
+**Sequence note**:
+A chord tone with timing relative to its chord; moving the chord preserves that internal timing.
+
+**Unlinked melody**:
+A note not assigned to a chord annotation; chord edits leave its timing unchanged.
+
+**Gap**:
+A span of score time with no chord annotation. The score model permits gaps.
+
+**Contiguous progression**:
+An ordered chord sequence where each chord begins when the preceding chord ends.
+
+**Overlap**:
+Two chord annotation spans sharing score time. Chord annotations in one section cannot overlap.
+
+**Beat**:
+A musical pulse unit. Its notation value depends on the time signature's denominator.
+
+**Measure (bar)**:
+A time-signature-defined group of beats. One measure's length follows its numerator and denominator.
+
+**Time signature**:
+Two numbers: the numerator gives denominator-unit count per measure; the denominator names the unit.
+
+**Denominator unit**:
+The note value named by the time-signature denominator. In 6/8, one measure contains six eighth-note units.
+
+**Tick**:
+The score graph's small integer timing unit. This project stores 960 ticks per quarter note.
+
+**Bar and beat position**:
+A readable measure-and-beat location for a chord span on the song timeline.
+
+**Section repeat**:
+A playback instruction that repeats a section without duplicating its written score notes.

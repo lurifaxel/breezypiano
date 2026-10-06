@@ -13,7 +13,7 @@ const expandSection = (score: ScoreGraph, sectionId: string) => {
   const section = score.sections.find((candidate) => candidate.id === sectionId);
   if (!section) return { notes: [] as Array<{ note: ScoreNote; startTick: number; occurrenceIndex: number }>, length: 0 };
   const measures = score.measures.filter((measure) => measure.sectionId === sectionId).sort((a, b) => a.index - b.index);
-  const sectionEnd = Math.max(...measures.map((measure) => measure.startTick + measure.durationTicks), 0);
+  const sectionEnd = Math.max(...measures.map((measure) => measure.startTick + measure.durationTicks), 0, ...score.chordAnnotations.filter((annotation) => annotation.noteIds.some((id) => score.notes.some((note) => note.id === id && note.sectionId === sectionId))).map((annotation) => annotation.startTick + annotation.durationTicks));
   const regions = score.repeats
     .filter((repeat) => measures.some((measure) => measure.id === repeat.startMeasureId) && measures.some((measure) => measure.id === repeat.endMeasureId))
     .map((repeat) => ({ ...repeat, startTick: score.measures.find((measure) => measure.id === repeat.startMeasureId)!.startTick, endTick: score.measures.find((measure) => measure.id === repeat.endMeasureId)!.startTick + score.measures.find((measure) => measure.id === repeat.endMeasureId)!.durationTicks }))
@@ -39,6 +39,14 @@ const expandSection = (score: ScoreGraph, sectionId: string) => {
 
 export const compilePerformanceProjection = (score: ScoreGraph): PerformanceNote[] => {
   const performance: PerformanceNote[] = [];
+  const noteTiming = new Map<string, { startTick: number; durationTicks: number }>();
+  for (const annotation of score.chordAnnotations) {
+    const linked = score.notes.filter((note) => annotation.noteIds.includes(note.id));
+    const sequence = new Set(linked.map((note) => note.startTick)).size > 1;
+    for (const note of linked) noteTiming.set(note.id, sequence
+      ? { startTick: annotation.startTick + note.startTick - Math.min(...linked.map((item) => item.startTick)), durationTicks: note.durationTicks }
+      : { startTick: annotation.startTick, durationTicks: annotation.durationTicks });
+  }
   let timelineTick = 0;
   for (const section of score.sections) {
     const expanded = expandSection(score, section.id);
@@ -46,9 +54,10 @@ export const compilePerformanceProjection = (score: ScoreGraph): PerformanceNote
     const sectionLength = expanded.length / Math.max(1, section.repeatCount);
     for (let sectionOccurrence = 1; sectionOccurrence <= Math.max(1, section.repeatCount); sectionOccurrence += 1) {
       for (const item of sectionNotes) {
-        const startTick = timelineTick + (sectionOccurrence - 1) * sectionLength + item.startTick;
+        const timing = noteTiming.get(item.note.id) ?? { startTick: item.note.startTick, durationTicks: item.note.durationTicks };
+        const startTick = timelineTick + (sectionOccurrence - 1) * sectionLength + item.startTick + timing.startTick - item.note.startTick;
         const millisecondsPerTick = 60000 / (bpmAt(score, item.startTick) * SCORE_TICKS_PER_QUARTER);
-        performance.push({ ...item.note, startTick, occurrenceId: `${item.note.id}:${sectionOccurrence === 1 ? item.occurrenceIndex : `${sectionOccurrence}.${item.occurrenceIndex}`}`, occurrenceIndex: item.occurrenceIndex, sectionRepeatIndex: sectionOccurrence - 1, startMs: startTick * millisecondsPerTick, durationMs: item.note.durationTicks * millisecondsPerTick });
+        performance.push({ ...item.note, startTick, durationTicks: timing.durationTicks, occurrenceId: `${item.note.id}:${sectionOccurrence === 1 ? item.occurrenceIndex : `${sectionOccurrence}.${item.occurrenceIndex}`}`, occurrenceIndex: item.occurrenceIndex, sectionRepeatIndex: sectionOccurrence - 1, startMs: startTick * millisecondsPerTick, durationMs: timing.durationTicks * millisecondsPerTick });
       }
     }
     timelineTick += expanded.length;

@@ -29,7 +29,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-MUSIC-001: Every note event stores an id, pitch, start, duration, and hand assignment.
 - SONG-MUSIC-002: Note-event timing is stored in beats; playback derives seconds from the song BPM.
 - SONG-MUSIC-003: Note events preserve velocity when supplied, while velocity may remain unset during editing.
-- SONG-MUSIC-004: Note events are the source of truth for playback and every song display mode.
+- SONG-MUSIC-004: Note events are the source of truth for pitched note playback; chord annotations define harmony spans independently.
 - SONG-MUSIC-005: A chord label may describe note events without replacing them or discarding their timing.
 
 - The section name input expands to fit its current text.
@@ -131,8 +131,8 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-SHARD-001: Every chord shard stores its note pitches and timing metadata for every stored tone.
 - SONG-SHARD-002: Timing metadata remains stored when the shard is displayed or played as a chord.
-- SONG-SHARD-003: Chord playback plays all shard tones together for the app's standard chord duration.
-- SONG-SHARD-004: Sequence playback uses each shard tone's stored relative start and duration.
+- SONG-SHARD-003: Linked chord tones follow their chord annotation's start and duration for harmony playback.
+- SONG-SHARD-004: Sequence notes move with their chord while preserving internal offsets and durations; unlinked melody notes retain timing.
 - SONG-SHARD-005: Saving and reopening a song preserves shard pitches, timing, duration, and display mode.
 
 ## Sequence preview in Chord Explorer
@@ -363,6 +363,18 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SCORE-011: AI song instructions describe compact chord, power-chord, sequence, and note-event drafts as inputs normalized into the validated score graph, including retrying path-specific validation failures.
 - SONG-SCORE-012: Canonical score sections preserve lyrics and chord hand-group metadata, while sequence durations normalize into score ticks and project back to the established playback units.
 - SONG-SCORE-013: The supported MusicXML 4.0 subset imports into a validated score graph and exports without discarding supported note timing, pitch, or repeat-barline data.
+- SONG-SCORE-014: Chord annotations store independent start and duration ticks; gaps are valid, while annotations within a section may not overlap.
+- SONG-SCORE-015: Existing stored songs migrate forward to canonical chord spans; invalid songs report their ID and validation paths without silent omission.
+- SONG-SCORE-016: Legacy chord progressions migrate to one measure per chord using the measure time signature at each chord start.
+- SONG-SCORE-017: Chord span edits preserve linked sequence-note offsets and durations, while unlinked melody timing remains unchanged.
+- PIA-28-001: Chords view duration and boundary controls edit contiguous standard progressions in denominator-unit increments, with a one-unit minimum.
+- PIA-28-002: Duration edits shift following chords to remain contiguous; shortening removes empty trailing measures.
+- PIA-28-003: Boundary edits change the selected chord start and preceding duration, preserve selected duration, and keep later chords fixed.
+- PIA-28-004: Chord order equals playback order; reordering carries each span and makes progression spans contiguous.
+- PIA-28-005: Chord timing controls show exact bar and beat positions while dragging and support a tap picker.
+- PIA-28-006: Timing edits update all song views immediately and commit as one undoable action.
+- PIA-28-007: Chord duration widths are visually independent; dots count denominator units, a line marks one measure, and multipliers mark multiple measures.
+- PIA-28-008: Timing control lifecycle events are logged when existing diagnostics do not cover edit start, commit, and failure.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

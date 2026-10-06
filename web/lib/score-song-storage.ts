@@ -13,6 +13,7 @@ export type ScoreSongSectionProjection = {
   chordModes: Array<'chord' | 'sequence'>;
   chordGroups: { left: number[]; right: number[] };
   chordRowBreaks: number[];
+  chordTimings: Array<{ startTick: number; durationTicks: number; noteIds: string[] }>;
   noteEvents: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>;
   repeatRegions: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
 };
@@ -52,6 +53,7 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     chordModes: midiSequences.map((sequence) => sequence.length > 1 && new Set(sequence.map((note) => note.start)).size > 1 ? 'sequence' : 'chord'),
     chordGroups: normalizeChordHandGroups(section.chordGroups ?? chordGroups, annotations.length),
     chordRowBreaks: section.chordRowBreaks ?? [],
+    chordTimings: annotations.map(({ startTick, durationTicks, noteIds }) => ({ startTick, durationTicks, noteIds })),
     noteEvents,
     repeatRegions,
   };

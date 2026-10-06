@@ -128,6 +128,37 @@ void test('SONG-SCORE-007: authored chord annotations remain the chord projectio
   if (!normalized.ok) return;
   assert.equal(compileChordProjection(normalized.value)[0]?.label, 'Cadd9');
   assert.equal(compileChordProjection(normalized.value)[0]?.provenance, 'authored');
+  assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.chordTimings[0], { startTick: 0, durationTicks: 960, noteIds: ['n1'] });
+});
+
+void test('SONG-SCORE-014: chord gaps are valid and overlaps are rejected', () => {
+  const normalized = normalizeScoreDraft({ title: 'Gapped harmony', sections: [{ id: 'verse', name: 'Verse', notes: [
+    { id: 'n1', pitch: 60, startTick: 0, durationTicks: 960 },
+    { id: 'n2', pitch: 62, startTick: 2880, durationTicks: 960 },
+  ] }], chordAnnotations: [
+    { id: 'c1', label: 'C', noteIds: ['n1'], startTick: 0, durationTicks: 960, provenance: 'authored' },
+    { id: 'c2', label: 'D', noteIds: ['n2'], startTick: 2880, durationTicks: 960, provenance: 'authored' },
+  ] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  const overlapping = { ...normalized.value, chordAnnotations: normalized.value.chordAnnotations.map((item) => item.id === 'c2' ? { ...item, startTick: 480 } : item) };
+  assert.ok(validateScoreGraph(overlapping).some((item) => item.message.includes('cannot overlap')));
+});
+
+void test('SONG-SHARD-003/004: linked chord tones follow spans and sequences retain relative timing', () => {
+  const normalized = normalizeScoreDraft({ title: 'Harmony timing', sections: [{ id: 'verse', name: 'Verse', notes: [
+    { id: 'c', pitch: 60, startTick: 0, durationTicks: 480 },
+    { id: 'e', pitch: 64, startTick: 0, durationTicks: 480 },
+    { id: 'g', pitch: 67, startTick: 0, durationTicks: 120 },
+    { id: 'a', pitch: 69, startTick: 480, durationTicks: 240 },
+    { id: 'b', pitch: 71, startTick: 720, durationTicks: 120 },
+  ] }], chordAnnotations: [
+    { id: 'chord', label: 'C', noteIds: ['c', 'e', 'g'], startTick: 960, durationTicks: 1920, provenance: 'authored' },
+    { id: 'sequence', label: 'Sequence', noteIds: ['a', 'b'], startTick: 2880, durationTicks: 1920, provenance: 'authored' },
+  ] });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  assert.deepEqual(compilePerformanceProjection(normalized.value).map(({ startTick, durationTicks }) => [startTick, durationTicks]), [[960, 1920], [960, 1920], [960, 1920], [2880, 240], [3120, 120]]);
 });
 
 void test('SONG-SCORE-009: canonical songs persist the score, not duplicate legacy sections', () => {
