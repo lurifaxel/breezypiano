@@ -3,12 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { buildSongChordOverview } from '@/lib/song-chord-overview';
+import { PianoKeyboard } from './piano-keyboard';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { SongChordOverview } from './song-chord-overview';
 
 const overview = buildSongChordOverview(['Am', 'C', 'G', 'D/F#'], 'C');
 
-function SongOverviewStory({ showNoteNames = false }: { showNoteNames?: boolean }) {
+function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false }: { showNoteNames?: boolean; showGlobalPiano?: boolean }) {
   const [songKey, setSongKey] = useState('C');
   return <main className="min-h-96 w-full max-w-4xl rounded-2xl bg-background p-5 text-foreground sm:p-8">
     <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
@@ -18,6 +19,7 @@ function SongOverviewStory({ showNoteNames = false }: { showNoteNames?: boolean 
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
       </CardContent>
     </Card>
+    {showGlobalPiano ? <section className="mt-4 space-y-2 rounded-xl border border-white/8 bg-card/80 p-4"><h2 className="text-sm font-medium">Global piano key width reference</h2><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano reference" showNoteNames={false} className="h-14 sm:h-14" /></section> : null}
   </main>;
 }
 
@@ -50,6 +52,21 @@ export const Expanded: Story = {
 };
 
 export const WithNoteNames: Story = { args: { showNoteNames: true } };
+
+export const GlobalPianoKeyWidth: Story = {
+  args: { showGlobalPiano: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chordKeys = canvas.getByRole('button', { name: 'C chord keyboard' });
+    const chordC = chordKeys.querySelector<HTMLElement>('[data-midi="60"]');
+    const globalPiano = canvas.getByRole('application', { name: 'Global piano reference scroll area' });
+    const globalC = globalPiano.querySelector<HTMLElement>('[data-midi="60"]');
+
+    await expect(chordC).not.toBeNull();
+    await expect(globalC).not.toBeNull();
+    await expect(Math.abs(chordC!.getBoundingClientRect().width - globalC!.getBoundingClientRect().width)).toBeLessThan(0.5);
+  },
+};
 
 export const EditSongKey: Story = {
   args: {},
