@@ -56,6 +56,7 @@ void test('PIA-30-OVERVIEW-011: voice can operate the song key editor', () => {
   }
   const setKey = { type: 'set_song_key_editor', songId: 'song-1', operation: 'save', songKey: 'F#m' } as const;
   assert.deepEqual(validateAiAction(setKey), setKey);
+  assert.equal(validateAiAction({ type: 'set_song_key_editor', songId: 'song-1', operation: 'save', songKey: 'H' }), null);
   assert.equal(validateAiAction({ type: 'set_song_key_editor', songId: 'song-1', operation: 'fill', songKey: 12 }), null);
 });
 

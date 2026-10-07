@@ -8,7 +8,7 @@ const state: AiCapabilityState = {
   selectedSongId: 'song-1',
   selectedChord: 'Cmaj7',
   songs: [
-    { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: [{ id: 'section-1', name: 'A', progression: 'Am7 D7' }], bpm: 90 },
+    { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: [{ id: 'section-1', name: 'A', progression: 'Am7 D7' }], bpm: 90, songKey: 'F#m', transposeOffset: 2 },
     { id: 'song-2', title: 'Private song', artist: 'Someone', sections: [] },
   ],
   songGroups: [{ id: 'group-1', name: 'Jazz', songIds: ['song-1'] }],
@@ -39,7 +39,7 @@ void test('AI-CONTEXT-005/006: reads return only requested safe scope', () => {
       { id: 'song-2', title: 'Private song', artist: 'Someone', sectionCount: 0, bpm: undefined },
     ],
   });
-  assert.deepEqual(readAiCapability(state, { query: 'song', songId: 'song-1' }), { song: { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: state.songs[0].sections, bpm: 90 } });
+  assert.deepEqual(readAiCapability(state, { query: 'song', songId: 'song-1' }), { song: { id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: state.songs[0].sections, bpm: 90, songKey: 'F#m', transposeOffset: 2 } });
   assert.deepEqual(readAiCapability(state, { query: 'settings' }), { settings: { showNoteNames: true, aiVoiceEnabled: false, selectedMidiInputId: 'input-1' }, midiInputs: [{ id: 'input-1', name: 'Piano input' }], midiOutputs: [{ id: 'output-1', name: 'Piano output' }], midiStatus: 'connected', midiConnectedName: 'Piano output' });
   assert.equal(JSON.stringify(readAiCapability(state, { query: 'settings' })).includes('secret'), false);
   assert.equal(JSON.stringify(readAiCapability(state, { query: 'song', songId: 'song-1' })).includes('secret'), false);

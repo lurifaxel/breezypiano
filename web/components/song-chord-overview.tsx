@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 
 import { parseSongKey, type SongChordOverviewItem } from '@/lib/song-chord-overview';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
+import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -19,10 +20,10 @@ type SongChordOverviewProps = {
   onSongKeyChange?: (songKey: string) => void;
   onInvalidSongKey?: (reason: 'invalid-key') => void;
   keyEditorCommand?: { id: number; operation: 'open' | 'fill' | 'save' | 'cancel'; songKey?: string | null };
+  onKeyEditorCommandHandled?: (id: number) => void;
 };
 
 const isBlackKey = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
-const songChordKeyWidthClass = 'flex-none w-[max(26.77px,calc((100vw-24px)/52))] sm:w-[max(42.15px,calc((100vw-32px)/52))]';
 
 export function SongChordOverview({
   songKey,
@@ -34,6 +35,7 @@ export function SongChordOverview({
   onSongKeyChange,
   onInvalidSongKey,
   keyEditorCommand,
+  onKeyEditorCommandHandled,
 }: SongChordOverviewProps) {
   const [internalExpanded, setInternalExpanded] = useState(true);
   const [editingKey, setEditingKey] = useState(false);
@@ -94,9 +96,10 @@ export function SongChordOverview({
         setEditingKey(false);
         setKeyError(false);
       }
+      onKeyEditorCommandHandled?.(keyEditorCommand.id);
     }, 0);
     return () => window.clearTimeout(timeout);
-  }, [keyEditorCommand]);
+  }, [keyEditorCommand, onKeyEditorCommandHandled]);
 
   const miniKeyboard = (chord: SongChordOverviewItem) => {
     const rowStart = Math.min(range.tonicMidi, ...chord.midiNotes) - 2;
@@ -124,7 +127,7 @@ export function SongChordOverview({
         className="relative h-14 w-full"
       >
         <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
-          {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full ${songChordKeyWidthClass}`} />)}
+          {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
           <figure
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"
@@ -142,7 +145,7 @@ export function SongChordOverview({
                   data-midi={midi}
                   data-active={active ? 'true' : undefined}
                   className={cn(
-                    `relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 ${songChordKeyWidthClass}`,
+                    `relative flex-none rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 ${standardPianoWhiteKeyWidthClass}`,
                     active &&
                       'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-8px_12px_rgb(245_158_11/35%)]',
                   )}
@@ -203,7 +206,7 @@ export function SongChordOverview({
         <span aria-hidden="true" />
         <div className="relative h-8 min-w-0">
           <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
-            {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full ${songChordKeyWidthClass}`} />)}
+            {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
           {editingKey ? <dialog open aria-label="Edit song key" className="absolute top-0 z-20 m-0 flex max-w-none items-center gap-1 rounded-lg border border-amber-300/30 bg-zinc-900 p-1 text-foreground shadow-xl" style={{ left: keyLeft, transform: 'translateX(-50%)' }}>
             <label className="sr-only" htmlFor={inputId}>Song key</label>
             <Input id={inputId} aria-label="Song key" aria-invalid={keyError} value={keyDraft} onChange={(event) => { setKeyDraft(event.target.value); setKeyError(false); }} onKeyDown={(event) => {
@@ -221,9 +224,7 @@ export function SongChordOverview({
       {keyError ? <p role="alert" className="text-xs text-destructive">Enter a major or minor key, such as D or Bm.</p> : null}
       <div className="space-y-2">
         {chords.map((chord, index) => {
-          const detailVisible = pointerType === 'touch'
-            ? tappedRow === index
-            : hoveredRow === index || focusedRow === index;
+          const detailVisible = hoveredRow === index || focusedRow === index || (pointerType === 'touch' && tappedRow === index);
           return <button
             key={chord.name}
             data-testid="song-chord-overview-row"
@@ -232,7 +233,7 @@ export function SongChordOverview({
             className="relative grid w-full grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 rounded-md bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             onPointerEnter={() => setHoveredRow(index)}
             onPointerLeave={() => setHoveredRow((current) => current === index ? null : current)}
-            onPointerDown={(event) => { if (event.pointerType === 'touch') setPointerType('touch'); else setPointerType('mouse'); }}
+            onPointerDown={(event) => { if (event.pointerType === 'touch') { setPointerType('touch'); setFocusedRow(null); } else setPointerType('mouse'); }}
             onClick={() => { if (pointerType === 'touch') setTappedRow((current) => current === index ? null : index); }}
             onKeyDown={() => { setPointerType('keyboard'); }}
             onFocus={() => setFocusedRow(index)}

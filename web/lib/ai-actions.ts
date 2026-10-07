@@ -1,4 +1,5 @@
 import { normalizeSpotifyTrackUrl } from './spotify.ts';
+import { parseSongKey } from './song-chord-overview.ts';
 
 export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
 
@@ -197,7 +198,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'refresh_midi') return value as AiAction;
   if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'notes', 'falling-notes'].includes(action.mode)) return value as AiAction;
   if (action.type === 'set_song_chord_overview' && typeof action.songId === 'string' && typeof action.expanded === 'boolean') return value as AiAction;
-  if (action.type === 'set_song_key_editor' && typeof action.songId === 'string' && ['open', 'fill', 'save', 'cancel'].includes(action.operation as string) && (action.songKey === undefined || action.songKey === null || typeof action.songKey === 'string')) return value as AiAction;
+  if (action.type === 'set_song_key_editor' && typeof action.songId === 'string' && ['open', 'fill', 'save', 'cancel'].includes(action.operation as string) && (action.songKey === undefined || action.songKey === null || typeof action.songKey === 'string') && (action.operation !== 'save' || action.songKey == null || parseSongKey(action.songKey) !== null)) return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
   const actionType = action.type as string;

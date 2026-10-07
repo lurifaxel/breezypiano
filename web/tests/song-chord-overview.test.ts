@@ -17,6 +17,8 @@ void test('PIA-30-OVERVIEW-005/008: song key derives from the measure signature 
   assert.equal(transposeSongKey('Am', 2), 'Bm');
   assert.equal(songKeyForEdit('E', 2), 'D');
   assert.equal(transposeSongKey(songKeyForEdit('E', 2)!, 2), 'E');
+  assert.equal(songKeyForEdit('Bb', 2), 'Ab');
+  assert.equal(transposeSongKey(songKeyForEdit('Bb', 2)!, 2), 'Bb');
 });
 
 void test('PIA-30-OVERVIEW-006: song key input accepts major and minor forms only', () => {
@@ -45,4 +47,15 @@ void test('PIA-30-OVERVIEW-009: chromatic chord roots use accidental Roman numer
   const overview = buildSongChordOverview(['Db', 'C#'], 'C');
   assert.equal(overview.chords[0]?.romanNumeral, '♭II');
   assert.equal(overview.chords[1]?.romanNumeral, '♯I');
+});
+
+void test('PIA-30-OVERVIEW-009: chromatic roots, bass notes, chord qualities, and inversions retain theory', () => {
+  const overview = buildSongChordOverview(['C'], 'Cb');
+  assert.equal(overview.chords[0]?.romanNumeral, '♯I');
+  assert.equal(buildSongChordOverview(['C/F#'], 'C').chords[0]?.romanNumeral, 'I/♯IV');
+  assert.equal(buildSongChordOverview(['Bdim7'], 'C').chords[0]?.romanNumeral, 'vii°7');
+  assert.equal(buildSongChordOverview(['Cm7b5'], 'C').chords[0]?.romanNumeral, 'iø7');
+  assert.equal(buildSongChordOverview(['Caug'], 'C').chords[0]?.romanNumeral, 'I+');
+  assert.equal(buildSongChordOverview(['Caug7'], 'C').chords[0]?.romanNumeral, 'I+7');
+  assert.equal(buildSongChordOverview(['C7/E'], 'F').chords[0]?.romanNumeral, 'V⁶⁵');
 });

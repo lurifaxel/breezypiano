@@ -104,7 +104,7 @@ import { AiCoach } from './ai-coach';
 import { SongNoteTimeline, SongStaffNotation } from './song-note-timeline';
 import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, type ScoreGraph } from '@/lib/score-graph';
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
-import { buildSongChordOverview, songKeyForEdit, songKeyFromSignature, transposeSongKey } from '@/lib/song-chord-overview';
+import { buildSongChordOverview, parseSongKey, songKeyForEdit, songKeyFromSignature, transposeSongKey } from '@/lib/song-chord-overview';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
@@ -2171,6 +2171,10 @@ export function ChordExplorer({
     logAppEvent(`song.chord_overview.${expanded ? 'expanded' : 'collapsed'}`, { songId });
   };
 
+  const consumeSongKeyEditorCommand = useCallback((id: number) => {
+    setSongKeyEditorCommand((current) => current?.id === id ? null : current);
+  }, []);
+
   const songChordOverviewFor = (song: Song, transposeOffset: number) => {
     const firstSection = song.score?.sections[0];
     const firstMeasure = (firstSection
@@ -3212,6 +3216,7 @@ export function ChordExplorer({
     if (action.type === 'set_song_key_editor') {
       if (!song) return fail(`Song ${action.songId} was not found`);
       if (action.operation === 'fill' && typeof action.songKey !== 'string') return fail('Filling the song key editor requires a key');
+      if (action.operation === 'save' && action.songKey != null && !parseSongKey(action.songKey)) return fail('Song key must be a valid major or minor key');
       setActiveView('songs');
       setSelectedSongId(song.id);
       setSidebarOpen(false);
@@ -3965,7 +3970,7 @@ export function ChordExplorer({
                       />
                     </CardHeader>
                     {!isFallingNotesView ? <CardContent className="space-y-3 pt-0">
-                      {chordOverview?.chords.length ? <SongChordOverview
+                      {chordOverview ? <SongChordOverview
                         songKey={chordOverview.key}
                         chords={chordOverview.chords}
                         range={chordOverview}
@@ -3980,6 +3985,7 @@ export function ChordExplorer({
                         }}
                         onInvalidSongKey={(reason) => logAppEvent('song.chord_overview.key_edit_rejected', { songId: song.id, reason })}
                         keyEditorCommand={songKeyEditorCommand?.songId === song.id ? songKeyEditorCommand : undefined}
+                        onKeyEditorCommandHandled={consumeSongKeyEditorCommand}
                       /> : null}
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>

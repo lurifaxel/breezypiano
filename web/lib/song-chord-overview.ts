@@ -41,7 +41,9 @@ export const transposeSongKey = (value: string, offset: number): string => {
   const key = parseSongKey(value);
   if (!key || !Number.isFinite(offset)) return value;
   if (!offset) return key.label;
-  const names = offset < 0 ? flatNames : sharpNames;
+  const names = key.tonic.includes('b') ? flatNames
+    : key.tonic.includes('#') ? sharpNames
+      : offset < 0 ? flatNames : sharpNames;
   const tonic = names[normalizePitch(pitchClass(key.tonic) + offset)]!;
   return `${tonic}${key.mode === 'minor' ? 'm' : ''}`;
 };
@@ -70,14 +72,15 @@ const romanNumeralForChord = (name: string, key: SongKey): string => {
   const scalePitch = pitchClass(scale[degreeIndex]!);
   const rootPitch = pitchClass(chord.root);
   if (scalePitch === undefined || rootPitch === undefined) return '';
-  const difference = ((rootPitch - scalePitch + 6) % 12) - 6;
+  const difference = ((rootPitch - scalePitch + 18) % 12) - 6;
   const accidental = difference < 0 ? '♭'.repeat(-difference) : '♯'.repeat(difference);
   const quality = chord.quality;
   const minor = quality === 'm' || (quality.startsWith('m') && !quality.startsWith('maj')) || quality.startsWith('dim');
   const numeral = romanDegrees[degreeIndex]!;
   let suffix = '';
-  if (quality.startsWith('dim')) suffix = quality.includes('7') ? 'ø7' : '°';
-  else if (quality.includes('aug')) suffix = '+';
+  if (quality.startsWith('dim')) suffix = quality.includes('7') ? '°7' : '°';
+  else if (quality.startsWith('m7b5')) suffix = 'ø7';
+  else if (quality.startsWith('aug')) suffix = `+${quality.slice(3)}`;
   else if (minor) suffix = quality.slice(1);
   else if (quality.startsWith('maj')) suffix = quality;
   else if (quality && quality !== 'm') suffix = quality;
@@ -93,10 +96,15 @@ const romanNumeralForChord = (name: string, key: SongKey): string => {
     const figures = chord.intervals.length === 3 ? ['', '⁶', '⁶⁴']
       : chord.intervals.length === 4 ? ['', '⁶⁵', '⁴³', '⁴²']
         : ['', '⁶', '⁶⁴', '⁶⁵', '⁴³', '⁴²'];
-    return `${chordNumeral}${figures[intervalIndex] ?? `⁄${intervalIndex + 1}`}`;
+    return `${chordNumeral.replace(/7$/, '')}${figures[intervalIndex] ?? `⁄${intervalIndex + 1}`}`;
   }
-  const bassDegreeIndex = scale.findIndex((note) => pitchClass(note) === bassPitch);
-  if (bassDegreeIndex >= 0) return `${chordNumeral}/${romanDegrees[bassDegreeIndex]}`;
+  const bassDegreeIndex = scale.findIndex((note) => note[0] === bass[0]);
+  if (bassDegreeIndex >= 0) {
+    const bassScalePitch = pitchClass(scale[bassDegreeIndex]!);
+    const bassDifference = ((bassPitch - bassScalePitch + 18) % 12) - 6;
+    const bassAccidental = bassDifference < 0 ? '♭'.repeat(-bassDifference) : '♯'.repeat(bassDifference);
+    return `${chordNumeral}/${bassAccidental}${romanDegrees[bassDegreeIndex]}`;
+  }
   return chordNumeral;
 };
 

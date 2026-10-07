@@ -23,6 +23,13 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
     expect(screen.queryByText('I')).toBeNull();
   });
 
+  it('keeps the song-key editor available when the song has no chords', () => {
+    render(<SongChordOverview songKey="C" chords={[]} range={range} />);
+    expect(screen.getByRole('heading', { name: 'Chords in this song' })).toBeTruthy();
+    expect(screen.getByTestId('song-key-marker')).toBeTruthy();
+    expect(screen.queryAllByTestId('song-chord-overview-row')).toHaveLength(0);
+  });
+
   it('shows Roman numerals only while a row is hovered, focused, or tapped', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
     const row = container.querySelector('[data-testid="song-chord-overview-row"]')!;
@@ -42,6 +49,8 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
     expect(screen.getByText('I')).toBeTruthy();
     fireEvent.click(row);
     expect(screen.queryByText('I')).toBeNull();
+    fireEvent.focus(row);
+    expect(screen.getByText('I')).toBeTruthy();
   });
 
   it('sizes each piano to its chord and aligns the song tonic across rows', () => {
@@ -57,7 +66,6 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
     const pitchGrids = container.querySelectorAll('[data-testid="song-chord-pitch-grid"]');
     expect(pitchGrids).toHaveLength(3);
     expect(pitchGrids[0]?.firstElementChild?.className).toContain('w-[max(26.77px,calc((100vw-24px)/52))]');
-    expect(pitchGrids[0]?.firstElementChild?.className).toContain('sm:w-[max(42.15px,calc((100vw-32px)/52))]');
     expect(Number(keyboards[0]?.dataset.songKeyAnchor)).toBeCloseTo(Number.parseFloat((container.querySelector('[data-testid="song-key-marker"]') as HTMLElement).style.left) / 100);
   });
 
@@ -79,14 +87,16 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
 describe('PIA-30-OVERVIEW-006/007/008/011/012: song key editor', () => {
   it('supports voice commands to open, fill, and save the editor', async () => {
     const onSongKeyChange = vi.fn();
-    const { rerender } = render(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} keyEditorCommand={{ id: 1, operation: 'open' }} />);
+    const onKeyEditorCommandHandled = vi.fn();
+    const { rerender } = render(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} onKeyEditorCommandHandled={onKeyEditorCommandHandled} keyEditorCommand={{ id: 1, operation: 'open' }} />);
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Song key' })).toBeTruthy());
-    rerender(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} keyEditorCommand={{ id: 2, operation: 'fill', songKey: 'F#m' }} />);
+    rerender(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} onKeyEditorCommandHandled={onKeyEditorCommandHandled} keyEditorCommand={{ id: 2, operation: 'fill', songKey: 'F#m' }} />);
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Song key' }) as HTMLInputElement).value).toBe('F#m'));
-    rerender(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} keyEditorCommand={{ id: 3, operation: 'save' }} />);
+    rerender(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} onKeyEditorCommandHandled={onKeyEditorCommandHandled} keyEditorCommand={{ id: 3, operation: 'save' }} />);
     await waitFor(() => expect(onSongKeyChange).toHaveBeenCalledWith('F#m'));
-    rerender(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} keyEditorCommand={{ id: 4, operation: 'save', songKey: 'G' }} />);
+    rerender(<SongChordOverview songKey="C" chords={chords} range={range} onSongKeyChange={onSongKeyChange} onKeyEditorCommandHandled={onKeyEditorCommandHandled} keyEditorCommand={{ id: 4, operation: 'save', songKey: 'G' }} />);
     await waitFor(() => expect(onSongKeyChange).toHaveBeenCalledWith('G'));
+    await waitFor(() => expect(onKeyEditorCommandHandled).toHaveBeenCalledWith(4));
   });
 
   it('saves a typed key on Enter and cancels a draft on Escape', () => {
