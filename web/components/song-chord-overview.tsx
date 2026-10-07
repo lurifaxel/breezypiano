@@ -22,6 +22,7 @@ type SongChordOverviewProps = {
 };
 
 const isBlackKey = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
+const songChordKeyWidthClass = 'flex-none w-[max(26.77px,calc((100vw-24px)/52))] sm:w-[max(42.15px,calc((100vw-32px)/52))]';
 
 export function SongChordOverview({
   songKey,
@@ -122,14 +123,16 @@ export function SongChordOverview({
         data-testid="song-chord-keyboard-track"
         className="relative h-14 w-full"
       >
-        <figure
-          aria-label={`${chord.name} piano keys`}
-          data-testid="song-chord-mini-keyboard"
-          data-song-key-anchor={songKeyAnchor.toFixed(5)}
-          className="absolute top-0 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
-          style={{ left, width }}
-        >
-          <div className="flex h-full">
+        <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
+          {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full ${songChordKeyWidthClass}`} />)}
+          <figure
+            aria-label={`${chord.name} piano keys`}
+            data-testid="song-chord-mini-keyboard"
+            data-song-key-anchor={songKeyAnchor.toFixed(5)}
+            className="absolute top-0 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
+            style={{ left, width }}
+          >
+            <div className="flex h-full">
             {rowWhiteKeys.map((midi) => {
               const active = chord.midiNotes.includes(midi);
               return (
@@ -139,11 +142,10 @@ export function SongChordOverview({
                   data-midi={midi}
                   data-active={active ? 'true' : undefined}
                   className={cn(
-                    'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100',
+                    `relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 ${songChordKeyWidthClass}`,
                     active &&
                       'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-8px_12px_rgb(245_158_11/35%)]',
                   )}
-                  style={{ flexBasis: `${100 / rowWhiteKeys.length}%` }}
                 >
                   {showNoteNames ? (
                     <small className="pointer-events-none absolute inset-x-0 bottom-1 truncate text-center text-[8px] font-medium leading-none text-stone-500/80">
@@ -182,8 +184,9 @@ export function SongChordOverview({
                 </span>
               );
             })}
-          </div>
-        </figure>
+            </div>
+          </figure>
+        </div>
       </div>
     );
   };
@@ -199,6 +202,8 @@ export function SongChordOverview({
       <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-end gap-x-3">
         <span aria-hidden="true" />
         <div className="relative h-8 min-w-0">
+          <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
+            {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full ${songChordKeyWidthClass}`} />)}
           {editingKey ? <dialog open aria-label="Edit song key" className="absolute top-0 z-20 m-0 flex max-w-none items-center gap-1 rounded-lg border border-amber-300/30 bg-zinc-900 p-1 text-foreground shadow-xl" style={{ left: keyLeft, transform: 'translateX(-50%)' }}>
             <label className="sr-only" htmlFor={inputId}>Song key</label>
             <Input id={inputId} aria-label="Song key" aria-invalid={keyError} value={keyDraft} onChange={(event) => { setKeyDraft(event.target.value); setKeyError(false); }} onKeyDown={(event) => {
@@ -210,6 +215,7 @@ export function SongChordOverview({
           </dialog> : <Button type="button" variant="ghost" size="xs" aria-label={`Song key ${songKey}, edit`} data-testid="song-key-marker" onClick={beginKeyEdit} onDoubleClick={beginKeyEdit} className="absolute top-0 z-10 -translate-x-1/2 px-1 font-mono text-xs font-semibold text-amber-200" style={{ left: keyLeft }} title={`Song key ${songKey}`}>
             {songKey}
           </Button>}
+          </div>
         </div>
       </div>
       {keyError ? <p role="alert" className="text-xs text-destructive">Enter a major or minor key, such as D or Bm.</p> : null}

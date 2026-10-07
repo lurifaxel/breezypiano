@@ -54,6 +54,10 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
     expect(new Set(keyboards.map((keyboard) => keyboard.style.width)).size).toBe(2);
     expect(new Set(keyboards.map((keyboard) => keyboard.style.left)).size).toBe(2);
     expect(new Set(keyboards.map((keyboard) => keyboard.dataset.songKeyAnchor)).size).toBe(1);
+    const pitchGrids = container.querySelectorAll('[data-testid="song-chord-pitch-grid"]');
+    expect(pitchGrids).toHaveLength(3);
+    expect(pitchGrids[0]?.firstElementChild?.className).toContain('w-[max(26.77px,calc((100vw-24px)/52))]');
+    expect(pitchGrids[0]?.firstElementChild?.className).toContain('sm:w-[max(42.15px,calc((100vw-32px)/52))]');
     expect(Number(keyboards[0]?.dataset.songKeyAnchor)).toBeCloseTo(Number.parseFloat((container.querySelector('[data-testid="song-key-marker"]') as HTMLElement).style.left) / 100);
   });
 
