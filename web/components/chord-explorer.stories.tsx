@@ -694,3 +694,15 @@ export const ChordLaneLayout: Story = {
     addChord.focus();
   },
 };
+
+export const EmptyLyricsPlaceholderOnHover: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F', { lyrics: '', chordGroups: { left: [], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const lyrics = canvasElement.querySelector('[data-testid="lyrics-editor"]') as HTMLElement | null;
+    if (!lyrics) throw new Error('PIA-9-LYRICS-014: Empty lyrics editor renders.');
+    const opacity = () => getComputedStyle(lyrics, '::before').opacity;
+    if (opacity() !== '0') throw new Error('PIA-9-LYRICS-014: The empty Lyrics placeholder stays hidden until hover.');
+    if (!lyrics.className.includes('hover:empty:before:opacity-100')) throw new Error('PIA-9-LYRICS-014: The empty Lyrics placeholder has a hover-only reveal rule.');
+  },
+};

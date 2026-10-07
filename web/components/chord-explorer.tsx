@@ -3510,7 +3510,7 @@ export function ChordExplorer({
             return { lyrics: nextLyrics.join('\n'), lyricsByRow: nextLyrics };
           });
         }}
-        className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
+        className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] empty:before:transition-opacity empty:before:duration-150 empty:before:opacity-0 hover:empty:before:opacity-100 focus-visible:ring-2 focus-visible:ring-amber-300/20"
         data-placeholder="Lyrics"
       >{lineText}</div>;
     };
