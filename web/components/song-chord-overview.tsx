@@ -41,10 +41,6 @@ export function SongChordOverview({
   const [editingKey, setEditingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState(songKey);
   const [keyError, setKeyError] = useState(false);
-  const [hoveredRow, setHoveredRow] = useState<number | null>(null);
-  const [focusedRow, setFocusedRow] = useState<number | null>(null);
-  const [tappedRow, setTappedRow] = useState<number | null>(null);
-  const [pointerType, setPointerType] = useState<'mouse' | 'touch' | 'keyboard'>('mouse');
   const handledKeyEditorCommand = useRef(0);
   const keyEditorActions = useRef<{ begin: () => void; finish: (value?: string) => void }>({ begin: () => {}, finish: () => {} });
   const inputId = useId();
@@ -53,7 +49,7 @@ export function SongChordOverview({
   const whiteKeys = midiKeys.filter((midi) => !isBlackKey(midi));
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
   const keyLeft = `${((keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5)) / whiteKeys.length) * 100}%`;
-  const gridTemplateColumns = `calc(${Math.max(0, ...chords.map(({ name }) => name.length))}ch + 1rem) max-content`;
+  const gridTemplateColumns = `calc(${Math.max(0, ...chords.map(({ name, romanNumeral }) => name.length + romanNumeral.length + 1))}ch + 1rem) max-content`;
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -119,7 +115,6 @@ export function SongChordOverview({
       keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
     const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
     const left = `${((songKeyAnchorUnits - rowTonicOffset) / whiteKeys.length) * 100}%`;
-    const width = `${(rowWhiteKeys.length / whiteKeys.length) * 100}%`;
     const rowBlackKeyWidth = `${(0.66 / rowWhiteKeys.length) * 100}%`;
 
     return (
@@ -129,13 +124,16 @@ export function SongChordOverview({
       >
         <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
-          <span data-testid="song-chord-name" className="absolute z-10 whitespace-nowrap font-mono text-sm font-medium leading-none text-foreground" style={{ left, top: 'calc(50% + 7px)', transform: 'translate(-100%, -50%) translateX(-0.5rem)' }}>{chord.name}</span>
+          <span data-testid="song-chord-label" className="absolute z-10 flex items-center gap-2 whitespace-nowrap leading-none" style={{ left, top: 'calc(50% + 7px)', transform: 'translate(-100%, -50%) translateX(-0.5rem)' }}>
+            <span data-testid="song-chord-name" className="font-mono text-sm font-medium text-foreground">{chord.name}</span>
+            <span data-testid="song-chord-roman-numeral" className="font-mono text-xs font-medium text-amber-200">{chord.romanNumeral}</span>
+          </span>
           <figure
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"
             data-song-key-anchor={songKeyAnchor.toFixed(5)}
-            className="absolute top-3.5 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
-            style={{ left, width }}
+            className="absolute top-3.5 h-14 w-max overflow-hidden rounded-b border border-white/20 bg-zinc-950"
+            style={{ left }}
           >
             <div className="flex h-full">
             {rowWhiteKeys.map((midi) => {
@@ -227,28 +225,16 @@ export function SongChordOverview({
       </div>
       {keyError ? <p role="alert" className="text-xs text-destructive">Enter a major or minor key, such as D or Bm.</p> : null}
       <div className="space-y-2">
-        {chords.map((chord, index) => {
-          const detailVisible = hoveredRow === index || focusedRow === index || (pointerType === 'touch' && tappedRow === index);
-          return <button
+        {chords.map((chord) => <fieldset
             key={chord.name}
             data-testid="song-chord-overview-row"
-            aria-label={`${chord.name} chord keyboard`}
-            type="button"
-            className="relative grid w-max items-center gap-x-3 rounded-md bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+            className="relative grid w-max items-center gap-x-3 rounded-md bg-transparent text-left"
             style={{ gridTemplateColumns }}
-            onPointerEnter={() => setHoveredRow(index)}
-            onPointerLeave={() => setHoveredRow((current) => current === index ? null : current)}
-            onPointerDown={(event) => { if (event.pointerType === 'touch') { setPointerType('touch'); setFocusedRow(null); } else setPointerType('mouse'); }}
-            onClick={() => { if (pointerType === 'touch') setTappedRow((current) => current === index ? null : index); }}
-            onKeyDown={() => { setPointerType('keyboard'); }}
-            onFocus={() => setFocusedRow(index)}
-            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedRow(null); }}
           >
+            <legend className="sr-only">{chord.name}, {chord.romanNumeral} chord keyboard</legend>
             <span aria-hidden="true" />
             {miniKeyboard(chord)}
-            {detailVisible ? <span role="tooltip" className="absolute -top-5 left-1 z-20 rounded bg-zinc-950 px-1.5 py-0.5 text-xs font-medium text-amber-200 shadow">{chord.romanNumeral}</span> : null}
-          </button>;
-        })}
+          </fieldset>)}
       </div>
       </div>
       </div>

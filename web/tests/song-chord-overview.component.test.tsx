@@ -12,7 +12,7 @@ const chords: SongChordOverviewItem[] = [
 ];
 const range = { startMidi: 58, endMidi: 71, tonicMidi: 60 };
 
-describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview', () => {
+describe('PIA-30-OVERVIEW-001/003/004/009/010/015/019: stacked song chord overview', () => {
   it('starts expanded with stacked keyboards and one tonic label aligned over every row', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
     expect(screen.getByRole('heading', { name: 'Chords in this song' })).toBeTruthy();
@@ -20,7 +20,7 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview',
     expect(container.querySelectorAll('[data-testid="song-chord-overview-row"]')).toHaveLength(2);
     expect(screen.getAllByTestId('song-key-marker')).toHaveLength(1);
     expect(screen.queryByTestId('song-key-guide-line')).toBeNull();
-    expect(screen.queryByText('I')).toBeNull();
+    expect(screen.getAllByTestId('song-chord-roman-numeral').map((label) => label.textContent)).toEqual(['I', 'ii']);
   });
 
   it('keeps the song-key editor available when the song has no chords', () => {
@@ -30,27 +30,17 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview',
     expect(screen.queryAllByTestId('song-chord-overview-row')).toHaveLength(0);
   });
 
-  it('shows Roman numerals only while a row is hovered, focused, or tapped', () => {
+  it('keeps Roman numerals beside chord names without hover, focus, or touch', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
     const row = container.querySelector('[data-testid="song-chord-overview-row"]')!;
+    expect(row.querySelector('[data-testid="song-chord-roman-numeral"]')?.textContent).toBe('I');
     fireEvent.pointerEnter(row, { pointerType: 'mouse' });
-    expect(screen.getByText('I')).toBeTruthy();
+    expect(row.querySelector('[data-testid="song-chord-roman-numeral"]')?.textContent).toBe('I');
     fireEvent.pointerLeave(row, { pointerType: 'mouse' });
-    expect(screen.queryByText('I')).toBeNull();
     fireEvent.focus(row);
-    expect(screen.getByText('I')).toBeTruthy();
-  });
-
-  it('toggles Roman numerals on touch without leaving them open from button focus', () => {
-    const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
-    const row = container.querySelector('[data-testid="song-chord-overview-row"]')!;
     fireEvent.pointerDown(row, { pointerType: 'touch' });
     fireEvent.click(row);
-    expect(screen.getByText('I')).toBeTruthy();
-    fireEvent.click(row);
-    expect(screen.queryByText('I')).toBeNull();
-    fireEvent.focus(row);
-    expect(screen.getByText('I')).toBeTruthy();
+    expect(row.querySelector('[data-testid="song-chord-roman-numeral"]')?.textContent).toBe('I');
   });
 
   it('sizes each piano to its chord and aligns the song tonic across rows', () => {
@@ -60,7 +50,8 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview',
     ];
     const { container } = render(<SongChordOverview songKey="C" chords={layoutChords} range={{ startMidi: 51, endMidi: 73, tonicMidi: 60 }} />);
     const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
-    expect(new Set(keyboards.map((keyboard) => keyboard.style.width)).size).toBe(2);
+    expect(keyboards.every((keyboard) => keyboard.classList.contains('w-max'))).toBe(true);
+    expect(new Set(keyboards.map((keyboard) => keyboard.querySelectorAll('[data-midi]').length)).size).toBe(2);
     expect(new Set(keyboards.map((keyboard) => keyboard.style.left)).size).toBe(2);
     expect(new Set(keyboards.map((keyboard) => keyboard.dataset.songKeyAnchor)).size).toBe(1);
     const pitchGrids = container.querySelectorAll('[data-testid="song-chord-pitch-grid"]');
@@ -75,9 +66,11 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview',
       { name: 'G7', midiNotes: [55, 59, 62, 65], romanNumeral: 'V7' },
     ];
     const { container } = render(<SongChordOverview songKey="C" chords={layoutChords} range={{ startMidi: 51, endMidi: 73, tonicMidi: 60 }} />);
-    const labels = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-name"]')];
+    const labels = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-label"]')];
+    const names = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-name"]')];
     const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
-    expect(labels.map((label) => label.textContent)).toEqual(['C', 'G7']);
+    expect(names.map((label) => label.textContent)).toEqual(['C', 'G7']);
+    expect(screen.getAllByTestId('song-chord-roman-numeral').map((label) => label.textContent)).toEqual(['I', 'V7']);
     expect(labels.map((label) => label.style.left)).toEqual(keyboards.map((keyboard) => keyboard.style.left));
     expect(labels.every((label) => label.style.top === 'calc(50% + 7px)' && label.style.transform === 'translate(-100%, -50%) translateX(-0.5rem)')).toBe(true);
     expect(new Set(labels.map((label) => label.style.left)).size).toBe(2);
