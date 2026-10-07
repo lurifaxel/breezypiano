@@ -30,7 +30,7 @@ afterEach(() => cleanup());
 describe('SONG-PLAY-024: wait-for-notes setting', () => {
   it('exposes the current mode and keeps the toggle beside Play', () => {
     const onToggle = vi.fn();
-    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeOffset={0} onTranspose={() => {}} />);
     const play = screen.getByRole('button', { name: 'Play song' });
     const wait = screen.getByRole('button', { name: 'Wait for correct notes' });
     expect(play.compareDocumentPosition(wait) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -40,7 +40,7 @@ describe('SONG-PLAY-024: wait-for-notes setting', () => {
   });
 
   it('SONG-PLAY-031: disables tempo edits during count-in', () => {
-    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} />);
     expect(screen.getByRole('spinbutton', { name: 'Song BPM' })).toHaveProperty('disabled', true);
   });
 });

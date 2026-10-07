@@ -30,7 +30,7 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWa
           <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
             <CardHeader className="pb-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} transposeOffset={transposeOffset} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${((transposeOffset % 12) + 12) % 12}`} onTranspose={() => undefined} />
+                <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} transposeOffset={transposeOffset} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} onTranspose={() => undefined} />
                 <nav aria-label="Song visual mode" className="flex shrink-0 items-center gap-1">
                   <Button type="button" variant="outline" size="sm" aria-label="Show chords">Chords</Button>
                   <Button type="button" variant="default" size="sm" aria-label="Show classical notes" aria-pressed="true">Notes</Button>

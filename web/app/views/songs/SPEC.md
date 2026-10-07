@@ -114,6 +114,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-008: Song playback shows play and stop icons; BPM digits have no separate border, and Spotify controls share one bordered group.
 - SONG-LAYOUT-009: Song display modes use a zero-gap segmented toggle group, with Spotify and display controls vertically centered.
 - SONG-LAYOUT-012: Song visual modes appear as icon-only, tooltip-labeled segments inside the song playback control group.
+- SONG-LAYOUT-013: The transpose group shows the song key, semitone decrement, current semitone offset, increment, and reset icons without a `Transpose` label.
+- SONG-LAYOUT-014: The song key editor opens in a centered modal with accessible save, cancel, and validation behavior.
 - SONG-LAYOUT-010: The selected song chord overview begins close below the page header.
 - SONG-LAYOUT-011: The chord overview chevron matches section chevrons and appears on hover or keyboard focus.
 - SONG-CHORD-REMOVE-001: Each chord remove control is attached to its top-right corner and overlaps the chord by about one quarter of the control's width and height.

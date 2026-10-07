@@ -8,6 +8,7 @@ import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 
 type SongChordOverviewProps = {
@@ -213,16 +214,6 @@ export function SongChordOverview({
     {expanded ? <div className="space-y-0">
       <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">
       <div className="mx-auto w-max space-y-0" style={{ paddingLeft: `calc(${labelGutter})` }}>
-      {editingKey ? <dialog open aria-label="Edit song key" className="mb-1 flex max-w-none items-center gap-1 rounded-lg border border-amber-300/30 bg-zinc-900 p-1 text-foreground shadow-xl">
-            <label className="sr-only" htmlFor={inputId}>Song key</label>
-            <Input id={inputId} aria-label="Song key" aria-invalid={keyError} value={keyDraft} onChange={(event) => { setKeyDraft(event.target.value); setKeyError(false); }} onKeyDown={(event) => {
-              if (event.key === 'Enter') { event.preventDefault(); finishKeyEdit(); }
-              if (event.key === 'Escape') { event.preventDefault(); setEditingKey(false); setKeyError(false); }
-            }} className="h-7 w-20 px-2 text-center font-mono text-xs" autoFocus />
-            <Button type="button" size="xs" onClick={() => finishKeyEdit()}>Save key</Button>
-            <Button type="button" variant="ghost" size="xs" aria-label="Cancel key edit" onClick={() => { setEditingKey(false); setKeyError(false); }}>Cancel</Button>
-          </dialog> : null}
-      {keyError ? <p role="alert" className="text-xs text-destructive">Enter a major or minor key, such as D or Bm.</p> : null}
       <div className="space-y-0">
         {chords.map((chord) => <fieldset
             key={chord.name}
@@ -236,5 +227,22 @@ export function SongChordOverview({
       </div>
       </div>
     </div> : null}
+    <Dialog open={editingKey} onOpenChange={(open) => { if (!open) { setEditingKey(false); setKeyError(false); } }}>
+      <DialogContent data-testid="song-key-editor" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Edit song key</DialogTitle>
+          <DialogDescription>Choose the song’s major or minor key.</DialogDescription>
+        </DialogHeader>
+        <label className="sr-only" htmlFor={inputId}>Song key</label>
+        <Input id={inputId} aria-label="Song key" aria-invalid={keyError} value={keyDraft} onChange={(event) => { setKeyDraft(event.target.value); setKeyError(false); }} onKeyDown={(event) => {
+          if (event.key === 'Enter') { event.preventDefault(); finishKeyEdit(); }
+        }} className="font-mono" />
+        {keyError ? <p role="alert" className="text-xs text-destructive">Enter a major or minor key, such as D or Bm.</p> : null}
+        <DialogFooter>
+          <Button type="button" variant="outline" aria-label="Cancel key edit" onClick={() => { setEditingKey(false); setKeyError(false); }}>Cancel</Button>
+          <Button type="button" onClick={() => finishKeyEdit()}>Save key</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </section>;
 }

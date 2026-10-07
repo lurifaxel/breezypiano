@@ -107,7 +107,11 @@ export const EditSongKey: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Song key C, edit' }));
-    const input = canvas.getByRole('textbox', { name: 'Song key' });
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = page.getByRole('dialog', { name: 'Edit song key' });
+    await expect(dialog).toHaveAttribute('data-testid', 'song-key-editor');
+    await expect(dialog).toHaveClass('fixed', 'top-1/2', 'left-1/2');
+    const input = page.getByRole('textbox', { name: 'Song key' });
     await userEvent.clear(input);
     await userEvent.type(input, 'E');
     await expect(input).toHaveValue('E');

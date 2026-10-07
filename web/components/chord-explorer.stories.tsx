@@ -34,20 +34,21 @@ const song = (
   sections: [{ id: 'verse', name: 'Verse', progression, chordGroups: { left: [], right: [] }, ...options }],
 });
 
-const resetStoryData = async (fixture?: SongFixture, activeView: 'songs' | 'pinned' | 'chord-explorer' = 'songs', pinnedChords: string[] = []) => {
+const resetStoryData = async (fixture?: SongFixture | SongFixture[], activeView: 'songs' | 'pinned' | 'chord-explorer' = 'songs', pinnedChords: string[] = []) => {
   await new Promise<void>((resolve) => {
     const request = window.indexedDB.deleteDatabase('breezypiano-browser-data');
     request.onsuccess = request.onerror = request.onblocked = () => resolve();
   });
   window.localStorage.clear();
   window.sessionStorage.clear();
-  if (fixture) window.localStorage.setItem('breezypiano-songs', JSON.stringify([fixture]));
+  const fixtures = fixture ? Array.isArray(fixture) ? fixture : [fixture] : [];
+  if (fixtures.length) window.localStorage.setItem('breezypiano-songs', JSON.stringify(fixtures));
   if (pinnedChords.length) window.localStorage.setItem('breezypiano-pinned-chords', JSON.stringify(pinnedChords));
   window.sessionStorage.setItem(
     'breezypiano-navigation',
     JSON.stringify({
       activeView,
-      selectedSongId: activeView === 'songs' ? fixture?.id ?? null : null,
+      selectedSongId: activeView === 'songs' ? fixtures[0]?.id ?? null : null,
       settingsReturnView: 'songs',
     }),
   );
@@ -151,6 +152,9 @@ export const SelectedSongHeaderControls: Story = {
     const controls = canvasElement.querySelector('[data-testid="song-header-controls"]');
     const songKey = canvasElement.querySelector('[data-testid="song-key-marker"]');
     const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
+    const songsLabel = [...canvasElement.querySelectorAll('[data-sidebar-label]')].find((label) => label.textContent?.trim() === 'Songs');
+    const songsRow = songsLabel?.closest('div.group');
+    const selectedSongButton = canvasElement.querySelector('[data-sidebar-expanded] button[aria-current="page"]');
     await expect(header).not.toBeNull();
     await expect(controls).not.toBeNull();
     await expect(songKey).not.toBeNull();
@@ -167,7 +171,15 @@ export const SelectedSongHeaderControls: Story = {
     const overview = songCard?.querySelector('[data-testid="song-chord-overview"]');
     const overviewToggle = overview?.querySelector('[aria-label="Collapse chords overview"]');
     assertRequirement('SONG-LAYOUT-007', transpose?.firstElementChild === songKey && !songKey!.textContent?.includes('Song key'), 'Song key must be the unlabeled first item in the transpose group.');
+    assertRequirement('NAV-16', Boolean(songsRow && !songsRow.textContent?.match(/\b1\b/) && !songsRow.className.includes('bg-white/10')), 'The Songs label has no count or selected highlight.');
+    assertRequirement('NAV-18', Boolean(selectedSongButton?.parentElement?.className.includes('rounded-lg')), 'The selected song uses the rounded sidebar highlight.');
+    assertRequirement('NAV-19', Boolean(selectedSongButton?.parentElement && selectedSongButton.parentElement.getBoundingClientRect().width >= (canvasElement.querySelector('[data-sidebar-expanded]')?.getBoundingClientRect().width ?? 0) - 8), 'The selected song highlight spans its full menu row.');
+    const menuToggle = canvasElement.querySelector('[data-testid="sidebar-toggle"]');
+    assertRequirement('NAV-20', Boolean(menuToggle?.querySelector('[data-testid="sidebar-toggle-icon"]')), 'The menu toggle uses the split-panel icon.');
     assertRequirement('SONG-LAYOUT-008', Boolean(playButton?.querySelector('svg')) && !playButton?.textContent?.trim() && !bpm?.className.includes('border-white/10') && Boolean(spotifyGroup?.className.includes('border')), 'Playback must use an icon, BPM must be borderless, and Spotify controls must share a border.');
+    const transposeButtons = [...(transpose?.querySelectorAll('button') ?? [])];
+    const transposeItems = [...(transpose?.children ?? [])];
+    assertRequirement('SONG-LAYOUT-013', Boolean(transpose && !transpose.textContent?.includes('Transpose') && transposeButtons.length === 4 && transposeButtons.every((button) => button.title) && transposeItems[0] === songKey && transposeItems[1] === transposeButtons[1] && transposeItems[2] === transpose?.querySelector('[aria-live="polite"]') && transposeItems[3] === transposeButtons[2] && transpose.querySelector('[aria-live="polite"]')?.textContent?.trim() === '0'), 'Transpose controls show key, decrement, offset, increment, and reset in order, with tooltips and no label.');
     assertRequirement('SONG-LAYOUT-009', Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'Display modes must be vertically centered in a joined segmented control.');
     const visualModeButtons = [...(viewGroup?.querySelectorAll('button') ?? [])];
     assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length >= 2 && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Visual modes must be icon-only, tooltip-labeled, and inside song playback controls.');
@@ -184,12 +196,17 @@ export const PinnedViewWithoutPanels: Story = {
     if (pinnedNav) await userEvent.click(pinnedNav);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="pinned-content"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const content = canvasElement.querySelector('[data-testid="pinned-content"]');
-    await expect(content).not.toBeNull();
-    await expect(content!.querySelector('[data-slot="card"]')).toBeNull();
-    await userEvent.click([...content!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'C')!);
+    assertRequirement('PINNED-5', Boolean(content), `Pinned content renders with compact spacing (visible: ${canvasElement.innerText.slice(0, 160)}).`);
+    assertRequirement('PINNED-5', Boolean(content?.className.includes('pt-3')), 'Pinned content begins with the compact Songs-view top margin.');
+    assertRequirement('NAV-19', Boolean(pinnedNav && pinnedNav.getBoundingClientRect().width >= (canvasElement.querySelector('nav')?.getBoundingClientRect().width ?? 0) - 8), 'The Pinned chords highlight spans its full menu row.');
+    for (let attempt = 0; attempt < 80 && ![...(content?.querySelectorAll('button') ?? [])].some((button) => button.textContent?.trim() === 'C'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('PINNED-4', !content!.querySelector('[data-slot="card"]'), 'Pinned chords do not render inside a card.');
+    const pinnedC = [...content!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'C');
+    assertRequirement('PINNED-1', Boolean(pinnedC), 'The pinned chord can be selected.');
+    await userEvent.click(pinnedC!);
     for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="chord-details"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const details = canvasElement.querySelector('[data-testid="chord-details"]');
-    await expect(details).not.toBeNull();
+    assertRequirement('PINNED-1', Boolean(details), 'Selecting a pinned chord shows its chord details.');
     await expect(details!.className).not.toMatch(/border-white\/8|bg-black\/15/);
   },
 };
@@ -201,11 +218,50 @@ export const ChordExplorerWithoutPanels: Story = {
     if (explorerNav) await userEvent.click(explorerNav);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="chord-explorer-panel"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const panel = canvasElement.querySelector('[data-testid="chord-explorer-panel"]');
+    const content = canvasElement.querySelector('[data-testid="chord-explorer-content"]');
     const details = canvasElement.querySelector('[data-testid="chord-details"]');
+    const explorerLabel = [...canvasElement.querySelectorAll('[data-sidebar-label]')].find((label) => label.textContent?.trim() === 'Chord explorer');
+    const explorerRow = explorerLabel?.closest('div.group');
     await expect(panel).not.toBeNull();
+    assertRequirement('CHORD-EXPLORER-LAYOUT-5', Boolean(content?.className.includes('pt-3')), 'Chord Explorer begins with the compact Songs-view top margin.');
+    assertRequirement('NAV-19', Boolean(explorerRow && explorerRow.getBoundingClientRect().width >= (canvasElement.querySelector('nav')?.getBoundingClientRect().width ?? 0) - 8), 'The Chord explorer highlight spans its full menu row.');
     await expect(details).not.toBeNull();
     await expect(panel!.querySelector('[data-slot="card"]')).toBeNull();
     await expect(details!.className).not.toMatch(/border-white\/8|bg-black\/15/);
+  },
+};
+
+export const SongsSidebarSelection: Story = {
+  beforeEach: async () => {
+    const firstSong = song('C G Am F');
+    const secondSong = { ...song('Dm G C'), id: 'storybook-song-2', title: 'Blue in Green' };
+    await resetStoryData([firstSong, secondSong]);
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-sidebar-expanded] button[aria-current="page"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const songsLabel = [...canvasElement.querySelectorAll('[data-sidebar-label]')].find((label) => label.textContent?.trim() === 'Songs');
+    const songsRow = songsLabel?.closest('div.group');
+    const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
+    const selectedSongButton = canvasElement.querySelector('[data-sidebar-expanded] button[aria-current="page"]');
+    assertRequirement('NAV-15', Boolean(songsLabel && !songsLabel.closest('button')), 'Songs is a noninteractive sidebar label.');
+    assertRequirement('NAV-16', Boolean(songsRow && !songsRow.textContent?.match(/\b2\b/) && !songsRow.className.includes('bg-white/10')), 'Songs has no count and no selected highlight.');
+    const renderedSongCount = songContent?.querySelectorAll('[data-testid="song-card"]').length ?? -1;
+    assertRequirement('NAV-17', renderedSongCount === 1, `The Songs view renders only the selected song (found ${renderedSongCount}, selected ${selectedSongButton?.textContent?.trim() ?? 'none'}).`);
+    assertRequirement('NAV-18', Boolean(selectedSongButton?.parentElement?.className.includes('rounded-lg')), 'The selected song uses the rounded sidebar highlight.');
+  },
+};
+
+export const SongsViewWithoutSelection: Story = {
+  beforeEach: async () => {
+    const firstSong = song('C G Am F');
+    const secondSong = { ...song('Dm G C'), id: 'storybook-song-2', title: 'Blue in Green' };
+    await resetStoryData([firstSong, secondSong]);
+    window.sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: null, settingsReturnView: 'songs' }));
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="songs-empty-selection"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
+    assertRequirement('NAV-17', Boolean(songContent && songContent.querySelectorAll('[data-testid="song-card"]').length === 0 && songContent.querySelector('[data-testid="songs-empty-selection"]')), 'The main pane does not list songs when none is selected.');
   },
 };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { Hourglass, Minus, Music2, Play, Plus, Square } from 'lucide-react';
+import { Hourglass, Minus, Music2, Play, Plus, RotateCcw, Square } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -27,7 +27,6 @@ export function SongPlaybackSettings({
   waitForNotes,
   onToggleWaitForNotes,
   bpmDisabled = false,
-  transposeLabel,
   transposeOffset,
   onTranspose,
   songKey,
@@ -44,7 +43,6 @@ export function SongPlaybackSettings({
   waitForNotes: boolean;
   onToggleWaitForNotes: () => void;
   bpmDisabled?: boolean;
-  transposeLabel: string;
   transposeOffset: number;
   onTranspose: (offset: number) => void;
   songKey?: string;
@@ -66,11 +64,11 @@ export function SongPlaybackSettings({
         </ToggleGroup> : null}
       </div>
       <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
-        {songKey ? <Button type="button" variant="ghost" size="xs" data-testid="song-key-marker" aria-label={`Song key ${songKey}, edit`} onClick={() => window.dispatchEvent(new CustomEvent('breezypiano-edit-song-key'))} className="px-1 font-mono text-xs text-amber-200">{songKey}</Button> : null}
-        <span aria-live="polite" className="px-1.5 tabular-nums">{transposeLabel}</span>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" onClick={() => onTranspose(transposeOffset - 1)}><Minus /></Button>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" onClick={() => onTranspose(transposeOffset + 1)}><Plus /></Button>
-        <Button type="button" variant="ghost" size="sm" aria-label="Reset song transpose" onClick={() => onTranspose(0)} disabled={transposeOffset === 0}>Reset</Button>
+        {songKey ? <Button type="button" variant="ghost" size="xs" data-testid="song-key-marker" aria-label={`Song key ${songKey}, edit`} title={`Song key ${songKey}. Click to edit the key.`} onClick={() => window.dispatchEvent(new CustomEvent('breezypiano-edit-song-key'))} className="px-1 font-mono text-xs text-amber-200">{songKey}</Button> : null}
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" title="Transpose down one semitone" onClick={() => onTranspose(transposeOffset - 1)}><Minus /></Button>
+        <span aria-live="polite" aria-label={`Transposition ${transposeOffset > 0 ? '+' : ''}${transposeOffset} semitones`} className="px-1.5 tabular-nums">{transposeOffset > 0 ? '+' : ''}{transposeOffset}</span>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" title="Transpose up one semitone" onClick={() => onTranspose(transposeOffset + 1)}><Plus /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Reset song transpose" title="Reset transposition to the song key" onClick={() => onTranspose(0)} disabled={transposeOffset === 0}><RotateCcw /></Button>
       </div>
     </div>
   );
