@@ -189,18 +189,19 @@ void test('SONG-NOTES-STORY-001: sheet music stories cover empty, notation, guid
   );
   assert.match(stories, /export const EmptySection:[\s\S]*?noteEvents: \[\]/);
   assert.match(stories, /args: \{ song, section: song\.sections\[0\] \}/);
-  assert.match(stories, /export const ClassicalScore: Story = \{\};/);
+  assert.match(stories, /export const ClassicalScore: Story = \{[\s\S]*?play:/);
   assert.match(stories, /export const GuidedPlayback:[\s\S]*?guided: true, playedNotes: \[72, 48\]/);
   assert.match(stories, /export const RepeatPassage:[\s\S]*?times: 4/);
   assert.match(stories, /export const SimultaneousChord:/);
   assert.match(stories, /const simultaneousChordSection = \{[\s\S]*?pitch: 67,[\s\S]*?start: 0/);
   assert.match(stories, /SongsViewFrame/);
-  assert.match(stories, /max-w-6xl/);
+  assert.match(stories, /max-w-4xl/);
   assert.match(stories, /Songs sidebar/);
   assert.match(stories, /Bottom piano keyboard/);
   assert.match(stories, /<h1 className="font-heading text-lg font-semibold tracking-tight">Notation sample<\/h1>/);
-  assert.match(stories, /<CardHeader className="pb-3">[\s\S]*<SongPlaybackSettings[\s\S]*waitForNotes[\s\S]*onToggleWaitForNotes[\s\S]*Song visual mode/);
-  assert.match(stories, /<CardContent className="space-y-3 pt-0">/);
+  assert.match(stories, /<SongPlaybackSettings[\s\S]*waitForNotes[\s\S]*onToggleWaitForNotes[\s\S]*visualModes/);
+  assert.doesNotMatch(stories, /<CardHeader className="pb-3">[\s\S]*<SongPlaybackSettings/);
+  assert.match(stories, /SONG-SPOTIFY-018: The notation story must use the cardless production song shell/);
   assert.match(stories, /SongsViewFrame bpm=\{args\.song\.bpm \?\? 100\} sectionName=\{args\.section\.name/);
 });
 

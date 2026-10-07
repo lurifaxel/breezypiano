@@ -8,12 +8,12 @@ import { SongStaffNotation } from './song-note-timeline';
 import { PianoKeyboard } from './piano-keyboard';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Card, CardContent, CardHeader } from './ui/card';
 import { SongPlaybackSettings } from './song-playback-settings';
 
 function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWaitForNotes = true, playedNotes = [], targetPitches = [], bpmDisabled = false }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number; initialWaitForNotes?: boolean; playedNotes?: number[]; targetPitches?: number[]; bpmDisabled?: boolean }) {
   const [waitForNotes, setWaitForNotes] = useState(initialWaitForNotes);
   const [playing, setPlaying] = useState(false);
+  const [visualMode, setVisualMode] = useState<'chords' | 'notes' | 'falling-notes'>('notes');
   return <main className="min-h-screen overflow-hidden bg-background text-foreground">
     <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
     <div className="relative flex min-h-screen">
@@ -22,31 +22,18 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWa
       </aside>
       <div className="min-w-0 flex-1 pb-52 sm:pb-60 lg:h-screen lg:min-h-0 lg:overflow-y-auto">
         <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
-          <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
             <div><h1 className="font-heading text-lg font-semibold tracking-tight">Notation sample</h1><p className="text-xs text-muted-foreground">By Storybook</p></div>
+            <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} transposeOffset={transposeOffset} onTranspose={() => undefined} songKey="C" visualMode={visualMode} visualModes={['chords', 'notes', 'falling-notes']} onVisualModeChange={setVisualMode} />
           </div>
         </header>
-        <section aria-label="Song sections" className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:py-12">
-          <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-            <CardHeader className="pb-3">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} transposeOffset={transposeOffset} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} onTranspose={() => undefined} />
-                <nav aria-label="Song visual mode" className="flex shrink-0 items-center gap-1">
-                  <Button type="button" variant="outline" size="sm" aria-label="Show chords">Chords</Button>
-                  <Button type="button" variant="default" size="sm" aria-label="Show classical notes" aria-pressed="true">Notes</Button>
-                  <Button type="button" variant="outline" size="sm" aria-label="Show falling notes">Falling</Button>
-                </nav>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0">
-              <div className="flex items-center gap-1 pb-1">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Reorder ${sectionName}`}><GripVertical /></Button>
-                <Input aria-label={`${sectionName} name`} value={sectionName} readOnly className="h-8 border-transparent bg-transparent px-2 text-sm font-medium" />
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Play ${sectionName} chords`}><Volume2 /></Button>
-              </div>
-              {children}
-            </CardContent>
-          </Card>
+        <section aria-label="Song sections" className="mx-auto w-full max-w-4xl space-y-3 px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4">
+          <div className="flex items-center gap-1 pb-1">
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Reorder ${sectionName}`}><GripVertical /></Button>
+            <Input aria-label={`${sectionName} name`} value={sectionName} readOnly className="h-7 w-auto min-w-0 border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80" />
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Play ${sectionName} chords`}><Volume2 /></Button>
+          </div>
+          {children}
         </section>
       </div>
       <div aria-label="Bottom piano keyboard" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950/95 p-3 shadow-xl">
@@ -215,7 +202,17 @@ function LiveCountInStory({ args }: { args: ComponentProps<typeof SongStaffNotat
   </SongsViewFrame>;
 }
 
-export const ClassicalScore: Story = {};
+export const ClassicalScore: Story = {
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector('[aria-label="Song sections"]');
+    if (!section?.className.includes('max-w-4xl') || canvasElement.querySelector('[data-slot="card"]')) {
+      throw new Error('SONG-SPOTIFY-018: The notation story must use the cardless production song shell.');
+    }
+    if (!canvasElement.querySelector('[data-testid="song-view-toggles"]')) {
+      throw new Error('SONG-LAYOUT-012: The notation story must use the icon-only production visual toggles.');
+    }
+  },
+};
 
 export const MixedDurationChord: Story = {
   args: {

@@ -108,14 +108,14 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-002: [manual] The selected song has no enclosing card; its controls, overview, and sections sit directly in the centered middle pane.
 - SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
-- SONG-LAYOUT-005: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
+- SONG-LAYOUT-018: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
 - SONG-LAYOUT-006: The editable song key appears beside the selected song title and artist, outside the overview body.
 - SONG-LAYOUT-007: The song key appears without a label at the left edge of the transpose control group.
 - SONG-LAYOUT-008: Song playback shows play and stop icons; BPM digits have no separate border, and Spotify controls share one bordered group.
 - SONG-LAYOUT-009: Song display modes use a zero-gap segmented toggle group, with Spotify and display controls vertically centered.
 - SONG-LAYOUT-012: Song visual modes appear as icon-only, tooltip-labeled segments inside the song playback control group.
 - SONG-LAYOUT-013: The transpose group shows the song key, semitone decrement, current semitone offset, increment, and reset icons without a `Transpose` label.
-- SONG-LAYOUT-014: The song key editor opens in a centered modal with accessible save, cancel, and validation behavior.
+- SONG-LAYOUT-014: The song key editor opens in a centered modal from every song display mode, with accessible save, cancel, and validation behavior.
 - SONG-LAYOUT-015: The transpose offset has a tooltip that states the current semitone shift, including when the offset is zero.
 - SONG-LAYOUT-016: The Songs main pane uses the same maximum width as Chord Explorer and Pinned chords.
 - SONG-LAYOUT-017: The Chords overview heading uses neutral uppercase tracked subsection styling, with its collapse chevron on the same baseline.

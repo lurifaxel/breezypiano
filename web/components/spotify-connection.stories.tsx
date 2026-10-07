@@ -73,11 +73,13 @@ const noDevicesRequest: SpotifyRequest = async (path, init) => {
 
 function AppStoryShell({
   children,
+  headerControls,
   pageTitle = 'Autumn Leaves',
   pageSubtitle = 'By Cannonball Adderley',
   activeNav = 'Songs',
 }: {
   children: ReactNode;
+  headerControls?: ReactNode;
   pageTitle?: string;
   pageSubtitle?: string;
   activeNav?: 'Songs' | 'Settings';
@@ -106,12 +108,11 @@ function AppStoryShell({
           </button>
           <button
             type="button"
-            aria-current={activeNav === 'Songs' ? 'page' : undefined}
-            className={`w-full rounded-lg px-3 py-2.5 text-left ${activeNav === 'Songs' ? 'bg-white/10 text-foreground' : 'text-muted-foreground'}`}
+            className="w-full rounded-lg px-3 py-2.5 text-left text-muted-foreground"
           >
             Songs
           </button>
-          <div className="ml-7 rounded px-2 py-1.5 text-xs text-foreground">
+          <div aria-current={activeNav === 'Songs' ? 'page' : undefined} className={`ml-7 rounded-lg px-2 py-1.5 text-xs ${activeNav === 'Songs' ? 'bg-white/10 text-foreground' : 'text-muted-foreground'}`}>
             <span className="block truncate">Autumn Leaves</span>
             <span className="block truncate text-[0.7rem] text-muted-foreground/70">
               By Cannonball Adderley
@@ -128,12 +129,12 @@ function AppStoryShell({
       </aside>
       <div className="min-w-0 flex-1">
         <header className="border-b border-white/8 bg-black/20 px-5 py-4 sm:px-8">
-          <p className="font-heading text-lg font-semibold tracking-tight">
-            {pageTitle}
-          </p>
-          <p className="text-xs text-muted-foreground">{pageSubtitle}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><p className="font-heading text-lg font-semibold tracking-tight">{pageTitle}</p><p className="text-xs text-muted-foreground">{pageSubtitle}</p></div>
+            {headerControls}
+          </div>
         </header>
-        <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+        <section className="mx-auto w-full max-w-4xl px-4 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4">
           {children}
         </section>
       </div>
@@ -150,14 +151,14 @@ function SpotifySongView({
   access?: 'checking' | 'connected' | 'disconnected' | 'breezy-plan-restricted' | 'spotify-premium-required';
   onConnect?: () => void;
 }) {
+  const [visualMode, setVisualMode] = useState<'chords' | 'notes' | 'falling-notes'>('chords');
   return (
-    <AppStoryShell>
-      <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-        <CardHeader className="pb-3">
-          <SongHeaderLayout
-            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} />}
+    <AppStoryShell
+      headerControls={<SongHeaderLayout
+            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} songKey="C" visualMode={visualMode} visualModes={['chords', 'notes', 'falling-notes']} onVisualModeChange={setVisualMode} />}
             actions={
               <>
+              <div aria-label="Spotify controls" className="flex items-center gap-1 rounded-lg border border-white/10 p-1">
               <SpotifyTrackMenu
                 title="Autumn Leaves"
                 hasTrack
@@ -168,16 +169,16 @@ function SpotifySongView({
                 onConnect={onConnect}
               />
               {controls}
+              </div>
               </>
             }
-          />
-        </CardHeader>
-        <CardContent className="space-y-5 pt-0">
-          <div className="rounded-xl border border-white/8 bg-black/10 p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-medium">Verse 1</h2>
+          />}
+    >
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+              <h2 className="text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80">Verse 1</h2>
               <span className="text-xs text-muted-foreground">4 chords</span>
-            </div>
+          </div>
             <ul
               aria-label="Song chords"
               className="flex list-none flex-wrap gap-2 p-0"
@@ -191,12 +192,10 @@ function SpotifySongView({
                 </li>
               ))}
             </ul>
-          </div>
           <Button type="button" variant="outline" size="sm">
             + Add section
           </Button>
-        </CardContent>
-      </Card>
+        </div>
     </AppStoryShell>
   );
 }
@@ -267,7 +266,14 @@ export const PlaybackToggleIcons: Story = {
   },
 };
 
-export const ConnectedPlayback: Story = {};
+export const ConnectedPlayback: Story = {
+  play: async ({ canvasElement }) => {
+    const section = canvasElement.querySelector('section.mx-auto');
+    if (!section?.className.includes('max-w-4xl') || canvasElement.querySelector('[data-slot="card"]')) {
+      throw new Error('SONG-SPOTIFY-018: Spotify playback must use the cardless production song shell.');
+    }
+  },
+};
 
 export const Disconnected: Story = {
   args: { request: async () => ({ connected: false }), onConnect: () => {} },

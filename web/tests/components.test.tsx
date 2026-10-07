@@ -56,6 +56,8 @@ describe('SONG-LAYOUT-015: transpose offset tooltip', () => {
     expect(screen.getByLabelText('Transposition +2 semitones').getAttribute('title')).toBe('Transposition: +2 semitones');
     rerender(<SongPlaybackSettings {...props} transposeOffset={-1} />);
     expect(screen.getByLabelText('Transposition -1 semitones').getAttribute('title')).toBe('Transposition: -1 semitones');
+    rerender(<SongPlaybackSettings {...props} transposeOffset={13} />);
+    expect(screen.getByLabelText('Transposition +13 semitones').getAttribute('title')).toBe('Transposition: +13 semitones (pitch class 1, octave +1)');
   });
 });
 

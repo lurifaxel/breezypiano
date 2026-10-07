@@ -144,10 +144,15 @@ const assertRequirement = (id: string, condition: boolean, message: string) => {
 };
 
 export const SelectedSongHeaderControls: Story = {
-  beforeEach: () => resetStoryData(song('C G Am F')),
+  beforeEach: async () => {
+    await resetStoryData(song('C G Am F'));
+    window.localStorage.setItem('breezypiano-sidebar-width', '460');
+    window.localStorage.setItem('breezypiano-ai-pane-width', '1000');
+  },
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="app-page-header"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-key-marker"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="sidebar"]')?.getAttribute('style')?.includes('460px'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const header = canvasElement.querySelector('[data-testid="app-page-header"]');
     const controls = canvasElement.querySelector('[data-testid="song-header-controls"]');
     const songKey = canvasElement.querySelector('[data-testid="song-key-marker"]');
@@ -175,7 +180,10 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('NAV-18', Boolean(selectedSongButton?.parentElement?.className.includes('rounded-lg')), 'The selected song uses the rounded sidebar highlight.');
     assertRequirement('NAV-19', Boolean(selectedSongButton?.parentElement && selectedSongButton.parentElement.getBoundingClientRect().width >= (canvasElement.querySelector('[data-sidebar-expanded]')?.getBoundingClientRect().width ?? 0) - 8), 'The selected song highlight spans its full menu row.');
     const menuToggle = canvasElement.querySelector('[data-testid="sidebar-toggle"]');
+    const resizeHandles = canvasElement.querySelectorAll('[data-testid="sidebar-resize-handle"]');
     assertRequirement('NAV-20', Boolean(menuToggle?.querySelector('[data-testid="sidebar-toggle-icon"]')), 'The menu toggle uses the split-panel icon.');
+    assertRequirement('NAV-13', resizeHandles.length === 1, `The expanded sidebar renders one resize handle (found ${resizeHandles.length}).`);
+    assertRequirement('NAV-13', canvasElement.querySelector('[data-testid="sidebar"]')?.getAttribute('style')?.includes('460px') === true, 'The saved sidebar width is restored after hydration.');
     assertRequirement('SONG-LAYOUT-008', Boolean(playButton?.querySelector('svg')) && !playButton?.textContent?.trim() && !bpm?.className.includes('border-white/10') && Boolean(spotifyGroup?.className.includes('border')), 'Playback must use an icon, BPM must be borderless, and Spotify controls must share a border.');
     const transposeButtons = [...(transpose?.querySelectorAll('button') ?? [])];
     const transposeItems = [...(transpose?.children ?? [])];
@@ -185,6 +193,19 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length >= 2 && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Visual modes must be icon-only, tooltip-labeled, and inside song playback controls.');
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
+    await userEvent.click(canvasElement.querySelector('[aria-label="Show classical notes"]')!);
+    await userEvent.click(canvasElement.querySelector('[data-testid="song-key-marker"]')!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const keyEditor = canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]');
+    assertRequirement('SONG-LAYOUT-014', Boolean(keyEditor), 'The song key editor opens from Notes mode.');
+    await userEvent.click(keyEditor!.querySelector('[aria-label="Cancel key edit"]')!);
+    await userEvent.click(canvasElement.querySelector('[aria-label="Show chords"]')!);
+    await userEvent.click(canvasElement.querySelector('[aria-label="Open AI coach"]')!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const mainPaneWidth = canvasElement.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect().width ?? 0;
+    assertRequirement('NAV-14', mainPaneWidth >= 320, `Opening the AI coach preserves a 320px main pane (found ${mainPaneWidth}px).`);
+    assertRequirement('NAV-13', window.localStorage.getItem('breezypiano-sidebar-width') === '460', 'Clamping around the AI coach preserves the preferred sidebar width.');
+    await userEvent.click(canvasElement.querySelector('[aria-label="Close AI coach"]')!);
   },
 };
 

@@ -129,6 +129,41 @@ type ChordExplorerProps = {
 
 const settingsKey = 'breezypiano-settings';
 const pinnedChordsKey = 'breezypiano-pinned-chords';
+const sidebarWidthKey = 'breezypiano-sidebar-width';
+const sidebarWidthEvent = 'breezypiano-sidebar-width-change';
+const minSidebarWidth = 220;
+const maxSidebarWidth = 520;
+const minMainPaneWidth = 320;
+let sidebarWidthInMemory = 256;
+const subscribeSidebarWidth = (callback: () => void) => {
+  window.addEventListener('storage', callback);
+  window.addEventListener(sidebarWidthEvent, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(sidebarWidthEvent, callback);
+  };
+};
+const readSidebarWidthPreference = () => {
+  try {
+    const value = Number(window.localStorage.getItem(sidebarWidthKey));
+    return Number.isFinite(value) && value > 0 ? value : sidebarWidthInMemory;
+  } catch {
+    return sidebarWidthInMemory;
+  }
+};
+const saveSidebarWidthPreference = (width: number) => {
+  sidebarWidthInMemory = width;
+  try { window.localStorage.setItem(sidebarWidthKey, String(width)); } catch { /* Storage can be disabled by browser policy. */ }
+  window.dispatchEvent(new Event(sidebarWidthEvent));
+};
+const subscribeViewportWidth = (callback: () => void) => {
+  window.addEventListener('resize', callback);
+  return () => window.removeEventListener('resize', callback);
+};
+const constrainSidebarWidth = (preferred: number, viewportWidth: number, aiOpen: boolean, aiWidth: number) => {
+  const maximum = Math.max(minSidebarWidth, Math.min(maxSidebarWidth, viewportWidth - (aiOpen ? aiWidth + minMainPaneWidth + 16 : minMainPaneWidth + 32)));
+  return Math.max(minSidebarWidth, Math.min(preferred, maximum));
+};
 const songsKey = 'breezypiano-songs';
 const songGroupsKey = 'breezypiano-song-groups';
 const scrollPositionKey = 'breezypiano-scroll-position';
@@ -1376,21 +1411,10 @@ export function ChordExplorer({
   const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
-  const [sidebarWidth, setSidebarWidth] = useState(() => typeof window === 'undefined' ? 256 : Number(window.localStorage.getItem('breezypiano-sidebar-width')) || 256);
+  const preferredSidebarWidth = useSyncExternalStore(subscribeSidebarWidth, readSidebarWidthPreference, () => 256);
+  const viewportWidth = useSyncExternalStore(subscribeViewportWidth, () => window.innerWidth, () => 0);
+  const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth, aiCoachOpen, aiPaneWidth) : 256;
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
-  useEffect(() => {
-    const clampWidth = () => {
-      const max = Math.max(220, Math.min(520, window.innerWidth - (aiCoachOpen ? aiPaneWidth + 368 : 352)));
-      setSidebarWidth((current) => {
-        const width = Math.min(current, max);
-        window.localStorage.setItem('breezypiano-sidebar-width', String(width));
-        return width;
-      });
-    };
-    clampWidth();
-    window.addEventListener('resize', clampWidth);
-    return () => window.removeEventListener('resize', clampWidth);
-  }, [aiCoachOpen, aiPaneWidth]);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
@@ -3458,8 +3482,7 @@ export function ChordExplorer({
         <SettingsSidebarButton onClick={openSettings} collapsed={sidebarCollapsed} />
       </div>
       </>}
-      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const max = Math.max(220, Math.min(520, window.innerWidth - (aiCoachOpen ? aiPaneWidth + 368 : 352))); const next = Math.max(220, Math.min(max, start.startWidth + event.clientX - start.startX)); setSidebarWidth(next); window.localStorage.setItem('breezypiano-sidebar-width', String(next)); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
-      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const max = Math.max(220, Math.min(520, window.innerWidth - (aiCoachOpen ? aiPaneWidth + 368 : 352))); const next = Math.max(220, Math.min(max, start.startWidth + event.clientX - start.startX)); setSidebarWidth(next); window.localStorage.setItem('breezypiano-sidebar-width', String(next)); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
+      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
 
@@ -3988,7 +4011,7 @@ export function ChordExplorer({
                   return <div data-testid="song-card" key={song.id} className={selectedSongId ? "space-y-1" : "space-y-3"}>
                     <div>
                       <SongHeaderPortal targetId={selectedSongId === song.id ? 'song-header-controls' : null}><SongHeaderLayout
-                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
+                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} onEditSongKey={() => { setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' })); songKeyEditorCommandIdRef.current += 1; setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: 'open' }); }} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
                         actions={
                           <>
                           <div data-testid="spotify-controls-box" aria-label="Spotify controls" className="flex items-center gap-1 rounded-lg border border-white/10 p-1">
@@ -4346,7 +4369,7 @@ export function ChordExplorer({
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
         inputNotes={midiActiveNotes}
-        leftBoundary={sidebarCollapsed ? 80 : sidebarWidth}
+        leftBoundary={(sidebarCollapsed ? 80 : sidebarWidth) + minMainPaneWidth}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
         onPaneWidthChange={setAiPaneWidth}
