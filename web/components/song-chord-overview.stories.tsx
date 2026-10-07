@@ -40,8 +40,18 @@ export const Expanded: Story = {
     await expect(canvas.getAllByTestId('song-chord-overview-row')).toHaveLength(4);
     await expect(canvas.getAllByTestId('song-key-marker')).toHaveLength(1);
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
+    const chordNames = canvas.getAllByTestId('song-chord-name');
     await expect(miniKeyboards.every((keyboard) => Number.parseFloat((keyboard as HTMLElement).style.width) < 100)).toBe(true);
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
+    await expect(chordNames.map((name) => (name as HTMLElement).style.left)).toEqual(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left));
+    for (const [index, name] of chordNames.entries()) {
+      const nameBox = name.getBoundingClientRect();
+      const keyboardBox = miniKeyboards[index]!.getBoundingClientRect();
+      const nameToKeyboardGap = keyboardBox.left - nameBox.right;
+      await expect(nameToKeyboardGap).toBeGreaterThan(0);
+      await expect(nameToKeyboardGap).toBeLessThanOrEqual(20);
+      await expect(Math.abs((nameBox.top + nameBox.bottom) / 2 - (keyboardBox.top + keyboardBox.bottom) / 2)).toBeLessThanOrEqual(2);
+    }
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).dataset.songKeyAnchor)).size).toBe(1);
     await expect(Number.parseFloat((canvas.getByTestId('song-key-marker') as HTMLElement).style.left)).toBeCloseTo(Number((miniKeyboards[0] as HTMLElement).dataset.songKeyAnchor) * 100);
     await userEvent.hover(canvas.getByRole('button', { name: 'Am chord keyboard' }));

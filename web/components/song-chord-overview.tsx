@@ -124,15 +124,16 @@ export function SongChordOverview({
     return (
       <div
         data-testid="song-chord-keyboard-track"
-        className="relative h-14 w-full"
+        className="relative h-16 w-full"
       >
         <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
+          <span data-testid="song-chord-name" className="absolute z-10 whitespace-nowrap font-mono text-sm font-medium leading-none text-foreground" style={{ left, top: 'calc(50% + 0.625rem)', transform: 'translate(-100%, -50%) translateX(-0.5rem)' }}>{chord.name}</span>
           <figure
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"
             data-song-key-anchor={songKeyAnchor.toFixed(5)}
-            className="absolute top-0 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
+            className="absolute top-3.5 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
             style={{ left, width }}
           >
             <div className="flex h-full">
@@ -239,7 +240,7 @@ export function SongChordOverview({
             onFocus={() => setFocusedRow(index)}
             onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedRow(null); }}
           >
-            <span className="truncate pl-1 font-mono text-sm font-medium text-foreground">{chord.name}</span>
+            <span aria-hidden="true" />
             {miniKeyboard(chord)}
             {detailVisible ? <span role="tooltip" className="absolute -top-5 left-1 z-20 rounded bg-zinc-950 px-1.5 py-0.5 text-xs font-medium text-amber-200 shadow">{chord.romanNumeral}</span> : null}
           </button>;

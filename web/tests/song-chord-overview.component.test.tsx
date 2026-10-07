@@ -12,7 +12,7 @@ const chords: SongChordOverviewItem[] = [
 ];
 const range = { startMidi: 58, endMidi: 71, tonicMidi: 60 };
 
-describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () => {
+describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview', () => {
   it('starts expanded with stacked keyboards and one tonic label aligned over every row', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
     expect(screen.getByRole('heading', { name: 'Chords in this song' })).toBeTruthy();
@@ -67,6 +67,20 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
     expect(pitchGrids).toHaveLength(3);
     expect(pitchGrids[0]?.firstElementChild?.className).toContain('w-[max(26.77px,calc((100vw-24px)/52))]');
     expect(Number(keyboards[0]?.dataset.songKeyAnchor)).toBeCloseTo(Number.parseFloat((container.querySelector('[data-testid="song-key-marker"]') as HTMLElement).style.left) / 100);
+  });
+
+  it('places each chord name next to its own song-key-aligned keyboard', () => {
+    const layoutChords: SongChordOverviewItem[] = [
+      { name: 'C', midiNotes: [60, 64, 67], romanNumeral: 'I' },
+      { name: 'G7', midiNotes: [55, 59, 62, 65], romanNumeral: 'V7' },
+    ];
+    const { container } = render(<SongChordOverview songKey="C" chords={layoutChords} range={{ startMidi: 51, endMidi: 73, tonicMidi: 60 }} />);
+    const labels = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-name"]')];
+    const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
+    expect(labels.map((label) => label.textContent)).toEqual(['C', 'G7']);
+    expect(labels.map((label) => label.style.left)).toEqual(keyboards.map((keyboard) => keyboard.style.left));
+    expect(labels.every((label) => label.style.top === 'calc(50% + 0.625rem)' && label.style.transform === 'translate(-100%, -50%) translateX(-0.5rem)')).toBe(true);
+    expect(new Set(labels.map((label) => label.style.left)).size).toBe(2);
   });
 
   it('shows note names only when the global preference is enabled', () => {

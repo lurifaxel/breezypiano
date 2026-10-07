@@ -9,6 +9,7 @@ export type ParsedChord = {
   midiNotes: number[];
   root?: string;
   quality?: string;
+  bass?: string;
   inversion?: number;
   intervals?: number[];
 };
@@ -194,6 +195,7 @@ export function parseChord(value: string): ParsedChord | null {
     },
     root: { value: root, enumerable: false },
     quality: { value: qualityKey, enumerable: false },
+    bass: { value: bass ?? undefined, enumerable: false },
     intervals: { value: intervals, enumerable: false },
     inversion: {
       value:
