@@ -69,11 +69,14 @@ export const GlobalPianoKeyWidth: Story = {
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
     const globalPiano = canvas.getByRole('application', { name: 'Global piano keyboard scroll area' });
     const globalKeys = new Map([...globalPiano.querySelectorAll<HTMLElement>('[data-midi]')].map((key) => [key.dataset.midi, key]));
+    const globalKey = globalKeys.values().next().value as HTMLElement | undefined;
+    await expect(globalKey).toBeDefined();
 
     for (const keyboard of miniKeyboards) {
       const chordKeys = [...keyboard.querySelectorAll<HTMLElement>('[data-midi]')];
       const whiteKeyWidth = chordKeys.filter((key) => ![1, 3, 6, 8, 10].includes(Number(key.dataset.midi) % 12)).reduce((total, key) => total + key.getBoundingClientRect().width, 0);
       await expect(Math.abs(keyboard.getBoundingClientRect().width - whiteKeyWidth - 2)).toBeLessThan(1);
+      await expect(keyboard.getBoundingClientRect().height / globalKey!.getBoundingClientRect().height, 'PIA-30-OVERVIEW-020: overview keys must retain at least 95% of global piano key height').toBeGreaterThanOrEqual(0.95);
       for (const chordKey of chordKeys) {
         const globalKey = globalKeys.get(chordKey.dataset.midi);
         await expect(globalKey).not.toBeNull();

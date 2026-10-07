@@ -291,7 +291,7 @@ export function PianoKeyboard({
               'data-played': played ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,
-              style: { left: `${left}%`, width: 'var(--piano-black-key-width)' },
+              style: { left: `${left}%`, width: fitToWidth ? `${(0.66 / whiteKeys.length) * 100}%` : 'var(--piano-black-key-width)' },
             };
             const content = showNoteNames ? (
               <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">

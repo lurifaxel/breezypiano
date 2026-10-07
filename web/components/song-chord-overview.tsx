@@ -119,7 +119,7 @@ export function SongChordOverview({
     return (
       <div
         data-testid="song-chord-keyboard-track"
-        className="relative h-[70px] w-max"
+        className="relative h-[102px] w-max sm:h-[134px] lg:h-[150px]"
       >
         <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
@@ -131,7 +131,7 @@ export function SongChordOverview({
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"
             data-song-key-anchor={songKeyAnchor.toFixed(5)}
-            className="absolute top-3.5 h-14 w-max overflow-hidden rounded-b border border-white/20 bg-zinc-950"
+            className="absolute top-3.5 h-[88px] w-max overflow-hidden rounded-b border border-white/20 bg-zinc-950 sm:h-[120px] lg:h-[136px]"
             style={{ left }}
           >
             <div className="flex h-full">
