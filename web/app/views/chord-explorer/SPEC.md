@@ -11,6 +11,9 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - The view has a chord-exploration panel and, when enabled, a camera/detection panel.
 - CHORD-EXPLORER-LAYOUT-1: The view does not render a separate inline piano keyboard above its chord details.
 - CHORD-EXPLORER-LAYOUT-2: Chord selection and chord construction update the global bottom keyboard.
+- CHORD-EXPLORER-LAYOUT-3: Chord lookup and selected chord details render without an enclosing panel.
+- CHORD-EXPLORER-LAYOUT-4: Selected chord details have no additional bordered or filled container.
+- CHORD-EXPLORER-LAYOUT-5: Chord Explorer content uses the same top margin as the selected Songs view.
 - The layout must remain usable on desktop and mobile without horizontal overflow.
 
 ## Chord lookup

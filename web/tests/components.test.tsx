@@ -30,7 +30,7 @@ afterEach(() => cleanup());
 describe('SONG-PLAY-024: wait-for-notes setting', () => {
   it('exposes the current mode and keeps the toggle beside Play', () => {
     const onToggle = vi.fn();
-    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeOffset={0} onTranspose={() => {}} />);
     const play = screen.getByRole('button', { name: 'Play song' });
     const wait = screen.getByRole('button', { name: 'Wait for correct notes' });
     expect(play.compareDocumentPosition(wait) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -40,8 +40,24 @@ describe('SONG-PLAY-024: wait-for-notes setting', () => {
   });
 
   it('SONG-PLAY-031: disables tempo edits during count-in', () => {
-    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeLabel="Transpose 0" transposeOffset={0} onTranspose={() => {}} />);
+    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} />);
     expect(screen.getByRole('spinbutton', { name: 'Song BPM' })).toHaveProperty('disabled', true);
+  });
+});
+
+describe('SONG-LAYOUT-015: transpose offset tooltip', () => {
+  it('describes zero and nonzero semitone offsets', () => {
+    const props = { id: 'transpose-tooltip', bpm: 100, onBpmChange: () => {}, canPlay: true, playing: false, onTogglePlay: () => {}, waitForNotes: true, onToggleWaitForNotes: () => {}, onTranspose: () => {} };
+    const { rerender } = render(<SongPlaybackSettings {...props} transposeOffset={0} />);
+    const offset = screen.getByLabelText('Transposition 0 semitones');
+    expect(offset.getAttribute('title')).toBe('No transposition');
+
+    rerender(<SongPlaybackSettings {...props} transposeOffset={2} />);
+    expect(screen.getByLabelText('Transposition +2 semitones').getAttribute('title')).toBe('Transposition: +2 semitones');
+    rerender(<SongPlaybackSettings {...props} transposeOffset={-1} />);
+    expect(screen.getByLabelText('Transposition -1 semitones').getAttribute('title')).toBe('Transposition: -1 semitones');
+    rerender(<SongPlaybackSettings {...props} transposeOffset={13} />);
+    expect(screen.getByLabelText('Transposition +13 semitones').getAttribute('title')).toBe('Transposition: +13 semitones (pitch class 1, octave +1)');
   });
 });
 

@@ -12,8 +12,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 import Image from 'next/image';
+import { createPortal } from 'react-dom';
 import { SidebarBrand } from '@/components/sidebar-brand';
 import { reportAppError } from '@/lib/app-diagnostics';
 import {
@@ -29,8 +31,7 @@ import {
   Menu,
   MoreHorizontal,
   Music2,
-  PanelLeftClose,
-  PanelLeftOpen,
+  PanelLeft,
   Pencil,
   Pin,
   Plus,
@@ -75,7 +76,7 @@ import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
 import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiChord, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
-import { transposeChordName, transposeMidiNotes, transposeMidiSequence, transposeOffsetDisplay } from '@/lib/song-transpose';
+import { transposeChordName, transposeMidiNotes, transposeMidiSequence } from '@/lib/song-transpose';
 import { chordShardScoreNotes, chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
 import { chordDropIntent, chordDropPreview, chordIndexesForHand, chordLaneDropIntent, emptyChordHandGroups, groupChordPair, moveChordToHand, removeChordFromGroups, reorderChordInHand, reorderChordItems, reorderChordTimings, settledDragBounds, type ChordHand, type ChordDropPreview } from '@/lib/song-groups';
 import { DEFAULT_SONG_BPM, guideChordMode, normalizeSongBpm, metronomeBeat, rescaleSongPlaybackCursor, scoreChordAnnotationAt, songFallingCountInMs, songFallingCursorAt, songLeadInDurationMs, songGuideHasReleasedNotes, songNoteStartAtSectionRepeat, songPlaybackContainingIndexAt, songPlaybackCursorAfterTarget, songPlaybackCursorAt, songPlaybackEndMs, songPlaybackFrameAt, songPlaybackIndexAfterNoteCluster } from '@/lib/song-playback';
@@ -128,6 +129,41 @@ type ChordExplorerProps = {
 
 const settingsKey = 'breezypiano-settings';
 const pinnedChordsKey = 'breezypiano-pinned-chords';
+const sidebarWidthKey = 'breezypiano-sidebar-width';
+const sidebarWidthEvent = 'breezypiano-sidebar-width-change';
+const minSidebarWidth = 220;
+const maxSidebarWidth = 520;
+const minMainPaneWidth = 320;
+let sidebarWidthInMemory = 256;
+const subscribeSidebarWidth = (callback: () => void) => {
+  window.addEventListener('storage', callback);
+  window.addEventListener(sidebarWidthEvent, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(sidebarWidthEvent, callback);
+  };
+};
+const readSidebarWidthPreference = () => {
+  try {
+    const value = Number(window.localStorage.getItem(sidebarWidthKey));
+    return Number.isFinite(value) && value > 0 ? value : sidebarWidthInMemory;
+  } catch {
+    return sidebarWidthInMemory;
+  }
+};
+const saveSidebarWidthPreference = (width: number) => {
+  sidebarWidthInMemory = width;
+  try { window.localStorage.setItem(sidebarWidthKey, String(width)); } catch { /* Storage can be disabled by browser policy. */ }
+  window.dispatchEvent(new Event(sidebarWidthEvent));
+};
+const subscribeViewportWidth = (callback: () => void) => {
+  window.addEventListener('resize', callback);
+  return () => window.removeEventListener('resize', callback);
+};
+const constrainSidebarWidth = (preferred: number, viewportWidth: number, aiOpen: boolean, aiWidth: number) => {
+  const maximum = Math.max(minSidebarWidth, Math.min(maxSidebarWidth, viewportWidth - (aiOpen ? aiWidth + minMainPaneWidth + 16 : minMainPaneWidth + 32)));
+  return Math.max(minSidebarWidth, Math.min(preferred, maximum));
+};
 const songsKey = 'breezypiano-songs';
 const songGroupsKey = 'breezypiano-song-groups';
 const scrollPositionKey = 'breezypiano-scroll-position';
@@ -501,6 +537,16 @@ type ChordExplorerDetailsProps = {
   compact?: boolean;
 };
 
+function SongHeaderPortal({ targetId, children }: { targetId: string | null; children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setTarget(targetId ? document.getElementById(targetId) : null), 0);
+    return () => window.clearTimeout(timeout);
+  }, [targetId]);
+  if (!targetId) return children;
+  return target ? createPortal(children, target) : null;
+}
+
 export function ChordExplorerDetails({
   chord,
   theory,
@@ -547,7 +593,7 @@ export function ChordExplorerDetails({
   };
 
   return (
-    <div className={`${compact ? 'p-3' : 'p-4'} rounded-xl border border-white/8 bg-black/15`}>
+    <div data-testid="chord-details" className={compact ? 'p-3' : 'p-4'}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-1">
@@ -1365,6 +1411,10 @@ export function ChordExplorer({
   const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
+  const preferredSidebarWidth = useSyncExternalStore(subscribeSidebarWidth, readSidebarWidthPreference, () => 256);
+  const viewportWidth = useSyncExternalStore(subscribeViewportWidth, () => window.innerWidth, () => 0);
+  const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth, aiCoachOpen, aiPaneWidth) : 256;
+  const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
@@ -3368,8 +3418,8 @@ export function ChordExplorer({
     { id: 'songs' as const, label: 'Songs', icon: Library },
   ];
 
-  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song flex items-center rounded ${activeView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
-    <button type="button" aria-current={activeView === 'songs' && selectedSongId === song.id ? 'page' : undefined} onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className={`min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-xs ${activeView === 'songs' && selectedSongId === song.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
+  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song flex w-full items-center rounded-lg ${activeView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
+    <button type="button" aria-current={activeView === 'songs' && selectedSongId === song.id ? 'page' : undefined} onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className={`min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-xs ${activeView === 'songs' && selectedSongId === song.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
     <button type="button" aria-label={`Delete ${song.title}`} onClick={() => deleteSong(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
   </div>;
 
@@ -3393,13 +3443,13 @@ export function ChordExplorer({
   const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
-    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
+    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-none flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : 'lg:w-[var(--sidebar-width)]'}`}>
       <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
           <SidebarBrand collapsed={sidebarCollapsed} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button data-testid="sidebar-toggle" type="button" variant="ghost" size="icon-sm" className="hidden !text-muted-foreground hover:bg-white/5 hover:!text-foreground lg:inline-flex" onClick={toggleSidebarCollapsed} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
+          <Button data-testid="sidebar-toggle" type="button" variant="ghost" size="icon-sm" className="hidden !text-muted-foreground hover:bg-white/5 hover:!text-foreground lg:inline-flex" onClick={toggleSidebarCollapsed} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'} title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}><PanelLeft data-testid="sidebar-toggle-icon" /></Button>
           <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></Button>
         </div>
       </div>
@@ -3415,12 +3465,13 @@ export function ChordExplorer({
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
-            <div className={`group flex items-center rounded-lg transition-colors ${activeView === id || (id === 'songs' && activeView === 'songs-create') ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
-              <button type="button" aria-label={sidebarCollapsed ? label : undefined} title={sidebarCollapsed ? label : undefined} onClick={() => { setActiveView(id); if (id === 'songs') setSelectedSongId(null); setSidebarOpen(false); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
+            <div className={`group flex w-full items-center rounded-lg transition-colors ${id !== 'songs' && activeView === id ? 'bg-white/10 text-foreground' : id === 'songs' ? 'text-muted-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
+              {id === 'songs' ? <div className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
+                <Icon className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
+              </div> : <button type="button" aria-label={sidebarCollapsed ? label : undefined} title={sidebarCollapsed ? label : undefined} onClick={() => { setActiveView(id); setSidebarOpen(false); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
                 <Icon className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
                 {id === 'pinned' && pinnedChords.length ? <span className={`ml-auto text-xs text-muted-foreground ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{pinnedChords.length}</span> : null}
-                {id === 'songs' && songs.length ? <span className={`ml-auto text-xs text-muted-foreground ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songs.length}</span> : null}
-              </button>
+              </button>}
                 {id === 'songs' ? <button type="button" aria-label="Create song" className={`mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100 ${sidebarCollapsed ? 'lg:hidden' : ''}`} onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
             {id === 'songs' && songs.length ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
@@ -3431,6 +3482,7 @@ export function ChordExplorer({
         <SettingsSidebarButton onClick={openSettings} collapsed={sidebarCollapsed} />
       </div>
       </>}
+      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
 
@@ -3481,7 +3533,7 @@ export function ChordExplorer({
             return { lyrics: nextLyrics.join('\n'), lyricsByRow: nextLyrics };
           });
         }}
-        className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] focus-visible:ring-2 focus-visible:ring-amber-300/20"
+        className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] empty:before:transition-opacity empty:before:duration-150 empty:before:opacity-0 hover:empty:before:opacity-100 focus-visible:ring-2 focus-visible:ring-amber-300/20"
         data-placeholder="Lyrics"
       >{lineText}</div>;
     };
@@ -3909,10 +3961,11 @@ export function ChordExplorer({
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
         <div data-testid="main-scroll-region" className={'min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:mr-[var(--ai-pane-space)] ' + (isFallingNotesView ? 'pb-[calc(100dvh_-_247px)] sm:pb-[calc(100dvh_-_191px)] lg:pb-[calc(100dvh_-_175px)]' : 'pb-52 sm:pb-60')} style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px' } as CSSProperties}>
-          <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
-            <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
+          <header data-testid={selectedSongForHeader ? 'app-page-header' : undefined} className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
+            <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
-              <div>{selectedSongForHeader ? <><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></> : <><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></>}</div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">{selectedSongForHeader ? <><div className="min-w-36"><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></div></> : <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>}</div>
+              {selectedSongForHeader ? <div id="song-header-controls" data-testid="song-header-controls" className="basis-full min-w-0 lg:ml-auto lg:basis-auto lg:flex-1" /> : null}
               {activeView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => deleteSong(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>
           </header>
@@ -3927,11 +3980,11 @@ export function ChordExplorer({
           </div>
 
           {activeView === 'pinned' ? (
-            <section className={`mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
-              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardContent className="space-y-5">
+            <section data-testid="pinned-content" className={`mx-auto max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+              <div className="space-y-5">
                 {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
-                {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /></div> : null}
-              </CardContent></Card>
+                {selectedPinnedChord && selectedChord ? <ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /> : null}
+              </div>
             </section>
           ) : activeView === 'songs-create' ? (
             <section className={`mx-auto max-w-2xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
@@ -3939,42 +3992,43 @@ export function ChordExplorer({
                   <div><Button type="submit" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" disabled={!songTitle.trim() || !songArtist.trim()}>Save song</Button></div>
                 </form></CardContent></Card>
             </section>
+          ) : activeView === 'songs' && !selectedSongId ? (
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+              <p data-testid="songs-empty-selection" className="text-sm text-muted-foreground">Select a song from the left menu.</p>
+            </section>
           ) : activeView === 'songs' && selectedSongId === '__legacy__' ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
               </div>
             </section>
           ) : activeView === 'songs' ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
-                {songs.filter((song) => !selectedSongId || song.id === selectedSongId).length ? songs.filter((song) => !selectedSongId || song.id === selectedSongId).map((song) => {
+                {songs.filter((song) => song.id === selectedSongId).length ? songs.filter((song) => song.id === selectedSongId).map((song) => {
                   const mode = resolveSongViewMode(songVisualModes[song.id], songViewFeatures);
                   const transposeOffset = song.transposeOffset ?? 0;
-                  const transposeDisplay = transposeOffsetDisplay(transposeOffset);
                   const chordOverview = mode === 'chords' ? songChordOverviewFor(song, transposeOffset) : null;
-                  return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-                    <CardHeader className="pb-3">
-                      <SongHeaderLayout
-                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${transposeDisplay.pitchClass}${transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}`} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} />}
+                  return <div data-testid="song-card" key={song.id} className={selectedSongId ? "space-y-1" : "space-y-3"}>
+                    <div>
+                      <SongHeaderPortal targetId={selectedSongId === song.id ? 'song-header-controls' : null}><SongHeaderLayout
+                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} onEditSongKey={() => { setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' })); songKeyEditorCommandIdRef.current += 1; setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: 'open' }); }} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
                         actions={
                           <>
-                          <div className="flex items-start gap-1">
-                          <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} access={spotifyEligibility === 'signed-out' ? 'disconnected' : spotifyEligibility === 'breezy-plan-restricted' ? 'breezy-plan-restricted' : spotifyEligibility === 'allowed' || spotifyEligibility === 'checking' ? spotifyPlaybackAccess[song.id] : undefined} onConnect={openSettings} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
+                          <div data-testid="spotify-controls-box" aria-label="Spotify controls" className="flex items-center gap-1 rounded-lg border border-white/10 p-1">
+                            <SpotifyTrackMenu title={song.title} hasTrack={Boolean(song.spotifyTrackUrl)} access={spotifyEligibility === 'signed-out' ? 'disconnected' : spotifyEligibility === 'breezy-plan-restricted' ? 'breezy-plan-restricted' : spotifyEligibility === 'allowed' || spotifyEligibility === 'checking' ? spotifyPlaybackAccess[song.id] : undefined} onConnect={openSettings} onOpenApp={() => openSpotifyApp(song)} onOpenWeb={() => openSpotifyTrack(song)} onAddTrack={() => openSpotifyTrack(song)} />
+                            {song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} breezyPlanRestricted={spotifyEligibility === 'breezy-plan-restricted'} disconnected={spotifyEligibility === 'signed-out'} onAccessChange={(access) => setSpotifyPlaybackAccess((current) => current[song.id] === access ? current : { ...current, [song.id]: access })} /> : null}
                           </div>
-                          {song.spotifyTrackUrl && selectedSongId === song.id ? <SpotifyTrackControls title={song.title} trackUrl={song.spotifyTrackUrl} breezyPlanRestricted={spotifyEligibility === 'breezy-plan-restricted'} disconnected={spotifyEligibility === 'signed-out'} onAccessChange={(access) => setSpotifyPlaybackAccess((current) => current[song.id] === access ? current : { ...current, [song.id]: access })} /> : null}
-                          {enabledSongViewModes(songViewFeatures).length > 1 ? <div className="flex shrink-0 items-center gap-1" aria-label="Song visual mode">
-                          {enabledSongViewModes(songViewFeatures).map((viewMode) => viewMode === 'chords' ? <Button key={viewMode} type="button" variant={mode === 'chords' ? 'default' : 'outline'} size="sm" aria-label="Show chords" aria-pressed={mode === 'chords'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }))}>Chords</Button> : viewMode === 'notes' ? <Button key={viewMode} type="button" variant={mode === 'notes' ? 'default' : 'outline'} size="sm" aria-label="Show classical notes" aria-pressed={mode === 'notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'notes' }))}>Notes</Button> : <Button key={viewMode} type="button" variant={mode === 'falling-notes' ? 'default' : 'outline'} size="sm" aria-label="Show falling notes" aria-pressed={mode === 'falling-notes'} onClick={() => setSongVisualModes((current) => ({ ...current, [song.id]: 'falling-notes' }))}>Falling</Button>)}
-                          </div> : null}
                           </>
                         }
-                      />
-                    </CardHeader>
-                    {!isFallingNotesView ? <CardContent className="space-y-3 pt-0">
+                      /></SongHeaderPortal>
+                    </div>
+                    {!isFallingNotesView ? <div className="space-y-1">
                       {chordOverview ? <SongChordOverview
                         songKey={chordOverview.key}
                         chords={chordOverview.chords}
                         range={chordOverview}
                         showNoteNames={showNoteNames}
+                        showSongKey={!selectedSongId}
                         expanded={songChordOverviewExpanded[song.id] ?? true}
                         onExpandedChange={(expanded) => setSongChordOverviewExpandedState(song.id, expanded)}
                         onSongKeyChange={(displayedKey) => {
@@ -3989,8 +4043,8 @@ export function ChordExplorer({
                       /> : null}
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
-                    </CardContent> : null}
-                  </Card>;
+                    </div> : null}
+                  </div>;
                 }) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}
               </div>
             </section>
@@ -4008,8 +4062,8 @@ export function ChordExplorer({
         data-testid="chord-explorer-content"
         className={
           liveCameraEnabled
-            ? `relative mx-auto grid max-w-7xl gap-5 px-5 py-5 sm:px-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-8 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
-            : `relative mx-auto max-w-4xl px-5 py-5 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
+            ? `relative mx-auto grid max-w-7xl gap-5 px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
+            : `relative mx-auto max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
         }
       >
         {liveCameraEnabled ? (
@@ -4156,10 +4210,8 @@ export function ChordExplorer({
           </Card>
         ) : null}
 
-        <section className="flex flex-col gap-5">
-          <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-            <CardContent>
-              <div className="space-y-5">
+        <section data-testid="chord-explorer-panel" className="flex flex-col gap-5">
+          <div className="space-y-5">
                 <label className="block" htmlFor="chord-name">
                   <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     Chord name
@@ -4279,9 +4331,7 @@ export function ChordExplorer({
                   </div>
                 )}
 
-              </div>
-            </CardContent>
-          </Card>
+          </div>
         </section>
           </div>}
 
@@ -4319,7 +4369,7 @@ export function ChordExplorer({
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
         inputNotes={midiActiveNotes}
-        leftBoundary={sidebarCollapsed ? 80 : 256}
+        leftBoundary={(sidebarCollapsed ? 80 : sidebarWidth) + minMainPaneWidth}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
         onPaneWidthChange={setAiPaneWidth}

@@ -4,20 +4,15 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { buildSongChordOverview } from '@/lib/song-chord-overview';
 import { PianoKeyboard } from './piano-keyboard';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { SongChordOverview } from './song-chord-overview';
 
 function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
   const [songKey, setSongKey] = useState('C');
   const overview = buildSongChordOverview(chordNames, songKey);
-  return <main className={`min-h-96 rounded-2xl bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
-    <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-      <CardHeader className="pb-3"><CardTitle>Autumn Leaves</CardTitle><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></CardHeader>
-      <CardContent className="space-y-3 pt-0">
+  return <main data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
+      <header className="mb-3"><h2 className="font-heading text-lg font-semibold">Autumn Leaves</h2><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></header>
         <SongChordOverview songKey={songKey} chords={overview.chords} range={overview} showNoteNames={showNoteNames} onSongKeyChange={setSongKey} />
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
-      </CardContent>
-    </Card>
     {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] sm:px-3"><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} interactive onToggleNote={() => {}} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
   </main>;
 }
@@ -35,28 +30,39 @@ export const Expanded: Story = {
   args: {},
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: 'Chords in this song' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Chords overview' })).toBeVisible();
+    const heading = canvas.getByRole('heading', { name: 'Chords overview' });
+    await expect(heading).toHaveClass('text-xs', 'uppercase', 'tracking-[0.14em]', 'text-muted-foreground');
+    await expect(heading.parentElement).toBe(canvas.getByTestId('song-chord-overview-heading-row'));
+    await expect(canvas.getByTestId('song-chord-overview-heading-row').querySelector('[data-testid="song-chord-overview-toggle"]')).not.toBeNull();
+    await expect(canvas.getByText('Song key: C')).toBeVisible();
+    await expect(canvas.getByTestId('song-view-frame')).not.toHaveClass(/rounded-2xl/);
     await expect(canvas.getAllByTestId('song-chord-overview-row')).toHaveLength(4);
     await expect(canvas.getAllByTestId('song-key-marker')).toHaveLength(1);
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
     const chordNames = canvas.getAllByTestId('song-chord-label');
-    await expect(canvas.getAllByTestId('song-chord-roman-numeral')).toHaveLength(4);
+    await expect(canvas.queryByTestId('song-chord-roman-numeral')).toBeNull();
     await expect(miniKeyboards.every((keyboard) => keyboard.getBoundingClientRect().width < keyboard.closest('[data-testid="song-chord-keyboard-track"]')!.querySelector('[data-testid="song-chord-pitch-grid"]')!.getBoundingClientRect().width)).toBe(true);
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
-    await expect(chordNames.map((name) => (name as HTMLElement).style.left)).toEqual(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left));
+    await expect(new Set(chordNames.map((name) => (name as HTMLElement).style.left)).size).toBe(1);
+    const leftmostKeyboard = [...miniKeyboards].sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)[0]!;
+    const sharedNameBox = chordNames[0]!.getBoundingClientRect();
+    await expect(leftmostKeyboard.getBoundingClientRect().left - sharedNameBox.right, 'PIA-30-OVERVIEW-015: labels align left of the leftmost chord keyboard').toBeLessThanOrEqual(20);
+    await expect(miniKeyboards[0]!.getBoundingClientRect().top - canvas.getByTestId('song-key-marker').getBoundingClientRect().bottom, 'PIA-30-OVERVIEW-021: keyboards start close below the song key').toBeLessThanOrEqual(8);
+    for (const [index, keyboard] of miniKeyboards.entries()) {
+      if (index > 0) await expect(keyboard.getBoundingClientRect().top - miniKeyboards[index - 1]!.getBoundingClientRect().bottom, 'PIA-30-OVERVIEW-021: adjacent keyboard rows have at most 4px gap').toBeLessThanOrEqual(4);
+    }
     for (const [index, name] of chordNames.entries()) {
       const nameBox = name.getBoundingClientRect();
       const keyboardBox = miniKeyboards[index]!.getBoundingClientRect();
       const trackBox = miniKeyboards[index]!.closest('[data-testid="song-chord-keyboard-track"]')!.getBoundingClientRect();
       const nameToKeyboardGap = keyboardBox.left - nameBox.right;
       await expect(nameToKeyboardGap).toBeGreaterThan(0);
-      await expect(nameToKeyboardGap).toBeLessThanOrEqual(20);
+      if (miniKeyboards[index] === leftmostKeyboard) await expect(nameToKeyboardGap).toBeLessThanOrEqual(20);
       await expect(Math.abs((nameBox.top + nameBox.bottom) / 2 - (keyboardBox.top + keyboardBox.bottom) / 2)).toBeLessThanOrEqual(2);
       await expect(keyboardBox.bottom).toBeLessThanOrEqual(trackBox.bottom);
     }
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).dataset.songKeyAnchor)).size).toBe(1);
-    await expect(Number.parseFloat((canvas.getByTestId('song-key-marker') as HTMLElement).style.left)).toBeCloseTo(Number((miniKeyboards[0] as HTMLElement).dataset.songKeyAnchor) * 100);
-    await expect(canvas.getAllByTestId('song-chord-roman-numeral')[0]).toHaveTextContent('vi');
   },
 };
 
@@ -105,7 +111,11 @@ export const EditSongKey: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Song key C, edit' }));
-    const input = canvas.getByRole('textbox', { name: 'Song key' });
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = page.getByRole('dialog', { name: 'Edit song key' });
+    await expect(dialog).toHaveAttribute('data-testid', 'song-key-editor');
+    await expect(dialog).toHaveClass('fixed', 'top-1/2', 'left-1/2');
+    const input = page.getByRole('textbox', { name: 'Song key' });
     await userEvent.clear(input);
     await userEvent.type(input, 'E');
     await expect(input).toHaveValue('E');

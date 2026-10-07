@@ -11,6 +11,12 @@
 - A collapsed desktop menu shows navigation icons without navigation labels.
 - NAV-5: The main content uses the additional horizontal space when the desktop menu is collapsed.
 - NAV-6: When a saved song is open in the Songs view, that song is visibly highlighted in the expanded left menu.
+- NAV-15: `Songs` is a noninteractive sidebar label; saved song entries select songs individually.
+- NAV-16: The sidebar does not show a song count, and the `Songs` label is not highlighted when a song is selected.
+- NAV-17: The Songs view shows only the selected song and never lists every song in the main pane.
+- NAV-18: A selected song uses the same rounded highlight shape as other selected sidebar navigation items.
+- NAV-19: Active sidebar item highlights span the full width of their menu row.
+- NAV-20: The left menu toggle uses the compact split-panel icon shown in the reference image.
 - NAV-7: On desktop, the left menu never exceeds the viewport height.
 - NAV-8: If menu content exceeds the viewport, only the menu content scrolls.
 - NAV-9: The Settings control remains reachable within the viewport.
@@ -20,6 +26,8 @@
 - The collapsed or expanded desktop state persists after reload.
 - NAV-11: The collapsed desktop sidebar preference is stored on the current device and is not synchronized to the account.
 - NAV-12: The sidebar and marketing header use the round Breezy Piano logo; it remains visible in mobile and collapsed sidebar headers, while the wordmark hides only in the collapsed desktop header.
+- NAV-13: The expanded desktop left menu resizes by pointer, preserves its width on the device, and retains its collapsed width when collapsed.
+- NAV-14: The expanded left menu stops before the AI coach and preserves at least 320px for the middle pane.
 - The mobile menu continues to open and close through its mobile menu controls.
 
 ## Global piano keyboard

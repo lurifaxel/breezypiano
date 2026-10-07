@@ -41,6 +41,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-007: Lyrics fields contain lyrics text only; clicking or dragging a chord never inserts chord labels into lyrics.
 - PIA-9-LYRICS-008: Each lyrics field defaults to one line and expands naturally when its lyrics wrap.
 - PIA-9-LYRICS-009: The lyrics editor has no separate helper row and shows `Lyrics` as its empty-state placeholder.
+- PIA-9-LYRICS-014: [manual] The empty `Lyrics` placeholder is visible only while its lyrics editor is hovered.
 - PIA-9-LYRICS-010: Sequential typing in the lyrics editor preserves the typed character order.
 - PIA-9-LYRICS-011: Pressing Enter in a lyrics field preserves the newline in the saved lyrics text.
 - PIA-9-LYRICS-013: Adding a newline to one lyrics field does not create, remove, or change another chord line's lyrics field.
@@ -83,30 +84,43 @@ Song view is the editable, playable representation of a song. A section contains
 ## Chords
 
 - A chord represents notes played together.
-- PIA-30-OVERVIEW-001: In Chords mode, an expanded `Chords in this song` overview appears before the song sections and can be collapsed; it is expanded by default.
+- PIA-30-OVERVIEW-001: In Chords mode, an expanded `Chords overview` appears before the song sections and can be collapsed; it is expanded by default.
 - PIA-30-OVERVIEW-002: The overview shows each distinct chord identity once across the song, ordered by first appearance; chord quality, extensions, and slash bass distinguish identities, while octave and voicing do not.
-- PIA-30-OVERVIEW-003: Each overview row shows the chord name and a compact piano keyboard in standard root position; keys match the global piano's white-key width, and each row shows its chord tones with two-semitone padding while aligning the song tonic with the single key label.
-- PIA-30-OVERVIEW-004: The song key label appears once above the keyboard key matching its tonic, aligned with the shared pitch range; no vertical guide line is shown.
+- PIA-30-OVERVIEW-003: Each overview row shows the chord name and a compact piano keyboard in standard root position; keys match the global piano's white-key width, and each row shows its chord tones with two-semitone padding while aligning the song tonic across rows.
+- PIA-30-OVERVIEW-004: The editable `Song key: <key>` label appears below the overview heading; no key label or vertical guide line appears above the keyboards.
 - PIA-30-OVERVIEW-005: A song without an explicitly edited song key derives its key from the first measure's key signature, then applies the song transpose offset.
 - PIA-30-OVERVIEW-006: Double-clicking or tapping the song-key label opens an accessible key editor; Enter or Save commits a valid major or minor key, Escape or Cancel discards the draft, and invalid input preserves the prior key.
 - PIA-30-OVERVIEW-007: The editable song key persists separately from measure key signatures and affects overview theory only; it does not change song notes or playback.
 - PIA-30-OVERVIEW-008: Editing a transposed song key sets the currently displayed key; later transpose changes shift the displayed key.
-- PIA-30-OVERVIEW-009: Each chord row always shows its Roman numeral beside its chord name; chromatic roots show accidentals, and alternate bass shows its scale degree.
+- PIA-30-OVERVIEW-009: Chord rows show chord names without Roman numerals.
 - PIA-30-OVERVIEW-010: Note names appear only when the global `Show note names` setting is enabled.
 - PIA-30-OVERVIEW-011: Voice commands can expand or collapse the overview and can open, fill, save, or cancel the key editor.
 - PIA-30-OVERVIEW-012: Structured diagnostics record overview expand/collapse, accepted song-key edits with the normalized `songKey`, and invalid-key rejection reasons without raw invalid input.
 - PIA-30-OVERVIEW-013: The overview reflects saved chord changes and transposition after browser or account data reload.
 - PIA-30-OVERVIEW-014: One normalized chord analysis supplies each overview chord's identity, root spelling, quality, slash bass, inversion, piano notes, and Roman numeral.
-- PIA-30-OVERVIEW-015: Each chord name appears just left of its corresponding keyboard, vertically centered and positioned from that keyboard's song-key-aligned location.
+- PIA-30-OVERVIEW-015: Chord names align vertically and appear left of the leftmost keyboard, with consistent padding.
 - PIA-30-OVERVIEW-016: Each expanded chord keyboard fits within its overview row.
 - PIA-30-OVERVIEW-017: Narrow chord overviews scroll the shared key labels and chord rows together, keeping each chord name visible beside its keyboard.
 - PIA-30-OVERVIEW-018: Every overview keyboard key has the same rendered width as the matching key on the global piano at the same viewport size.
-- PIA-30-OVERVIEW-019: Each chord's Roman numeral remains visible beside its chord name without hover, focus, or touch interaction.
 - PIA-30-OVERVIEW-020: Overview keys render at least 95% of the global piano's key height at each responsive breakpoint.
+- PIA-30-OVERVIEW-021: Overview keyboard rows have at most 4px of vertical gap, and the first keyboard begins within 8px of the song-key label.
 - SONG-LAYOUT-001: On desktop, the selected song content fills the available middle pane width without reserving an empty secondary column.
-- SONG-LAYOUT-002: The selected song's main card is the only enclosing Songs-view panel; sections, lyrics, and display surfaces inside it use spacing instead of box borders.
+- SONG-LAYOUT-002: [manual] The selected song has no enclosing card; its controls, overview, and sections sit directly in the centered middle pane.
 - SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
+- SONG-LAYOUT-018: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
+- SONG-LAYOUT-006: The editable song key appears beside the selected song title and artist, outside the overview body.
+- SONG-LAYOUT-007: The song key appears without a label at the left edge of the transpose control group.
+- SONG-LAYOUT-008: Song playback shows play and stop icons; BPM digits have no separate border, and Spotify controls share one bordered group.
+- SONG-LAYOUT-009: Song display modes use a zero-gap segmented toggle group, with Spotify and display controls vertically centered.
+- SONG-LAYOUT-012: Song visual modes appear as icon-only, tooltip-labeled segments inside the song playback control group.
+- SONG-LAYOUT-013: The transpose group shows the song key, semitone decrement, current semitone offset, increment, and reset icons without a `Transpose` label.
+- SONG-LAYOUT-014: The song key editor opens in a centered modal from every song display mode, with accessible save, cancel, and validation behavior.
+- SONG-LAYOUT-015: The transpose offset has a tooltip that states the current semitone shift, including when the offset is zero.
+- SONG-LAYOUT-016: The Songs main pane uses the same maximum width as Chord Explorer and Pinned chords.
+- SONG-LAYOUT-017: The Chords overview heading uses neutral uppercase tracked subsection styling, with its collapse chevron on the same baseline.
+- SONG-LAYOUT-010: The selected song chord overview begins close below the page header.
+- SONG-LAYOUT-011: The chord overview chevron matches section chevrons and appears on hover or keyboard focus.
 - SONG-CHORD-REMOVE-001: Each chord remove control is attached to its top-right corner and overlaps the chord by about one quarter of the control's width and height.
 
 ## Transposition
