@@ -18,7 +18,7 @@ function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, nar
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
       </CardContent>
     </Card>
-    {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)]"><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
+    {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] sm:px-3"><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} interactive onToggleNote={() => {}} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
   </main>;
 }
 
@@ -77,7 +77,7 @@ export const GlobalPianoKeyWidth: Story = {
       for (const chordKey of chordKeys) {
         const globalKey = globalKeys.get(chordKey.dataset.midi);
         await expect(globalKey).not.toBeNull();
-        await expect(Math.abs(chordKey.getBoundingClientRect().width - globalKey!.getBoundingClientRect().width)).toBeLessThan(0.5);
+        await expect(Math.abs(chordKey.getBoundingClientRect().width - globalKey!.getBoundingClientRect().width), 'PIA-30-OVERVIEW-018: overview and global piano keys must have identical rendered widths').toBeLessThan(0.05);
       }
     }
   },

@@ -12,7 +12,7 @@ const chords: SongChordOverviewItem[] = [
 ];
 const range = { startMidi: 58, endMidi: 71, tonicMidi: 60 };
 
-describe('PIA-30-OVERVIEW-001/003/004/009/010/015/019: stacked song chord overview', () => {
+describe('PIA-30-OVERVIEW-001/003/004/009/010/015/018/019: stacked song chord overview', () => {
   it('starts expanded with stacked keyboards and one tonic label aligned over every row', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
     expect(screen.getByRole('heading', { name: 'Chords in this song' })).toBeTruthy();
@@ -56,7 +56,8 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010/015/019: stacked song chord overvi
     expect(new Set(keyboards.map((keyboard) => keyboard.dataset.songKeyAnchor)).size).toBe(1);
     const pitchGrids = container.querySelectorAll('[data-testid="song-chord-pitch-grid"]');
     expect(pitchGrids).toHaveLength(3);
-    expect(pitchGrids[0]?.firstElementChild?.className).toContain('w-[max(26.77px,calc((100vw-24px)/52))]');
+    expect(pitchGrids[0]?.firstElementChild?.className).toContain('w-[var(--piano-white-key-width)]');
+    expect(keyboards[0]?.querySelector('[data-midi="61"]')?.getAttribute('style')).toContain('width: var(--piano-black-key-width)');
     expect(Number(keyboards[0]?.dataset.songKeyAnchor)).toBeCloseTo(Number.parseFloat((container.querySelector('[data-testid="song-key-marker"]') as HTMLElement).style.left) / 100);
   });
 

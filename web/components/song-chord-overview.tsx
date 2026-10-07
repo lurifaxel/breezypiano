@@ -115,7 +115,6 @@ export function SongChordOverview({
       keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
     const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
     const left = `${((songKeyAnchorUnits - rowTonicOffset) / whiteKeys.length) * 100}%`;
-    const rowBlackKeyWidth = `${(0.66 / rowWhiteKeys.length) * 100}%`;
 
     return (
       <div
@@ -176,7 +175,7 @@ export function SongChordOverview({
                   )}
                   style={{
                     left: `${(precedingWhiteCount / rowWhiteKeys.length) * 100}%`,
-                    width: rowBlackKeyWidth,
+                    width: 'var(--piano-black-key-width)',
                   }}
                 >
                   {showNoteNames ? (

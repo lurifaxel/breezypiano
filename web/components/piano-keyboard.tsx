@@ -34,7 +34,6 @@ const allKeys = Array.from(
 );
 const whiteKeys = allKeys.filter((midi) => !isBlack(midi));
 const blackKeys = allKeys.filter(isBlack);
-const blackKeyWidth = (0.66 / whiteKeys.length) * 100;
 const pitchNames = [
   'C',
   'C#',
@@ -292,7 +291,7 @@ export function PianoKeyboard({
               'data-played': played ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,
-              style: { left: `${left}%`, width: `${blackKeyWidth}%` },
+              style: { left: `${left}%`, width: 'var(--piano-black-key-width)' },
             };
             const content = showNoteNames ? (
               <small className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80">
