@@ -3952,8 +3952,8 @@ export function ChordExplorer({
                   const transposeOffset = song.transposeOffset ?? 0;
                   const transposeDisplay = transposeOffsetDisplay(transposeOffset);
                   const chordOverview = mode === 'chords' ? songChordOverviewFor(song, transposeOffset) : null;
-                  return <Card data-testid="song-card" key={song.id} className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-                    <CardHeader className="pb-3">
+                  return <div data-testid="song-card" key={song.id} className="space-y-3">
+                    <div>
                       <SongHeaderLayout
                         settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${transposeDisplay.pitchClass}${transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}`} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} />}
                         actions={
@@ -3968,8 +3968,8 @@ export function ChordExplorer({
                           </>
                         }
                       />
-                    </CardHeader>
-                    {!isFallingNotesView ? <CardContent className="space-y-3 pt-0">
+                    </div>
+                    {!isFallingNotesView ? <div className="space-y-3">
                       {chordOverview ? <SongChordOverview
                         songKey={chordOverview.key}
                         chords={chordOverview.chords}
@@ -3989,8 +3989,8 @@ export function ChordExplorer({
                       /> : null}
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
-                    </CardContent> : null}
-                  </Card>;
+                    </div> : null}
+                  </div>;
                 }) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}
               </div>
             </section>
