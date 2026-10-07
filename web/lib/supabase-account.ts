@@ -59,6 +59,7 @@ export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData
     const score = requireValidScoreGraph(song.score);
     return {
       id: song.id, title: song.title, artist: song.artist, bpm: song.bpm, transposeOffset: song.transpose_offset,
+      ...(typeof song.song_key === 'string' ? { songKey: song.song_key } : {}),
       score, sections: projectScoreToSongSections(score),
       ...(typeof song.spotify_track_url === 'string' ? { spotifyTrackUrl: song.spotify_track_url } : {}),
     };

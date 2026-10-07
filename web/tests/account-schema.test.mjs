@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
+const songKeyMigration = await readFile(new URL('../../supabase/migrations/20261006000000_song_key.sql', import.meta.url), 'utf8').catch(() => '');
 
 const tables = [
   'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'pinned_chords',
@@ -75,6 +76,12 @@ void test('ACCOUNT-035: songs persist the canonical score and Spotify track URL'
   assert.match(migration, /spotify_track_url text/);
   assert.match(migration, /insert into public\.songs \(user_id, id, title, artist, transpose_offset, bpm, score, spotify_track_url\)/);
   assert.doesNotMatch(migration, /create table public\.(song_sections|section_chords|section_sequences)\b/);
+});
+
+void test('PIA-30-OVERVIEW-013: the song key persists as scalar song metadata through account snapshots', () => {
+  assert.match(songKeyMigration, /alter table public\.songs\s+add column song_key text/);
+  assert.match(songKeyMigration, /insert into public\.songs \([^)]*song_key[^)]*\)/);
+  assert.match(songKeyMigration, /select [^;]*song_key[^;]*from jsonb_populate_recordset/);
 });
 
 void test('NAV-11 / ADR-0008: device-local sidebar and undefined practice runs are not persisted', () => {

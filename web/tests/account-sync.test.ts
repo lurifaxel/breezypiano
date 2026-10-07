@@ -33,7 +33,7 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
   });
 
   assert.equal(rows.userSettings[0]?.show_note_names, true);
-  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 0, score: scoreResult.value, spotify_track_url: null }]);
+  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 0, song_key: null, score: scoreResult.value, spotify_track_url: null }]);
   assert.deepEqual(rows.songGroups, [{ user_id: 'user-1', id: 'group-1', name: 'Favorites' }]);
   assert.deepEqual(rows.songGroupMembers, [{ user_id: 'user-1', group_id: 'group-1', song_id: 'song-1', position: 0 }]);
   assert.equal(rows.conversations[0]?.id, 'chat-1');
@@ -71,7 +71,7 @@ void test('ACCOUNT-035: account persistence round-trips the canonical score and 
   };
 
   const rows = normalizeAccountData('user-1', data);
-  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 2, score, spotify_track_url: 'https://open.spotify.com/track/abc123' }]);
+  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 2, song_key: null, score, spotify_track_url: 'https://open.spotify.com/track/abc123' }]);
   assert.equal('songSections' in rows, false, 'canonical persistence must not write legacy section projections');
 
   const databaseRows = JSON.parse(JSON.stringify(rows)) as typeof rows;
@@ -81,6 +81,20 @@ void test('ACCOUNT-035: account persistence round-trips the canonical score and 
   assert.deepEqual(song.score, databaseScore);
   assert.equal(song.spotifyTrackUrl, 'https://open.spotify.com/track/abc123');
   assert.deepEqual(song.sections, projectScoreToSongSections(databaseScore));
+});
+
+void test('PIA-30-OVERVIEW-013: account persistence round-trips an edited song key', () => {
+  const result = normalizeScoreDraft({ title: 'Keyed Song', sections: [] });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const rows = normalizeAccountData('user-1', {
+    pinnedChords: [],
+    songs: [{ id: 'song-1', title: 'Keyed Song', artist: '', songKey: 'F#m', score: result.value }],
+    songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+  });
+  assert.equal(rows.songs[0]?.song_key, 'F#m');
+  const restored = denormalizeAccountRows(JSON.parse(JSON.stringify(rows)) as typeof rows);
+  assert.equal((restored.songs[0] as { songKey?: string }).songKey, 'F#m');
 });
 
 void test('ACCOUNT-024: normalized reads fetch every page', async () => {

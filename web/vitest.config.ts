@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: { alias: { '@': resolve(import.meta.dirname) } },
   test: {
     environment: 'jsdom',
-    include: ['tests/components.test.tsx', 'tests/account-settings.test.tsx'],
+    include: ['tests/components.test.tsx', 'tests/account-settings.test.tsx', 'tests/song-chord-overview.component.test.tsx'],
     environmentOptions: { jsdom: { pretendToBeVisual: true } },
   },
 });

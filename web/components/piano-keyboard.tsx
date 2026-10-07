@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { shouldRecenterKeyboard } from '@/lib/keyboard-navigation';
+import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
@@ -203,7 +204,8 @@ export function PianoKeyboard({
                 </small>
               ) : null;
               const classNames = cn(
-                'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
+        'relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
+        fitToWidth ? 'min-w-0 flex-1' : `flex-none ${standardPianoWhiteKeyWidthClass}`,
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 preview && !active &&
