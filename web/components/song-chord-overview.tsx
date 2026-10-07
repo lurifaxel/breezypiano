@@ -204,12 +204,14 @@ export function SongChordOverview({
   return <section data-testid="song-chord-overview" className="group/overview relative space-y-1">
     <div className="flex items-start justify-between gap-3">
       <div>
-        <h3 className="text-sm font-medium text-foreground">Chords overview</h3>
+        <div data-testid="song-chord-overview-heading-row" className="flex items-center gap-2">
+          <h3 className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Chords overview</h3>
+          <button type="button" data-testid="song-chord-overview-toggle" aria-label={`${expanded ? 'Collapse' : 'Expand'} chords overview`} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/overview:opacity-100 lg:focus-visible:opacity-100">
+            <ChevronDown className={`size-4 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+          </button>
+        </div>
         {showSongKey ? <Button type="button" variant="ghost" size="xs" aria-label={`Song key ${songKey}, edit`} data-testid="song-key-marker" onClick={beginKeyEdit} onDoubleClick={beginKeyEdit} className="mt-0.5 px-0 font-mono text-xs text-amber-200" title={`Song key ${songKey}`}>Song key: {songKey}</Button> : null}
       </div>
-      <button type="button" data-testid="song-chord-overview-toggle" aria-label={`${expanded ? 'Collapse' : 'Expand'} chords overview`} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/overview:opacity-100 lg:focus-visible:opacity-100">
-        <ChevronDown className={`size-4 transition-transform ${expanded ? '' : '-rotate-90'}`} />
-      </button>
     </div>
     {expanded ? <div className="space-y-0">
       <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">

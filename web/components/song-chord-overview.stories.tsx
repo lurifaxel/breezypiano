@@ -31,6 +31,10 @@ export const Expanded: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Chords overview' })).toBeVisible();
+    const heading = canvas.getByRole('heading', { name: 'Chords overview' });
+    await expect(heading).toHaveClass('text-xs', 'uppercase', 'tracking-[0.14em]', 'text-muted-foreground');
+    await expect(heading.parentElement).toBe(canvas.getByTestId('song-chord-overview-heading-row'));
+    await expect(canvas.getByTestId('song-chord-overview-heading-row').querySelector('[data-testid="song-chord-overview-toggle"]')).not.toBeNull();
     await expect(canvas.getByText('Song key: C')).toBeVisible();
     await expect(canvas.getByTestId('song-view-frame')).not.toHaveClass(/rounded-2xl/);
     await expect(canvas.getAllByTestId('song-chord-overview-row')).toHaveLength(4);

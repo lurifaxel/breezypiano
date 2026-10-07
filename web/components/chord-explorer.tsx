@@ -3970,16 +3970,16 @@ export function ChordExplorer({
                 </form></CardContent></Card>
             </section>
           ) : activeView === 'songs' && !selectedSongId ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-6xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <p data-testid="songs-empty-selection" className="text-sm text-muted-foreground">Select a song from the left menu.</p>
             </section>
           ) : activeView === 'songs' && selectedSongId === '__legacy__' ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-6xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
               </div>
             </section>
           ) : activeView === 'songs' ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-6xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
                 {songs.filter((song) => song.id === selectedSongId).length ? songs.filter((song) => song.id === selectedSongId).map((song) => {
                   const mode = resolveSongViewMode(songVisualModes[song.id], songViewFeatures);

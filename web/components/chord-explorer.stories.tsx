@@ -243,6 +243,7 @@ export const SongsSidebarSelection: Story = {
     const songsRow = songsLabel?.closest('div.group');
     const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
     const selectedSongButton = canvasElement.querySelector('[data-sidebar-expanded] button[aria-current="page"]');
+    assertRequirement('SONG-LAYOUT-016', Boolean(songContent?.className.includes('max-w-4xl') && !songContent.className.includes('max-w-6xl')), 'The Songs pane matches the Chord Explorer and Pinned pane width.');
     assertRequirement('NAV-15', Boolean(songsLabel && !songsLabel.closest('button')), 'Songs is a noninteractive sidebar label.');
     assertRequirement('NAV-16', Boolean(songsRow && !songsRow.textContent?.match(/\b2\b/) && !songsRow.className.includes('bg-white/10')), 'Songs has no count and no selected highlight.');
     const renderedSongCount = songContent?.querySelectorAll('[data-testid="song-card"]').length ?? -1;
