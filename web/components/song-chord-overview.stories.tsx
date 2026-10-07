@@ -7,11 +7,10 @@ import { PianoKeyboard } from './piano-keyboard';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { SongChordOverview } from './song-chord-overview';
 
-const overview = buildSongChordOverview(['Am', 'C', 'G', 'D/F#'], 'C');
-
-function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false }: { showNoteNames?: boolean; showGlobalPiano?: boolean }) {
+function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
   const [songKey, setSongKey] = useState('C');
-  return <main className="min-h-96 w-full max-w-4xl rounded-2xl bg-background p-5 text-foreground sm:p-8">
+  const overview = buildSongChordOverview(chordNames, songKey);
+  return <main className={`min-h-96 rounded-2xl bg-background p-5 text-foreground sm:p-8 ${narrow ? 'w-[375px]' : 'w-full max-w-4xl'}`}>
     <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
       <CardHeader className="pb-3"><CardTitle>Autumn Leaves</CardTitle><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></CardHeader>
       <CardContent className="space-y-3 pt-0">
@@ -77,6 +76,20 @@ export const GlobalPianoKeyWidth: Story = {
     await expect(chordC).not.toBeNull();
     await expect(globalC).not.toBeNull();
     await expect(Math.abs(chordC!.getBoundingClientRect().width - globalC!.getBoundingClientRect().width)).toBeLessThan(0.5);
+  },
+};
+
+export const NarrowExtendedChord: Story = {
+  args: { narrow: true, chordNames: ['C13'] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const scrollRegion = canvas.getByTestId('song-chord-overview-scroll');
+    const chordName = canvas.getByTestId('song-chord-name');
+    const nameBox = chordName.getBoundingClientRect();
+    const scrollBox = scrollRegion.getBoundingClientRect();
+    await expect(scrollRegion.scrollWidth).toBeGreaterThan(scrollRegion.clientWidth);
+    await expect(nameBox.left).toBeGreaterThanOrEqual(scrollBox.left);
+    await expect(nameBox.right).toBeLessThanOrEqual(scrollBox.right);
   },
 };
 
