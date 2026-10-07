@@ -138,10 +138,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const assertRequirement = (id: string, condition: boolean, message: string) => {
+  if (!condition) throw new Error(`${id}: ${message}`);
+};
+
 export const SelectedSongHeaderControls: Story = {
   beforeEach: () => resetStoryData(song('C G Am F')),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="app-page-header"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-key-marker"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const header = canvasElement.querySelector('[data-testid="app-page-header"]');
     const controls = canvasElement.querySelector('[data-testid="song-header-controls"]');
     const songKey = canvasElement.querySelector('[data-testid="song-key-marker"]');
@@ -153,6 +158,19 @@ export const SelectedSongHeaderControls: Story = {
     await expect(header!.contains(songKey)).toBe(true);
     await expect(songContent?.contains(controls)).toBe(false);
     await expect(songContent?.contains(songKey)).toBe(false);
+    const transpose = header!.querySelector('[aria-label="Song transpose"]');
+    const playButton = header!.querySelector('[aria-label="Play song"]');
+    const bpm = header!.querySelector('[aria-label="Song BPM"]');
+    const spotifyGroup = header!.querySelector('[data-testid="spotify-controls-box"]');
+    const viewGroup = header!.querySelector('[data-testid="song-view-toggles"]');
+    const songCard = canvasElement.querySelector('[data-testid="song-card"]');
+    const overview = songCard?.querySelector('[data-testid="song-chord-overview"]');
+    const overviewToggle = overview?.querySelector('[aria-label="Collapse chords overview"]');
+    assertRequirement('SONG-LAYOUT-007', transpose?.firstElementChild === songKey && !songKey!.textContent?.includes('Song key'), 'Song key must be the unlabeled first item in the transpose group.');
+    assertRequirement('SONG-LAYOUT-008', Boolean(playButton?.querySelector('svg')) && !playButton?.textContent?.trim() && !bpm?.className.includes('border-white/10') && Boolean(spotifyGroup?.className.includes('border')), 'Playback must use an icon, BPM must be borderless, and Spotify controls must share a border.');
+    assertRequirement('SONG-LAYOUT-009', Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'Display modes must be vertically centered in a joined segmented control.');
+    assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
+    assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
   },
 };
 

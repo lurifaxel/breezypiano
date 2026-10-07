@@ -250,6 +250,23 @@ function SpotifyPlaybackStory({
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const PlaybackToggle = () => {
+  const [playing, setPlaying] = useState(false);
+  return <SongPlaybackSettings id="playback-toggle-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes onToggleWaitForNotes={() => {}} transposeLabel="Transpose 0 · pc 0" transposeOffset={0} onTranspose={() => {}} />;
+};
+
+export const PlaybackToggleIcons: Story = {
+  render: () => <AppStoryShell><div data-testid="playback-toggle-story" className="p-6"><PlaybackToggle /></div></AppStoryShell>,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const play = canvas.getByRole('button', { name: 'Play song' });
+    if (!play.querySelector('svg')) throw new Error('SONG-LAYOUT-008: The idle song playback control must render a play icon.');
+    await userEvent.click(play);
+    const stop = canvas.getByRole('button', { name: 'Stop song' });
+    if (!stop.querySelector('svg')) throw new Error('SONG-LAYOUT-008: The playing song playback control must render a stop icon.');
+  },
+};
+
 export const ConnectedPlayback: Story = {};
 
 export const Disconnected: Story = {
