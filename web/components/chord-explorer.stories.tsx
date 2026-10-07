@@ -169,6 +169,8 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-007', transpose?.firstElementChild === songKey && !songKey!.textContent?.includes('Song key'), 'Song key must be the unlabeled first item in the transpose group.');
     assertRequirement('SONG-LAYOUT-008', Boolean(playButton?.querySelector('svg')) && !playButton?.textContent?.trim() && !bpm?.className.includes('border-white/10') && Boolean(spotifyGroup?.className.includes('border')), 'Playback must use an icon, BPM must be borderless, and Spotify controls must share a border.');
     assertRequirement('SONG-LAYOUT-009', Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'Display modes must be vertically centered in a joined segmented control.');
+    const visualModeButtons = [...(viewGroup?.querySelectorAll('button') ?? [])];
+    assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length >= 2 && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Visual modes must be icon-only, tooltip-labeled, and inside song playback controls.');
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
   },

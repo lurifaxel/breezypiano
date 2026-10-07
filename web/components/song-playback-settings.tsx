@@ -1,9 +1,12 @@
 'use client';
 
-import { Hand, Minus, Play, Plus, Square } from 'lucide-react';
+import { Hourglass, Minus, Music2, Play, Plus, Square } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
+
+type SongVisualMode = 'chords' | 'notes' | 'falling-notes';
 
 export function SongHeaderLayout({ settings, actions }: { settings: ReactNode; actions: ReactNode }) {
   return (
@@ -28,6 +31,9 @@ export function SongPlaybackSettings({
   transposeOffset,
   onTranspose,
   songKey,
+  visualMode,
+  visualModes = [],
+  onVisualModeChange,
 }: {
   id: string;
   bpm: number;
@@ -42,14 +48,22 @@ export function SongPlaybackSettings({
   transposeOffset: number;
   onTranspose: (offset: number) => void;
   songKey?: string;
+  visualMode?: SongVisualMode;
+  visualModes?: SongVisualMode[];
+  onVisualModeChange?: (mode: SongVisualMode) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
         <label htmlFor={id} className="whitespace-nowrap">BPM</label>
         <Input id={id} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={bpm} disabled={bpmDisabled} onChange={(event) => onBpmChange(Number(event.target.value))} className="h-7 w-16 border-transparent bg-transparent px-1 text-center tabular-nums" />
         <Button type="button" variant={playing ? 'default' : 'outline'} size="icon-sm" aria-label={playing ? 'Stop song' : 'Play song'} aria-pressed={playing} onClick={onTogglePlay} disabled={!canPlay}>{playing ? <Square /> : <Play />}</Button>
-        <Button type="button" variant={waitForNotes ? 'default' : 'outline'} size="icon-sm" aria-label={waitForNotes ? 'Wait for correct notes' : 'Keep playing at tempo'} aria-pressed={waitForNotes} onClick={onToggleWaitForNotes} title={waitForNotes ? 'Wait for correct notes' : 'Keep playing at tempo'}><Hand /></Button>
+        <Button type="button" variant={waitForNotes ? 'default' : 'outline'} size="icon-sm" aria-label={waitForNotes ? 'Wait for correct notes' : 'Keep playing at tempo'} aria-pressed={waitForNotes} onClick={onToggleWaitForNotes} title={waitForNotes ? 'Wait for correct notes' : 'Keep playing at tempo'}><Hourglass /></Button>
+        {visualModes.length > 1 && visualMode && onVisualModeChange ? <ToggleGroup data-testid="song-view-toggles" multiple={false} value={[visualMode]} onValueChange={(value) => { const next = value[0]; if (next === 'chords' || next === 'notes' || next === 'falling-notes') onVisualModeChange(next); }} variant="outline" size="sm" spacing={0} aria-label="Song visual mode" className="shrink-0 items-center">
+          {visualModes.map((mode) => <ToggleGroupItem key={mode} value={mode} aria-label={mode === 'chords' ? 'Show chords' : mode === 'notes' ? 'Show classical notes' : 'Show falling notes'} title={mode === 'chords' ? 'Chords' : mode === 'notes' ? 'Notes' : 'Falling notes'}>
+            {mode === 'chords' ? <span aria-hidden="true" className="size-4 bg-current [mask:url('/icons/piano.svg')_center/contain_no-repeat]" /> : mode === 'notes' ? <Music2 /> : <span aria-hidden="true" className="size-4 bg-current [mask:url('/icons/falling-notes.svg')_center/contain_no-repeat]" />}
+          </ToggleGroupItem>)}
+        </ToggleGroup> : null}
       </div>
       <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
         {songKey ? <Button type="button" variant="ghost" size="xs" data-testid="song-key-marker" aria-label={`Song key ${songKey}, edit`} onClick={() => window.dispatchEvent(new CustomEvent('breezypiano-edit-song-key'))} className="px-1 font-mono text-xs text-amber-200">{songKey}</Button> : null}
