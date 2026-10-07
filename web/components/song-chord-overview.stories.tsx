@@ -80,7 +80,7 @@ export const GlobalPianoKeyWidth: Story = {
 };
 
 export const NarrowExtendedChord: Story = {
-  args: { narrow: true, chordNames: ['C13'] },
+  args: { narrow: true, chordNames: ['C#maj13/G#'] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const scrollRegion = canvas.getByTestId('song-chord-overview-scroll');

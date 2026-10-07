@@ -53,6 +53,7 @@ export function SongChordOverview({
   const whiteKeys = midiKeys.filter((midi) => !isBlackKey(midi));
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
   const keyLeft = `${((keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5)) / whiteKeys.length) * 100}%`;
+  const gridTemplateColumns = `calc(${Math.max(0, ...chords.map(({ name }) => name.length))}ch + 1rem) max-content`;
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -205,7 +206,7 @@ export function SongChordOverview({
     {expanded ? <div className="space-y-2">
       <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">
       <div className="mx-auto w-max space-y-2">
-      <div className="grid w-max grid-cols-[4.5rem_max-content] items-end gap-x-3">
+      <div className="grid w-max items-end gap-x-3" style={{ gridTemplateColumns }}>
         <span aria-hidden="true" />
         <div className="relative h-8 w-max">
           <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
@@ -233,7 +234,8 @@ export function SongChordOverview({
             data-testid="song-chord-overview-row"
             aria-label={`${chord.name} chord keyboard`}
             type="button"
-            className="relative grid w-max grid-cols-[4.5rem_max-content] items-center gap-x-3 rounded-md bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+            className="relative grid w-max items-center gap-x-3 rounded-md bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+            style={{ gridTemplateColumns }}
             onPointerEnter={() => setHoveredRow(index)}
             onPointerLeave={() => setHoveredRow((current) => current === index ? null : current)}
             onPointerDown={(event) => { if (event.pointerType === 'touch') { setPointerType('touch'); setFocusedRow(null); } else setPointerType('mouse'); }}
