@@ -20,6 +20,8 @@
 - The collapsed or expanded desktop state persists after reload.
 - NAV-11: The collapsed desktop sidebar preference is stored on the current device and is not synchronized to the account.
 - NAV-12: The sidebar and marketing header use the round Breezy Piano logo; it remains visible in mobile and collapsed sidebar headers, while the wordmark hides only in the collapsed desktop header.
+- NAV-13: The expanded desktop left menu resizes by pointer, preserves its width on the device, and retains its collapsed width when collapsed.
+- NAV-14: The expanded left menu stops before the AI coach and preserves at least 320px for the middle pane.
 - The mobile menu continues to open and close through its mobile menu controls.
 
 ## Global piano keyboard

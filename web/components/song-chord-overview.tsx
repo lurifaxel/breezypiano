@@ -15,6 +15,7 @@ type SongChordOverviewProps = {
   chords: SongChordOverviewItem[];
   range: { startMidi: number; endMidi: number; tonicMidi: number };
   showNoteNames?: boolean;
+  showSongKey?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   onSongKeyChange?: (songKey: string) => void;
@@ -30,6 +31,7 @@ export function SongChordOverview({
   chords,
   range,
   showNoteNames = false,
+  showSongKey = true,
   expanded: controlledExpanded,
   onExpandedChange,
   onSongKeyChange,
@@ -105,6 +107,12 @@ export function SongChordOverview({
     }, 0);
     return () => window.clearTimeout(timeout);
   }, [keyEditorCommand, onKeyEditorCommandHandled]);
+
+  useEffect(() => {
+    const openEditor = () => keyEditorActions.current.begin();
+    window.addEventListener('breezypiano-edit-song-key', openEditor);
+    return () => window.removeEventListener('breezypiano-edit-song-key', openEditor);
+  }, []);
 
   const miniKeyboard = (chord: SongChordOverviewItem) => {
     const rowStart = Math.min(range.tonicMidi, ...chord.midiNotes) - 2;
@@ -196,7 +204,7 @@ export function SongChordOverview({
     <div className="flex items-start justify-between gap-3">
       <div>
         <h3 className="text-sm font-medium text-foreground">Chords overview</h3>
-        <Button type="button" variant="ghost" size="xs" aria-label={`Song key ${songKey}, edit`} data-testid="song-key-marker" onClick={beginKeyEdit} onDoubleClick={beginKeyEdit} className="mt-0.5 px-0 font-mono text-xs text-amber-200" title={`Song key ${songKey}`}>Song key: {songKey}</Button>
+        {showSongKey ? <Button type="button" variant="ghost" size="xs" aria-label={`Song key ${songKey}, edit`} data-testid="song-key-marker" onClick={beginKeyEdit} onDoubleClick={beginKeyEdit} className="mt-0.5 px-0 font-mono text-xs text-amber-200" title={`Song key ${songKey}`}>Song key: {songKey}</Button> : null}
       </div>
       <Button type="button" variant="ghost" size="icon-sm" aria-label={`${expanded ? 'Collapse' : 'Expand'} chords overview`} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? <ChevronUp /> : <ChevronDown />}

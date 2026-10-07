@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent } from 'storybook/test';
+import { expect, userEvent } from 'storybook/test';
 import { ChordExplorer } from './chord-explorer';
 
 type SongFixture = {
@@ -34,19 +34,20 @@ const song = (
   sections: [{ id: 'verse', name: 'Verse', progression, chordGroups: { left: [], right: [] }, ...options }],
 });
 
-const resetStoryData = async (fixture: SongFixture) => {
+const resetStoryData = async (fixture?: SongFixture, activeView: 'songs' | 'pinned' | 'chord-explorer' = 'songs', pinnedChords: string[] = []) => {
   await new Promise<void>((resolve) => {
     const request = window.indexedDB.deleteDatabase('breezypiano-browser-data');
     request.onsuccess = request.onerror = request.onblocked = () => resolve();
   });
   window.localStorage.clear();
   window.sessionStorage.clear();
-  window.localStorage.setItem('breezypiano-songs', JSON.stringify([fixture]));
+  if (fixture) window.localStorage.setItem('breezypiano-songs', JSON.stringify([fixture]));
+  if (pinnedChords.length) window.localStorage.setItem('breezypiano-pinned-chords', JSON.stringify(pinnedChords));
   window.sessionStorage.setItem(
     'breezypiano-navigation',
     JSON.stringify({
-      activeView: 'songs',
-      selectedSongId: fixture.id,
+      activeView,
+      selectedSongId: activeView === 'songs' ? fixture?.id ?? null : null,
       settingsReturnView: 'songs',
     }),
   );
@@ -136,6 +137,57 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const SelectedSongHeaderControls: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="app-page-header"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const header = canvasElement.querySelector('[data-testid="app-page-header"]');
+    const controls = canvasElement.querySelector('[data-testid="song-header-controls"]');
+    const songKey = canvasElement.querySelector('[data-testid="song-key-marker"]');
+    const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
+    await expect(header).not.toBeNull();
+    await expect(controls).not.toBeNull();
+    await expect(songKey).not.toBeNull();
+    await expect(header!.contains(controls)).toBe(true);
+    await expect(header!.contains(songKey)).toBe(true);
+    await expect(songContent?.contains(controls)).toBe(false);
+    await expect(songContent?.contains(songKey)).toBe(false);
+  },
+};
+
+export const PinnedViewWithoutPanels: Story = {
+  args: { initialChord: 'C' },
+  beforeEach: () => resetStoryData(undefined, 'pinned', ['C']),
+  play: async ({ canvasElement }) => {
+    const pinnedNav = [...canvasElement.querySelectorAll('nav button')].find((button) => button.textContent?.includes('Pinned chords'));
+    if (pinnedNav) await userEvent.click(pinnedNav);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="pinned-content"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const content = canvasElement.querySelector('[data-testid="pinned-content"]');
+    await expect(content).not.toBeNull();
+    await expect(content!.querySelector('[data-slot="card"]')).toBeNull();
+    await userEvent.click([...content!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'C')!);
+    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="chord-details"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const details = canvasElement.querySelector('[data-testid="chord-details"]');
+    await expect(details).not.toBeNull();
+    await expect(details!.className).not.toMatch(/border-white\/8|bg-black\/15/);
+  },
+};
+
+export const ChordExplorerWithoutPanels: Story = {
+  beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
+  play: async ({ canvasElement }) => {
+    const explorerNav = [...canvasElement.querySelectorAll('nav button')].find((button) => button.textContent?.includes('Chord explorer'));
+    if (explorerNav) await userEvent.click(explorerNav);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="chord-explorer-panel"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const panel = canvasElement.querySelector('[data-testid="chord-explorer-panel"]');
+    const details = canvasElement.querySelector('[data-testid="chord-details"]');
+    await expect(panel).not.toBeNull();
+    await expect(details).not.toBeNull();
+    await expect(panel!.querySelector('[data-slot="card"]')).toBeNull();
+    await expect(details!.className).not.toMatch(/border-white\/8|bg-black\/15/);
+  },
+};
 
 export const DenseSingleRow: Story = {
   beforeEach: () => resetStoryData(song('C G Am F Dm Em F G')),

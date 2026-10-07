@@ -12,8 +12,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 import Image from 'next/image';
+import { createPortal } from 'react-dom';
 import { SidebarBrand } from '@/components/sidebar-brand';
 import { reportAppError } from '@/lib/app-diagnostics';
 import {
@@ -501,6 +503,16 @@ type ChordExplorerDetailsProps = {
   compact?: boolean;
 };
 
+function SongHeaderPortal({ targetId, children }: { targetId: string | null; children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setTarget(targetId ? document.getElementById(targetId) : null), 0);
+    return () => window.clearTimeout(timeout);
+  }, [targetId]);
+  if (!targetId) return children;
+  return target ? createPortal(children, target) : null;
+}
+
 export function ChordExplorerDetails({
   chord,
   theory,
@@ -547,7 +559,7 @@ export function ChordExplorerDetails({
   };
 
   return (
-    <div className={`${compact ? 'p-3' : 'p-4'} rounded-xl border border-white/8 bg-black/15`}>
+    <div data-testid="chord-details" className={compact ? 'p-3' : 'p-4'}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-1">
@@ -1365,6 +1377,21 @@ export function ChordExplorer({
   const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
+  const [sidebarWidth, setSidebarWidth] = useState(() => typeof window === 'undefined' ? 256 : Number(window.localStorage.getItem('breezypiano-sidebar-width')) || 256);
+  const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  useEffect(() => {
+    const clampWidth = () => {
+      const max = Math.max(220, Math.min(520, window.innerWidth - (aiCoachOpen ? aiPaneWidth + 368 : 352)));
+      setSidebarWidth((current) => {
+        const width = Math.min(current, max);
+        window.localStorage.setItem('breezypiano-sidebar-width', String(width));
+        return width;
+      });
+    };
+    clampWidth();
+    window.addEventListener('resize', clampWidth);
+    return () => window.removeEventListener('resize', clampWidth);
+  }, [aiCoachOpen, aiPaneWidth]);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
@@ -3393,7 +3420,7 @@ export function ChordExplorer({
   const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
-    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : ''}`}>
+    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-none flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-52 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-60 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : 'lg:w-[var(--sidebar-width)]'}`}>
       <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
           <SidebarBrand collapsed={sidebarCollapsed} />
@@ -3431,6 +3458,8 @@ export function ChordExplorer({
         <SettingsSidebarButton onClick={openSettings} collapsed={sidebarCollapsed} />
       </div>
       </>}
+      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const max = Math.max(220, Math.min(520, window.innerWidth - (aiCoachOpen ? aiPaneWidth + 368 : 352))); const next = Math.max(220, Math.min(max, start.startWidth + event.clientX - start.startX)); setSidebarWidth(next); window.localStorage.setItem('breezypiano-sidebar-width', String(next)); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
+      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const max = Math.max(220, Math.min(520, window.innerWidth - (aiCoachOpen ? aiPaneWidth + 368 : 352))); const next = Math.max(220, Math.min(max, start.startWidth + event.clientX - start.startX)); setSidebarWidth(next); window.localStorage.setItem('breezypiano-sidebar-width', String(next)); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
 
@@ -3909,10 +3938,11 @@ export function ChordExplorer({
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
         <div data-testid="main-scroll-region" className={'min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:mr-[var(--ai-pane-space)] ' + (isFallingNotesView ? 'pb-[calc(100dvh_-_247px)] sm:pb-[calc(100dvh_-_191px)] lg:pb-[calc(100dvh_-_175px)]' : 'pb-52 sm:pb-60')} style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth + 16}px` : '0px' } as CSSProperties}>
-          <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
-            <div className="flex items-center gap-3 px-5 py-4 sm:px-8">
+          <header data-testid={selectedSongForHeader ? 'app-page-header' : undefined} className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
+            <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
-              <div>{selectedSongForHeader ? <><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></> : <><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></>}</div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">{selectedSongForHeader ? <><div className="min-w-36"><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></div><Button type="button" variant="ghost" size="xs" data-testid="song-key-marker" aria-label={`Song key ${songChordOverviewFor(selectedSongForHeader, selectedSongForHeader.transposeOffset ?? 0).key}, edit`} onClick={() => window.dispatchEvent(new CustomEvent('breezypiano-edit-song-key', { detail: selectedSongForHeader.id }))} className="px-0 font-mono text-xs text-amber-200">Song key: {songChordOverviewFor(selectedSongForHeader, selectedSongForHeader.transposeOffset ?? 0).key}</Button></> : <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>}</div>
+              {selectedSongForHeader ? <div id="song-header-controls" data-testid="song-header-controls" className="ml-auto flex min-w-0 flex-1 flex-wrap items-center gap-3" /> : null}
               {activeView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => deleteSong(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>
           </header>
@@ -3927,11 +3957,11 @@ export function ChordExplorer({
           </div>
 
           {activeView === 'pinned' ? (
-            <section className={`mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
-              <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardContent className="space-y-5">
+            <section data-testid="pinned-content" className={`mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+              <div className="space-y-5">
                 {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
-                {selectedPinnedChord && selectedChord ? <div className="rounded-xl border border-teal-300/20 bg-black/15 p-4"><ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /></div> : null}
-              </CardContent></Card>
+                {selectedPinnedChord && selectedChord ? <ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /> : null}
+              </div>
             </section>
           ) : activeView === 'songs-create' ? (
             <section className={`mx-auto max-w-2xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
@@ -3954,7 +3984,7 @@ export function ChordExplorer({
                   const chordOverview = mode === 'chords' ? songChordOverviewFor(song, transposeOffset) : null;
                   return <div data-testid="song-card" key={song.id} className="space-y-3">
                     <div>
-                      <SongHeaderLayout
+                      <SongHeaderPortal targetId={selectedSongId === song.id ? 'song-header-controls' : null}><SongHeaderLayout
                         settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeLabel={`Transpose ${transposeOffset > 0 ? '+' : ''}${transposeOffset} · pc ${transposeDisplay.pitchClass}${transposeDisplay.octaves ? ` · ${transposeDisplay.octaves > 0 ? '+' : ''}${transposeDisplay.octaves} oct` : ''}`} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} />}
                         actions={
                           <>
@@ -3967,7 +3997,7 @@ export function ChordExplorer({
                           </div> : null}
                           </>
                         }
-                      />
+                      /></SongHeaderPortal>
                     </div>
                     {!isFallingNotesView ? <div className="space-y-3">
                       {chordOverview ? <SongChordOverview
@@ -3975,6 +4005,7 @@ export function ChordExplorer({
                         chords={chordOverview.chords}
                         range={chordOverview}
                         showNoteNames={showNoteNames}
+                        showSongKey={!selectedSongId}
                         expanded={songChordOverviewExpanded[song.id] ?? true}
                         onExpandedChange={(expanded) => setSongChordOverviewExpandedState(song.id, expanded)}
                         onSongKeyChange={(displayedKey) => {
@@ -4156,10 +4187,8 @@ export function ChordExplorer({
           </Card>
         ) : null}
 
-        <section className="flex flex-col gap-5">
-          <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-            <CardContent>
-              <div className="space-y-5">
+        <section data-testid="chord-explorer-panel" className="flex flex-col gap-5">
+          <div className="space-y-5">
                 <label className="block" htmlFor="chord-name">
                   <span className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     Chord name
@@ -4279,9 +4308,7 @@ export function ChordExplorer({
                   </div>
                 )}
 
-              </div>
-            </CardContent>
-          </Card>
+          </div>
         </section>
           </div>}
 
@@ -4319,7 +4346,7 @@ export function ChordExplorer({
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
         inputNotes={midiActiveNotes}
-        leftBoundary={sidebarCollapsed ? 80 : 256}
+        leftBoundary={sidebarCollapsed ? 80 : sidebarWidth}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
         onPaneWidthChange={setAiPaneWidth}

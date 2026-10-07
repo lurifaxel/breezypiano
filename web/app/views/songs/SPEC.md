@@ -107,6 +107,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-002: [manual] The selected song has no enclosing card; its controls, overview, and sections sit directly in the centered middle pane.
 - SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
+- SONG-LAYOUT-005: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
+- SONG-LAYOUT-006: The editable song key appears beside the selected song title and artist, outside the overview body.
 - SONG-CHORD-REMOVE-001: Each chord remove control is attached to its top-right corner and overlaps the chord by about one quarter of the control's width and height.
 
 ## Transposition
