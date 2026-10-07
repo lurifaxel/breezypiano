@@ -10,7 +10,7 @@ import { SongChordOverview } from './song-chord-overview';
 function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
   const [songKey, setSongKey] = useState('C');
   const overview = buildSongChordOverview(chordNames, songKey);
-  return <main className={`min-h-96 rounded-2xl bg-background p-5 text-foreground sm:p-8 ${narrow ? 'w-[375px]' : 'w-full max-w-4xl'}`}>
+  return <main className={`min-h-96 rounded-2xl bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
     <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
       <CardHeader className="pb-3"><CardTitle>Autumn Leaves</CardTitle><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></CardHeader>
       <CardContent className="space-y-3 pt-0">
@@ -18,7 +18,7 @@ function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, nar
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
       </CardContent>
     </Card>
-    {showGlobalPiano ? <section className="mt-4 space-y-2 rounded-xl border border-white/8 bg-card/80 p-4"><h2 className="text-sm font-medium">Global piano key width reference</h2><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano reference" showNoteNames={false} className="h-14 sm:h-14" /></section> : null}
+    {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] sm:px-3"><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} interactive onToggleNote={() => {}} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
   </main>;
 }
 
@@ -39,8 +39,9 @@ export const Expanded: Story = {
     await expect(canvas.getAllByTestId('song-chord-overview-row')).toHaveLength(4);
     await expect(canvas.getAllByTestId('song-key-marker')).toHaveLength(1);
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
-    const chordNames = canvas.getAllByTestId('song-chord-name');
-    await expect(miniKeyboards.every((keyboard) => Number.parseFloat((keyboard as HTMLElement).style.width) < 100)).toBe(true);
+    const chordNames = canvas.getAllByTestId('song-chord-label');
+    await expect(canvas.getAllByTestId('song-chord-roman-numeral')).toHaveLength(4);
+    await expect(miniKeyboards.every((keyboard) => keyboard.getBoundingClientRect().width < keyboard.closest('[data-testid="song-chord-keyboard-track"]')!.querySelector('[data-testid="song-chord-pitch-grid"]')!.getBoundingClientRect().width)).toBe(true);
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
     await expect(chordNames.map((name) => (name as HTMLElement).style.left)).toEqual(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left));
     for (const [index, name] of chordNames.entries()) {
@@ -55,10 +56,7 @@ export const Expanded: Story = {
     }
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).dataset.songKeyAnchor)).size).toBe(1);
     await expect(Number.parseFloat((canvas.getByTestId('song-key-marker') as HTMLElement).style.left)).toBeCloseTo(Number((miniKeyboards[0] as HTMLElement).dataset.songKeyAnchor) * 100);
-    await userEvent.hover(canvas.getByRole('button', { name: 'Am chord keyboard' }));
-    await expect(canvas.getByRole('tooltip')).toHaveTextContent('vi');
-    await userEvent.unhover(canvas.getByRole('button', { name: 'Am chord keyboard' }));
-    await expect(canvas.queryByRole('tooltip')).toBeNull();
+    await expect(canvas.getAllByTestId('song-chord-roman-numeral')[0]).toHaveTextContent('vi');
   },
 };
 
@@ -68,14 +66,23 @@ export const GlobalPianoKeyWidth: Story = {
   args: { showGlobalPiano: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const chordKeys = canvas.getByRole('button', { name: 'C chord keyboard' });
-    const chordC = chordKeys.querySelector<HTMLElement>('[data-midi="60"]');
-    const globalPiano = canvas.getByRole('application', { name: 'Global piano reference scroll area' });
-    const globalC = globalPiano.querySelector<HTMLElement>('[data-midi="60"]');
+    const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
+    const globalPiano = canvas.getByRole('application', { name: 'Global piano keyboard scroll area' });
+    const globalKeys = new Map([...globalPiano.querySelectorAll<HTMLElement>('[data-midi]')].map((key) => [key.dataset.midi, key]));
+    const globalKey = globalKeys.values().next().value as HTMLElement | undefined;
+    await expect(globalKey).toBeDefined();
 
-    await expect(chordC).not.toBeNull();
-    await expect(globalC).not.toBeNull();
-    await expect(Math.abs(chordC!.getBoundingClientRect().width - globalC!.getBoundingClientRect().width)).toBeLessThan(0.5);
+    for (const keyboard of miniKeyboards) {
+      const chordKeys = [...keyboard.querySelectorAll<HTMLElement>('[data-midi]')];
+      const whiteKeyWidth = chordKeys.filter((key) => ![1, 3, 6, 8, 10].includes(Number(key.dataset.midi) % 12)).reduce((total, key) => total + key.getBoundingClientRect().width, 0);
+      await expect(Math.abs(keyboard.getBoundingClientRect().width - whiteKeyWidth - 2)).toBeLessThan(1);
+      await expect(keyboard.getBoundingClientRect().height / globalKey!.getBoundingClientRect().height, 'PIA-30-OVERVIEW-020: overview keys must retain at least 95% of global piano key height').toBeGreaterThanOrEqual(0.95);
+      for (const chordKey of chordKeys) {
+        const globalKey = globalKeys.get(chordKey.dataset.midi);
+        await expect(globalKey).not.toBeNull();
+        await expect(Math.abs(chordKey.getBoundingClientRect().width - globalKey!.getBoundingClientRect().width), 'PIA-30-OVERVIEW-018: overview and global piano keys must have identical rendered widths').toBeLessThan(0.05);
+      }
+    }
   },
 };
 
@@ -84,7 +91,7 @@ export const NarrowExtendedChord: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const scrollRegion = canvas.getByTestId('song-chord-overview-scroll');
-    const chordName = canvas.getByTestId('song-chord-name');
+    const chordName = canvas.getByTestId('song-chord-label');
     const nameBox = chordName.getBoundingClientRect();
     const scrollBox = scrollRegion.getBoundingClientRect();
     await expect(scrollRegion.scrollWidth).toBeGreaterThan(scrollRegion.clientWidth);

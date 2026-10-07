@@ -14,6 +14,30 @@ type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
 
+export const FittedBlackKeyProportions: Story = {
+  args: { fitToWidth: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const whiteKey = canvasElement.querySelector<HTMLElement>('[data-midi="60"]');
+    const blackKey = canvasElement.querySelector<HTMLElement>('[data-midi="61"]');
+    await expect(whiteKey).not.toBeNull();
+    await expect(blackKey).not.toBeNull();
+    await expect(Math.abs(blackKey!.getBoundingClientRect().width / whiteKey!.getBoundingClientRect().width - 0.66), 'PIA-30-OVERVIEW-018: fitted black keys must stay proportional to fitted white keys').toBeLessThan(0.03);
+    await expect(canvas.getByRole('application', { name: 'Piano keyboard scroll area' })).toBeVisible();
+  },
+};
+
+export const FixedWidthBlackKeyProportions: Story = {
+  args: { fitToWidth: false },
+  play: async ({ canvasElement }) => {
+    const whiteKey = canvasElement.querySelector<HTMLElement>('[data-midi="60"]');
+    const blackKey = canvasElement.querySelector<HTMLElement>('[data-midi="61"]');
+    await expect(whiteKey).not.toBeNull();
+    await expect(blackKey).not.toBeNull();
+    await expect(Math.abs(blackKey!.getBoundingClientRect().width / whiteKey!.getBoundingClientRect().width - 0.66), 'PIA-30-OVERVIEW-018: fixed black keys must stay proportional to fixed white keys').toBeLessThan(0.03);
+  },
+};
+
 export const HeldNotesAfterPartialChordRelease: Story = {
   args: { activeNotes: [60, 67], centerNotes: [60, 67], playedNotes: [60, 67], interactive: true },
   play: async ({ canvasElement }) => {
