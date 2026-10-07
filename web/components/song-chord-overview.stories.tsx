@@ -47,10 +47,12 @@ export const Expanded: Story = {
     for (const [index, name] of chordNames.entries()) {
       const nameBox = name.getBoundingClientRect();
       const keyboardBox = miniKeyboards[index]!.getBoundingClientRect();
+      const trackBox = miniKeyboards[index]!.closest('[data-testid="song-chord-keyboard-track"]')!.getBoundingClientRect();
       const nameToKeyboardGap = keyboardBox.left - nameBox.right;
       await expect(nameToKeyboardGap).toBeGreaterThan(0);
       await expect(nameToKeyboardGap).toBeLessThanOrEqual(20);
       await expect(Math.abs((nameBox.top + nameBox.bottom) / 2 - (keyboardBox.top + keyboardBox.bottom) / 2)).toBeLessThanOrEqual(2);
+      await expect(keyboardBox.bottom).toBeLessThanOrEqual(trackBox.bottom);
     }
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).dataset.songKeyAnchor)).size).toBe(1);
     await expect(Number.parseFloat((canvas.getByTestId('song-key-marker') as HTMLElement).style.left)).toBeCloseTo(Number((miniKeyboards[0] as HTMLElement).dataset.songKeyAnchor) * 100);

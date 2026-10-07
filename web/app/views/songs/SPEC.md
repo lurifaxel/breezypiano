@@ -98,6 +98,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-30-OVERVIEW-013: The overview reflects saved chord changes and transposition after browser or account data reload.
 - PIA-30-OVERVIEW-014: One normalized chord analysis supplies each overview chord's identity, root spelling, quality, slash bass, inversion, piano notes, and Roman numeral.
 - PIA-30-OVERVIEW-015: Each chord name appears just left of its corresponding keyboard, vertically centered and positioned from that keyboard's song-key-aligned location.
+- PIA-30-OVERVIEW-016: Each expanded chord keyboard fits within its overview row and focus ring.
 - SONG-LAYOUT-001: On desktop, the selected song content fills the available middle pane width without reserving an empty secondary column.
 - SONG-LAYOUT-002: The selected song's main card is the only enclosing Songs-view panel; sections, lyrics, and display surfaces inside it use spacing instead of box borders.
 - SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.

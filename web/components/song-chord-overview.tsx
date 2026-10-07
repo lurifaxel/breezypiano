@@ -124,11 +124,11 @@ export function SongChordOverview({
     return (
       <div
         data-testid="song-chord-keyboard-track"
-        className="relative h-16 w-full"
+        className="relative h-[70px] w-full"
       >
         <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
-          <span data-testid="song-chord-name" className="absolute z-10 whitespace-nowrap font-mono text-sm font-medium leading-none text-foreground" style={{ left, top: 'calc(50% + 0.625rem)', transform: 'translate(-100%, -50%) translateX(-0.5rem)' }}>{chord.name}</span>
+          <span data-testid="song-chord-name" className="absolute z-10 whitespace-nowrap font-mono text-sm font-medium leading-none text-foreground" style={{ left, top: 'calc(50% + 7px)', transform: 'translate(-100%, -50%) translateX(-0.5rem)' }}>{chord.name}</span>
           <figure
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"

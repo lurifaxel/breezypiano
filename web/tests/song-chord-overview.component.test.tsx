@@ -79,7 +79,7 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010/015: stacked song chord overview',
     const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
     expect(labels.map((label) => label.textContent)).toEqual(['C', 'G7']);
     expect(labels.map((label) => label.style.left)).toEqual(keyboards.map((keyboard) => keyboard.style.left));
-    expect(labels.every((label) => label.style.top === 'calc(50% + 0.625rem)' && label.style.transform === 'translate(-100%, -50%) translateX(-0.5rem)')).toBe(true);
+    expect(labels.every((label) => label.style.top === 'calc(50% + 7px)' && label.style.transform === 'translate(-100%, -50%) translateX(-0.5rem)')).toBe(true);
     expect(new Set(labels.map((label) => label.style.left)).size).toBe(2);
   });
 
