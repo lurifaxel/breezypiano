@@ -45,6 +45,20 @@ describe('SONG-PLAY-024: wait-for-notes setting', () => {
   });
 });
 
+describe('SONG-LAYOUT-015: transpose offset tooltip', () => {
+  it('describes zero and nonzero semitone offsets', () => {
+    const props = { id: 'transpose-tooltip', bpm: 100, onBpmChange: () => {}, canPlay: true, playing: false, onTogglePlay: () => {}, waitForNotes: true, onToggleWaitForNotes: () => {}, onTranspose: () => {} };
+    const { rerender } = render(<SongPlaybackSettings {...props} transposeOffset={0} />);
+    const offset = screen.getByLabelText('Transposition 0 semitones');
+    expect(offset.getAttribute('title')).toBe('No transposition');
+
+    rerender(<SongPlaybackSettings {...props} transposeOffset={2} />);
+    expect(screen.getByLabelText('Transposition +2 semitones').getAttribute('title')).toBe('Transposition: +2 semitones');
+    rerender(<SongPlaybackSettings {...props} transposeOffset={-1} />);
+    expect(screen.getByLabelText('Transposition -1 semitones').getAttribute('title')).toBe('Transposition: -1 semitones');
+  });
+});
+
 describe('NAV-12: sidebar Breezy Piano branding', () => {
   it('keeps the round mark on mobile and collapsed headers', () => {
     const { rerender, container } = render(<SidebarBrand collapsed={false} />);

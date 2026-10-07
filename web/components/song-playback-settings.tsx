@@ -66,7 +66,7 @@ export function SongPlaybackSettings({
       <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
         {songKey ? <Button type="button" variant="ghost" size="xs" data-testid="song-key-marker" aria-label={`Song key ${songKey}, edit`} title={`Song key ${songKey}. Click to edit the key.`} onClick={() => window.dispatchEvent(new CustomEvent('breezypiano-edit-song-key'))} className="px-1 font-mono text-xs text-amber-200">{songKey}</Button> : null}
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" title="Transpose down one semitone" onClick={() => onTranspose(transposeOffset - 1)}><Minus /></Button>
-        <span aria-live="polite" aria-label={`Transposition ${transposeOffset > 0 ? '+' : ''}${transposeOffset} semitones`} className="px-1.5 tabular-nums">{transposeOffset > 0 ? '+' : ''}{transposeOffset}</span>
+        <span aria-live="polite" aria-label={`Transposition ${transposeOffset > 0 ? '+' : ''}${transposeOffset} semitones`} title={transposeOffset === 0 ? 'No transposition' : `Transposition: ${transposeOffset > 0 ? '+' : ''}${transposeOffset} semitones`} className="px-1.5 tabular-nums">{transposeOffset > 0 ? '+' : ''}{transposeOffset}</span>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song up" title="Transpose up one semitone" onClick={() => onTranspose(transposeOffset + 1)}><Plus /></Button>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Reset song transpose" title="Reset transposition to the song key" onClick={() => onTranspose(0)} disabled={transposeOffset === 0}><RotateCcw /></Button>
       </div>
