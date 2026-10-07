@@ -7,11 +7,10 @@ import { PianoKeyboard } from './piano-keyboard';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { SongChordOverview } from './song-chord-overview';
 
-const overview = buildSongChordOverview(['Am', 'C', 'G', 'D/F#'], 'C');
-
-function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false }: { showNoteNames?: boolean; showGlobalPiano?: boolean }) {
+function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
   const [songKey, setSongKey] = useState('C');
-  return <main className="min-h-96 w-full max-w-4xl rounded-2xl bg-background p-5 text-foreground sm:p-8">
+  const overview = buildSongChordOverview(chordNames, songKey);
+  return <main className={`min-h-96 rounded-2xl bg-background p-5 text-foreground sm:p-8 ${narrow ? 'w-[375px]' : 'w-full max-w-4xl'}`}>
     <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
       <CardHeader className="pb-3"><CardTitle>Autumn Leaves</CardTitle><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></CardHeader>
       <CardContent className="space-y-3 pt-0">
@@ -40,8 +39,20 @@ export const Expanded: Story = {
     await expect(canvas.getAllByTestId('song-chord-overview-row')).toHaveLength(4);
     await expect(canvas.getAllByTestId('song-key-marker')).toHaveLength(1);
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
+    const chordNames = canvas.getAllByTestId('song-chord-name');
     await expect(miniKeyboards.every((keyboard) => Number.parseFloat((keyboard as HTMLElement).style.width) < 100)).toBe(true);
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
+    await expect(chordNames.map((name) => (name as HTMLElement).style.left)).toEqual(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left));
+    for (const [index, name] of chordNames.entries()) {
+      const nameBox = name.getBoundingClientRect();
+      const keyboardBox = miniKeyboards[index]!.getBoundingClientRect();
+      const trackBox = miniKeyboards[index]!.closest('[data-testid="song-chord-keyboard-track"]')!.getBoundingClientRect();
+      const nameToKeyboardGap = keyboardBox.left - nameBox.right;
+      await expect(nameToKeyboardGap).toBeGreaterThan(0);
+      await expect(nameToKeyboardGap).toBeLessThanOrEqual(20);
+      await expect(Math.abs((nameBox.top + nameBox.bottom) / 2 - (keyboardBox.top + keyboardBox.bottom) / 2)).toBeLessThanOrEqual(2);
+      await expect(keyboardBox.bottom).toBeLessThanOrEqual(trackBox.bottom);
+    }
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).dataset.songKeyAnchor)).size).toBe(1);
     await expect(Number.parseFloat((canvas.getByTestId('song-key-marker') as HTMLElement).style.left)).toBeCloseTo(Number((miniKeyboards[0] as HTMLElement).dataset.songKeyAnchor) * 100);
     await userEvent.hover(canvas.getByRole('button', { name: 'Am chord keyboard' }));
@@ -65,6 +76,20 @@ export const GlobalPianoKeyWidth: Story = {
     await expect(chordC).not.toBeNull();
     await expect(globalC).not.toBeNull();
     await expect(Math.abs(chordC!.getBoundingClientRect().width - globalC!.getBoundingClientRect().width)).toBeLessThan(0.5);
+  },
+};
+
+export const NarrowExtendedChord: Story = {
+  args: { narrow: true, chordNames: ['C#maj13/G#'] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const scrollRegion = canvas.getByTestId('song-chord-overview-scroll');
+    const chordName = canvas.getByTestId('song-chord-name');
+    const nameBox = chordName.getBoundingClientRect();
+    const scrollBox = scrollRegion.getBoundingClientRect();
+    await expect(scrollRegion.scrollWidth).toBeGreaterThan(scrollRegion.clientWidth);
+    await expect(nameBox.left).toBeGreaterThanOrEqual(scrollBox.left);
+    await expect(nameBox.right).toBeLessThanOrEqual(scrollBox.right);
   },
 };
 

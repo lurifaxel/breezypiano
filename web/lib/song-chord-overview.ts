@@ -1,9 +1,17 @@
 import { Key } from 'tonal';
 
-import { parseChord } from './chords.ts';
+import { parseChord, type ParsedChord } from './chords.ts';
 
 export type SongKey = { tonic: string; mode: 'major' | 'minor'; label: string };
-export type SongChordOverviewItem = { name: string; midiNotes: number[]; romanNumeral: string };
+export type SongChordOverviewItem = {
+  name: string;
+  midiNotes: number[];
+  romanNumeral: string;
+  root?: string;
+  quality?: string;
+  bass?: string;
+  inversion?: number;
+};
 export type SongChordOverview = {
   chords: SongChordOverviewItem[];
   startMidi: number;
@@ -63,8 +71,7 @@ const scaleFor = (key: SongKey) => key.mode === 'major'
   ? Key.majorKey(key.tonic).scale
   : Key.minorKey(key.tonic).natural.scale;
 
-const romanNumeralForChord = (name: string, key: SongKey): string => {
-  const chord = parseChord(name);
+const romanNumeralForChord = (chord: ParsedChord, key: SongKey): string => {
   if (!chord?.root || chord.quality === undefined || !chord.intervals?.length) return '';
   const scale = scaleFor(key);
   const degreeIndex = scale.findIndex((note) => note[0] === chord.root![0]);
@@ -85,12 +92,11 @@ const romanNumeralForChord = (name: string, key: SongKey): string => {
   else if (quality.startsWith('maj')) suffix = quality;
   else if (quality && quality !== 'm') suffix = quality;
   const chordNumeral = `${accidental}${minor ? numeral.toLowerCase() : numeral}${suffix}`;
-  const bass = chord.name.match(/\/([A-G][#b]?)(?:\*)?$/)?.[1];
+  const bass = chord.bass;
   if (!bass) return chordNumeral;
   const bassPitch = pitchClass(bass);
   if (bassPitch === undefined) return chordNumeral;
-  const intervals = chord.intervals.map(normalizePitch);
-  const intervalIndex = intervals.indexOf(normalizePitch(bassPitch - rootPitch));
+  const intervalIndex = chord.inversion ?? -1;
   if (intervalIndex === 0) return chordNumeral;
   if (intervalIndex > 0) {
     const figures = chord.intervals.length === 3 ? ['', '⁶', '⁶⁴']
@@ -126,12 +132,20 @@ export const buildSongChordOverview = (chordNames: string[], songKey: string): S
     if (rootPitch === undefined) continue;
     const rootMidi = nearestMidi(rootPitch, tonicMidi);
     const midiNotes = chord.intervals.map((interval) => rootMidi + interval);
-    const bass = name.match(/\/([A-G][#b]?)$/)?.[1];
+    const bass = chord.bass;
     const bassPitch = bass ? pitchClass(bass) : undefined;
     if (bassPitch !== undefined && !chord.intervals.some((interval) => normalizePitch(rootPitch + interval) === bassPitch)) {
       midiNotes.push(nearestMidi(bassPitch, rootMidi));
     }
-    chords.push({ name, midiNotes: [...new Set(midiNotes)].sort((a, b) => a - b), romanNumeral: romanNumeralForChord(name, key) });
+    chords.push({
+      name,
+      root: chord.root,
+      quality: chord.quality,
+      bass,
+      inversion: chord.inversion,
+      midiNotes: [...new Set(midiNotes)].sort((a, b) => a - b),
+      romanNumeral: romanNumeralForChord(chord, key),
+    });
   }
 
   const notes = chords.flatMap((chord) => chord.midiNotes);

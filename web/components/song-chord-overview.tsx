@@ -53,6 +53,7 @@ export function SongChordOverview({
   const whiteKeys = midiKeys.filter((midi) => !isBlackKey(midi));
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
   const keyLeft = `${((keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5)) / whiteKeys.length) * 100}%`;
+  const gridTemplateColumns = `calc(${Math.max(0, ...chords.map(({ name }) => name.length))}ch + 1rem) max-content`;
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -124,15 +125,16 @@ export function SongChordOverview({
     return (
       <div
         data-testid="song-chord-keyboard-track"
-        className="relative h-14 w-full"
+        className="relative h-[70px] w-max"
       >
-        <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
+        <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
+          <span data-testid="song-chord-name" className="absolute z-10 whitespace-nowrap font-mono text-sm font-medium leading-none text-foreground" style={{ left, top: 'calc(50% + 7px)', transform: 'translate(-100%, -50%) translateX(-0.5rem)' }}>{chord.name}</span>
           <figure
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"
             data-song-key-anchor={songKeyAnchor.toFixed(5)}
-            className="absolute top-0 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
+            className="absolute top-3.5 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
             style={{ left, width }}
           >
             <div className="flex h-full">
@@ -202,10 +204,12 @@ export function SongChordOverview({
       </Button>
     </div>
     {expanded ? <div className="space-y-2">
-      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-end gap-x-3">
+      <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">
+      <div className="mx-auto w-max space-y-2">
+      <div className="grid w-max items-end gap-x-3" style={{ gridTemplateColumns }}>
         <span aria-hidden="true" />
-        <div className="relative h-8 min-w-0">
-          <div data-testid="song-chord-pitch-grid" className="relative mx-auto flex h-full w-max">
+        <div className="relative h-8 w-max">
+          <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
             {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
           {editingKey ? <dialog open aria-label="Edit song key" className="absolute top-0 z-20 m-0 flex max-w-none items-center gap-1 rounded-lg border border-amber-300/30 bg-zinc-900 p-1 text-foreground shadow-xl" style={{ left: keyLeft, transform: 'translateX(-50%)' }}>
             <label className="sr-only" htmlFor={inputId}>Song key</label>
@@ -230,7 +234,8 @@ export function SongChordOverview({
             data-testid="song-chord-overview-row"
             aria-label={`${chord.name} chord keyboard`}
             type="button"
-            className="relative grid w-full grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 rounded-md bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+            className="relative grid w-max items-center gap-x-3 rounded-md bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+            style={{ gridTemplateColumns }}
             onPointerEnter={() => setHoveredRow(index)}
             onPointerLeave={() => setHoveredRow((current) => current === index ? null : current)}
             onPointerDown={(event) => { if (event.pointerType === 'touch') { setPointerType('touch'); setFocusedRow(null); } else setPointerType('mouse'); }}
@@ -239,11 +244,13 @@ export function SongChordOverview({
             onFocus={() => setFocusedRow(index)}
             onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedRow(null); }}
           >
-            <span className="truncate pl-1 font-mono text-sm font-medium text-foreground">{chord.name}</span>
+            <span aria-hidden="true" />
             {miniKeyboard(chord)}
             {detailVisible ? <span role="tooltip" className="absolute -top-5 left-1 z-20 rounded bg-zinc-950 px-1.5 py-0.5 text-xs font-medium text-amber-200 shadow">{chord.romanNumeral}</span> : null}
           </button>;
         })}
+      </div>
+      </div>
       </div>
     </div> : null}
   </section>;

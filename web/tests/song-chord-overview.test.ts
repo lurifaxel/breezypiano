@@ -59,3 +59,13 @@ void test('PIA-30-OVERVIEW-009: chromatic roots, bass notes, chord qualities, an
   assert.equal(buildSongChordOverview(['Caug7'], 'C').chords[0]?.romanNumeral, 'I+7');
   assert.equal(buildSongChordOverview(['C7/E'], 'F').chords[0]?.romanNumeral, 'V⁶⁵');
 });
+
+void test('PIA-30-OVERVIEW-014: one normalized chord analysis retains spelling, quality, bass, inversion, pitches, and theory', () => {
+  const overview = buildSongChordOverview(['Dbmaj7/F', 'C7/E', 'C/F#'], 'F');
+  assert.deepEqual(overview.chords.map(({ name, root, quality, bass, inversion }) => ({ name, root, quality, bass, inversion })), [
+    { name: 'Dbmaj7/F', root: 'Db', quality: 'maj7', bass: 'F', inversion: 1 },
+    { name: 'C7/E', root: 'C', quality: '7', bass: 'E', inversion: 1 },
+    { name: 'C/F#', root: 'C', quality: '', bass: 'F#', inversion: undefined },
+  ]);
+  assert.deepEqual(overview.chords.map(({ romanNumeral }) => romanNumeral), ['♭VImaj⁶⁵', 'V⁶⁵', 'V/♯I']);
+});
