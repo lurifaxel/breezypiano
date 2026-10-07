@@ -50,7 +50,6 @@ export function SongChordOverview({
   const whiteKeys = midiKeys.filter((midi) => !isBlackKey(midi));
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
   const keyLeft = `${((keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5)) / whiteKeys.length) * 100}%`;
-  const blackKeyWidth = `${(0.66 / whiteKeys.length) * 100}%`;
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -98,49 +97,96 @@ export function SongChordOverview({
     return () => window.clearTimeout(timeout);
   }, [keyEditorCommand]);
 
-  const miniKeyboard = (chord: SongChordOverviewItem) => (
-    <figure
-      aria-label={`${chord.name} piano keys`}
-      data-testid="song-chord-mini-keyboard"
-      className="relative h-14 w-full overflow-hidden rounded-b border border-white/20 bg-zinc-950"
-    >
-      <div className="flex h-full">
-      {whiteKeys.map((midi) => {
-        const active = chord.midiNotes.includes(midi);
-        return <span
-          key={midi}
-          aria-hidden="true"
-          data-midi={midi}
-          data-active={active ? 'true' : undefined}
-          className={cn(
-            'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100',
-            active && 'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-8px_12px_rgb(245_158_11/35%)]',
-          )}
-          style={{ flexBasis: `${100 / whiteKeys.length}%` }}
+  const miniKeyboard = (chord: SongChordOverviewItem) => {
+    const rowStart = Math.min(range.tonicMidi, ...chord.midiNotes) - 2;
+    const rowEnd = Math.max(range.tonicMidi, ...chord.midiNotes) + 2;
+    const rowMidiKeys = Array.from(
+      { length: rowEnd - rowStart + 1 },
+      (_, index) => rowStart + index,
+    );
+    const rowWhiteKeys = rowMidiKeys.filter((midi) => !isBlackKey(midi));
+    const rowKeyPrecedingWhites = rowWhiteKeys.filter(
+      (midi) => midi < range.tonicMidi,
+    ).length;
+    const rowTonicOffset =
+      rowKeyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
+    const songKeyAnchorUnits =
+      keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
+    const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
+    const left = `${((songKeyAnchorUnits - rowTonicOffset) / whiteKeys.length) * 100}%`;
+    const width = `${(rowWhiteKeys.length / whiteKeys.length) * 100}%`;
+    const rowBlackKeyWidth = `${(0.66 / rowWhiteKeys.length) * 100}%`;
+
+    return (
+      <div
+        data-testid="song-chord-keyboard-track"
+        className="relative h-14 w-full"
+      >
+        <figure
+          aria-label={`${chord.name} piano keys`}
+          data-testid="song-chord-mini-keyboard"
+          data-song-key-anchor={songKeyAnchor.toFixed(5)}
+          className="absolute top-0 h-14 overflow-hidden rounded-b border border-white/20 bg-zinc-950"
+          style={{ left, width }}
         >
-          {showNoteNames ? <small className="pointer-events-none absolute inset-x-0 bottom-1 truncate text-center text-[8px] font-medium leading-none text-stone-500/80">{visibleKeyboardNoteLabel(midi)}</small> : null}
-        </span>;
-      })}
-      {midiKeys.filter(isBlackKey).map((midi) => {
-        const precedingWhiteCount = whiteKeys.filter((white) => white < midi).length;
-        const active = chord.midiNotes.includes(midi);
-        return <span
-          key={midi}
-          aria-hidden="true"
-          data-midi={midi}
-          data-active={active ? 'true' : undefined}
-          className={cn(
-            'absolute top-0 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg',
-            active && 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_12px_rgb(245_158_11/55%)]',
-          )}
-          style={{ left: `${(precedingWhiteCount / whiteKeys.length) * 100}%`, width: blackKeyWidth }}
-        >
-          {showNoteNames ? <small className="pointer-events-none absolute inset-x-0 bottom-1 truncate text-center text-[6px] font-medium leading-none text-zinc-300/80">{visibleKeyboardNoteLabel(midi)}</small> : null}
-        </span>;
-      })}
+          <div className="flex h-full">
+            {rowWhiteKeys.map((midi) => {
+              const active = chord.midiNotes.includes(midi);
+              return (
+                <span
+                  key={midi}
+                  aria-hidden="true"
+                  data-midi={midi}
+                  data-active={active ? 'true' : undefined}
+                  className={cn(
+                    'relative min-w-0 flex-1 rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100',
+                    active &&
+                      'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-8px_12px_rgb(245_158_11/35%)]',
+                  )}
+                  style={{ flexBasis: `${100 / rowWhiteKeys.length}%` }}
+                >
+                  {showNoteNames ? (
+                    <small className="pointer-events-none absolute inset-x-0 bottom-1 truncate text-center text-[8px] font-medium leading-none text-stone-500/80">
+                      {visibleKeyboardNoteLabel(midi)}
+                    </small>
+                  ) : null}
+                </span>
+              );
+            })}
+            {rowMidiKeys.filter(isBlackKey).map((midi) => {
+              const precedingWhiteCount = rowWhiteKeys.filter(
+                (white) => white < midi,
+              ).length;
+              const active = chord.midiNotes.includes(midi);
+              return (
+                <span
+                  key={midi}
+                  aria-hidden="true"
+                  data-midi={midi}
+                  data-active={active ? 'true' : undefined}
+                  className={cn(
+                    'absolute top-0 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg',
+                    active &&
+                      'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_12px_rgb(245_158_11/55%)]',
+                  )}
+                  style={{
+                    left: `${(precedingWhiteCount / rowWhiteKeys.length) * 100}%`,
+                    width: rowBlackKeyWidth,
+                  }}
+                >
+                  {showNoteNames ? (
+                    <small className="pointer-events-none absolute inset-x-0 bottom-1 truncate text-center text-[6px] font-medium leading-none text-zinc-300/80">
+                      {visibleKeyboardNoteLabel(midi)}
+                    </small>
+                  ) : null}
+                </span>
+              );
+            })}
+          </div>
+        </figure>
       </div>
-    </figure>
-  );
+    );
+  };
 
   return <section data-testid="song-chord-overview" className="space-y-2 rounded-xl border border-white/8 bg-black/10 p-3 sm:p-4">
     <div className="flex items-center justify-between gap-3">

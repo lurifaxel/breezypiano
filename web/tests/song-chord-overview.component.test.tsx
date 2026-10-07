@@ -44,6 +44,19 @@ describe('PIA-30-OVERVIEW-001/003/004/009/010: stacked song chord overview', () 
     expect(screen.queryByText('I')).toBeNull();
   });
 
+  it('sizes each piano to its chord and aligns the song tonic across rows', () => {
+    const layoutChords: SongChordOverviewItem[] = [
+      { name: 'C', midiNotes: [60, 64, 67], romanNumeral: 'I' },
+      { name: 'G7', midiNotes: [55, 59, 62, 65], romanNumeral: 'V7' },
+    ];
+    const { container } = render(<SongChordOverview songKey="C" chords={layoutChords} range={{ startMidi: 51, endMidi: 73, tonicMidi: 60 }} />);
+    const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
+    expect(new Set(keyboards.map((keyboard) => keyboard.style.width)).size).toBe(2);
+    expect(new Set(keyboards.map((keyboard) => keyboard.style.left)).size).toBe(2);
+    expect(new Set(keyboards.map((keyboard) => keyboard.dataset.songKeyAnchor)).size).toBe(1);
+    expect(Number(keyboards[0]?.dataset.songKeyAnchor)).toBeCloseTo(Number.parseFloat((container.querySelector('[data-testid="song-key-marker"]') as HTMLElement).style.left) / 100);
+  });
+
   it('shows note names only when the global preference is enabled', () => {
     const { rerender } = render(<SongChordOverview songKey="C" chords={chords} range={range} showNoteNames={false} />);
     expect(screen.queryByText('C4')).toBeNull();

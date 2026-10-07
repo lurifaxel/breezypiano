@@ -37,6 +37,11 @@ export const Expanded: Story = {
     await expect(canvas.getByRole('heading', { name: 'Chords in this song' })).toBeVisible();
     await expect(canvas.getAllByTestId('song-chord-overview-row')).toHaveLength(4);
     await expect(canvas.getAllByTestId('song-key-marker')).toHaveLength(1);
+    const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
+    await expect(miniKeyboards.every((keyboard) => Number.parseFloat((keyboard as HTMLElement).style.width) < 100)).toBe(true);
+    await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
+    await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).dataset.songKeyAnchor)).size).toBe(1);
+    await expect(Number.parseFloat((canvas.getByTestId('song-key-marker') as HTMLElement).style.left)).toBeCloseTo(Number((miniKeyboards[0] as HTMLElement).dataset.songKeyAnchor) * 100);
     await userEvent.hover(canvas.getByRole('button', { name: 'Am chord keyboard' }));
     await expect(canvas.getByRole('tooltip')).toHaveTextContent('vi');
     await userEvent.unhover(canvas.getByRole('button', { name: 'Am chord keyboard' }));
