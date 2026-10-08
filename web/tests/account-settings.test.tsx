@@ -55,11 +55,13 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
   onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
+  onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; plan: string }) => void;
+  onRequestSignIn?: () => void;
   persistenceMode?: 'browser' | 'account';
 }) {
   return <AccountSettings
@@ -68,6 +70,8 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
     onLoadChats={onChats}
     onAccountReadyChange={onReady}
     onSpotifyEligibilityChange={onEligibility}
+    onAccountSummaryChange={onAccountSummaryChange}
+    onRequestSignIn={onRequestSignIn}
     persistenceMode={persistenceMode}
   />;
 }
@@ -198,6 +202,13 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await waitFor(() => expect(onEligibility).toHaveBeenCalledWith('breezy-plan-restricted'));
   });
 
+  it('ACCOUNT-060: sends settings sign-in requests to the shared dialog owner', () => {
+    const onRequestSignIn = vi.fn();
+    render(<Harness onRequestSignIn={onRequestSignIn} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in or create an account' }));
+    expect(onRequestSignIn).toHaveBeenCalledOnce();
+  });
+
   it('restores browser chats when an interrupted account has no remote snapshot', async () => {
     const browserChat = { id: 'browser-chat', messages: [{ id: 'message-2', content: 'Keep this too' }] };
     mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
@@ -270,6 +281,13 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(accountEmail.parentElement?.parentElement?.className).toContain('pb-3');
     expect(screen.queryByText('Your paid account is the source of truth across devices.')).toBeNull();
     expect(screen.queryByText('Account ready.')).toBeNull();
+  });
+
+  it('ACCOUNT-061: reports signed-in email and the resolved account plan to the sidebar', async () => {
+    mocks.loadAccountData.mockResolvedValue(null);
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', plan: 'Pianista' }));
   });
 
   it('ACCOUNT-033: keeps newer anonymous settings when the IndexedDB copy is stale', async () => {

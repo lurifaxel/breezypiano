@@ -110,6 +110,8 @@ import { describeAiAction, type AiAction } from '@/lib/ai-actions';
 import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
+import { AccountAuthDialog } from './account-auth-dialog';
+import { SidebarAccountMenu } from './sidebar-account-menu';
 import { writeBrowserCredentials } from '@/lib/browser-persistence';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, type AppView, type SongVisualMode } from '@/lib/navigation-state';
 import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-track-controls';
@@ -125,6 +127,7 @@ const currentTimestamp = () => Date.now();
 type ChordExplorerProps = {
   initialChord?: string;
   initialDemoMode?: boolean;
+  initialAuthOpen?: boolean;
 };
 
 const settingsKey = 'breezypiano-settings';
@@ -707,6 +710,7 @@ export function ChordExplorerDetails({
 export function ChordExplorer({
   initialChord = 'C',
   initialDemoMode = false,
+  initialAuthOpen = false,
 }: ChordExplorerProps) {
   const liveCameraEnabled = process.env.NEXT_PUBLIC_ENABLE_LIVE_CAMERA === '1';
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1448,6 +1452,15 @@ export function ChordExplorer({
   };
 
   const [activeView, setActiveView] = useState<AppView>('chord-explorer');
+  const [authDialogOpen, setAuthDialogOpen] = useState(initialAuthOpen);
+  const handleAuthDialogChange = useCallback((open: boolean) => {
+    setAuthDialogOpen(open);
+    if (!open && initialAuthOpen) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('auth');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [initialAuthOpen]);
   const [settingsReturnView, setSettingsReturnView] = useState<Exclude<AppView, 'settings'>>('chord-explorer');
   const [activityUserId, setActivityUserId] = useState<string | null>(null);
   const [activitySummaryEnabled, setActivitySummaryEnabled] = useState(() => typeof window === 'undefined' || includeActivitySummary(window.localStorage, process.env.NODE_ENV));
@@ -1473,6 +1486,10 @@ export function ChordExplorer({
   const storageHydratedRef = useRef(false);
   const browserPersistTimerRef = useRef<number | null>(null);
   const [accountMode, setAccountMode] = useState<'browser' | 'account'>('browser');
+  const [sidebarAccount, setSidebarAccount] = useState({ signedIn: false, email: '', plan: 'Gratis' });
+  const updateSidebarAccount = useCallback((summary: { signedIn: boolean; email: string; plan: string }) => {
+    setSidebarAccount((current) => current.signedIn === summary.signedIn && current.email === summary.email && current.plan === summary.plan ? current : summary);
+  }, []);
   const [settingsRevision, setSettingsRevision] = useState(0);
   const setPersistenceMode = useCallback((mode: 'browser' | 'account') => {
     if (mode === 'account' && browserPersistTimerRef.current !== null) {
@@ -3508,6 +3525,7 @@ export function ChordExplorer({
           <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></Button>
         </div>
       </div>
+      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} mode="summary" onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={() => { void getSupabase()?.auth.signOut(); }} />
       {activeView === 'settings' ? (
         <SettingsSidebarMenu
           section={settingsSection}
@@ -3537,6 +3555,7 @@ export function ChordExplorer({
         <SettingsSidebarButton onClick={openSettings} collapsed={sidebarCollapsed} />
       </div>
       </>}
+      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} mode="action" onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={() => { void getSupabase()?.auth.signOut(); }} />
       {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
@@ -4020,6 +4039,7 @@ export function ChordExplorer({
 
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
+      <AccountAuthDialog open={authDialogOpen} onOpenChange={handleAuthDialogChange} />
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
       <div className="relative flex min-h-screen">
         {sidebar}
@@ -4040,7 +4060,7 @@ export function ChordExplorer({
             className={shouldShowAccountSettingsPanel(activeView, settingsSection) ? 'mx-auto max-w-3xl px-5 pt-8 sm:px-8' : 'hidden'}
           >
             <h1 className="mb-4 text-xl font-medium">Account sync</h1>
-            <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} />
+            <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} onRequestSignIn={() => setAuthDialogOpen(true)} onAccountSummaryChange={updateSidebarAccount} />
           </div>
 
           {activeView === 'pinned' ? (

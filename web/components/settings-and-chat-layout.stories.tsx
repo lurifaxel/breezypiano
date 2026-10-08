@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fireEvent, within } from 'storybook/test';
 import {
   Activity,
   Keyboard,
@@ -12,6 +13,8 @@ import {
 import { SettingsSidebarButton, SettingsSidebarMenu } from './settings-sidebar-menu';
 import { SidebarBrand } from './sidebar-brand';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
+import { AccountAuthDialog } from './account-auth-dialog';
+import { SidebarAccountMenu } from './sidebar-account-menu';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -147,6 +150,69 @@ export const AiSettings: Story = {
 export const SignedInWithSyncFailure: Story = {
   render: () => <SettingsMenuStory initialSection="general" accountSyncFailed />,
 };
+
+export const AccountMenuStates: Story = {
+  render: () => (
+    <main className="grid min-h-screen gap-8 bg-background p-6 font-sans text-sm text-foreground md:grid-cols-2">
+      {[
+        { signedIn: false, email: '', plan: 'Gratis' },
+        { signedIn: true, email: 'pianist@example.com', plan: 'Pianista' },
+      ].map((account) => (
+        <aside key={account.plan} className="flex min-h-[680px] w-full flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4">
+          <div className="flex items-center px-2 pb-7"><SidebarBrand collapsed={false} /></div>
+          <SidebarAccountMenu {...account} collapsed={false} mode="summary" onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
+          <nav className="min-h-0 flex-1 space-y-1">
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Music2 className="size-4" />Chord explorer</button>
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg bg-white/10 px-3 py-2.5 text-left"><Settings className="size-4" />Settings</button>
+          </nav>
+          <SidebarAccountMenu {...account} collapsed={false} mode="action" onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
+        </aside>
+      ))}
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Not signed in' }), 'ACCOUNT-062: signed-out account placeholder is visible').toBeVisible();
+    await expect(canvas.getByRole('note', { name: /not backed up/i }), 'ACCOUNT-062: signed-out browser warning is accessible').toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Log in' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Log out' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /pianist@example.com, pianista plan/i }), 'ACCOUNT-061: account email and plan are labeled').toBeVisible();
+  },
+};
+
+export const SignInDialogOpen: Story = {
+  render: () => <main className="min-h-screen bg-background font-sans text-foreground"><AccountAuthDialog open onOpenChange={() => {}} /></main>,
+  play: async () => {
+    const page = within(document.body);
+    const dialog = await page.findByRole('dialog', { name: /sign in or create an account/i });
+    await expect(dialog, 'ACCOUNT-060: shared sign-in dialog is open').toHaveAttribute('data-open', '');
+    await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
+    await expect(page.getByRole('textbox', { name: 'Email address' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Continue without an account' })).toBeInTheDocument();
+  },
+};
+
+export const SignedOutLoginOpensDialog: Story = {
+  render: () => <SignedOutLoginStory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fireEvent.click(canvas.getByRole('button', { name: 'Log in' }));
+    const dialog = await within(document.body).findByRole('dialog', { name: /sign in or create an account/i });
+    await expect(dialog, 'ACCOUNT-062: Log in opens the shared account dialog').toHaveAttribute('data-open', '');
+  },
+};
+
+function SignedOutLoginStory() {
+  const [open, setOpen] = useState(false);
+  return (
+    <main className="min-h-screen bg-background p-6 font-sans text-foreground">
+      <aside className="flex h-[680px] w-64 flex-col border border-white/10 bg-zinc-950 p-4">
+        <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} mode="both" onAccountClick={() => {}} onLogin={() => setOpen(true)} onLogout={() => {}} />
+      </aside>
+      <AccountAuthDialog open={open} onOpenChange={setOpen} />
+    </main>
+  );
+}
 
 function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed = false }: {
   initialSection?: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
