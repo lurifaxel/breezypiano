@@ -66,7 +66,25 @@ export const Hints: Story = {
 };
 
 export const PreviewNotes: Story = {
-  args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true },
+  args: { activeNotes: [60], previewNotes: [60, 64, 67], centerPreviewNotesWithActive: true, fitToWidth: true, interactive: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'C4' })).toHaveAttribute('data-active', 'true');
+    await expect(canvas.getByRole('button', { name: 'E4' })).toHaveAttribute('data-preview', 'true');
+    await expect(canvas.getByRole('button', { name: 'E4' })).not.toHaveAttribute('data-active', 'true');
+  },
+};
+
+export const InitialCenter: Story = {
+  args: { activeNotes: [], initialCenterNote: 60 },
+  play: async ({ canvasElement }) => {
+    const keyboard = canvasElement.querySelector<HTMLElement>('[role="application"]')!;
+    const c4 = canvasElement.querySelector<HTMLElement>('[data-midi="60"]')!;
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+    const keyboardBounds = keyboard.getBoundingClientRect();
+    const c4Bounds = c4.getBoundingClientRect();
+    await expect(Math.abs((c4Bounds.left + c4Bounds.right) / 2 - (keyboardBounds.left + keyboardBounds.width / 2))).toBeLessThan(100);
+  },
 };
 
 export const SongPitchRange: Story = {

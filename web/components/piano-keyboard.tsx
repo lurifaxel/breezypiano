@@ -11,7 +11,9 @@ type PianoKeyboardProps = {
   ariaLabel?: string;
   className?: string;
   centerActiveNotes?: boolean;
+  centerPreviewNotesWithActive?: boolean;
   centerNotes?: number[];
+  initialCenterNote?: number;
   fitToWidth?: boolean;
   interactive?: boolean;
   onScrollLeftChange?: (scrollLeft: number) => void;
@@ -93,7 +95,9 @@ export function PianoKeyboard({
   ariaLabel = 'Piano keyboard',
   className,
   centerActiveNotes = true,
+  centerPreviewNotesWithActive = false,
   centerNotes = [],
+  initialCenterNote,
   fitToWidth = false,
   interactive = false,
   onScrollLeftChange,
@@ -108,13 +112,11 @@ export function PianoKeyboard({
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
   const lastRecenterAtRef = useRef(0);
-  const centeredPreviewRef = useRef(false);
   const centeredSongPitchRangeRef = useRef('');
-  const previousActiveLengthRef = useRef(activeNotes.length);
   const centralNotes = centralActiveNotes(activeNotes);
   const centralPreviewNotes = centralActiveNotes(previewNotes);
   const isCenteringSongNotes = centerNotes.length > 0;
-  const centeringNotes = isCenteringSongNotes ? centerNotes : activeNotes.length ? activeNotes : previewNotes;
+  const centeringNotes = isCenteringSongNotes ? centerNotes : centerActiveNotes ? centerPreviewNotesWithActive ? [...new Set([...activeNotes, ...previewNotes])] : activeNotes.length ? activeNotes : previewNotes : [];
   const centeringKey = centeringNotes.join(',');
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
@@ -122,15 +124,13 @@ export function PianoKeyboard({
   useEffect(() => {
     const viewport = scrollViewportRef.current;
     if (!isCenteringSongNotes) centeredSongPitchRangeRef.current = '';
-    if (!viewport || !centeringNotes.length || (!centerActiveNotes && !isCenteringSongNotes)) return;
+    const initialDefaultCenter = !hasCenteredRef.current && !centeringNotes.length && initialCenterNote !== undefined;
+    if (!viewport || (!centeringNotes.length && !initialDefaultCenter) || (!centerActiveNotes && !isCenteringSongNotes && !initialDefaultCenter)) return;
 
     const frame = window.requestAnimationFrame(() => {
-      const isPreviewCentering = !activeNotes.length && !isCenteringSongNotes;
       const initialSongCentering = isCenteringSongNotes && centeredSongPitchRangeRef.current !== centeringKey;
-      const playbackStarted = activeNotes.length > 0 && previousActiveLengthRef.current === 0;
-      previousActiveLengthRef.current = activeNotes.length;
-      if (playbackStarted && centeredPreviewRef.current && !initialSongCentering) return;
-      const selector = initialSongCentering ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"]';
+      const isPreviewCentering = !isCenteringSongNotes && (!centerActiveNotes || (!activeNotes.length && !isCenteringSongNotes));
+      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : initialSongCentering ? '[data-center="true"]' : isCenteringSongNotes ? '[data-active="true"]' : isPreviewCentering ? '[data-preview="true"]' : centerPreviewNotesWithActive ? '[data-active="true"], [data-preview="true"]' : '[data-active="true"]';
       const activeElements = [...viewport.querySelectorAll<HTMLElement>(selector)];
       if (!activeElements.length) return;
       const activeBounds = activeElements.reduce((bounds, element) => {
@@ -159,12 +159,11 @@ export function PianoKeyboard({
       }
       hasCenteredRef.current = true;
       if (initialSongCentering) centeredSongPitchRangeRef.current = centeringKey;
-      if (isPreviewCentering) centeredPreviewRef.current = true;
       lastRecenterAtRef.current = performance.now();
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeNotes, centerActiveNotes, centeringKey, centeringNotes.length, isCenteringSongNotes, onScrollLeftChange]);
+  }, [activeNotes, centerActiveNotes, centerPreviewNotesWithActive, centeringKey, centeringNotes.length, initialCenterNote, isCenteringSongNotes, onScrollLeftChange]);
 
   useEffect(() => {
     if (!scrollViewportRef.current || scrollLeft === undefined) return;

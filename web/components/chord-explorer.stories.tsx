@@ -34,7 +34,7 @@ const song = (
   sections: [{ id: 'verse', name: 'Verse', progression, chordGroups: { left: [], right: [] }, ...options }],
 });
 
-const resetStoryData = async (fixture?: SongFixture | SongFixture[], activeView: 'songs' | 'pinned' | 'chord-explorer' = 'songs', pinnedChords: string[] = []) => {
+const resetStoryData = async (fixture?: SongFixture | SongFixture[], activeView: 'songs' | 'pinned' | 'chord-explorer' | 'songs-create' = 'songs', pinnedChords: string[] = []) => {
   await new Promise<void>((resolve) => {
     const request = window.indexedDB.deleteDatabase('breezypiano-browser-data');
     request.onsuccess = request.onerror = request.onblocked = () => resolve();
@@ -209,6 +209,52 @@ export const SelectedSongHeaderControls: Story = {
   },
 };
 
+export const CompletedSongGuideHasNoFooter: Story = {
+  beforeEach: async () => resetStoryData({ ...song('C'), bpm: 240 }),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
+    const waitButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Wait for correct notes"]');
+    await expect(playButton).not.toBeNull();
+    await userEvent.click(waitButton!);
+    await userEvent.click(playButton!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+    assertRequirement('CHORD-EXPLORER-GUIDE-1', Boolean(canvasElement.querySelector('[data-testid="guide-microphone-timing"]')), 'Active song guides retain microphone timing.');
+    for (let attempt = 0; attempt < 80 && canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+    assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
+    assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'), 'Completed song guides hide microphone timing.');
+  },
+};
+
+export const NewSongOverviewStartsCollapsed: Story = {
+  beforeEach: () => resetStoryData(undefined, 'songs-create'),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Song title"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const title = canvasElement.querySelector<HTMLInputElement>('[aria-label="Song title"]');
+    const artist = canvasElement.querySelector<HTMLInputElement>('[aria-label="Artist"]');
+    await expect(title).not.toBeNull();
+    await userEvent.type(title!, 'New song');
+    await userEvent.type(artist!, 'New artist');
+    await userEvent.click(canvasElement.querySelector('[type="submit"]')!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-overview-toggle"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const toggle = canvasElement.querySelector<HTMLButtonElement>('[data-testid="song-chord-overview-toggle"]');
+    assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Newly created songs start with their chords overview collapsed.');
+    const addSection = [...canvasElement.querySelectorAll('button')].find((button) => button.textContent?.includes('Add section'));
+    await expect(addSection).not.toBeNull();
+    await userEvent.click(addSection!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Add chord to New section line 1"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const chordInput = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to New section line 1"]');
+    await expect(chordInput).not.toBeNull();
+    await userEvent.type(chordInput!, 'C{Enter}');
+    assertRequirement('PIA-30-OVERVIEW-022', Boolean(canvasElement.querySelector('[data-lane-item]')), 'The test chord is added to the new song.');
+    assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Adding chords keeps a new song overview collapsed.');
+  },
+};
+
 export const PinnedViewWithoutPanels: Story = {
   args: { initialChord: 'C' },
   beforeEach: () => resetStoryData(undefined, 'pinned', ['C']),
@@ -249,6 +295,60 @@ export const ChordExplorerWithoutPanels: Story = {
     await expect(details).not.toBeNull();
     await expect(panel!.querySelector('[data-slot="card"]')).toBeNull();
     await expect(details!.className).not.toMatch(/border-white\/8|bg-black\/15/);
+    const chordInput = canvasElement.querySelector<HTMLInputElement>('#chord-name');
+    await userEvent.clear(chordInput!);
+    await userEvent.type(chordInput!, 'C');
+    const piano = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
+    assertRequirement('CHORD-EXPLORER-KEYBOARD-8', ['60', '64', '67'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'Selected chord tones appear as gray previews on the global keyboard.');
+    const pianoInput = piano?.querySelector<HTMLElement>('[role="application"]');
+    pianoInput?.focus();
+    for (const code of ['KeyA', 'KeyD', 'KeyG', 'KeyJ']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 200));
+    assertRequirement('CHORD-EXPLORER-PIANO-7', ['60', '64', '67', '71'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-played="true"]`)), 'The computer keyboard plays four simultaneous notes.');
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyJ', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && Boolean(chordInput?.value.trim()), 'Releasing played notes retains the recognized chord and its theory.');
+    const recognizedChord = chordInput?.value;
+    for (const code of ['KeyW']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === recognizedChord, 'Releasing an incomplete note restores the previous recognized chord and its theory.');
+    await userEvent.clear(chordInput!);
+    await userEvent.type(chordInput!, 'C');
+    for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="1st inversion"][aria-pressed="true"]')) && ['64', '67', '72'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'A fast release restores the recognized chord in its detected inversion.');
+    await userEvent.click(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"]')!);
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"][aria-pressed="true"]')), 'The ordinary inversion controls remain available after restoring an inverted chord.');
+    await userEvent.clear(chordInput!);
+    await userEvent.type(chordInput!, 'C*');
+    pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === 'C*', 'Releasing an incomplete note restores a starred chord selection.');
+    await userEvent.clear(chordInput!);
+    pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-8', !canvasElement.querySelector('[data-testid="chord-details"]') && !chordInput?.value.trim() && !canvasElement.querySelector('[data-testid="chord-explorer-content"] [role="alert"]') && !canvasElement.textContent?.includes('A single note is being held.'), 'Releasing an unrecognized note with no saved chord clears transient selection and pending analysis.');
+  },
+};
+
+export const PlayedComputerChordHighlightsSongShard: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    const { items } = await waitForLane(canvasElement);
+    const firstChord = items[0]?.querySelector('button');
+    const pianoInput = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard"] [role="application"]');
+    pianoInput?.focus();
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    for (let attempt = 0; attempt < 40 && !firstChord?.className.includes('border-amber-200'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord?.className.includes('border-amber-200') && firstChord.className.includes('text-amber-100')), 'Playing a matching chord highlights its song shard.');
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord && !firstChord.className.includes('border-amber-200')), 'Releasing the final note clears temporary chord shard feedback.');
   },
 };
 

@@ -84,7 +84,8 @@ Song view is the editable, playable representation of a song. A section contains
 ## Chords
 
 - A chord represents notes played together.
-- PIA-30-OVERVIEW-001: In Chords mode, an expanded `Chords overview` appears before the song sections and can be collapsed; it is expanded by default.
+- PIA-30-OVERVIEW-001: In Chords mode, `Chords overview` appears before the song sections and can be collapsed; existing songs are expanded by default.
+- PIA-30-OVERVIEW-022: A new song starts with `Chords overview` collapsed, and adding chords does not automatically expand it.
 - PIA-30-OVERVIEW-002: The overview shows each distinct chord identity once across the song, ordered by first appearance; chord quality, extensions, and slash bass distinguish identities, while octave and voicing do not.
 - PIA-30-OVERVIEW-003: Each overview row shows the chord name and a compact piano keyboard in standard root position; keys match the global piano's white-key width, and each row shows its chord tones with two-semitone padding while aligning the song tonic across rows.
 - PIA-30-OVERVIEW-004: The editable `Song key: <key>` label appears below the overview heading; no key label or vertical guide line appears above the keyboards.
@@ -356,7 +357,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-031: Reloading Songs restores the selected song's visual mode, and Falling notes starts at the song beginning.
 - SONG-VIEW-032: Paused Falling notes includes the one-bar count-in runway, placing the first notes where they appear when guided playback starts.
 - SONG-VIEW-033: Starting Falling notes centers the global keyboard and note lanes on the selected song's pitch range.
-- SONG-VIEW-034: The global keyboard centers the song pitch range on entry, then stays still until active notes approach the visible edges.
+- SONG-VIEW-034: The global keyboard centers the song pitch range on entry and ignores stale previews while waiting for active notes near visible edges.
 - SONG-VIEW-035: Falling playback uses the selected song BPM for canonical and projected score notes.
 - SONG-VIEW-036: Changing BPM during Falling playback preserves the current musical position.
 - SONG-VIEW-037: Voice playback selects the requested song and rejects Falling playback when that mode is disabled.

@@ -277,6 +277,69 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(onToggleNote).toHaveBeenCalledWith(62);
   });
 
+  it('CHORD-EXPLORER-KEYBOARD-9: centers around active and gray preview notes together', () => {
+    const onScrollLeftChange = vi.fn();
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect((midi - 21) * 20, 0, 20, 100) : new DOMRect();
+    });
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
+    try {
+      render(<PianoKeyboard activeNotes={[60]} previewNotes={[96]} centerPreviewNotesWithActive interactive onScrollLeftChange={onScrollLeftChange} />);
+      expect(onScrollLeftChange).toHaveBeenCalledWith(940);
+    } finally {
+      requestFrame.mockRestore();
+      bounds.mockRestore();
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
+    }
+  });
+
+  it('AI-CHAT-116: inline preview sequences center on sounding notes only', () => {
+    const onScrollLeftChange = vi.fn();
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect((midi - 21) * 20, 0, 20, 100) : new DOMRect();
+    });
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
+    try {
+      render(<PianoKeyboard activeNotes={[60]} previewNotes={[96]} interactive onScrollLeftChange={onScrollLeftChange} />);
+      expect(onScrollLeftChange).toHaveBeenCalledWith(580);
+    } finally {
+      requestFrame.mockRestore();
+      bounds.mockRestore();
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
+    }
+  });
+
+  it('CHORD-EXPLORER-KEYBOARD-10: starts at C4 when no notes are selected', () => {
+    const onScrollLeftChange = vi.fn();
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect((midi - 21) * 20, 0, 20, 100) : new DOMRect();
+    });
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
+    try {
+      render(<PianoKeyboard activeNotes={[]} initialCenterNote={60} interactive onScrollLeftChange={onScrollLeftChange} />);
+      expect(onScrollLeftChange).toHaveBeenCalledWith(580);
+    } finally {
+      requestFrame.mockRestore();
+      bounds.mockRestore();
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
+    }
+  });
+
   it('SONG-VIEW-033/044: marks white and black song pitches for centering without highlighting them', () => {
     const onScrollLeftChange = vi.fn();
     const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
@@ -326,6 +389,36 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
       if (originalScrollTo) Object.defineProperty(HTMLElement.prototype, 'scrollTo', originalScrollTo);
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
       bounds.mockRestore();
+    }
+  });
+
+  it('SONG-VIEW-034: ignores preview notes while a song pitch range controls centering', () => {
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const originalScrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo');
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      const scrollLeft = this.closest('[role="application"]')?.scrollLeft ?? 0;
+      return Number.isFinite(midi) ? new DOMRect((midi - 21) * 20 - scrollLeft, 0, 20, 100) : new DOMRect();
+    });
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
+    try {
+      const { rerender } = render(<PianoKeyboard activeNotes={[]} centerNotes={[60]} centerActiveNotes={false} interactive />);
+      now.mockReturnValue(1000);
+      rerender(<PianoKeyboard activeNotes={[]} previewNotes={[96]} centerNotes={[60]} centerActiveNotes={false} interactive />);
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      requestFrame.mockRestore();
+      now.mockRestore();
+      if (originalScrollTo) Object.defineProperty(HTMLElement.prototype, 'scrollTo', originalScrollTo);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+      bounds.mockRestore();
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
     }
   });
 });

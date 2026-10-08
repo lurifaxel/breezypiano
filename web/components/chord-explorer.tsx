@@ -26,8 +26,6 @@ import {
   Copy,
   GripVertical,
   Library,
-  Mic,
-  MicOff,
   Menu,
   MoreHorizontal,
   Music2,
@@ -39,6 +37,8 @@ import {
   Trash2,
   Volume2,
   X,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -754,6 +754,10 @@ export function ChordExplorer({
     ? noteNames(selectedKeys)[0] ?? null
     : null;
   const selectedKeysRef = useRef(selectedKeys);
+  const initialSelectedChord = parseToneAsChord(initialChord) ?? parseChord(initialChord);
+  const lastRecognizedChordRef = useRef(initialSelectedChord && initialSelectedChord.quality !== 'tone'
+    ? { notes: selectedKeys, name: initialSelectedChord.name, inversion: 0 }
+    : null);
   const recordActivityRef = useRef<(input: Omit<PracticeActivityEvent, 'id' | 'occurredAt'>, occurredAt?: number) => void>(() => {});
   const applyMidiNotesRef = useRef<(notes: Iterable<number>) => void>(() => undefined);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
@@ -851,6 +855,39 @@ export function ChordExplorer({
   const hasChordQuery =
     chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0 && !midiAnalysisPending);
 
+  const rememberRecognizedChord = useCallback((notes: number[], name: string, inversion = 0) => {
+    const normalizedName = name.replace(/\*$/, '');
+    const chord = parseToneAsChord(normalizedName) ?? parseChord(normalizedName);
+    lastRecognizedChordRef.current = chord && chord.quality !== 'tone' ? { notes: [...notes], name, inversion } : null;
+  }, []);
+
+  const restoreLastRecognizedChord = () => {
+    const chord = lastRecognizedChordRef.current;
+    if (midiAnalysisTimerRef.current !== null) window.clearTimeout(midiAnalysisTimerRef.current);
+    midiAnalysisTimerRef.current = null;
+    setMidiAnalysisPending(false);
+    if (!chord) {
+      selectedKeysRef.current = [];
+      setSelectedKeys([]);
+      setChordQuery('');
+      setSelectedInversion(0);
+      setMidiAnalysis(null);
+      return;
+    }
+    selectedKeysRef.current = chord.notes;
+    setSelectedKeys(chord.notes);
+    setChordQuery(chord.name);
+    setSelectedInversion(chord.inversion);
+    setMidiAnalysis(analyzeChord(chord.notes));
+  };
+
+  const finishKeyboardNotes = () => {
+    setMidiMatchedChord(null);
+    if (midiHighlightTimerRef.current !== null) window.clearTimeout(midiHighlightTimerRef.current);
+    midiHighlightTimerRef.current = null;
+    restoreLastRecognizedChord();
+  };
+
   const handleChordNameChange = (value: string) => {
     setMidiAnalysisPending(false);
     setMidiAnalysis(null);
@@ -859,15 +896,16 @@ export function ChordExplorer({
     const nextChord = parseToneAsChord(value.replace(/\*$/, '')) ?? parseChord(value.replace(/\*$/, ''));
     selectedKeysRef.current = nextChord?.midiNotes ?? [];
     setSelectedKeys(nextChord?.midiNotes ?? []);
+    rememberRecognizedChord(nextChord?.midiNotes ?? [], value, 0);
   };
 
   const clearChord = useCallback(() => {
     setMidiAnalysisPending(false);
     setMidiAnalysis(null);
-    selectedKeysRef.current = [];
     setSelectedKeys([]);
     setChordQuery('');
     setSelectedInversion(0);
+    lastRecognizedChordRef.current = null;
   }, []);
 
   const advanceInversion = useCallback(() => {
@@ -875,10 +913,10 @@ export function ChordExplorer({
       return;
     const nextInversion = (selectedInversion + 1) % inversions.length;
     const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
-    selectedKeysRef.current = nextKeys;
     setSelectedInversion(nextInversion);
     setSelectedKeys(nextKeys);
-  }, [baseChord, inversions, selectedInversion, selectedKeys]);
+    rememberRecognizedChord(nextKeys, baseChord.name, nextInversion);
+  }, [baseChord, inversions, rememberRecognizedChord, selectedInversion, selectedKeys]);
 
   const toggleSelectedKey = (midi: number) => {
     recordActivityRef.current({ kind: 'note_selection', source: 'screen', pitch: midi });
@@ -893,6 +931,7 @@ export function ChordExplorer({
     setMidiAnalysis(nextAnalysis);
     setChordQuery(nextAnalysis?.chord.name ?? '?');
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
+    rememberRecognizedChord(nextKeys, nextAnalysis?.chord.name ?? '', nextAnalysis?.inversion ?? 0);
     const selectedSongChord = selectedSongChordLocation;
     if (selectedSongChord) persistSongChordEditRef.current(selectedSongChord, nextAnalysis?.chord.name ?? '?', nextKeys);
   };
@@ -902,6 +941,7 @@ export function ChordExplorer({
     setMidiAnalysis(nextAnalysis);
     setChordQuery(nextAnalysis?.chord.name ?? '');
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
+    if (nextAnalysis) rememberRecognizedChord(notes, nextAnalysis.chord.name, nextAnalysis.inversion);
   };
 
   const playChord = useCallback(async (midiNotes: number[], durationMs?: number, overlap = false) => {
@@ -954,10 +994,16 @@ export function ChordExplorer({
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     setMidiActiveNotes(nextKeys);
+    if (!nextKeys.length) {
+      finishKeyboardNotes();
+      return;
+    }
     setMidiAnalysisPending(true);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
+    const analysis = analyzeChord(nextKeys);
+    if (detected && detected.quality !== 'tone') rememberRecognizedChord(nextKeys, detected.name, analysis?.inversion ?? 0);
     logGuideEvent('midiAttempt', { notes: nextKeys, detectedChord: detected?.name ?? null });
     setMidiMatchedChord(detected?.name ?? null);
     const focusedInput = activeChordInputRef.current;
@@ -1016,8 +1062,6 @@ export function ChordExplorer({
     setMidiHeldNotes([...new Set([...nextHeldNotes, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
     if (message.type === 'noteoff') {
       setMidiActiveNotes(nextHeldNotes);
-      selectedKeysRef.current = nextHeldNotes;
-      setSelectedKeys(nextHeldNotes);
       focusedMidiChordKeyRef.current = null;
       // A repeated target can have the same MIDI signature as the previous
       // target. Allow its next press to advance the guide again.
@@ -1050,7 +1094,9 @@ export function ChordExplorer({
       }
     }
     const nextNotes = midiChordLatchRef.current.handle(message);
-    if (nextNotes) applyMidiNotes(nextNotes);
+    if (message.type === 'noteoff') {
+      if (!nextHeldNotes.length && !computerHeldNotesRef.current.size) finishKeyboardNotes();
+    } else if (nextNotes) applyMidiNotes(nextNotes);
   };
 
   const attachFirstMidiInput = (access: MIDIAccess) => {
@@ -1247,7 +1293,9 @@ export function ChordExplorer({
       const activityNote = computerActivityNotesRef.current.get(event.code);
       if (activityNote) recordActivityRef.current({ kind: 'note_off', source: 'computer-keyboard', noteId: activityNote.id, pitch: activityNote.pitch, velocity: 0 }, performance.timeOrigin + event.timeStamp);
       computerActivityNotesRef.current.delete(event.code);
-      applyMidiNotesRef.current(computerHeldNotesRef.current.values());
+      const remainingNotes = [...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b);
+      setMidiActiveNotes(remainingNotes);
+      if (!remainingNotes.length) finishKeyboardNotes();
     };
     window.addEventListener('keydown', handleShortcut);
     window.addEventListener('keydown', handleComputerNoteDown);
@@ -1547,11 +1595,11 @@ export function ChordExplorer({
   const [songGuideCountingIn, setSongGuideCountingIn] = useState<Record<string, boolean>>({});
   const [songSectionPlayback, setSongSectionPlayback] = useState<Record<string, { currentIndex: number; followingIndex: number | null } | null>>({});
   const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { guideIndex: number; sectionId: string; chordIndex: number; notes: number[] } | null>>({});
+  const [microphoneTiming, setMicrophoneTiming] = useState(false);
   const [songGuideReleaseNotes, setSongGuideReleaseNotes] = useState<Record<string, number[]>>({});
   const [guidedResults, setGuidedResults] = useState<GuidedResult[]>([]);
   const [timingEvents, setTimingEvents] = useState<Record<string, TimingEvent[]>>({});
   const [guideStartedAt, setGuideStartedAt] = useState<Record<string, number>>({});
-  const [microphoneTiming, setMicrophoneTiming] = useState(false);
   const [openAiKey, setOpenAiKey] = useState('');
   const [accountReady, setAccountReady] = useState(false);
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(false);
@@ -2516,10 +2564,13 @@ export function ChordExplorer({
     const storedChord = section && song ? parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0, section.chordModes)[location.chordIndex] : null;
     if (storedChord?.midiSequence?.length) {
       const notes = [...new Set(storedChord.midiSequence.map((note) => note.pitch))];
+      const analysis = analyzeChord(notes);
       selectedKeysRef.current = notes;
       setSelectedKeys(notes);
       setChordQuery(chord);
-      setMidiAnalysis(analyzeChord(notes));
+      setMidiAnalysis(analysis);
+      setSelectedInversion(analysis?.inversion ?? 0);
+      rememberRecognizedChord(notes, chord, analysis?.inversion ?? 0);
       return;
     }
     if (!storedChord?.midiNotes?.length) {
@@ -2527,10 +2578,12 @@ export function ChordExplorer({
       return;
     }
     selectedKeysRef.current = storedChord.midiNotes;
+    const analysis = analyzeChord(storedChord.midiNotes);
     setSelectedKeys(storedChord.midiNotes);
     setChordQuery(chord);
-    setMidiAnalysis(analyzeChord(storedChord.midiNotes));
-    setSelectedInversion(analyzeChord(storedChord.midiNotes)?.inversion ?? 0);
+    setMidiAnalysis(analysis);
+    setSelectedInversion(analysis?.inversion ?? 0);
+    rememberRecognizedChord(storedChord.midiNotes, chord, analysis?.inversion ?? 0);
   };
 
   const chordRowEndIndex = (section: SongSection, rowStartIndex: number, chordCount: number) =>
@@ -2973,6 +3026,7 @@ export function ChordExplorer({
       score: createEmptyScoreGraph(songTitle.trim(), songArtist.trim()),
       bpm: DEFAULT_SONG_BPM,
     }]);
+    setSongChordOverviewExpandedState(songId, false);
     setSongTitle('');
     setSongArtist('');
     setSelectedSongId(songId);
@@ -3047,6 +3101,7 @@ export function ChordExplorer({
       const scoreResult = buildScoreForSections(action.title.trim(), action.artist.trim(), sections);
       if (!scoreResult.ok) return fail('The requested score graph was invalid', { errorCount: scoreResult.errors.length });
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections, score: scoreResult.value, ...(action.spotifyTrackUrl ? { spotifyTrackUrl: normalizeSpotifyTrackUrl(action.spotifyTrackUrl) ?? undefined } : {}) }]);
+      setSongChordOverviewExpandedState(songId, false);
       setSelectedSongId(songId);
       setActiveView('songs');
       return done();
@@ -3938,7 +3993,19 @@ export function ChordExplorer({
     ? selectedSongFollowingChord.midiNotes
     : selectedSongFollowingChord ? parseChord(selectedSongFollowingChord.name)?.midiNotes ?? [] : [];
   const noteGuideNotes = selectedSongNoteGuideCluster?.map((note) => note.pitch) ?? [];
-  const isGuideMode = activeView === 'songs' && selectedSongMode === 'chords' && Boolean(selectedSongId && (songGuidePlaying[selectedSongId] || (selectedSongGuideChords.length > 0 && selectedSongGuideIndex >= selectedSongGuideChords.length)));
+  const isSongGuideComplete = selectedSongGuideChords.length > 0 && selectedSongGuideIndex >= selectedSongGuideChords.length;
+  const isGuideMode = activeView === 'songs' && selectedSongMode === 'chords' && Boolean(selectedSongId && (songGuidePlaying[selectedSongId] || isSongGuideComplete));
+  useEffect(() => {
+    if (!isSongGuideComplete || !microphoneTiming) return;
+    const timer = window.setTimeout(() => {
+      if (microphoneTimerRef.current !== null) window.clearInterval(microphoneTimerRef.current);
+      microphoneTimerRef.current = null;
+      microphoneStreamRef.current?.getTracks().forEach((track) => track.stop());
+      microphoneStreamRef.current = null;
+      setMicrophoneTiming(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [isSongGuideComplete, microphoneTiming]);
   const isNoteGuideMode = activeView === 'songs' && selectedSongMode !== 'chords' && Boolean(selectedSongId && songGuidePlaying[selectedSongId]);
   const globalKeyboardHints = isGuideMode ? guideNotes : isNoteGuideMode ? noteGuideNotes : [];
   const globalKeyboardActiveNotes = isGuideMode
@@ -4264,6 +4331,7 @@ export function ChordExplorer({
                       const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
                       selectedKeysRef.current = nextKeys;
                       setSelectedKeys(nextKeys);
+                      rememberRecognizedChord(nextKeys, baseChord?.name ?? chordQuery, nextInversion);
                     }}
                   />
                 ) : selectedSingleNote ? (
@@ -4388,6 +4456,9 @@ export function ChordExplorer({
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
+          previewNotes={selectedKeys}
+          centerPreviewNotesWithActive
+          initialCenterNote={60}
           centerNotes={fallingKeyboardCenterNotes}
           playedNotes={globalKeyboardPlayedNotes}
           playedNotesStrong={Boolean(midiMatchedChord)}
@@ -4402,7 +4473,7 @@ export function ChordExplorer({
           showNoteNames={showNoteNames}
           className="h-24 rounded-lg sm:h-32 lg:h-36"
         />
-        {isGuideMode ? <div className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">{selectedSongGuideIndex >= selectedSongGuideChords.length ? 'You reached the end of the song.' : `Play ${parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard`}</p><Button type="button" variant="outline" size="sm" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
+        {isGuideMode && !isSongGuideComplete ? <div data-testid="song-guide-status" className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">Play {parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard</p><Button type="button" variant="outline" size="sm" data-testid="guide-microphone-timing" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
       </div>
       {shouldShowNewSongShortcut(activeView) ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>
