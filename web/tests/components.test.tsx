@@ -330,7 +330,7 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
     const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
     try {
-      render(<PianoKeyboard activeNotes={[]} initialCenterNote={60} interactive onScrollLeftChange={onScrollLeftChange} />);
+      render(<PianoKeyboard activeNotes={[]} previewNotes={[60, 64, 67]} centerPreviewNotesWithActive initialCenterNote={60} interactive onScrollLeftChange={onScrollLeftChange} />);
       expect(onScrollLeftChange).toHaveBeenCalledWith(580);
     } finally {
       requestFrame.mockRestore();
