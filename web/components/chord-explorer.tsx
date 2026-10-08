@@ -1001,7 +1001,8 @@ export function ChordExplorer({
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
-    if (detected && detected.quality !== 'tone') rememberRecognizedChord(nextKeys, detected.name, 0);
+    const analysis = analyzeChord(nextKeys);
+    if (detected && detected.quality !== 'tone') rememberRecognizedChord(nextKeys, detected.name, analysis?.inversion ?? 0);
     logGuideEvent('midiAttempt', { notes: nextKeys, detectedChord: detected?.name ?? null });
     setMidiMatchedChord(detected?.name ?? null);
     const focusedInput = activeChordInputRef.current;
