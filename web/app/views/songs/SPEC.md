@@ -85,7 +85,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 - A chord represents notes played together.
 - PIA-30-OVERVIEW-001: In Chords mode, `Chords overview` appears before the song sections and can be collapsed; existing songs are expanded by default.
-- PIA-30-OVERVIEW-017: A newly created song starts with `Chords overview` collapsed.
+- PIA-30-OVERVIEW-017: A new song starts with `Chords overview` collapsed, and adding chords does not automatically expand it.
 - PIA-30-OVERVIEW-002: The overview shows each distinct chord identity once across the song, ordered by first appearance; chord quality, extensions, and slash bass distinguish identities, while octave and voicing do not.
 - PIA-30-OVERVIEW-003: Each overview row shows the chord name and a compact piano keyboard in standard root position; keys match the global piano's white-key width, and each row shows its chord tones with two-semitone padding while aligning the song tonic across rows.
 - PIA-30-OVERVIEW-004: The editable `Song key: <key>` label appears below the overview heading; no key label or vertical guide line appears above the keyboards.
