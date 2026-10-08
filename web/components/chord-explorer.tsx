@@ -4464,6 +4464,7 @@ export function ChordExplorer({
           playedNotesStrong={Boolean(midiMatchedChord)}
           hintNotes={globalKeyboardHints}
           upcomingHintNotes={isGuideMode ? followingGuideNotes : []}
+          guided={isGuideMode}
           centerActiveNotes={!isGuideMode && !isNoteGuideMode}
           onScrollLeftChange={setGlobalKeyboardScrollLeft}
           scrollLeft={globalKeyboardScrollLeft}
@@ -4473,7 +4474,7 @@ export function ChordExplorer({
           showNoteNames={showNoteNames}
           className="h-24 rounded-lg sm:h-32 lg:h-36"
         />
-        {isGuideMode && !isSongGuideComplete ? <div data-testid="song-guide-status" className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">Play {parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · yellow outline = play now · teal outline = coming next · yellow keys = your keyboard</p><Button type="button" variant="outline" size="sm" data-testid="guide-microphone-timing" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
+        {isGuideMode && !isSongGuideComplete ? <div data-testid="song-guide-status" className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">Play {parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · grey keys = play now · dim grey keys = coming next · yellow keys = your keyboard</p><Button type="button" variant="outline" size="sm" data-testid="guide-microphone-timing" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
       </div>
       {shouldShowNewSongShortcut(activeView) ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>
