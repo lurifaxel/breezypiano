@@ -128,7 +128,7 @@ export function PianoKeyboard({
     const frame = window.requestAnimationFrame(() => {
       const isPreviewCentering = !centerActiveNotes || (!activeNotes.length && !isCenteringSongNotes);
       const initialSongCentering = isCenteringSongNotes && centeredSongPitchRangeRef.current !== centeringKey;
-      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : initialSongCentering ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"], [data-preview="true"]';
+      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : isCenteringSongNotes ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"], [data-preview="true"]';
       const activeElements = [...viewport.querySelectorAll<HTMLElement>(selector)];
       if (!activeElements.length) return;
       const activeBounds = activeElements.reduce((bounds, element) => {

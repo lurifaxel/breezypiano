@@ -752,6 +752,10 @@ export function ChordExplorer({
     ? noteNames(selectedKeys)[0] ?? null
     : null;
   const selectedKeysRef = useRef(selectedKeys);
+  const initialSelectedChord = parseToneAsChord(initialChord) ?? parseChord(initialChord);
+  const lastRecognizedChordRef = useRef(initialSelectedChord && initialSelectedChord.quality !== 'tone'
+    ? { notes: selectedKeys, name: initialSelectedChord.name, inversion: 0 }
+    : null);
   const recordActivityRef = useRef<(input: Omit<PracticeActivityEvent, 'id' | 'occurredAt'>, occurredAt?: number) => void>(() => {});
   const applyMidiNotesRef = useRef<(notes: Iterable<number>) => void>(() => undefined);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
@@ -849,6 +853,31 @@ export function ChordExplorer({
   const hasChordQuery =
     chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0 && !midiAnalysisPending);
 
+  const rememberRecognizedChord = useCallback((notes: number[], name: string, inversion = 0) => {
+    const chord = parseToneAsChord(name) ?? parseChord(name);
+    lastRecognizedChordRef.current = chord && chord.quality !== 'tone' ? { notes: [...notes], name, inversion } : null;
+  }, []);
+
+  const restoreLastRecognizedChord = () => {
+    const chord = lastRecognizedChordRef.current;
+    if (!chord) return;
+    if (midiAnalysisTimerRef.current !== null) window.clearTimeout(midiAnalysisTimerRef.current);
+    midiAnalysisTimerRef.current = null;
+    setMidiAnalysisPending(false);
+    selectedKeysRef.current = chord.notes;
+    setSelectedKeys(chord.notes);
+    setChordQuery(chord.name);
+    setSelectedInversion(chord.inversion);
+    setMidiAnalysis(analyzeChord(chord.notes));
+  };
+
+  const finishKeyboardNotes = () => {
+    setMidiMatchedChord(null);
+    if (midiHighlightTimerRef.current !== null) window.clearTimeout(midiHighlightTimerRef.current);
+    midiHighlightTimerRef.current = null;
+    restoreLastRecognizedChord();
+  };
+
   const handleChordNameChange = (value: string) => {
     setMidiAnalysisPending(false);
     setMidiAnalysis(null);
@@ -857,15 +886,16 @@ export function ChordExplorer({
     const nextChord = parseToneAsChord(value.replace(/\*$/, '')) ?? parseChord(value.replace(/\*$/, ''));
     selectedKeysRef.current = nextChord?.midiNotes ?? [];
     setSelectedKeys(nextChord?.midiNotes ?? []);
+    rememberRecognizedChord(nextChord?.midiNotes ?? [], value, 0);
   };
 
   const clearChord = useCallback(() => {
     setMidiAnalysisPending(false);
     setMidiAnalysis(null);
-    selectedKeysRef.current = [];
     setSelectedKeys([]);
     setChordQuery('');
     setSelectedInversion(0);
+    lastRecognizedChordRef.current = null;
   }, []);
 
   const advanceInversion = useCallback(() => {
@@ -873,10 +903,10 @@ export function ChordExplorer({
       return;
     const nextInversion = (selectedInversion + 1) % inversions.length;
     const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
-    selectedKeysRef.current = nextKeys;
     setSelectedInversion(nextInversion);
     setSelectedKeys(nextKeys);
-  }, [baseChord, inversions, selectedInversion, selectedKeys]);
+    rememberRecognizedChord(nextKeys, inversions[nextInversion]?.name ?? baseChord.name, nextInversion);
+  }, [baseChord, inversions, rememberRecognizedChord, selectedInversion, selectedKeys]);
 
   const toggleSelectedKey = (midi: number) => {
     recordActivityRef.current({ kind: 'note_selection', source: 'screen', pitch: midi });
@@ -891,6 +921,7 @@ export function ChordExplorer({
     setMidiAnalysis(nextAnalysis);
     setChordQuery(nextAnalysis?.chord.name ?? '?');
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
+    rememberRecognizedChord(nextKeys, nextAnalysis?.chord.name ?? '', nextAnalysis?.inversion ?? 0);
     const selectedSongChord = selectedSongChordLocation;
     if (selectedSongChord) persistSongChordEditRef.current(selectedSongChord, nextAnalysis?.chord.name ?? '?', nextKeys);
   };
@@ -900,6 +931,7 @@ export function ChordExplorer({
     setMidiAnalysis(nextAnalysis);
     setChordQuery(nextAnalysis?.chord.name ?? '');
     setSelectedInversion(nextAnalysis?.inversion ?? 0);
+    if (nextAnalysis) rememberRecognizedChord(notes, nextAnalysis.chord.name, nextAnalysis.inversion);
   };
 
   const playChord = useCallback(async (midiNotes: number[], durationMs?: number, overlap = false) => {
@@ -952,11 +984,15 @@ export function ChordExplorer({
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     setMidiActiveNotes(nextKeys);
-    if (!nextKeys.length) return;
+    if (!nextKeys.length) {
+      finishKeyboardNotes();
+      return;
+    }
     setMidiAnalysisPending(true);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
     const detected = identifyChord(nextKeys);
+    if (detected && detected.quality !== 'tone') rememberRecognizedChord(nextKeys, detected.name, 0);
     logGuideEvent('midiAttempt', { notes: nextKeys, detectedChord: detected?.name ?? null });
     setMidiMatchedChord(detected?.name ?? null);
     const focusedInput = activeChordInputRef.current;
@@ -1047,7 +1083,9 @@ export function ChordExplorer({
       }
     }
     const nextNotes = midiChordLatchRef.current.handle(message);
-    if (nextNotes) applyMidiNotes(nextNotes);
+    if (message.type === 'noteoff') {
+      if (!nextHeldNotes.length && !computerHeldNotesRef.current.size) finishKeyboardNotes();
+    } else if (nextNotes) applyMidiNotes(nextNotes);
   };
 
   const attachFirstMidiInput = (access: MIDIAccess) => {
@@ -1244,7 +1282,9 @@ export function ChordExplorer({
       const activityNote = computerActivityNotesRef.current.get(event.code);
       if (activityNote) recordActivityRef.current({ kind: 'note_off', source: 'computer-keyboard', noteId: activityNote.id, pitch: activityNote.pitch, velocity: 0 }, performance.timeOrigin + event.timeStamp);
       computerActivityNotesRef.current.delete(event.code);
-      setMidiActiveNotes([...computerHeldNotesRef.current.values()].sort((a, b) => a - b));
+      const remainingNotes = [...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b);
+      setMidiActiveNotes(remainingNotes);
+      if (!remainingNotes.length) finishKeyboardNotes();
     };
     window.addEventListener('keydown', handleShortcut);
     window.addEventListener('keydown', handleComputerNoteDown);

@@ -306,6 +306,11 @@ export const ChordExplorerWithoutPanels: Story = {
     pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyJ', altKey: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 450));
     assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && Boolean(chordInput?.value.trim()), 'Releasing played notes retains the recognized chord and its theory.');
+    const recognizedChord = chordInput?.value;
+    for (const code of ['KeyW']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === recognizedChord, 'Releasing an incomplete note restores the previous recognized chord and its theory.');
   },
 };
 
@@ -320,6 +325,8 @@ export const PlayedComputerChordHighlightsSongShard: Story = {
     for (let attempt = 0; attempt < 40 && !firstChord?.className.includes('border-amber-200'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord?.className.includes('border-amber-200') && firstChord.className.includes('text-amber-100')), 'Playing a matching chord highlights its song shard.');
     for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord && !firstChord.className.includes('border-amber-200')), 'Releasing the final note clears temporary chord shard feedback.');
   },
 };
 

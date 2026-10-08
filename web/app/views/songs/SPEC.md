@@ -357,7 +357,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-031: Reloading Songs restores the selected song's visual mode, and Falling notes starts at the song beginning.
 - SONG-VIEW-032: Paused Falling notes includes the one-bar count-in runway, placing the first notes where they appear when guided playback starts.
 - SONG-VIEW-033: Starting Falling notes centers the global keyboard and note lanes on the selected song's pitch range.
-- SONG-VIEW-034: The global keyboard centers the song pitch range on entry, then stays still until active notes approach the visible edges.
+- SONG-VIEW-034: The global keyboard centers the song pitch range on entry and ignores stale previews while waiting for active notes near visible edges.
 - SONG-VIEW-035: Falling playback uses the selected song BPM for canonical and projected score notes.
 - SONG-VIEW-036: Changing BPM during Falling playback preserves the current musical position.
 - SONG-VIEW-037: Voice playback selects the requested song and rejects Falling playback when that mode is disabled.
