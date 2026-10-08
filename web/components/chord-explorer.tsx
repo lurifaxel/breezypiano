@@ -862,10 +862,17 @@ export function ChordExplorer({
 
   const restoreLastRecognizedChord = () => {
     const chord = lastRecognizedChordRef.current;
-    if (!chord) return;
     if (midiAnalysisTimerRef.current !== null) window.clearTimeout(midiAnalysisTimerRef.current);
     midiAnalysisTimerRef.current = null;
     setMidiAnalysisPending(false);
+    if (!chord) {
+      selectedKeysRef.current = [];
+      setSelectedKeys([]);
+      setChordQuery('');
+      setSelectedInversion(0);
+      setMidiAnalysis(null);
+      return;
+    }
     selectedKeysRef.current = chord.notes;
     setSelectedKeys(chord.notes);
     setChordQuery(chord.name);
@@ -2555,10 +2562,13 @@ export function ChordExplorer({
     const storedChord = section && song ? parseProgression(section.progression, section.chordVoicings, section.midiSequences, song.transposeOffset ?? 0, section.chordModes)[location.chordIndex] : null;
     if (storedChord?.midiSequence?.length) {
       const notes = [...new Set(storedChord.midiSequence.map((note) => note.pitch))];
+      const analysis = analyzeChord(notes);
       selectedKeysRef.current = notes;
       setSelectedKeys(notes);
       setChordQuery(chord);
-      setMidiAnalysis(analyzeChord(notes));
+      setMidiAnalysis(analysis);
+      setSelectedInversion(analysis?.inversion ?? 0);
+      rememberRecognizedChord(notes, chord, analysis?.inversion ?? 0);
       return;
     }
     if (!storedChord?.midiNotes?.length) {
@@ -2566,10 +2576,12 @@ export function ChordExplorer({
       return;
     }
     selectedKeysRef.current = storedChord.midiNotes;
+    const analysis = analyzeChord(storedChord.midiNotes);
     setSelectedKeys(storedChord.midiNotes);
     setChordQuery(chord);
-    setMidiAnalysis(analyzeChord(storedChord.midiNotes));
-    setSelectedInversion(analyzeChord(storedChord.midiNotes)?.inversion ?? 0);
+    setMidiAnalysis(analysis);
+    setSelectedInversion(analysis?.inversion ?? 0);
+    rememberRecognizedChord(storedChord.midiNotes, chord, analysis?.inversion ?? 0);
   };
 
   const chordRowEndIndex = (section: SongSection, rowStartIndex: number, chordCount: number) =>
@@ -4317,6 +4329,7 @@ export function ChordExplorer({
                       const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
                       selectedKeysRef.current = nextKeys;
                       setSelectedKeys(nextKeys);
+                      rememberRecognizedChord(nextKeys, inversions[nextInversion]?.name ?? baseChord?.name ?? chordQuery, nextInversion);
                     }}
                   />
                 ) : selectedSingleNote ? (

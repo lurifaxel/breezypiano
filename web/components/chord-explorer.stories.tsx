@@ -314,6 +314,11 @@ export const ChordExplorerWithoutPanels: Story = {
     pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 450));
     assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === recognizedChord, 'Releasing an incomplete note restores the previous recognized chord and its theory.');
+    await userEvent.clear(chordInput!);
+    pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-8', !canvasElement.querySelector('[data-testid="chord-details"]') && !chordInput?.value.trim() && !canvasElement.querySelector('[data-testid="chord-explorer-content"] [role="alert"]') && !canvasElement.textContent?.includes('A single note is being held.'), 'Releasing an unrecognized note with no saved chord clears transient selection and pending analysis.');
   },
 };
 
