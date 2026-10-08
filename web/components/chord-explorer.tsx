@@ -856,7 +856,8 @@ export function ChordExplorer({
     chordQuery.trim().length > 0 || (!selectedChord && selectedKeys.length > 0 && !midiAnalysisPending);
 
   const rememberRecognizedChord = useCallback((notes: number[], name: string, inversion = 0) => {
-    const chord = parseToneAsChord(name) ?? parseChord(name);
+    const normalizedName = name.replace(/\*$/, '');
+    const chord = parseToneAsChord(normalizedName) ?? parseChord(normalizedName);
     lastRecognizedChordRef.current = chord && chord.quality !== 'tone' ? { notes: [...notes], name, inversion } : null;
   }, []);
 
