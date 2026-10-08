@@ -76,11 +76,13 @@ function portsFromBase(base) {
   };
 }
 
-function portAvailable(port) {
+export function portAvailable(port) {
+  const listener = spawnSync('lsof', ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' });
+  if (listener.status === 0 && listener.stdout.trim()) return Promise.resolve(false);
   return new Promise((resolveAvailability) => {
     const server = createServer();
     server.once('error', () => resolveAvailability(false));
-    server.listen(port, '127.0.0.1', () => server.close(() => resolveAvailability(true)));
+    server.listen(port, '0.0.0.0', () => server.close(() => resolveAvailability(true)));
   });
 }
 

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
 import {
   createSupabaseProjectId,
+  portAvailable,
   createWorktreeConfig,
   mergeLocalEnv,
   mergeLocalEnvText,
@@ -20,6 +22,21 @@ import {
   stopAndCleanup,
 } from '../../scripts/supabase-local.mjs';
 import { parseDockerStats, recordDockerStats } from '../scripts/verification-metrics.mjs';
+
+void test('HARNESS-SUPABASE-026: port allocation detects listeners on any local interface', async () => {
+  const address = Object.values(networkInterfaces()).flat().find((entry) => entry?.family === 'IPv4' && !entry.internal)?.address;
+  const server = createServer();
+  await new Promise((resolveListen, reject) => {
+    server.once('error', reject);
+    server.listen(0, address, resolveListen);
+  });
+  try {
+    const { port } = server.address();
+    assert.equal(await portAvailable(port), false, 'HARNESS-SUPABASE-026: Docker wildcard bind must see interface-specific listeners');
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
+  }
+});
 
 void test('HARNESS-SUPABASE-020: worktree OAuth environment reaches its generated Supabase instance', async () => {
   const worktree = await mkdtemp(resolve(tmpdir(), 'breezypiano-env-test-'));

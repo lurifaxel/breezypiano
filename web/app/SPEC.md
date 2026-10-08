@@ -196,6 +196,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-053: Recovering a pending account snapshot clears browser persistence before enabling account readiness.
 - ACCOUNT-054: Incomplete IndexedDB collections fall back to legacy values independently until initialized in IndexedDB.
 - HARNESS-SUPABASE-001: Verification always releases temporary worktree reservations and removes its temporary Supabase instance, even when Supabase stop fails.
+- HARNESS-SUPABASE-026: Supabase port allocation rejects a port already bound on any local interface, matching Docker's wildcard host binding.
 - HARNESS-VERIFY-001: Verification reports failure when required cleanup fails.
 - HARNESS-VERIFY-002: Verification never uses inherited hosted Supabase credentials for its local build and test stages.
 - HARNESS-VERIFY-003: Each verification stage's complete output is archived and failed stages identify their log files in the final report.
