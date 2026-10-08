@@ -321,6 +321,11 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
 
   it('CHORD-EXPLORER-KEYBOARD-10: starts at C4 when no notes are selected', () => {
     const onScrollLeftChange = vi.fn();
+    const previousScrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo');
+    const scrollTo = vi.fn(function (this: HTMLElement, options?: ScrollToOptions) {
+      this.scrollLeft = options?.left ?? 0;
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo });
     const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
     const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
@@ -332,7 +337,10 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     try {
       render(<PianoKeyboard activeNotes={[]} previewNotes={[60, 64, 67]} centerPreviewNotesWithActive initialCenterNote={60} interactive onScrollLeftChange={onScrollLeftChange} />);
       expect(onScrollLeftChange).toHaveBeenCalledWith(580);
+      expect(scrollTo).toHaveBeenCalledWith({ left: 580, behavior: 'instant' });
     } finally {
+      if (previousScrollTo) Object.defineProperty(HTMLElement.prototype, 'scrollTo', previousScrollTo);
+      else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo;
       requestFrame.mockRestore();
       bounds.mockRestore();
       clientWidth.mockRestore();
@@ -379,10 +387,10 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     try {
       const { rerender } = render(<PianoKeyboard activeNotes={[]} centerNotes={[60, 62]} interactive />);
       rerender(<PianoKeyboard activeNotes={[60]} centerNotes={[60, 62]} interactive />);
-      expect(scrollTo).not.toHaveBeenCalled();
+      expect(scrollTo.mock.calls.map(([options]) => options?.behavior)).toEqual(['instant']);
       now.mockReturnValue(500);
       rerender(<PianoKeyboard activeNotes={[21]} centerNotes={[60, 62]} interactive />);
-      expect(scrollTo).toHaveBeenCalledOnce();
+      expect(scrollTo.mock.calls.map(([options]) => options?.behavior)).toEqual(['instant', 'smooth']);
     } finally {
       requestFrame.mockRestore();
       now.mockRestore();
@@ -408,9 +416,10 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
     try {
       const { rerender } = render(<PianoKeyboard activeNotes={[]} centerNotes={[60]} centerActiveNotes={false} interactive />);
+      expect(scrollTo.mock.calls.map(([options]) => options?.behavior)).toEqual(['instant']);
       now.mockReturnValue(1000);
       rerender(<PianoKeyboard activeNotes={[]} previewNotes={[96]} centerNotes={[60]} centerActiveNotes={false} interactive />);
-      expect(scrollTo).not.toHaveBeenCalled();
+      expect(scrollTo.mock.calls.map(([options]) => options?.behavior)).toEqual(['instant']);
     } finally {
       requestFrame.mockRestore();
       now.mockRestore();

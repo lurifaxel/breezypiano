@@ -14,6 +14,19 @@ type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
 
+export const InitialC4Centering: Story = {
+  args: { activeNotes: [], previewNotes: [], initialCenterNote: 60, fitToWidth: false },
+  play: async ({ canvasElement }) => {
+    const viewport = canvasElement.querySelector<HTMLElement>('[role="application"]');
+    const c4 = canvasElement.querySelector<HTMLElement>('[data-midi="60"]');
+    await expect(viewport, 'CHORD-EXPLORER-KEYBOARD-10: global piano viewport should render').not.toBeNull();
+    await expect(c4, 'CHORD-EXPLORER-KEYBOARD-10: C4 should render').not.toBeNull();
+    const viewportBounds = viewport!.getBoundingClientRect();
+    const keyBounds = c4!.getBoundingClientRect();
+    await expect(Math.abs((keyBounds.left + keyBounds.width / 2) - (viewportBounds.left + viewportBounds.width / 2)), 'CHORD-EXPLORER-KEYBOARD-10: C4 should open centered').toBeLessThan(30);
+  },
+};
+
 export const FittedBlackKeyProportions: Story = {
   args: { fitToWidth: true },
   play: async ({ canvasElement }) => {
