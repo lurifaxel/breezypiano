@@ -99,6 +99,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-PIANO-5: Repeated browser keydown events do not retrigger a held computer keyboard note.
 - CHORD-EXPLORER-PIANO-6: Releasing all played computer or MIDI notes clears held-note feedback but retains the last recognized chord and its theory.
 - CHORD-EXPLORER-PIANO-7: The computer keyboard can play at least four mapped notes at once.
+- CHORD-EXPLORER-PIANO-8: Releasing an unrecognized computer or MIDI note with no prior recognized chord clears transient selection and pending analysis.
 - Preferences must remain usable when MIDI is unavailable or denied.
 - CHORD-EXPLORER-MIDI-3: The MIDI speaker output preference is visible, labelled Prefer connected MIDI piano for playback, enabled by default when an output is connected, and independent from app sound for incoming MIDI.
 
