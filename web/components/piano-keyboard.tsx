@@ -124,7 +124,7 @@ export function PianoKeyboard({
   useEffect(() => {
     const viewport = scrollViewportRef.current;
     if (!isCenteringSongNotes) centeredSongPitchRangeRef.current = '';
-    const initialDefaultCenter = !hasCenteredRef.current && !centeringNotes.length && initialCenterNote !== undefined;
+    const initialDefaultCenter = !hasCenteredRef.current && !isCenteringSongNotes && initialCenterNote !== undefined;
     if (!viewport || (!centeringNotes.length && !initialDefaultCenter) || (!centerActiveNotes && !isCenteringSongNotes && !initialDefaultCenter)) return;
 
     const frame = window.requestAnimationFrame(() => {

@@ -33,7 +33,7 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - CHORD-EXPLORER-KEYBOARD-7: The global keyboard shows only the current chord or tone name, without a label or bordered background.
 - CHORD-EXPLORER-KEYBOARD-8: Selected chord tones appear as gray previews on the global keyboard, matching AI chord keyboards.
 - CHORD-EXPLORER-KEYBOARD-9: Global keyboard centering includes selected gray chord tones alongside currently played notes, using its existing deadband and throttle.
-- CHORD-EXPLORER-KEYBOARD-10: The global piano opens with C4 centered when no notes or song pitch range determine its initial view.
+- CHORD-EXPLORER-KEYBOARD-10: The global piano opens with C4 centered unless a song pitch range determines its initial view.
 - The selected notes are highlighted and can be converted into a detected chord.
 - A single selected note is shown as a detected note, not as a chord.
 - An unrecognized collection of notes shows an explicit not-recognized state.

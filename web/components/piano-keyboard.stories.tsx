@@ -76,14 +76,14 @@ export const PreviewNotes: Story = {
 };
 
 export const InitialCenter: Story = {
-  args: { activeNotes: [], initialCenterNote: 60 },
+  args: { activeNotes: [], previewNotes: [60, 64, 67], centerPreviewNotesWithActive: true, initialCenterNote: 60, fitToWidth: false },
   play: async ({ canvasElement }) => {
     const keyboard = canvasElement.querySelector<HTMLElement>('[role="application"]')!;
     const c4 = canvasElement.querySelector<HTMLElement>('[data-midi="60"]')!;
     await new Promise((resolve) => window.setTimeout(resolve, 500));
     const keyboardBounds = keyboard.getBoundingClientRect();
     const c4Bounds = c4.getBoundingClientRect();
-    await expect(Math.abs((c4Bounds.left + c4Bounds.right) / 2 - (keyboardBounds.left + keyboardBounds.width / 2))).toBeLessThan(100);
+    await expect(Math.abs((c4Bounds.left + c4Bounds.right) / 2 - (keyboardBounds.left + keyboardBounds.width / 2))).toBeLessThan(30);
   },
 };
 
