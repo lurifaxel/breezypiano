@@ -152,9 +152,11 @@ export function PianoKeyboard({
       const maxScroll = viewport.scrollWidth - viewport.clientWidth;
       const left = Math.max(0, Math.min(target, maxScroll));
       if (hasCenteredRef.current) {
-        viewport.scrollTo({ left, behavior: 'smooth' });
+        if (typeof viewport.scrollTo === 'function') viewport.scrollTo({ left, behavior: 'smooth' });
+        else viewport.scrollLeft = left;
       } else {
-        viewport.scrollLeft = left;
+        if (typeof viewport.scrollTo === 'function') viewport.scrollTo({ left, behavior: 'instant' });
+        else viewport.scrollLeft = left;
         onScrollLeftChange?.(left);
       }
       hasCenteredRef.current = true;
