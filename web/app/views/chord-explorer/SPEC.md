@@ -73,7 +73,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-SHARD-11: During speaker playback, simultaneous sequence keys appear together.
 - CHORD-EXPLORER-SHARD-12: The speaker action defaults to chord playback for chord-parsed shards and sequence playback for sequence-parsed shards, including legacy shards without explicit mode metadata.
 - CHORD-EXPLORER-SHARD-13: Playing a chord on the global or MIDI piano highlights matching chord shards in Songs view.
-- CHORD-EXPLORER-GUIDE-1: The guide does not show a microphone timing button.
+- CHORD-EXPLORER-GUIDE-1: Active guides retain microphone timing; the control is hidden after the final chord.
 - CHORD-EXPLORER-GUIDE-2: After the final guided chord, the bottom guide status row is hidden.
 
 ## Camera detection

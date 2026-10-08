@@ -11,6 +11,7 @@ type PianoKeyboardProps = {
   ariaLabel?: string;
   className?: string;
   centerActiveNotes?: boolean;
+  centerPreviewNotesWithActive?: boolean;
   centerNotes?: number[];
   initialCenterNote?: number;
   fitToWidth?: boolean;
@@ -94,6 +95,7 @@ export function PianoKeyboard({
   ariaLabel = 'Piano keyboard',
   className,
   centerActiveNotes = true,
+  centerPreviewNotesWithActive = false,
   centerNotes = [],
   initialCenterNote,
   fitToWidth = false,
@@ -114,7 +116,7 @@ export function PianoKeyboard({
   const centralNotes = centralActiveNotes(activeNotes);
   const centralPreviewNotes = centralActiveNotes(previewNotes);
   const isCenteringSongNotes = centerNotes.length > 0;
-  const centeringNotes = isCenteringSongNotes ? centerNotes : centerActiveNotes ? [...new Set([...activeNotes, ...previewNotes])] : [];
+  const centeringNotes = isCenteringSongNotes ? centerNotes : centerActiveNotes ? centerPreviewNotesWithActive ? [...new Set([...activeNotes, ...previewNotes])] : activeNotes.length ? activeNotes : previewNotes : [];
   const centeringKey = centeringNotes.join(',');
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
@@ -128,7 +130,7 @@ export function PianoKeyboard({
     const frame = window.requestAnimationFrame(() => {
       const isPreviewCentering = !centerActiveNotes || (!activeNotes.length && !isCenteringSongNotes);
       const initialSongCentering = isCenteringSongNotes && centeredSongPitchRangeRef.current !== centeringKey;
-      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : isCenteringSongNotes ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"], [data-preview="true"]';
+      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : isCenteringSongNotes ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : centerPreviewNotesWithActive ? '[data-active="true"], [data-preview="true"]' : '[data-active="true"]';
       const activeElements = [...viewport.querySelectorAll<HTMLElement>(selector)];
       if (!activeElements.length) return;
       const activeBounds = activeElements.reduce((bounds, element) => {
@@ -161,7 +163,7 @@ export function PianoKeyboard({
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeNotes, centerActiveNotes, centeringKey, centeringNotes.length, initialCenterNote, isCenteringSongNotes, onScrollLeftChange]);
+  }, [activeNotes, centerActiveNotes, centerPreviewNotesWithActive, centeringKey, centeringNotes.length, initialCenterNote, isCenteringSongNotes, onScrollLeftChange]);
 
   useEffect(() => {
     if (!scrollViewportRef.current || scrollLeft === undefined) return;

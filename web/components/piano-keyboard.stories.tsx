@@ -66,7 +66,7 @@ export const Hints: Story = {
 };
 
 export const PreviewNotes: Story = {
-  args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true, interactive: true },
+  args: { activeNotes: [60], previewNotes: [60, 64, 67], centerPreviewNotesWithActive: true, fitToWidth: true, interactive: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'C4' })).toHaveAttribute('data-active', 'true');
