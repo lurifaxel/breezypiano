@@ -249,6 +249,34 @@ export const ChordExplorerWithoutPanels: Story = {
     await expect(details).not.toBeNull();
     await expect(panel!.querySelector('[data-slot="card"]')).toBeNull();
     await expect(details!.className).not.toMatch(/border-white\/8|bg-black\/15/);
+    const chordInput = canvasElement.querySelector<HTMLInputElement>('#chord-name');
+    await userEvent.clear(chordInput!);
+    await userEvent.type(chordInput!, 'C');
+    const piano = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
+    assertRequirement('CHORD-EXPLORER-KEYBOARD-8', ['60', '64', '67'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'Selected chord tones appear as gray previews on the global keyboard.');
+    const pianoInput = piano?.querySelector<HTMLElement>('[role="application"]');
+    pianoInput?.focus();
+    for (const code of ['KeyA', 'KeyD', 'KeyG', 'KeyJ']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 200));
+    assertRequirement('CHORD-EXPLORER-PIANO-7', ['60', '64', '67', '71'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-played="true"]`)), 'The computer keyboard plays four simultaneous notes.');
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyJ', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && Boolean(chordInput?.value.trim()), 'Releasing played notes retains the recognized chord and its theory.');
+  },
+};
+
+export const PlayedComputerChordHighlightsSongShard: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    const { items } = await waitForLane(canvasElement);
+    const firstChord = items[0]?.querySelector('button');
+    const pianoInput = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard"] [role="application"]');
+    pianoInput?.focus();
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    for (let attempt = 0; attempt < 40 && !firstChord?.className.includes('border-amber-200'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord?.className.includes('border-amber-200') && firstChord.className.includes('text-amber-100')), 'Playing a matching chord highlights its song shard.');
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
   },
 };
 

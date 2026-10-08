@@ -31,6 +31,7 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - CHORD-EXPLORER-KEYBOARD-2: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
 - CHORD-EXPLORER-KEYBOARD-6: The global keyboard identifies the currently played parsed chord at its top-left.
 - CHORD-EXPLORER-KEYBOARD-7: The global keyboard shows only the current chord or tone name, without a label or bordered background.
+- CHORD-EXPLORER-KEYBOARD-8: Selected chord tones appear as gray previews on the global keyboard, matching AI chord keyboards.
 - The selected notes are highlighted and can be converted into a detected chord.
 - A single selected note is shown as a detected note, not as a chord.
 - An unrecognized collection of notes shows an explicit not-recognized state.
@@ -69,6 +70,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-SHARD-10: During speaker playback, the global keyboard shows each sequence key as it sounds.
 - CHORD-EXPLORER-SHARD-11: During speaker playback, simultaneous sequence keys appear together.
 - CHORD-EXPLORER-SHARD-12: The speaker action defaults to chord playback for chord-parsed shards and sequence playback for sequence-parsed shards, including legacy shards without explicit mode metadata.
+- CHORD-EXPLORER-SHARD-13: Playing a chord on the global or MIDI piano highlights matching chord shards in Songs view.
 
 ## Camera detection
 
@@ -91,6 +93,8 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-PIANO-3: Computer keyboard notes update selected notes, detected chord state, guide matching, audio, and visual feedback like MIDI notes.
 - CHORD-EXPLORER-PIANO-4: Typing in text inputs does not trigger computer keyboard notes.
 - CHORD-EXPLORER-PIANO-5: Repeated browser keydown events do not retrigger a held computer keyboard note.
+- CHORD-EXPLORER-PIANO-6: Releasing all played computer or MIDI notes clears held-note feedback but retains the last recognized chord and its theory.
+- CHORD-EXPLORER-PIANO-7: The computer keyboard can play at least four mapped notes at once.
 - Preferences must remain usable when MIDI is unavailable or denied.
 - CHORD-EXPLORER-MIDI-3: The MIDI speaker output preference is visible, labelled Prefer connected MIDI piano for playback, enabled by default when an output is connected, and independent from app sound for incoming MIDI.
 

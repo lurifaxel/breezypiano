@@ -954,6 +954,7 @@ export function ChordExplorer({
   const applyMidiNotes = (notes: Iterable<number>) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     setMidiActiveNotes(nextKeys);
+    if (!nextKeys.length) return;
     setMidiAnalysisPending(true);
     selectedKeysRef.current = nextKeys;
     setSelectedKeys(nextKeys);
@@ -1016,8 +1017,6 @@ export function ChordExplorer({
     setMidiHeldNotes([...new Set([...nextHeldNotes, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
     if (message.type === 'noteoff') {
       setMidiActiveNotes(nextHeldNotes);
-      selectedKeysRef.current = nextHeldNotes;
-      setSelectedKeys(nextHeldNotes);
       focusedMidiChordKeyRef.current = null;
       // A repeated target can have the same MIDI signature as the previous
       // target. Allow its next press to advance the guide again.
@@ -1247,7 +1246,7 @@ export function ChordExplorer({
       const activityNote = computerActivityNotesRef.current.get(event.code);
       if (activityNote) recordActivityRef.current({ kind: 'note_off', source: 'computer-keyboard', noteId: activityNote.id, pitch: activityNote.pitch, velocity: 0 }, performance.timeOrigin + event.timeStamp);
       computerActivityNotesRef.current.delete(event.code);
-      applyMidiNotesRef.current(computerHeldNotesRef.current.values());
+      setMidiActiveNotes([...computerHeldNotesRef.current.values()].sort((a, b) => a - b));
     };
     window.addEventListener('keydown', handleShortcut);
     window.addEventListener('keydown', handleComputerNoteDown);
@@ -4388,6 +4387,7 @@ export function ChordExplorer({
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
+          previewNotes={selectedKeys}
           centerNotes={fallingKeyboardCenterNotes}
           playedNotes={globalKeyboardPlayedNotes}
           playedNotesStrong={Boolean(midiMatchedChord)}
