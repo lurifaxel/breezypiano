@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   syncPracticeActivity: vi.fn(),
   clearLocalPracticeActivity: vi.fn(),
   reportAppError: vi.fn(),
+  logAppEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
@@ -32,6 +33,7 @@ vi.mock('@/lib/app-diagnostics', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/app-diagnostics')>(),
   reportAppError: mocks.reportAppError,
 }));
+vi.mock('@/lib/app-logger', () => ({ logAppEvent: mocks.logAppEvent }));
 vi.mock('@/lib/browser-persistence', () => ({
   clearBrowserPersistence: mocks.clearBrowserPersistence,
   clearPendingAccountSnapshot: mocks.clearPendingAccountSnapshot,
@@ -72,8 +74,9 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
 
 const supabase = {
   auth: {
-    getUser: vi.fn(async () => ({ data: { user: { id: 'user-1', email: 'pianist@example.com' } } })),
+    getUser: vi.fn(async () => ({ data: { user: null as { id: string; email: string } | null } })),
     onAuthStateChange: vi.fn((_callback?: (event: string, session: { user: { id: string } }) => void) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    signInWithOAuth: vi.fn(),
     signOut: vi.fn(),
   },
 };
@@ -81,6 +84,9 @@ const supabase = {
 describe('ACCOUNT-050/051: account snapshot recovery', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'pianist@example.com' } } });
     mocks.getSupabase.mockReturnValue(supabase);
     mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'pianista' });
     mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat] });
@@ -99,6 +105,72 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('PIA-32-SETTINGS-001/002: reports a correlated OAuth callback failure and removes its query details', async () => {
+    window.sessionStorage.setItem('breezypiano-oauth-attempt', JSON.stringify({
+      flowId: 'flow-123', provider: 'google', startedAt: Date.now(),
+    }));
+    window.history.replaceState({}, '', '/app?error=server_error&error_code=oauth_failure&error_description=Bad%20redirect%20for%20pianist%40example.com%20token%3Dprivate-token&state=private-state&keep=yes');
+    mocks.reportAppError.mockReturnValue('support-123');
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    render(<Harness />);
+
+    expect(await screen.findByText('Google sign-in failed. Reference: support-123.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Google sign-in failed. Reference: support-123.');
+    expect(window.location.pathname).toBe('/app');
+    expect(window.location.search).toBe('?keep=yes');
+    expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.failed', expect.objectContaining({
+      provider: 'google', stage: 'oauth-callback', requestId: 'flow-123', errorCode: 'oauth_failure',
+    }), 'error');
+    expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({
+      feature: 'account', operation: 'sign-in', stage: 'oauth-callback', provider: 'google', requestId: 'flow-123',
+    }));
+    expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
+    expect(window.location.href).not.toContain('private-state');
+    expect(window.location.href).not.toContain('private-token');
+    expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('pianist@example.com');
+    expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-token');
+  });
+
+  it('PIA-32-SETTINGS-001: correlates OAuth start and successful callback events', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string } }) => void) | undefined;
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    supabase.auth.signInWithOAuth.mockResolvedValue({ error: null });
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Google' }));
+    await waitFor(() => expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.started', expect.objectContaining({
+      provider: 'google', stage: 'oauth', requestId: expect.any(String),
+    })));
+    const attempt = JSON.parse(window.sessionStorage.getItem('breezypiano-oauth-attempt') ?? 'null') as { flowId: string };
+    expect(attempt.flowId).toMatch(/^[0-9a-f-]{36}$/i);
+
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-1' } }));
+
+    expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.completed', expect.objectContaining({
+      provider: 'google', stage: 'oauth-callback', requestId: attempt.flowId,
+    }));
+    expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
+  });
+
+  it('PIA-32-SETTINGS-001: reports an expired OAuth attempt on the next app visit', async () => {
+    window.sessionStorage.setItem('breezypiano-oauth-attempt', JSON.stringify({
+      flowId: 'flow-expired', provider: 'google', startedAt: Date.now() - 16 * 60 * 1000,
+    }));
+    mocks.reportAppError.mockReturnValue('expired-123');
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    render(<Harness />);
+
+    expect(await screen.findByText('Google sign-in expired. Try again. Reference: expired-123.')).toBeTruthy();
+    expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.failed', expect.objectContaining({
+      provider: 'google', stage: 'oauth-timeout', requestId: 'flow-expired', errorCode: 'attempt_expired',
+    }), 'error');
+    expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
+  });
 
   it('SETTINGS-41: keeps account sync neutral and lets the settings view own its heading', () => {
     mocks.getSupabase.mockReturnValue(null);

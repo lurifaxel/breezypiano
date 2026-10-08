@@ -63,6 +63,8 @@
 - SETTINGS-55: The connected account email has visible spacing below it before the Spotify divider.
 - SETTINGS-53: Spotify settings show connection state through available controls without explanatory or routine success text; actionable failures remain visible, while configuration errors are hidden.
 - SETTINGS-54: An automatically created empty AI chat, including a legacy sole default chat, does not count as importable browser data; intentionally empty chats remain available for account import.
+- PIA-32-SETTINGS-001: OAuth sign-in records correlated start, completion, callback-failure, and expired-attempt diagnostics without logging credentials.
+- PIA-32-SETTINGS-002: OAuth callback failures appear in Account Settings with a support reference.
 
 ## Verification
 
