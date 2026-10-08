@@ -320,6 +320,8 @@ export const ChordExplorerWithoutPanels: Story = {
     for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 450));
     assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="1st inversion"][aria-pressed="true"]')) && ['64', '67', '72'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'A fast release restores the recognized chord in its detected inversion.');
+    await userEvent.click(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"]')!);
+    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"][aria-pressed="true"]')), 'The ordinary inversion controls remain available after restoring an inverted chord.');
     await userEvent.clear(chordInput!);
     pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
     pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));

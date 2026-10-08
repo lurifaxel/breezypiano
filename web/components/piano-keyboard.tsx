@@ -128,9 +128,9 @@ export function PianoKeyboard({
     if (!viewport || (!centeringNotes.length && !initialDefaultCenter) || (!centerActiveNotes && !isCenteringSongNotes && !initialDefaultCenter)) return;
 
     const frame = window.requestAnimationFrame(() => {
-      const isPreviewCentering = !centerActiveNotes || (!activeNotes.length && !isCenteringSongNotes);
       const initialSongCentering = isCenteringSongNotes && centeredSongPitchRangeRef.current !== centeringKey;
-      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : isCenteringSongNotes ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : centerPreviewNotesWithActive ? '[data-active="true"], [data-preview="true"]' : '[data-active="true"]';
+      const isPreviewCentering = !isCenteringSongNotes && (!centerActiveNotes || (!activeNotes.length && !isCenteringSongNotes));
+      const selector = initialDefaultCenter ? `[data-midi="${initialCenterNote}"]` : initialSongCentering ? '[data-center="true"]' : isCenteringSongNotes ? '[data-active="true"]' : isPreviewCentering ? '[data-preview="true"]' : centerPreviewNotesWithActive ? '[data-active="true"], [data-preview="true"]' : '[data-active="true"]';
       const activeElements = [...viewport.querySelectorAll<HTMLElement>(selector)];
       if (!activeElements.length) return;
       const activeBounds = activeElements.reduce((bounds, element) => {

@@ -914,7 +914,7 @@ export function ChordExplorer({
     const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
     setSelectedInversion(nextInversion);
     setSelectedKeys(nextKeys);
-    rememberRecognizedChord(nextKeys, inversions[nextInversion]?.name ?? baseChord.name, nextInversion);
+    rememberRecognizedChord(nextKeys, baseChord.name, nextInversion);
   }, [baseChord, inversions, rememberRecognizedChord, selectedInversion, selectedKeys]);
 
   const toggleSelectedKey = (midi: number) => {
@@ -4330,7 +4330,7 @@ export function ChordExplorer({
                       const nextKeys = inversions[nextInversion]?.midiNotes ?? selectedKeys;
                       selectedKeysRef.current = nextKeys;
                       setSelectedKeys(nextKeys);
-                      rememberRecognizedChord(nextKeys, inversions[nextInversion]?.name ?? baseChord?.name ?? chordQuery, nextInversion);
+                      rememberRecognizedChord(nextKeys, baseChord?.name ?? chordQuery, nextInversion);
                     }}
                   />
                 ) : selectedSingleNote ? (
