@@ -140,6 +140,42 @@ body {
 :root {
   --font-geist-sans: 'Geist', Arial, Helvetica, sans-serif;
   --font-geist-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
+  --background: oklch(0.985 0.012 85);
+  --foreground: oklch(0.22 0.02 255);
+  --card: oklch(0.998 0.004 85);
+  --card-foreground: oklch(0.22 0.02 255);
+  --popover: oklch(0.998 0.004 85);
+  --popover-foreground: oklch(0.22 0.02 255);
+  --primary: oklch(0.62 0.19 255);
+  --primary-foreground: oklch(0.99 0.005 255);
+  --secondary: oklch(0.94 0.018 245);
+  --secondary-foreground: oklch(0.28 0.04 255);
+  --muted: oklch(0.95 0.012 85);
+  --muted-foreground: oklch(0.48 0.02 255);
+  --accent: oklch(0.91 0.045 245);
+  --accent-foreground: oklch(0.28 0.04 255);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.84 0.015 255 / 55%);
+  --input: oklch(0.75 0.02 255 / 45%);
+  --ring: oklch(0.62 0.19 255);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.975 0.01 85);
+  --sidebar-foreground: oklch(0.22 0.02 255);
+  --sidebar-primary: oklch(0.62 0.19 255);
+  --sidebar-primary-foreground: oklch(0.99 0.005 255);
+  --sidebar-accent: oklch(0.92 0.04 245);
+  --sidebar-accent-foreground: oklch(0.28 0.04 255);
+  --sidebar-border: oklch(0.84 0.015 255 / 55%);
+  --sidebar-ring: oklch(0.62 0.19 255);
+}
+
+.dark {
   color-scheme: dark;
   --background: oklch(0.13 0.012 75);
   --foreground: oklch(0.96 0.012 85);
@@ -155,45 +191,10 @@ body {
   --muted-foreground: oklch(0.69 0.018 75);
   --accent: oklch(0.74 0.11 180);
   --accent-foreground: oklch(0.14 0.018 175);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
   --ring: oklch(0.79 0.16 78);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -212,8 +213,8 @@ body {
 @layer base {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='number']):focus-visible,
   textarea:focus-visible {
-    border-color: rgb(252 211 77 / 70%) !important;
-    background-color: rgb(252 211 77 / 5%) !important;
+    border-color: color-mix(in oklab, var(--primary) 70%, transparent) !important;
+    background-color: color-mix(in oklab, var(--primary) 5%, transparent) !important;
     box-shadow: none !important;
   }
 
@@ -232,6 +233,58 @@ body {
   html {
     @apply font-sans;
   }
+}
+
+html[data-theme='light'] [data-app-shell] [class*='bg-zinc-950'],
+html[data-theme='light'] [data-app-shell] [class*='bg-zinc-900'],
+html[data-theme='light'] [data-app-shell] [class*='bg-zinc-800'] {
+  background-color: var(--card);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='bg-black/'] {
+  background-color: rgb(32 42 53 / 4%);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='bg-white/'] {
+  background-color: rgb(32 42 53 / 4%);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='border-white/'] {
+  border-color: rgb(32 42 53 / 12%);
+}
+
+html[data-theme='light'] [data-app-shell] .text-white,
+html[data-theme='light'] [data-app-shell] [class*='text-zinc-100'],
+html[data-theme='light'] [data-app-shell] [class*='text-zinc-200'] {
+  color: var(--foreground);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='text-amber-'],
+html[data-theme='light'] [data-app-shell] [class*='text-teal-'] {
+  color: var(--primary);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='text-red-'] {
+  color: var(--destructive);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='border-amber-'],
+html[data-theme='light'] [data-app-shell] [class*='border-teal-'] {
+  border-color: color-mix(in oklab, var(--primary) 25%, transparent);
+}
+
+html[data-theme='light'] [data-app-shell] [class*='bg-amber-'],
+html[data-theme='light'] [data-app-shell] [class*='bg-teal-'] {
+  background-color: color-mix(in oklab, var(--primary) 8%, white);
+}
+
+[data-settings-section='appearance'] [data-testid='settings-card'] {
+  display: none;
+}
+
+html[data-theme='light'] [data-app-shell] .classical-dark,
+html[data-theme='light'] [data-app-shell] .classical-dark * {
+  color-scheme: dark;
 }
 
 [data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:has(#midi-piano, [aria-label='Prefer connected MIDI piano for playback'], [aria-label='Show note names'], [aria-label='Play app sound for MIDI'], [aria-label='Lenient MIDI chord matching'])),

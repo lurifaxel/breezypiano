@@ -46,6 +46,11 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try { const theme = localStorage.getItem('breezypiano-theme') === 'dark' ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; document.documentElement.classList.toggle('dark', theme === 'dark'); } catch { document.documentElement.dataset.theme = 'light'; }`,
+          }}
+        />
       </head>
       <body className="antialiased">
         <script

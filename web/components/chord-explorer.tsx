@@ -119,6 +119,8 @@ import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-trac
 import { SongHeaderLayout, SongPlaybackSettings } from './song-playback-settings';
 import { SpotifyTrackMenu } from './spotify-track-menu';
 import { SettingsDialogFrame, type SettingsSection } from './settings-sidebar-menu';
+import { AppearanceSettingsPanel } from './appearance-settings-panel';
+import { applyAppearanceTheme, readAppearanceTheme, saveAppearanceTheme } from '@/lib/appearance-theme';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import type { AccountData } from '@/lib/account-persistence';
 import { isBrowserPersistenceMode, updateAccountPersistenceMode } from '@/lib/account-persistence-mode';
@@ -1478,6 +1480,16 @@ export function ChordExplorer({
   const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth, aiCoachOpen, aiPaneWidth) : 256;
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
+  const [appearanceTheme, setAppearanceTheme] = useState(() =>
+    typeof window === 'undefined' ? 'light' : readAppearanceTheme(window.localStorage),
+  );
+  useEffect(() => applyAppearanceTheme(document, appearanceTheme), [appearanceTheme]);
+  const updateAppearanceTheme = (darkMode: boolean) => {
+    const theme = darkMode ? 'dark' : 'light';
+    setAppearanceTheme(theme);
+    saveAppearanceTheme(window.localStorage, theme);
+    applyAppearanceTheme(document, theme);
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarCollapsed = useSyncExternalStore(
     subscribeToSidebarCollapsed,
@@ -3966,13 +3978,14 @@ export function ChordExplorer({
               </div>
             </section>
             {settingsSection === 'midi' ? <div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><p className="rounded-lg border border-white/8 bg-black/15 px-4 py-3 text-xs leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Browser MIDI tip:</span> Use a browser with Web MIDI support, such as current Firefox, Chrome, or Edge, and use HTTPS. In Firefox, open the padlock/site-info menu → More site information → Permissions → Accessing MIDI devices → Allow. In Chrome or Edge, open the site controls icon → Site settings → MIDI devices → Allow. Then press Refresh above. Safari does not support Web MIDI.</p></div> : null}
+            {settingsSection === 'appearance' ? <div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><AppearanceSettingsPanel darkMode={appearanceTheme === 'dark'} onDarkModeChange={updateAppearanceTheme} /></div> : null}
             {settingsSection === 'midi' ? <p className="mt-6 text-center text-xs text-muted-foreground/70">Piano samples: <a className="underline underline-offset-2" href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a> by Alexander Holm, CC BY 3.0.</p> : null}
             </>
           );
   const selectedSongForHeader = displayedView === 'songs' && selectedSongId ? songs.find((song) => song.id === selectedSongId) : null;
   const pageHeading = selectedSongForHeader?.title ?? (displayedView === 'chord-explorer' ? 'Chord explorer' : displayedView === 'pinned' ? 'Pinned chords' : displayedView === 'songs-create' ? 'Create a song' : displayedView === 'songs' ? 'Songs' : 'Settings');
   const pageSubheading = selectedSongForHeader ? `By ${selectedSongForHeader.artist}` : displayedView === 'chord-explorer' ? 'Your personal chord explorer' : displayedView === 'pinned' ? 'Chords you want to remember' : displayedView === 'songs-create' ? 'Add a song to your library' : displayedView === 'songs' ? 'Your saved songs' : 'Account settings and preferences';
-  const settingsTitle = settingsSection === 'general' ? 'Account sync' : settingsSection === 'midi' ? 'MIDI settings' : settingsSection === 'ai' ? 'AI settings' : settingsSection === 'diagnostics' ? 'Diagnostics' : 'Keyboard settings';
+  const settingsTitle = settingsSection === 'general' ? 'Account sync' : settingsSection === 'appearance' ? 'Appearance settings' : settingsSection === 'midi' ? 'MIDI settings' : settingsSection === 'ai' ? 'AI settings' : settingsSection === 'diagnostics' ? 'Diagnostics' : 'Keyboard settings';
   const accountData = useMemo<AccountData>(() => ({
     pinnedChords,
     songs,

@@ -1,5 +1,10 @@
 # Settings specification
 
+- PIA-33-APPEARANCE-001: New users see light mode by default, and an existing device-local dark-mode preference is honored before the app renders.
+- PIA-33-APPEARANCE-002: Settings has an Appearance category with an accessible dark-mode toggle that updates the app immediately.
+- PIA-33-APPEARANCE-003: The selected appearance persists on the current device after reload and does not sync to the account.
+- PIA-33-APPEARANCE-004: Light mode uses warm ivory surfaces and blue primary accents across the app and marketing site; the logo uses the blue accent, and the Songs view has no picture background.
+
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.
 - SETTINGS-3: When a MIDI output is connected and no saved preference exists, Prefer connected MIDI piano for playback is enabled by default.

@@ -19,7 +19,7 @@ export const shouldShowNewSongShortcut = (activeView: AppView) =>
 
 export const shouldShowAccountSettingsPanel = (
   activeView: AppView,
-  settingsSection: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics',
+  settingsSection: 'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics',
 ) => activeView === 'settings' && settingsSection === 'general';
 
 export const shouldCloseSettingsOnEscape = (key: string, childDialogOpen: boolean) =>

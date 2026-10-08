@@ -303,10 +303,10 @@ function SignedOutLoginStory() {
 }
 
 function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = false }: {
-  initialSection?: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
+  initialSection?: 'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
   accountSyncFailed?: boolean;
 }) {
-  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
+  const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
   const title =
     section === 'general'
       ? 'Account sync'

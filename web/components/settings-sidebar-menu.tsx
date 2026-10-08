@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  Monitor,
   Keyboard,
   Music2,
   Sparkles,
@@ -12,6 +13,7 @@ import type { ReactNode } from 'react';
 
 export type SettingsSection =
   | 'general'
+  | 'appearance'
   | 'midi'
   | 'ai'
   | 'shortcuts'
@@ -74,6 +76,7 @@ export function SettingsSidebarButton({
 
 const categories = [
   ['general', 'Account', Settings],
+  ['appearance', 'Appearance', Monitor],
   ['midi', 'MIDI', Music2],
   ['ai', 'AI', Sparkles],
   ['shortcuts', 'Keyboard', Keyboard],

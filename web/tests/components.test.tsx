@@ -16,6 +16,8 @@ import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { VoiceInputButton } from '../components/voice-input-button';
 import { AiCoach } from '../components/ai-coach';
 import { SettingsDialogFrame, SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
+import { AppearanceSettingsPanel } from '../components/appearance-settings-panel';
+import { applyAppearanceTheme, readAppearanceTheme, saveAppearanceTheme } from '../lib/appearance-theme';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape } from '../lib/navigation-state';

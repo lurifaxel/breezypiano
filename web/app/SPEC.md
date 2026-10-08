@@ -73,6 +73,8 @@
 
 ## Marketing landing page
 
+- PIA-33-LANDING-001: The marketing page uses the app's warm ivory surfaces and blue primary accent.
+
 - LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
 - LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
 - LANDING-002: The landing page presents Gratis, Pianista, and Virtuoso as a progression from local practice to connected practice and advanced coaching.
@@ -582,7 +584,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 
 ## Input focus styling
 
-- UI-INPUT-001: Focused text inputs use the same restrained amber active-border treatment as selected chord shards.
+- UI-INPUT-001: Focused text inputs use the same restrained primary-color active-border treatment as selected chord shards.
 - UI-INPUT-002: Focused text inputs do not use the default bright yellow focus border or ring.
 
 ## Diagnostics logging
