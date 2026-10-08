@@ -277,6 +277,27 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(onToggleNote).toHaveBeenCalledWith(62);
   });
 
+  it('CHORD-EXPLORER-KEYBOARD-9: centers around active and gray preview notes together', () => {
+    const onScrollLeftChange = vi.fn();
+    const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'application') return new DOMRect(10, 0, 400, 100);
+      const midi = Number(this.getAttribute('data-midi'));
+      return Number.isFinite(midi) ? new DOMRect((midi - 21) * 20, 0, 20, 100) : new DOMRect();
+    });
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 400 : 0; });
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('role') === 'application' ? 2000 : 0; });
+    try {
+      render(<PianoKeyboard activeNotes={[60]} previewNotes={[96]} interactive onScrollLeftChange={onScrollLeftChange} />);
+      expect(onScrollLeftChange).toHaveBeenCalledWith(940);
+    } finally {
+      requestFrame.mockRestore();
+      bounds.mockRestore();
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
+    }
+  });
+
   it('SONG-VIEW-033/044: marks white and black song pitches for centering without highlighting them', () => {
     const onScrollLeftChange = vi.fn();
     const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });

@@ -66,7 +66,13 @@ export const Hints: Story = {
 };
 
 export const PreviewNotes: Story = {
-  args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true },
+  args: { activeNotes: [60], previewNotes: [60, 64, 67], fitToWidth: true, interactive: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'C4' })).toHaveAttribute('data-active', 'true');
+    await expect(canvas.getByRole('button', { name: 'E4' })).toHaveAttribute('data-preview', 'true');
+    await expect(canvas.getByRole('button', { name: 'E4' })).not.toHaveAttribute('data-active', 'true');
+  },
 };
 
 export const SongPitchRange: Story = {

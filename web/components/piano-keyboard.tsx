@@ -108,13 +108,11 @@ export function PianoKeyboard({
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
   const lastRecenterAtRef = useRef(0);
-  const centeredPreviewRef = useRef(false);
   const centeredSongPitchRangeRef = useRef('');
-  const previousActiveLengthRef = useRef(activeNotes.length);
   const centralNotes = centralActiveNotes(activeNotes);
   const centralPreviewNotes = centralActiveNotes(previewNotes);
   const isCenteringSongNotes = centerNotes.length > 0;
-  const centeringNotes = isCenteringSongNotes ? centerNotes : activeNotes.length ? activeNotes : previewNotes;
+  const centeringNotes = isCenteringSongNotes ? centerNotes : centerActiveNotes ? [...new Set([...activeNotes, ...previewNotes])] : [];
   const centeringKey = centeringNotes.join(',');
   const isActive = (midi: number) =>
     interactive ? activeNotes.includes(midi) : centralNotes.includes(midi);
@@ -125,12 +123,9 @@ export function PianoKeyboard({
     if (!viewport || !centeringNotes.length || (!centerActiveNotes && !isCenteringSongNotes)) return;
 
     const frame = window.requestAnimationFrame(() => {
-      const isPreviewCentering = !activeNotes.length && !isCenteringSongNotes;
+      const isPreviewCentering = !centerActiveNotes || (!activeNotes.length && !isCenteringSongNotes);
       const initialSongCentering = isCenteringSongNotes && centeredSongPitchRangeRef.current !== centeringKey;
-      const playbackStarted = activeNotes.length > 0 && previousActiveLengthRef.current === 0;
-      previousActiveLengthRef.current = activeNotes.length;
-      if (playbackStarted && centeredPreviewRef.current && !initialSongCentering) return;
-      const selector = initialSongCentering ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"]';
+      const selector = initialSongCentering ? '[data-center="true"]' : isPreviewCentering ? '[data-preview="true"]' : '[data-active="true"], [data-preview="true"]';
       const activeElements = [...viewport.querySelectorAll<HTMLElement>(selector)];
       if (!activeElements.length) return;
       const activeBounds = activeElements.reduce((bounds, element) => {
@@ -159,7 +154,6 @@ export function PianoKeyboard({
       }
       hasCenteredRef.current = true;
       if (initialSongCentering) centeredSongPitchRangeRef.current = centeringKey;
-      if (isPreviewCentering) centeredPreviewRef.current = true;
       lastRecenterAtRef.current = performance.now();
     });
 
