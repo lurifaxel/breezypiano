@@ -2922,6 +2922,7 @@ export function ChordExplorer({
       score: createEmptyScoreGraph(songTitle.trim(), songArtist.trim()),
       bpm: DEFAULT_SONG_BPM,
     }]);
+    setSongChordOverviewExpandedState(songId, false);
     setSongTitle('');
     setSongArtist('');
     setSelectedSongId(songId);
@@ -2996,6 +2997,7 @@ export function ChordExplorer({
       const scoreResult = buildScoreForSections(action.title.trim(), action.artist.trim(), sections);
       if (!scoreResult.ok) return fail('The requested score graph was invalid', { errorCount: scoreResult.errors.length });
       setSongs((current) => [...current, { id: songId, title: action.title.trim(), artist: action.artist.trim(), sections, score: scoreResult.value, ...(action.spotifyTrackUrl ? { spotifyTrackUrl: normalizeSpotifyTrackUrl(action.spotifyTrackUrl) ?? undefined } : {}) }]);
+      setSongChordOverviewExpandedState(songId, false);
       setSelectedSongId(songId);
       setActiveView('songs');
       return done();

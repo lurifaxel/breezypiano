@@ -34,7 +34,7 @@ const song = (
   sections: [{ id: 'verse', name: 'Verse', progression, chordGroups: { left: [], right: [] }, ...options }],
 });
 
-const resetStoryData = async (fixture?: SongFixture | SongFixture[], activeView: 'songs' | 'pinned' | 'chord-explorer' = 'songs', pinnedChords: string[] = []) => {
+const resetStoryData = async (fixture?: SongFixture | SongFixture[], activeView: 'songs' | 'pinned' | 'chord-explorer' | 'songs-create' = 'songs', pinnedChords: string[] = []) => {
   await new Promise<void>((resolve) => {
     const request = window.indexedDB.deleteDatabase('breezypiano-browser-data');
     request.onsuccess = request.onerror = request.onblocked = () => resolve();
@@ -224,6 +224,22 @@ export const CompletedSongGuideHasNoFooter: Story = {
     }
     assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
     assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[aria-label*="microphone timing"]'), 'Song guides do not show a microphone timing button.');
+  },
+};
+
+export const NewSongOverviewStartsCollapsed: Story = {
+  beforeEach: () => resetStoryData(undefined, 'songs-create'),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Song title"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const title = canvasElement.querySelector<HTMLInputElement>('[aria-label="Song title"]');
+    const artist = canvasElement.querySelector<HTMLInputElement>('[aria-label="Artist"]');
+    await expect(title).not.toBeNull();
+    await userEvent.type(title!, 'New song');
+    await userEvent.type(artist!, 'New artist');
+    await userEvent.click(canvasElement.querySelector('[type="submit"]')!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-overview-toggle"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const toggle = canvasElement.querySelector<HTMLButtonElement>('[data-testid="song-chord-overview-toggle"]');
+    assertRequirement('PIA-30-OVERVIEW-017', toggle?.getAttribute('aria-expanded') === 'false', 'Newly created songs start with their chords overview collapsed.');
   },
 };
 
