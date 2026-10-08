@@ -33,6 +33,7 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - CHORD-EXPLORER-KEYBOARD-7: The global keyboard shows only the current chord or tone name, without a label or bordered background.
 - CHORD-EXPLORER-KEYBOARD-8: Selected chord tones appear as gray previews on the global keyboard, matching AI chord keyboards.
 - CHORD-EXPLORER-KEYBOARD-9: Global keyboard centering includes selected gray chord tones alongside currently played notes, using its existing deadband and throttle.
+- CHORD-EXPLORER-KEYBOARD-10: The global piano opens with C4 centered when no notes or song pitch range determine its initial view.
 - The selected notes are highlighted and can be converted into a detected chord.
 - A single selected note is shown as a detected note, not as a chord.
 - An unrecognized collection of notes shows an explicit not-recognized state.
@@ -72,6 +73,8 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-SHARD-11: During speaker playback, simultaneous sequence keys appear together.
 - CHORD-EXPLORER-SHARD-12: The speaker action defaults to chord playback for chord-parsed shards and sequence playback for sequence-parsed shards, including legacy shards without explicit mode metadata.
 - CHORD-EXPLORER-SHARD-13: Playing a chord on the global or MIDI piano highlights matching chord shards in Songs view.
+- CHORD-EXPLORER-GUIDE-1: The guide does not show a microphone timing button.
+- CHORD-EXPLORER-GUIDE-2: After the final guided chord, the bottom guide status row is hidden.
 
 ## Camera detection
 

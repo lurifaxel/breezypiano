@@ -209,6 +209,24 @@ export const SelectedSongHeaderControls: Story = {
   },
 };
 
+export const CompletedSongGuideHasNoFooter: Story = {
+  beforeEach: async () => resetStoryData({ ...song('C'), bpm: 240 }),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
+    const waitButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Wait for correct notes"]');
+    await expect(playButton).not.toBeNull();
+    await expect(canvasElement.querySelector('[aria-label*="microphone timing"]')).toBeNull();
+    await userEvent.click(waitButton!);
+    await userEvent.click(playButton!);
+    for (let attempt = 0; attempt < 80 && canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+    assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
+    assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[aria-label*="microphone timing"]'), 'Song guides do not show a microphone timing button.');
+  },
+};
+
 export const PinnedViewWithoutPanels: Story = {
   args: { initialChord: 'C' },
   beforeEach: () => resetStoryData(undefined, 'pinned', ['C']),

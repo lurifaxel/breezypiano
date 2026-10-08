@@ -75,6 +75,18 @@ export const PreviewNotes: Story = {
   },
 };
 
+export const InitialCenter: Story = {
+  args: { activeNotes: [], initialCenterNote: 60 },
+  play: async ({ canvasElement }) => {
+    const keyboard = canvasElement.querySelector<HTMLElement>('[role="application"]')!;
+    const c4 = canvasElement.querySelector<HTMLElement>('[data-midi="60"]')!;
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+    const keyboardBounds = keyboard.getBoundingClientRect();
+    const c4Bounds = c4.getBoundingClientRect();
+    await expect(Math.abs((c4Bounds.left + c4Bounds.right) / 2 - (keyboardBounds.left + keyboardBounds.width / 2))).toBeLessThan(100);
+  },
+};
+
 export const SongPitchRange: Story = {
   args: { activeNotes: [], centerNotes: [36, 48, 60, 66, 72], fitToWidth: false, interactive: true },
   play: async ({ canvasElement }) => {
