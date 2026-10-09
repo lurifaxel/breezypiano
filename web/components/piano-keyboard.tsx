@@ -19,7 +19,7 @@ type PianoKeyboardProps = {
   onScrollLeftChange?: (scrollLeft: number) => void;
   onToggleNote?: (midi: number) => void;
   hintNotes?: number[];
-  upcomingHintNotes?: number[];
+  guided?: boolean;
   playedNotes?: number[];
   playedNotesStrong?: boolean;
   scrollLeft?: number;
@@ -103,7 +103,7 @@ export function PianoKeyboard({
   onScrollLeftChange,
   onToggleNote,
   hintNotes = [],
-  upcomingHintNotes = [],
+  guided = false,
   playedNotes = [],
   playedNotesStrong = false,
   scrollLeft,
@@ -195,7 +195,6 @@ export function PianoKeyboard({
               const active = isActive(midi);
               const preview = (centerActiveNotes ? centralPreviewNotes : previewNotes).includes(midi);
               const hint = hintNotes.includes(midi);
-              const upcomingHint = !hint && upcomingHintNotes.includes(midi);
               const played = playedNotes.includes(midi);
               const center = centerNotes.includes(midi);
               const content = showNoteNames ? (
@@ -212,10 +211,9 @@ export function PianoKeyboard({
                   'bg-gradient-to-b from-stone-100 to-stone-300/70',
                 active &&
                   'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
-                hint && !active &&
-                  'z-[1] border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[inset_0_0_18px_rgb(253_224_71/12%)]',
-                upcomingHint && !active &&
-                  'z-[1] border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[inset_0_0_14px_rgb(45_212_191/7%)]',
+                hint && !active && (guided
+                  ? 'bg-gradient-to-b from-stone-100 to-stone-300/70'
+                  : 'z-[1] border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[inset_0_0_18px_rgb(253_224_71/12%)]'),
                 played && !active &&
                   'bg-gradient-to-b from-stone-200 to-stone-400/80',
                 played &&
@@ -263,7 +261,6 @@ export function PianoKeyboard({
             const active = isActive(midi);
             const preview = (centerActiveNotes ? centralPreviewNotes : previewNotes).includes(midi);
             const hint = hintNotes.includes(midi);
-            const upcomingHint = !hint && upcomingHintNotes.includes(midi);
             const played = playedNotes.includes(midi);
             const center = centerNotes.includes(midi);
             const classNames = cn(
@@ -274,10 +271,9 @@ export function PianoKeyboard({
                 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
-              hint && !active &&
-                'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]',
-              upcomingHint && !active &&
-                'border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[0_0_12px_rgb(45_212_191/8%)]',
+              hint && !active && (guided
+                ? 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70'
+                : 'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]'),
               played && !active &&
                 'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
               played &&

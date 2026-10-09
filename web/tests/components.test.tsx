@@ -277,6 +277,32 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(onToggleNote).toHaveBeenCalledWith(62);
   });
 
+  it('SONG-KEYBOARD-005/006: current guidance matches selected grey without upcoming keys', () => {
+    const { rerender } = render(
+      <PianoKeyboard
+        activeNotes={[]}
+        hintNotes={[60, 61]}
+        guided
+        interactive
+      />,
+    );
+
+    const currentKey = screen.getByRole('button', { name: 'C4' });
+    const currentBlackKey = screen.getByRole('button', { name: 'C#4' });
+    expect(currentKey.className).toContain('from-stone-100');
+    expect(currentKey.className).toContain('to-stone-300/70');
+    expect(currentKey.className).not.toContain('ring-');
+    expect(currentBlackKey.className).toContain('from-stone-400/50');
+    expect(currentBlackKey.className).not.toContain('ring-');
+    expect(currentKey.className).not.toMatch(/opacity-/);
+    expect(currentBlackKey.className).not.toMatch(/opacity-/);
+    const guidedWhiteClass = currentKey.className;
+    const guidedBlackClass = currentBlackKey.className;
+    rerender(<PianoKeyboard activeNotes={[]} previewNotes={[60, 61]} interactive />);
+    expect(screen.getByRole('button', { name: 'C4' }).className).toBe(guidedWhiteClass);
+    expect(screen.getByRole('button', { name: 'C#4' }).className).toBe(guidedBlackClass);
+  });
+
   it('CHORD-EXPLORER-KEYBOARD-9: centers around active and gray preview notes together', () => {
     const onScrollLeftChange = vi.fn();
     const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 0; });
