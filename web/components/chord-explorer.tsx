@@ -4453,7 +4453,7 @@ export function ChordExplorer({
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
         <PianoKeyboard
           activeNotes={globalKeyboardActiveNotes}
-          previewNotes={isGuideMode && !isSongGuideComplete ? [] : selectedKeys}
+          previewNotes={isGuideMode && Boolean(selectedSongId && songGuidePlaying[selectedSongId]) ? [] : selectedKeys}
           centerPreviewNotesWithActive
           initialCenterNote={60}
           centerNotes={fallingKeyboardCenterNotes}

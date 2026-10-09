@@ -210,26 +210,38 @@ export const SelectedSongHeaderControls: Story = {
 };
 
 export const CompletedSongGuideHasNoFooter: Story = {
-  beforeEach: async () => resetStoryData({ ...song('C'), bpm: 240 }),
+  beforeEach: async () => resetStoryData({ ...song('C D'), bpm: 120 }),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
-    const waitButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Wait for correct notes"]');
     await expect(playButton).not.toBeNull();
-    await userEvent.click(waitButton!);
     await userEvent.click(playButton!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
       await new Promise((resolve) => window.setTimeout(resolve, 50));
     }
     assertRequirement('CHORD-EXPLORER-GUIDE-1', Boolean(canvasElement.querySelector('[data-testid="guide-microphone-timing"]')), 'Active song guides retain microphone timing.');
-    for (let attempt = 0; attempt < 80 && canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
-      await new Promise((resolve) => window.setTimeout(resolve, 50));
-    }
+    await new Promise((resolve) => window.setTimeout(resolve, 4500));
+    const playComputerChord = async (codes: string[]) => {
+      for (const code of codes) window.dispatchEvent(new KeyboardEvent('keydown', { code, altKey: true, bubbles: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 120));
+      for (const code of codes) window.dispatchEvent(new KeyboardEvent('keyup', { code, altKey: true, bubbles: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    };
+    await playComputerChord(['KeyA', 'KeyD', 'KeyG']);
+    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="song-guide-status"]')?.textContent?.includes('Play D'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('SONG-KEYBOARD-007', Boolean(canvasElement.querySelector('[data-testid="song-guide-status"]')?.textContent?.includes('Play D')), 'The first matched chord advances guided play to the final chord.');
+    await playComputerChord(['KeyS', 'KeyT', 'KeyH']);
+    for (let attempt = 0; attempt < 100 && (canvasElement.querySelector('[data-testid="song-guide-status"]') || !canvasElement.querySelector('[aria-label="Stop song"]')); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
+    assertRequirement('SONG-KEYBOARD-007', Boolean(canvasElement.querySelector('[aria-label="Stop song"]')), 'The final target completes before active playback stops.');
     assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'), 'Completed song guides hide microphone timing.');
     const globalKeyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
     const d4 = globalKeyboard?.querySelector<HTMLButtonElement>('[data-midi="62"]');
     await expect(d4).not.toBeNull();
+    await userEvent.click(d4!);
+    assertRequirement('SONG-KEYBOARD-007', d4?.getAttribute('data-preview') !== 'true', 'Selected-key previews stay hidden during the final playback tail.');
+    for (let attempt = 0; attempt < 100 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    await expect(canvasElement.querySelector('[aria-label="Play song"]')).not.toBeNull();
     await userEvent.click(d4!);
     assertRequirement('SONG-KEYBOARD-007', d4?.getAttribute('data-preview') === 'true', 'Selected-key previews return after guide completion.');
   },
