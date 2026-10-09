@@ -28,6 +28,23 @@ export const LightThemeActiveChord: Story = {
   },
 };
 
+export const LightThemeStrongPlayedChord: Story = {
+  args: { activeNotes: [60, 64, 67], playedNotes: [60, 64, 67], playedNotesStrong: true },
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    const playedKey = canvasElement.querySelector<HTMLElement>('[data-midi="60"][data-active="true"][data-played="true"][data-played-strong="true"]');
+    await expect(playedKey, 'PIA-33-APPEARANCE-009: matching held C4 is both active and played').not.toBeNull();
+    const ringColor = getComputedStyle(playedKey!).getPropertyValue('--tw-ring-color').trim();
+    const playedColor = getComputedStyle(document.documentElement).getPropertyValue('--app-key-played-ring').trim();
+    await expect(ringColor, 'PIA-33-APPEARANCE-009: strong played ring follows the light key accent').toBe(playedColor);
+    await expect(getComputedStyle(playedKey!).boxShadow, 'PIA-33-APPEARANCE-009: strong played glow follows the light key accent').toContain('rgba(59, 130, 246');
+  },
+};
+
 export const InitialC4Centering: Story = {
   args: { activeNotes: [], previewNotes: [], initialCenterNote: 60, fitToWidth: false },
   play: async ({ canvasElement }) => {

@@ -218,7 +218,7 @@ export function PianoKeyboard({
                   'bg-gradient-to-b from-stone-200 to-stone-400/80',
                 played &&
                   (playedNotesStrong
-                    ? 'ring-2 ring-inset ring-amber-200 shadow-[0_0_24px_rgb(245_158_11/80%)]'
+                    ? 'ring-2 ring-inset ring-[var(--app-key-played-ring)] shadow-[0_0_24px_var(--app-key-played-glow)]'
                     : 'ring-2 ring-inset ring-stone-400/80 shadow-[0_0_12px_rgb(168_162_158/28%)]'),
               );
               return interactive ? (
@@ -231,6 +231,7 @@ export function PianoKeyboard({
                   data-preview={preview ? 'true' : undefined}
                   data-center={center ? 'true' : undefined}
                   data-played={played ? 'true' : undefined}
+                  data-played-strong={played && playedNotesStrong ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
                   onClick={() => onToggleNote?.(midi)}
@@ -244,6 +245,7 @@ export function PianoKeyboard({
                 data-preview={preview ? 'true' : undefined}
                 data-center={center ? 'true' : undefined}
                 data-played={played ? 'true' : undefined}
+                data-played-strong={played && playedNotesStrong ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
                 >
@@ -278,7 +280,7 @@ export function PianoKeyboard({
                 'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
               played &&
                 (playedNotesStrong
-                  ? 'ring-2 ring-inset ring-amber-100 shadow-[0_0_22px_rgb(245_158_11/90%)]'
+                  ? 'ring-2 ring-inset ring-[var(--app-key-played-ring)] shadow-[0_0_22px_var(--app-key-played-glow)]'
                   : 'ring-2 ring-inset ring-stone-400/80 shadow-[0_0_10px_rgb(168_162_158/32%)]'),
             );
             const sharedProps = {
@@ -286,6 +288,7 @@ export function PianoKeyboard({
               'data-preview': preview ? ('true' as const) : undefined,
               'data-center': center ? ('true' as const) : undefined,
               'data-played': played ? ('true' as const) : undefined,
+              'data-played-strong': played && playedNotesStrong ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,
               style: { left: `${left}%`, width: fitToWidth ? `${(0.66 / whiteKeys.length) * 100}%` : 'var(--piano-black-key-width)' },

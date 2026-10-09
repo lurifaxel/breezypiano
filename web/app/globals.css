@@ -198,6 +198,8 @@ html[data-theme='light'] {
   --app-key-active-start: #dbeafe;
   --app-key-active-end: #60a5fa;
   --app-key-active-shadow: rgb(59 130 246 / 35%);
+  --app-key-played-ring: #2563eb;
+  --app-key-played-glow: rgb(59 130 246 / 80%);
 }
 
 html[data-theme='dark'] {
@@ -250,6 +252,8 @@ html[data-theme='dark'] {
   --app-accent-teal-border: rgb(94 234 212 / 20%);
   --app-accent-amber-surface: rgb(252 211 77 / 8%);
   --app-accent-teal-surface: rgb(94 234 212 / 8%);
+  --app-key-played-ring: #fef3c7;
+  --app-key-played-glow: rgb(245 158 11 / 90%);
 }
 
 @layer base {
