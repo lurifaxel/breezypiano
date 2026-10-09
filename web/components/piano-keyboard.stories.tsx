@@ -96,8 +96,8 @@ export const GuidedChordHints: Story = {
     await expect(currentWhite).not.toHaveClass('ring-2');
     await expect(currentBlack).toHaveClass('from-stone-400/50');
     await expect(currentBlack).not.toHaveClass('ring-2');
-    await expect(upcomingWhite).toHaveClass('opacity-50');
-    await expect(upcomingBlack).toHaveClass('opacity-50');
+    await expect(upcomingWhite).toHaveClass('opacity-20');
+    await expect(upcomingBlack).toHaveClass('opacity-20');
   },
 };
 

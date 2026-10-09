@@ -479,7 +479,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-KEYBOARD-004: With no MIDI keys held, the global piano and its Playing indicator remain inactive even when a chord is selected; held MIDI keys alone drive both.
 - SONG-GUIDE-001: Guided practice uses the global bottom keyboard without a separate heading or status header above the keyboard.
 - SONG-KEYBOARD-005: During guided chord playback, current chord keys use the same grey fill as selected chord keys outside guided play, without outlines.
-- SONG-KEYBOARD-006: During guided chord playback, upcoming chord keys use the same grey fill at half opacity; upcoming key hints appear only during guided play.
+- SONG-KEYBOARD-006: During guided chord playback, upcoming chord keys use the same grey fill at 20% opacity; upcoming key hints appear only during guided play.
 - During guided practice and song playback, every target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Yellow outlines identify the current chord shard; teal outlines identify the following chord shard; held keys use the separate keyboard-state styling.

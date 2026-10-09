@@ -277,8 +277,8 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(onToggleNote).toHaveBeenCalledWith(62);
   });
 
-  it('SONG-KEYBOARD-005/006: guided targets use selected grey, with the next chord at half strength', () => {
-    const { container } = render(
+  it('SONG-KEYBOARD-005/006: current guidance matches selected grey, with faint next-chord keys', () => {
+    const { rerender } = render(
       <PianoKeyboard
         activeNotes={[]}
         hintNotes={[60, 61]}
@@ -295,12 +295,16 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(currentKey.className).toContain('from-stone-100');
     expect(currentKey.className).toContain('to-stone-300/70');
     expect(currentKey.className).not.toContain('ring-');
-    expect(upcomingKey.className).toContain('opacity-50');
+    expect(upcomingKey.className).toContain('opacity-20');
     expect(upcomingKey.className).not.toContain('ring-');
     expect(currentBlackKey.className).toContain('from-stone-400/50');
     expect(currentBlackKey.className).not.toContain('ring-');
-    expect(upcomingBlackKey.className).toContain('opacity-50');
-    expect(container.querySelector('[data-midi="64"]')).not.toBeNull();
+    expect(upcomingBlackKey.className).toContain('opacity-20');
+    const guidedWhiteClass = currentKey.className;
+    const guidedBlackClass = currentBlackKey.className;
+    rerender(<PianoKeyboard activeNotes={[]} previewNotes={[60, 61]} interactive />);
+    expect(screen.getByRole('button', { name: 'C4' }).className).toBe(guidedWhiteClass);
+    expect(screen.getByRole('button', { name: 'C#4' }).className).toBe(guidedBlackClass);
   });
 
   it('CHORD-EXPLORER-KEYBOARD-9: centers around active and gray preview notes together', () => {

@@ -218,7 +218,7 @@ export function PianoKeyboard({
                   ? 'bg-gradient-to-b from-stone-100 to-stone-300/70'
                   : 'z-[1] border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[inset_0_0_18px_rgb(253_224_71/12%)]'),
                 upcomingHint && !active && (guided
-                  ? 'bg-gradient-to-b from-stone-100 to-stone-300/70 opacity-50'
+                  ? 'bg-gradient-to-b from-stone-100 to-stone-300/70 opacity-20'
                   : 'z-[1] border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[inset_0_0_14px_rgb(45_212_191/7%)]'),
                 played && !active &&
                   'bg-gradient-to-b from-stone-200 to-stone-400/80',
@@ -282,7 +282,7 @@ export function PianoKeyboard({
                 ? 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70'
                 : 'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]'),
               upcomingHint && !active && (guided
-                ? 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70 opacity-50'
+                ? 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70 opacity-20'
                 : 'border-teal-300/50 ring-1 ring-inset ring-teal-300/40 shadow-[0_0_12px_rgb(45_212_191/8%)]'),
               played && !active &&
                 'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',

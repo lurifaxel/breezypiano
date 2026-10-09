@@ -244,7 +244,7 @@ export const ActiveChordGuide: Story = {
     const guideStatus = canvasElement.querySelector('[data-testid="song-guide-status"]');
     const keyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
     assertRequirement('SONG-KEYBOARD-005', Boolean(guideStatus?.textContent?.includes('grey keys = play now')), 'The active guide explains the grey key hints.');
-    await expect(keyboard?.querySelector('[class*="opacity-50"]')).not.toBeNull();
+    await expect(keyboard?.querySelector('[class*="opacity-20"]')).not.toBeNull();
   },
 };
 
