@@ -225,6 +225,7 @@ const SongSectionNameInput = ({ ariaLabel, value, onChange }: SongSectionNameInp
 
   return <Input
     ref={inputRef}
+    data-section-name
     aria-label={ariaLabel}
     value={value}
     onFocus={(event) => {
@@ -3919,7 +3920,7 @@ export function ChordExplorer({
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} className="cursor-grab rounded p-1 text-muted-foreground hover:text-foreground" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <SongSectionNameInput ariaLabel={`${section.name || 'Section'} name`} value={section.name} onChange={(name) => updateSongSection(song.id, section.id, { name })} />
-          <button type="button" aria-label={`Play ${section.name || 'section'} chords`} title="Play section chords" onClick={() => { void playSongSection(section); }} disabled={!chords.length} className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-amber-200 focus-visible:text-amber-200 disabled:cursor-not-allowed disabled:opacity-30"><Volume2 className="size-4" /></button>
+          <button type="button" aria-label={`Play ${section.name || 'section'} chords`} title="Play section chords" onClick={() => { void playSongSection(section); }} disabled={!chords.length} className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:text-amber-200 focus-visible:text-amber-200 disabled:cursor-not-allowed disabled:opacity-30"><Volume2 className="size-4" /></button>
         </div>
         <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button>
         <button type="button" aria-label={`Clone ${section.name || 'section'}`} onClick={() => cloneSongSection(song.id, section)} className="rounded p-1 text-muted-foreground hover:text-foreground lg:opacity-0 lg:transition-opacity lg:group-hover/section:opacity-100 lg:focus-visible:opacity-100"><Copy className="size-3.5" /></button>

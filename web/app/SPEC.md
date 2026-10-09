@@ -17,6 +17,7 @@
 - NAV-18: A selected song uses the same rounded highlight shape as other selected sidebar navigation items.
 - NAV-19: Active sidebar item highlights span the full width of their menu row.
 - NAV-20: The left menu toggle uses the compact split-panel icon shown in the reference image.
+- NAV-21: Inactive sidebar items show no selected background; only the active destination receives a persistent highlight.
 - NAV-7: On desktop, the left menu never exceeds the viewport height.
 - NAV-8: If menu content exceeds the viewport, only the menu content scrolls.
 - NAV-9: The Settings control remains reachable within the viewport.

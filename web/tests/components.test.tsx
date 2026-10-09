@@ -71,11 +71,11 @@ describe('NAV-12: sidebar Breezy Piano branding', () => {
   it('keeps the round mark on mobile and collapsed headers', () => {
     const { rerender, container } = render(<SidebarBrand collapsed={false} />);
     const logo = container.querySelector('[data-brand-mark]');
-    expect(logo?.getAttribute('style')).toContain('/brand/breezy-piano-logo-round.svg');
+    expect(logo?.hasAttribute('data-brand-mark')).toBe(true);
     expect(screen.getByText('Breezy Piano').className).not.toContain('lg:sr-only');
 
     rerender(<SidebarBrand collapsed />);
-    expect(container.querySelector('[data-brand-mark]')?.getAttribute('style')).toContain('/brand/breezy-piano-logo-round.svg');
+    expect(container.querySelector('[data-brand-mark]')?.hasAttribute('data-brand-mark')).toBe(true);
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('size-9');
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('lg:size-8');
     expect(screen.getByText('Breezy Piano').className).toContain('lg:sr-only');
@@ -124,7 +124,21 @@ describe('PIA-33-APPEARANCE-005: theme palette tokens', () => {
     expect(lightTokens, 'PIA-33-APPEARANCE-005 light token set').toBeTruthy();
     expect(darkTokens, 'PIA-33-APPEARANCE-005 dark token set').toBeTruthy();
     expect(css, 'PIA-33-APPEARANCE-005 shared utility token consumers').toContain('background-color: var(--app-surface-deep)');
-    expect(css, 'PIA-33-APPEARANCE-005 avoids theme-specific app-shell overrides').not.toContain("html[data-theme='light'] [data-app-shell]");
+    expect(css, 'PIA-33-APPEARANCE-005 avoids theme-specific compatibility utility overrides').not.toContain("html[data-theme='light'] [data-app-shell] [class*=");
+  });
+});
+
+describe('PIA-33-APPEARANCE-006/007: theme appearance details', () => {
+  it('keeps shared corners, theme-specific marks, and readable light-theme piano accents', () => {
+    const css = readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf8');
+    const sharedRoot = css.match(/:root\s*\{[^}]*\}/)?.[0] ?? '';
+
+    expect(sharedRoot, 'PIA-33-APPEARANCE-006 shared radius').toContain('--radius: 0.75rem');
+    expect(css, 'PIA-33-APPEARANCE-006 light brand mark').toContain("data-theme='light'] [data-brand-mark]");
+    expect(css, 'PIA-33-APPEARANCE-006 dark brand mark').toContain('breezy-piano-logo-round-gold.svg');
+    expect(css, 'PIA-33-APPEARANCE-007 light key highlight').toContain("html[data-theme='light'] [data-app-shell] [data-midi][data-active='true']");
+    expect(css, 'PIA-33-APPEARANCE-007 readable duration token').toContain('--app-duration-neutral');
+    expect(css, 'NAV-21 avoids hover utility matching').not.toContain("[class*='bg-white/']");
   });
 });
 

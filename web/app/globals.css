@@ -22,6 +22,7 @@
 :root {
   --piano-white-key-width: max(26.77px, calc((100vw - 24px) / 52));
   --piano-black-key-width: calc(var(--piano-white-key-width) * 0.66);
+  --radius: 0.75rem;
 }
 
 @media (min-width: 640px) {
@@ -167,7 +168,6 @@ html[data-theme='light'] {
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
   --sidebar: oklch(0.975 0.01 85);
   --sidebar-foreground: oklch(0.22 0.02 255);
   --sidebar-primary: oklch(0.62 0.19 255);
@@ -193,6 +193,11 @@ html[data-theme='light'] {
   --app-accent-teal-border: color-mix(in oklab, var(--primary) 25%, transparent);
   --app-accent-amber-surface: color-mix(in oklab, var(--primary) 8%, white);
   --app-accent-teal-surface: color-mix(in oklab, var(--primary) 8%, white);
+  --app-duration-neutral: oklch(0.48 0.04 255);
+  --app-key-active-border: #3b82f6;
+  --app-key-active-start: #dbeafe;
+  --app-key-active-end: #60a5fa;
+  --app-key-active-shadow: rgb(59 130 246 / 35%);
 }
 
 html[data-theme='dark'] {
@@ -248,7 +253,7 @@ html[data-theme='dark'] {
 }
 
 @layer base {
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='number']):focus-visible,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='number']):not([data-section-name]):focus-visible,
   textarea:focus-visible {
     border-color: color-mix(in oklab, var(--primary) 70%, transparent) !important;
     background-color: color-mix(in oklab, var(--primary) 5%, transparent) !important;
@@ -272,27 +277,27 @@ html[data-theme='dark'] {
   }
 }
 
-[data-app-shell] [class*='bg-zinc-950'] {
+[data-app-shell] :is([class^='bg-zinc-950'], [class*=' bg-zinc-950']) {
   background-color: var(--app-surface-deep);
 }
 
-[data-app-shell] [class*='bg-zinc-900'] {
+[data-app-shell] :is([class^='bg-zinc-900'], [class*=' bg-zinc-900']) {
   background-color: var(--app-surface-raised);
 }
 
-[data-app-shell] [class*='bg-zinc-800'] {
+[data-app-shell] :is([class^='bg-zinc-800'], [class*=' bg-zinc-800']) {
   background-color: var(--app-surface-mid);
 }
 
-[data-app-shell] [class*='bg-black/'] {
+[data-app-shell] :is([class^='bg-black/'], [class*=' bg-black/']) {
   background-color: var(--app-overlay-dark);
 }
 
-[data-app-shell] [class*='bg-white/'] {
+[data-app-shell] :is([class^='bg-white/'], [class*=' bg-white/']) {
   background-color: var(--app-overlay-light);
 }
 
-[data-app-shell] [class*='border-white/'] {
+[data-app-shell] :is([class^='border-white/'], [class*=' border-white/']) {
   border-color: var(--app-border-subtle);
 }
 
@@ -300,40 +305,65 @@ html[data-theme='dark'] {
   color: var(--app-foreground-bright);
 }
 
-[data-app-shell] [class*='text-zinc-100'] {
+[data-app-shell] :is([class^='text-zinc-100'], [class*=' text-zinc-100']) {
   color: var(--app-foreground-strong);
 }
 
-[data-app-shell] [class*='text-zinc-200'] {
+[data-app-shell] :is([class^='text-zinc-200'], [class*=' text-zinc-200']) {
   color: var(--app-foreground-soft);
 }
 
-[data-app-shell] [class*='text-amber-'] {
+[data-app-shell] :is([class^='text-amber-'], [class*=' text-amber-']) {
   color: var(--app-accent-amber);
 }
 
-[data-app-shell] [class*='text-teal-'] {
+[data-app-shell] :is([class^='text-teal-'], [class*=' text-teal-']) {
   color: var(--app-accent-teal);
 }
 
-[data-app-shell] [class*='text-red-'] {
+[data-app-shell] :is([class^='text-red-'], [class*=' text-red-']) {
   color: var(--app-danger);
 }
 
-[data-app-shell] [class*='border-amber-'] {
+[data-app-shell] :is([class^='border-amber-'], [class*=' border-amber-']) {
   border-color: var(--app-accent-amber-border);
 }
 
-[data-app-shell] [class*='border-teal-'] {
+[data-app-shell] :is([class^='border-teal-'], [class*=' border-teal-']) {
   border-color: var(--app-accent-teal-border);
 }
 
-[data-app-shell] [class*='bg-amber-'] {
+[data-app-shell] :is([class^='bg-amber-'], [class*=' bg-amber-']) {
   background-color: var(--app-accent-amber-surface);
 }
 
-[data-app-shell] [class*='bg-teal-'] {
+[data-app-shell] :is([class^='bg-teal-'], [class*=' bg-teal-']) {
   background-color: var(--app-accent-teal-surface);
+}
+
+[data-app-shell] [class~='text-white/20'] {
+  color: var(--app-duration-neutral);
+}
+
+html[data-theme='light'] [data-app-shell] [data-midi][data-active='true'] {
+  border-color: var(--app-key-active-border);
+  background-image: linear-gradient(to bottom, var(--app-key-active-start), var(--app-key-active-end));
+  box-shadow: inset 0 -16px 24px var(--app-key-active-shadow);
+}
+
+[data-brand-mark] {
+  background-image: url('/brand/breezy-piano-logo-round.svg');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+html[data-theme='light'] [data-brand-mark] {
+  background-image: url('/brand/breezy-piano-logo-round.svg');
+}
+
+html[data-theme='dark'] [data-brand-mark] {
+  background-image: url('/brand/breezy-piano-logo-round-gold.svg');
 }
 
 [data-app-shell] .classical-dark,

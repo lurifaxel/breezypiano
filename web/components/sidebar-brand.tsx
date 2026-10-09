@@ -4,12 +4,6 @@ export function BreezyPianoLogo({ className = 'size-9 shrink-0' }: { className?:
       data-brand-mark
       aria-hidden="true"
       className={className}
-      style={{
-        backgroundImage: "url('/brand/breezy-piano-logo-round.svg')",
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: 'contain',
-      }}
     />
   );
 }

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent } from 'storybook/test';
+import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { ChordExplorer } from './chord-explorer';
 
 type SongFixture = {
@@ -14,13 +15,14 @@ type SongFixture = {
     lyrics?: string;
     chordRowBreaks?: number[];
     chordGroups?: { left: number[]; right: number[] };
+    chordTimings?: Array<{ startTick: number; durationTicks: number }>;
     repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }>;
   }>;
 };
 
 type SongSectionOptions = Pick<
   SongFixture['sections'][number],
-  'chordRowBreaks' | 'chordGroups' | 'repeatRegions' | 'lyrics'
+  'chordRowBreaks' | 'chordGroups' | 'chordTimings' | 'repeatRegions' | 'lyrics'
 >;
 
 const song = (
@@ -206,6 +208,31 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('NAV-14', mainPaneWidth >= 320, `Opening the AI coach preserves a 320px main pane (found ${mainPaneWidth}px).`);
     assertRequirement('NAV-13', window.localStorage.getItem('breezypiano-sidebar-width') === '460', 'Clamping around the AI coach preserves the preferred sidebar width.');
     await userEvent.click(canvasElement.querySelector('[aria-label="Close AI coach"]')!);
+  },
+};
+
+export const LightThemeChordDuration: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G', {
+      chordTimings: [
+        { startTick: 0, durationTicks: 4800 },
+        { startTick: 4800, durationTicks: 960 },
+      ],
+    }));
+    window.localStorage.setItem('breezypiano-theme', 'light');
+    window.localStorage.setItem('breezypiano-sidebar-width', '460');
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-duration-handle]'); attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+    const duration = canvasElement.querySelector<HTMLElement>('[data-duration-handle][aria-label^="Duration for G,"]');
+    const beatDot = duration?.querySelector<HTMLElement>('[data-duration-dot]');
+    await expect(duration, 'PIA-33-APPEARANCE-007: one-beat chord duration renders').toHaveAttribute('aria-label', expect.stringContaining('0 bars and 1 beat'));
+    await expect(beatDot, 'PIA-33-APPEARANCE-007: beat marker renders').not.toBeNull();
+    await expect(getComputedStyle(beatDot!).color, 'PIA-33-APPEARANCE-007: beat marker has light-theme contrast').toBe('oklch(0.48 0.04 255)');
   },
 };
 

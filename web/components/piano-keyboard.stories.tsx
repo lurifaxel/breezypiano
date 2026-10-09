@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { PianoKeyboard } from './piano-keyboard';
 
 const meta = {
@@ -13,6 +14,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
+
+export const LightThemeActiveChord: Story = {
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    const activeKey = canvasElement.querySelector<HTMLElement>('[data-midi="60"][data-active="true"]');
+    await expect(activeKey, 'PIA-33-APPEARANCE-007: active C4 renders').not.toBeNull();
+    await expect(getComputedStyle(activeKey!).borderColor, 'PIA-33-APPEARANCE-007: active light-theme key uses blue').toBe('rgb(59, 130, 246)');
+  },
+};
 
 export const InitialC4Centering: Story = {
   args: { activeNotes: [], previewNotes: [], initialCenterNote: 60, fitToWidth: false },

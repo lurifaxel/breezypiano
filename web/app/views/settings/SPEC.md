@@ -5,6 +5,8 @@
 - PIA-33-APPEARANCE-003: The selected appearance persists on the current device after reload and does not sync to the account.
 - PIA-33-APPEARANCE-004: Light mode uses warm ivory surfaces and blue primary accents across the app and marketing site; the logo uses the blue accent, and the Songs view has no picture background.
 - PIA-33-APPEARANCE-005: Each app theme defines semantic and legacy-utility color tokens, and shared app-shell styles consume those tokens without theme-specific override selectors.
+- PIA-33-APPEARANCE-006: Both themes preserve the shared corner radius; the brand mark is blue in light mode and gold in dark mode.
+- PIA-33-APPEARANCE-007: Light mode uses blue piano-key highlights and visible chord-duration markers.
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.
