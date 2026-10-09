@@ -203,7 +203,7 @@ export function PianoKeyboard({
                 </small>
               ) : null;
               const classNames = cn(
-        'relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
+        'relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-none sm:rounded-b-[3px]',
         fitToWidth ? 'min-w-0 flex-1' : `flex-none ${standardPianoWhiteKeyWidthClass}`,
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
@@ -266,11 +266,11 @@ export function PianoKeyboard({
             const played = playedNotes.includes(midi);
             const center = centerNotes.includes(midi);
             const classNames = cn(
-              'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
+              'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]',
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
-                'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70',
+                'bg-gradient-to-b from-stone-400 via-zinc-600 to-zinc-800',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active && (guided

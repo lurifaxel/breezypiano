@@ -165,12 +165,12 @@ const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }
   })
   .filter((visual): visual is AiVisual => Boolean(visual));
 
-const AiChatParts = ({ messageId, parts, practiceActiveNotes, practiceFeedbacks }: { messageId: string; parts: AiChatPart[]; practiceActiveNotes: Record<string, number[]>; practiceFeedbacks: Record<string, AiPracticeFeedback> }) => {
+const AiChatParts = ({ messageId, parts, practiceActiveNotes, practiceFeedbacks, heldNotes }: { messageId: string; parts: AiChatPart[]; practiceActiveNotes: Record<string, number[]>; practiceFeedbacks: Record<string, AiPracticeFeedback>; heldNotes: number[] }) => {
   let visualIndex = 0;
   return <div className="mt-3 space-y-3" aria-label="AI playing examples">{parts.map((part, index) => {
     if (part.type === 'text') return <div key={`text-${index}`} className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{part.text}</Streamdown></div>;
     const currentVisualIndex = visualIndex++;
-    return <AiVisualCard key={`visual-${index}`} visual={part.visual} userActiveNotes={chatVisualState(practiceActiveNotes, messageId, currentVisualIndex) ?? []} feedback={chatVisualState(practiceFeedbacks, messageId, currentVisualIndex)} />;
+    return <AiVisualCard key={`visual-${index}`} visual={part.visual} userActiveNotes={(chatVisualState(practiceActiveNotes, messageId, currentVisualIndex) ?? []).filter((note) => heldNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, messageId, currentVisualIndex)} />;
   })}</div>;
 };
 
@@ -473,6 +473,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const allMessages = activeChat?.messages ?? [];
   const messages = getVisibleChatMessages(allMessages, process.env.NODE_ENV !== 'production' && showVoiceTranscripts);
+  const latestVisualKey = messages.flatMap((message) => (message.visuals ?? []).map((_, index) => chatVisualKey(message.id, index))).at(-1);
+  const currentPracticeActiveNotes: Record<string, number[]> = {};
+  if (latestVisualKey && practiceActiveNotes[latestVisualKey]) currentPracticeActiveNotes[latestVisualKey] = practiceActiveNotes[latestVisualKey];
 
 
   const scrolledChatIdRef = useRef<string | null>(null);
@@ -497,14 +500,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       lastVisualKeyRef.current = latestVisualKey;
       practiceEventsRef.current = [];
       previousInputNotesRef.current = [...inputNotes];
-      window.setTimeout(() => setPracticeActiveNotes({}), 0);
       return;
     }
     const previousNotes = previousInputNotesRef.current;
     const currentNotes = [...new Set(inputNotes)].sort((a, b) => a - b);
     previousInputNotesRef.current = currentNotes;
     if (!currentNotes.length) {
-      window.setTimeout(() => setPracticeActiveNotes({}), 0);
       if (previousNotes.length) {
         practiceAttemptRef.current += 1;
         const chordMatch = chooseAiPracticeMatch(candidates
@@ -552,10 +553,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const latestVisual = candidates[0];
     if (!match && !latestVisual) return;
     if (match) {
-      setPracticeActiveNotes((current) => ({ ...current, [match.key]: activeAiPracticeNotes(match.visual, currentNotes, practiceEventsRef.current) }));
+      setPracticeActiveNotes({ [match.key]: activeAiPracticeNotes(match.visual, currentNotes, practiceEventsRef.current) });
       if (match.visual.type === 'chord') return;
     }
-    if (!match) setPracticeActiveNotes((current) => ({ ...current, [latestVisual!.key]: [] }));
+    if (!match) setPracticeActiveNotes({ [latestVisual!.key]: [] });
     const reactionKey = match
       ? `${practiceAttemptRef.current}:${match.key}:${match.result.status}:${match.result.progress}`
       : `${practiceAttemptRef.current}:${latestVisual!.key}:miss:${newlyPressed.join(',')}`;
@@ -2166,8 +2167,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {messages.map((message) => <div key={message.id} data-testid={message.role === 'user' ? 'user-message' : 'assistant-message'} className={`group relative w-fit max-w-full rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-auto' : 'mr-auto'} ${message.source === 'voice' ? 'max-w-[85%] border border-white/10 bg-zinc-800/30 text-zinc-400' : message.role === 'user' ? 'max-w-[85%] bg-teal-300/15 text-teal-50' : 'text-foreground'}`}>
         {message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}
         {editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy || pendingAttachmentUploads > 0}>Save</Button></div></form>
-          : message.parts?.length ? <AiChatParts messageId={message.id} parts={message.parts} practiceActiveNotes={practiceActiveNotes} practiceFeedbacks={practiceFeedbacks} />
-            : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={chatVisualState(practiceActiveNotes, message.id, index) ?? []} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}</> : message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={chatVisualState(practiceActiveNotes, message.id, index) ?? []} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}
+          : message.parts?.length ? <AiChatParts messageId={message.id} parts={message.parts} practiceActiveNotes={currentPracticeActiveNotes} practiceFeedbacks={practiceFeedbacks} heldNotes={inputNotes} />
+            : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={(chatVisualState(currentPracticeActiveNotes, message.id, index) ?? []).filter((note) => inputNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}</> : message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={(chatVisualState(currentPracticeActiveNotes, message.id, index) ?? []).filter((note) => inputNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}
         {message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}
         {message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}
       </div>)}

@@ -128,12 +128,15 @@ export const GuidedChordHints: Story = {
 };
 
 export const PreviewNotes: Story = {
-  args: { activeNotes: [60], previewNotes: [60, 64, 67], centerPreviewNotesWithActive: true, fitToWidth: true, interactive: true },
+  args: { activeNotes: [60], previewNotes: [60, 61, 64, 67], centerPreviewNotesWithActive: true, fitToWidth: true, interactive: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'C4' })).toHaveAttribute('data-active', 'true');
     await expect(canvas.getByRole('button', { name: 'E4' })).toHaveAttribute('data-preview', 'true');
     await expect(canvas.getByRole('button', { name: 'E4' })).not.toHaveAttribute('data-active', 'true');
+    const previewBlackKey = canvasElement.querySelector<HTMLElement>('[data-midi="61"][data-preview="true"]');
+    await expect(previewBlackKey, 'PIA-33-APPEARANCE-015: preview black key renders').not.toBeNull();
+    await expect(getComputedStyle(previewBlackKey!).backgroundImage, 'PIA-33-APPEARANCE-015: preview black key is opaque').not.toMatch(/rgba\([^)]*,\s*0\.[0-9]+\)/);
   },
 };
 

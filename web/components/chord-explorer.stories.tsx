@@ -216,7 +216,7 @@ export const AiCoachThemeControls: Story = {
     await resetStoryData(song('C G'));
     const now = Date.now();
     window.localStorage.setItem('breezypiano-ai-chat', JSON.stringify({
-      chats: [{ id: 'storybook-chat', name: 'Story chat', messages: [{ id: 'storybook-user-message', role: 'user', content: 'Hello coach' }, { id: 'storybook-voice-message', role: 'user', content: 'Voice note', source: 'voice', showInChat: true }], createdAt: now, updatedAt: now }],
+      chats: [{ id: 'storybook-chat', name: 'Story chat', messages: [{ id: 'storybook-user-message', role: 'user', content: 'Hello coach' }, { id: 'storybook-voice-message', role: 'user', content: 'Voice note', source: 'voice', showInChat: true }, { id: 'storybook-assistant-message', role: 'assistant', content: 'Play C major.', visuals: [{ type: 'chord', chord: 'C' }] }], createdAt: now, updatedAt: now }],
       activeChatId: 'storybook-chat',
       paneWidth: 410,
     }));
@@ -234,11 +234,25 @@ export const AiCoachThemeControls: Story = {
     const composer = canvasElement.querySelector<HTMLElement>('[data-testid="ai-composer-surface"]');
     const input = canvasElement.querySelector<HTMLTextAreaElement>('[data-ai-composer]');
     const messagesPane = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"] .min-h-0.flex-1');
+    const aiC4 = canvasElement.querySelector<HTMLElement>('[data-testid="assistant-message"] [data-midi="60"]');
+    const globalC4 = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"] [data-midi="60"]');
     await expect(canvasElement.querySelector('[data-testid="user-message"]')?.textContent).toContain('Hello coach');
     await expect(composer, 'PIA-33-APPEARANCE-011: AI composer renders').not.toBeNull();
     await expect(input, 'PIA-33-APPEARANCE-011: AI composer input renders').not.toBeNull();
+    await expect(aiC4, 'PIA-33-APPEARANCE-014: AI keyboard C4 renders').not.toBeNull();
+    await expect(globalC4, 'PIA-33-APPEARANCE-014: global keyboard C4 renders').not.toBeNull();
     for (const theme of ['light', 'dark'] as const) {
       applyAppearanceTheme(document, theme);
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', altKey: true, bubbles: true }));
+      for (let attempt = 0; attempt < 40 && (!aiC4!.hasAttribute('data-active') || !globalC4!.hasAttribute('data-active')); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 5));
+      await expect(aiC4, `PIA-33-APPEARANCE-014: ${theme} AI key activates`).toHaveAttribute('data-active', 'true');
+      await expect(globalC4, `PIA-33-APPEARANCE-014: ${theme} global key activates`).toHaveAttribute('data-active', 'true');
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA', altKey: true, bubbles: true }));
+      await new Promise(requestAnimationFrame);
+      await expect(aiC4, `PIA-33-APPEARANCE-014: ${theme} AI key releases`).not.toHaveAttribute('data-active', 'true');
+      await expect(globalC4, `PIA-33-APPEARANCE-014: ${theme} global key releases`).not.toHaveAttribute('data-active', 'true');
+      await expect(getComputedStyle(aiC4!).transitionProperty, `PIA-33-APPEARANCE-014: ${theme} AI key release does not animate colors`).toBe('none');
+      await expect(getComputedStyle(globalC4!).transitionProperty, `PIA-33-APPEARANCE-014: ${theme} global key release does not animate colors`).toBe('none');
       const paneRight = messagesPane!.getBoundingClientRect().right - 16;
       for (const message of canvasElement.querySelectorAll<HTMLElement>('[data-testid="user-message"]')) {
         await expect(Math.abs(message.getBoundingClientRect().right - paneRight), `PIA-33-APPEARANCE-013: ${theme} user message aligns right`).toBeLessThan(2);
