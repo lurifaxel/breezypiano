@@ -117,7 +117,7 @@ import { parseNavigationState, serializeNavigationState, shouldShowAccountSettin
 import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-track-controls';
 import { SongHeaderLayout, SongPlaybackSettings } from './song-playback-settings';
 import { SpotifyTrackMenu } from './spotify-track-menu';
-import { SettingsSidebarButton, SettingsSidebarMenu, type SettingsSection } from './settings-sidebar-menu';
+import { SettingsSidebarMenu, type SettingsSection } from './settings-sidebar-menu';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import type { AccountData } from '@/lib/account-persistence';
 import { isBrowserPersistenceMode, updateAccountPersistenceMode } from '@/lib/account-persistence-mode';
@@ -1486,9 +1486,9 @@ export function ChordExplorer({
   const storageHydratedRef = useRef(false);
   const browserPersistTimerRef = useRef<number | null>(null);
   const [accountMode, setAccountMode] = useState<'browser' | 'account'>('browser');
-  const [sidebarAccount, setSidebarAccount] = useState({ signedIn: false, email: '', plan: 'Gratis' });
-  const updateSidebarAccount = useCallback((summary: { signedIn: boolean; email: string; plan: string }) => {
-    setSidebarAccount((current) => current.signedIn === summary.signedIn && current.email === summary.email && current.plan === summary.plan ? current : summary);
+  const [sidebarAccount, setSidebarAccount] = useState({ signedIn: false, email: '', name: '', plan: 'Gratis' });
+  const updateSidebarAccount = useCallback((summary: { signedIn: boolean; email: string; name: string; plan: string }) => {
+    setSidebarAccount((current) => current.signedIn === summary.signedIn && current.email === summary.email && current.name === summary.name && current.plan === summary.plan ? current : summary);
   }, []);
   const [settingsRevision, setSettingsRevision] = useState(0);
   const setPersistenceMode = useCallback((mode: 'browser' | 'account') => {
@@ -3525,7 +3525,6 @@ export function ChordExplorer({
           <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></Button>
         </div>
       </div>
-      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} mode="summary" onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={() => { void getSupabase()?.auth.signOut(); }} />
       {activeView === 'settings' ? (
         <SettingsSidebarMenu
           section={settingsSection}
@@ -3551,11 +3550,8 @@ export function ChordExplorer({
           </div>
         ))}
       </nav>
-      <div className="-mb-8 mt-auto flex min-h-16 flex-col justify-center border-t border-white/8">
-        <SettingsSidebarButton onClick={openSettings} collapsed={sidebarCollapsed} />
-      </div>
       </>}
-      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} mode="action" onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={() => { void getSupabase()?.auth.signOut(); }} />
+      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={() => { void getSupabase()?.auth.signOut(); }} />
       {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );

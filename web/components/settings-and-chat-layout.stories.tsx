@@ -155,28 +155,46 @@ export const AccountMenuStates: Story = {
   render: () => (
     <main className="grid min-h-screen gap-8 bg-background p-6 font-sans text-sm text-foreground md:grid-cols-2">
       {[
-        { signedIn: false, email: '', plan: 'Gratis' },
-        { signedIn: true, email: 'pianist@example.com', plan: 'Pianista' },
+        { signedIn: false, email: '', name: '', plan: 'Gratis' },
+        { signedIn: true, email: 'axel.norell@gmail.com', name: 'Axel Norell', plan: 'Pianista' },
       ].map((account) => (
         <aside key={account.plan} className="flex min-h-[680px] w-full flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4">
           <div className="flex items-center px-2 pb-7"><SidebarBrand collapsed={false} /></div>
-          <SidebarAccountMenu {...account} collapsed={false} mode="summary" onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
           <nav className="min-h-0 flex-1 space-y-1">
             <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Music2 className="size-4" />Chord explorer</button>
             <button type="button" className="flex w-full items-center gap-3 rounded-lg bg-white/10 px-3 py-2.5 text-left"><Settings className="size-4" />Settings</button>
           </nav>
-          <SidebarAccountMenu {...account} collapsed={false} mode="action" onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
+          <SidebarAccountMenu {...account} collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
         </aside>
       ))}
     </main>
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Not signed in' }), 'ACCOUNT-062: signed-out account placeholder is visible').toBeVisible();
-    await expect(canvas.getByRole('note', { name: /not backed up/i }), 'ACCOUNT-062: signed-out browser warning is accessible').toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Log in' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Log out' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /pianist@example.com, pianista plan/i }), 'ACCOUNT-061: account email and plan are labeled').toBeVisible();
+  play: async () => {
+    const page = within(document.body);
+    await expect(page.getByRole('button', { name: 'Account: Anonymous, Gratis' }), 'ACCOUNT-062: anonymous account control is visible').toBeVisible();
+    await expect(page.getByRole('button', { name: 'Account: Axel, Pianista' }), 'ACCOUNT-061: first name and plan are visible').toBeVisible();
+  },
+};
+
+export const SignedInAccountMenuOpen: Story = {
+  render: () => <main className="min-h-screen bg-background p-6 font-sans text-foreground"><aside className="flex h-[680px] w-64 flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4"><SidebarBrand collapsed={false} /><nav className="min-h-0 flex-1" /><SidebarAccountMenu signedIn email="axel.norell@gmail.com" name="Axel Norell" plan="Pianista" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} /></aside></main>,
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByText('axel.norell@gmail.com'), 'ACCOUNT-061: signed-in menu shows the email at the top').toBeInTheDocument();
+    await expect(await page.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
+    await expect(page.getByRole('separator')).toBeInTheDocument();
+    await expect(await page.findByRole('menuitem', { name: 'Log out' })).toBeInTheDocument();
+  },
+};
+
+export const AnonymousAccountMenuOpen: Story = {
+  render: () => <main className="min-h-screen bg-background p-6 font-sans text-foreground"><aside className="flex h-[680px] w-64 flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4"><SidebarBrand collapsed={false} /><nav className="min-h-0 flex-1" /><SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} /></aside></main>,
+  play: async () => {
+    const page = within(document.body);
+    await expect(page.queryByText(/@/), 'ACCOUNT-062: anonymous menu does not show an email').not.toBeInTheDocument();
+    await expect(await page.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
+    await expect(page.getByRole('separator')).toBeInTheDocument();
+    await expect(await page.findByRole('menuitem', { name: 'Log in' })).toBeInTheDocument();
   },
 };
 
@@ -211,9 +229,8 @@ export const SignInChoices: Story = {
 
 export const SignedOutLoginOpensDialog: Story = {
   render: () => <SignedOutLoginStory />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await fireEvent.click(canvas.getByRole('button', { name: 'Log in' }));
+  play: async () => {
+    (await within(document.body).findByRole('menuitem', { name: 'Log in' })).click();
     const dialog = await within(document.body).findByRole('dialog', { name: /sign in or create an account/i });
     await expect(dialog, 'ACCOUNT-062: Log in opens the shared account dialog').toHaveAttribute('data-open', '');
   },
@@ -224,7 +241,7 @@ function SignedOutLoginStory() {
   return (
     <main className="min-h-screen bg-background p-6 font-sans text-foreground">
       <aside className="flex h-[680px] w-64 flex-col border border-white/10 bg-zinc-950 p-4">
-        <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} mode="both" onAccountClick={() => {}} onLogin={() => setOpen(true)} onLogout={() => {}} />
+        <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => setOpen(true)} onLogout={() => {}} />
       </aside>
       <AccountAuthDialog open={open} onOpenChange={setOpen} />
     </main>

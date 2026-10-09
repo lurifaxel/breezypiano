@@ -195,8 +195,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The shared sign-in dialog presents Google, email, and anonymous continuation as identical full-width vertical buttons.
-- ACCOUNT-061: The app sidebar shows account email and plan above navigation, with settings between account details and sign-out.
-- ACCOUNT-062: Signed-out sidebar users see a browser-only backup warning and a Log in action that opens the shared dialog.
+- ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a question-mark icon and Anonymous · Gratis.
+- ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
 - ACCOUNT-063: Email sign-in collects an address, sends a one-time code, verifies the code, and supports returning to the sign-in choices.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.

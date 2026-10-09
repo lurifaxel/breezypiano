@@ -5,20 +5,40 @@ import { SidebarAccountMenu } from '../components/sidebar-account-menu';
 afterEach(() => cleanup());
 
 describe('ACCOUNT-061/062: sidebar account actions', () => {
-  it('shows account and plan with an account-settings action', () => {
+  it('shows the signed-in first name and plan, then opens the account menu', () => {
     const onAccountClick = vi.fn();
-    render(<SidebarAccountMenu signedIn email="pianist@example.com" plan="Pianista" collapsed={false} onAccountClick={onAccountClick} onLogin={() => {}} onLogout={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: /pianist@example.com.*pianista/i }));
+    const onLogout = vi.fn();
+    render(<SidebarAccountMenu signedIn email="axel.norell@gmail.com" plan="Pianista" collapsed={false} onAccountClick={onAccountClick} onLogin={() => {}} onLogout={onLogout} />);
+    fireEvent.click(screen.getByRole('button', { name: /axel.*pianista/i }));
+    expect(screen.getByText('A')).toBeTruthy();
+    expect(screen.getByText('Axel')).toBeTruthy();
+    expect(screen.getByText('axel.norell@gmail.com')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('separator')).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }));
     expect(onAccountClick).toHaveBeenCalledOnce();
-    expect(screen.getByText('Pianista')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /account: axel, pianista/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+    expect(onLogout).toHaveBeenCalledOnce();
   });
 
-  it('explains local-only storage and opens login when signed out', () => {
+  it('shows anonymous identity and opens a menu without an email when signed out', () => {
     const onLogin = vi.fn();
     render(<SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={onLogin} onLogout={() => {}} />);
-    expect(screen.getByText(/not signed in/i)).toBeTruthy();
-    expect(screen.getByRole('note', { name: /data.*browser.*not backed up/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(screen.getByText('?')).toBeTruthy();
+    expect(screen.getByText('Anonymous')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /anonymous, gratis/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /anonymous.*gratis/i }));
+    expect(screen.queryByText(/@/)).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('separator')).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Log in' }));
     expect(onLogin).toHaveBeenCalledOnce();
+  });
+
+  it('supports rendering an open menu state for visual stories', () => {
+    render(<SidebarAccountMenu signedIn email="axel.norell@gmail.com" name="Axel Norell" plan="Pianista" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />);
+    expect(screen.getByText('axel.norell@gmail.com')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
   });
 });

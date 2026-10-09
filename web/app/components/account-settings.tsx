@@ -24,7 +24,7 @@ type Props = {
   onSpotifyEligibilityChange?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
   onReset?: () => void;
   onRequestSignIn?: () => void;
-  onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; plan: string }) => void;
+  onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
 };
 
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
@@ -44,6 +44,7 @@ const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCo
 
 export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange }: Props) {
   const [accountEmail, setAccountEmail] = useState('');
+  const [accountName, setAccountName] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
   const [paidAccount, setPaidAccount] = useState(false);
   const [accountPlan, setAccountPlan] = useState('Gratis');
@@ -58,8 +59,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const failedSnapshot = useRef<{ userId: string; data: AccountData } | null>(null);
   const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
-    onAccountSummaryChange?.({ signedIn: Boolean(userId), email: accountEmail, plan: accountPlan });
-  }, [accountEmail, accountPlan, onAccountSummaryChange, userId]);
+    onAccountSummaryChange?.({ signedIn: Boolean(userId), email: accountEmail, name: accountName, plan: accountPlan });
+  }, [accountEmail, accountName, accountPlan, onAccountSummaryChange, userId]);
   useEffect(() => {
     latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset };
   }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset]);
@@ -288,6 +289,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         currentUserId.current = result.user?.id ?? null;
         setUserId(result.user?.id ?? null);
         setAccountEmail(result.user?.email ?? '');
+        const metadataName = result.user?.user_metadata?.full_name ?? result.user?.user_metadata?.name;
+        setAccountName(typeof metadataName === 'string' ? metadataName : '');
         latest.current.onSpotifyEligibilityChange?.(result.user ? 'checking' : 'signed-out');
         if (result.user) void loadAccountRef.current(result.user.id);
       }
@@ -301,6 +304,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       currentUserId.current = session?.user.id ?? null;
       setUserId(session?.user.id ?? null);
       setAccountEmail(session?.user.email ?? '');
+      const metadataName = session?.user.user_metadata?.full_name ?? session?.user.user_metadata?.name;
+      setAccountName(typeof metadataName === 'string' ? metadataName : '');
       if (event === 'SIGNED_IN' && session?.user) completeOAuthAttempt();
       if (event === 'SIGNED_IN' && session?.user) latest.current.onSpotifyEligibilityChange?.('checking');
       if (event === 'SIGNED_OUT') latest.current.onSpotifyEligibilityChange?.('signed-out');

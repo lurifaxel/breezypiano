@@ -60,7 +60,7 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
   onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
-  onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; plan: string }) => void;
+  onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
   onRequestSignIn?: () => void;
   persistenceMode?: 'browser' | 'account';
 }) {
@@ -287,7 +287,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.loadAccountData.mockResolvedValue(null);
     const onAccountSummaryChange = vi.fn();
     render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
-    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', plan: 'Pianista' }));
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' }));
   });
 
   it('ACCOUNT-033: keeps newer anonymous settings when the IndexedDB copy is stale', async () => {

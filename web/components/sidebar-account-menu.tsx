@@ -1,65 +1,80 @@
 'use client';
 
-import { AlertTriangle, LogIn, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, LogIn, LogOut, Settings } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export function SidebarAccountMenu({
   signedIn,
   email,
+  name,
   plan,
   collapsed,
-  mode = 'both',
+  defaultOpen = false,
   onAccountClick,
   onLogin,
   onLogout,
 }: {
   signedIn: boolean;
   email: string;
+  name?: string;
   plan: string;
   collapsed: boolean;
-  mode?: 'summary' | 'action' | 'both';
+  defaultOpen?: boolean;
   onAccountClick: () => void;
   onLogin: () => void;
   onLogout: () => void;
 }) {
+  const nameCandidate = name?.trim().split(/\s+/)[0] || email.split('@')[0]?.split(/[._+-]/)[0] || 'Account';
+  const firstName = nameCandidate[0]?.toLocaleUpperCase() + nameCandidate.slice(1);
+  const label = signedIn ? firstName : 'Anonymous';
+
   return (
-    <>
-      {mode !== 'action' ? <button
-        type="button"
-        aria-label={signedIn ? `${email}, ${plan} plan` : 'Not signed in'}
-        title={signedIn ? `${email} · ${plan}` : 'Not signed in'}
-        onClick={onAccountClick}
-        className={`mb-3 flex w-full items-center rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2 text-left hover:bg-white/[0.06] ${collapsed ? 'gap-3 lg:justify-center lg:gap-0 lg:px-2' : 'gap-3'}`}
-      >
-        <UserRound className="size-4 shrink-0 text-muted-foreground" />
-        <span data-sidebar-label className={`min-w-0 ${collapsed ? 'lg:sr-only' : ''}`}>
-          <span className="block truncate text-sm">{signedIn ? email : 'Not signed in'}</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">{plan}</span>
-        </span>
-      </button> : null}
-      {mode !== 'action' && !signedIn ? (
-        <div
-          role="note"
-          aria-label="Your data stays in this browser and is not backed up"
-          title="Your songs and chats stay in this browser and are not backed up."
-          className={`mb-2 flex items-center rounded-md px-3 py-1.5 text-xs text-amber-100/80 ${collapsed ? 'gap-3 lg:justify-center lg:gap-0 lg:px-2' : 'gap-2'}`}
+    <div className="mt-auto border-t border-white/8 pt-3">
+      <DropdownMenu defaultOpen={defaultOpen}>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Account: ${label}, ${plan}`}
+              title={`${label} · ${plan}`}
+              className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] ${collapsed ? 'lg:justify-center' : ''}`}
+              data-testid="sidebar-account-trigger"
+            />
+          }
         >
-          <AlertTriangle className="size-3.5 shrink-0" />
-          <span data-sidebar-label className={collapsed ? 'lg:sr-only' : ''}>Browser data is not backed up</span>
-        </div>
-      ) : null}
-      {mode !== 'summary' ? <div className="mt-2 border-t border-white/8 pt-2">
-        {signedIn ? (
-          <button type="button" aria-label="Log out" title="Log out" onClick={onLogout} className={`flex h-10 w-full items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-white/5 hover:text-foreground ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
-            <LogOut className="size-4 shrink-0" />
-            <span data-sidebar-label className={collapsed ? 'lg:sr-only' : ''}>Log out</span>
-          </button>
-        ) : (
-          <button type="button" aria-label="Log in" title="Log in" onClick={onLogin} className={`flex h-10 w-full items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-white/5 hover:text-foreground ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
-            <LogIn className="size-4 shrink-0" />
-            <span data-sidebar-label className={collapsed ? 'lg:sr-only' : ''}>Log in</span>
-          </button>
-        )}
-      </div> : null}
-    </>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-medium text-foreground">
+            {signedIn ? firstName[0]?.toLocaleUpperCase() : '?'}
+          </span>
+          <span data-sidebar-label className={`min-w-0 flex-1 truncate text-sm ${collapsed ? 'lg:sr-only' : ''}`}>
+            {label} <span className="text-muted-foreground">· {plan}</span>
+          </span>
+          <ChevronDown className={`size-4 shrink-0 text-muted-foreground ${collapsed ? 'lg:hidden' : ''}`} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" side="top" sideOffset={8} className="rounded-xl border border-white/10 bg-zinc-900 p-2 shadow-xl">
+          {signedIn ? <div className="px-2 py-2 text-sm text-muted-foreground">{email}</div> : null}
+          <DropdownMenuItem onClick={onAccountClick}>
+            <Settings /> Settings
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="my-2" />
+          {signedIn ? (
+            <DropdownMenuItem onClick={onLogout}>
+              <LogOut /> Log out
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onClick={onLogin}>
+              <LogIn /> Log in
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
