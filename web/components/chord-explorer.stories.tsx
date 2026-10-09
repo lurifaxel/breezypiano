@@ -211,6 +211,51 @@ export const SelectedSongHeaderControls: Story = {
   },
 };
 
+export const AiCoachThemeControls: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G'));
+    const now = Date.now();
+    window.localStorage.setItem('breezypiano-ai-chat', JSON.stringify({
+      chats: [{ id: 'storybook-chat', name: 'Story chat', messages: [{ id: 'storybook-user-message', role: 'user', content: 'Hello coach' }, { id: 'storybook-voice-message', role: 'user', content: 'Voice note', source: 'voice', showInChat: true }], createdAt: now, updatedAt: now }],
+      activeChatId: 'storybook-chat',
+      paneWidth: 410,
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const launcher = canvasElement.querySelector<HTMLElement>('[aria-label="Open AI coach"]');
+    await expect(launcher, 'PIA-33-APPEARANCE-010: AI coach launcher renders').not.toBeNull();
+    for (const theme of ['light', 'dark'] as const) {
+      applyAppearanceTheme(document, theme);
+      await expect(launcher!.classList.contains('!bg-primary'), `PIA-33-APPEARANCE-010: ${theme} launcher uses primary`).toBe(true);
+      await expect(getComputedStyle(launcher!).backgroundColor, `PIA-33-APPEARANCE-010: ${theme} launcher background is visible`).not.toBe('rgba(0, 0, 0, 0)');
+    }
+    await userEvent.click(launcher!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const composer = canvasElement.querySelector<HTMLElement>('[data-testid="ai-composer-surface"]');
+    const input = canvasElement.querySelector<HTMLTextAreaElement>('[data-ai-composer]');
+    const messagesPane = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"] .min-h-0.flex-1');
+    await expect(canvasElement.querySelector('[data-testid="user-message"]')?.textContent).toContain('Hello coach');
+    await expect(composer, 'PIA-33-APPEARANCE-011: AI composer renders').not.toBeNull();
+    await expect(input, 'PIA-33-APPEARANCE-011: AI composer input renders').not.toBeNull();
+    for (const theme of ['light', 'dark'] as const) {
+      applyAppearanceTheme(document, theme);
+      const paneRight = messagesPane!.getBoundingClientRect().right - 16;
+      for (const message of canvasElement.querySelectorAll<HTMLElement>('[data-testid="user-message"]')) {
+        await expect(Math.abs(message.getBoundingClientRect().right - paneRight), `PIA-33-APPEARANCE-013: ${theme} user message aligns right`).toBeLessThan(2);
+      }
+      const surfaceBefore = getComputedStyle(composer!).borderColor;
+      input!.focus();
+      await expect(document.activeElement, `PIA-33-APPEARANCE-011: ${theme} composer accepts focus`).toBe(input);
+      await expect(getComputedStyle(composer!).borderColor, `PIA-33-APPEARANCE-011: ${theme} composer outline stays stable`).toBe(surfaceBefore);
+      await expect(getComputedStyle(input!).backgroundColor, `PIA-33-APPEARANCE-011: ${theme} focused composer stays transparent`).toBe('rgba(0, 0, 0, 0)');
+      input!.blur();
+    }
+    const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    await expect(dock!.className, 'PIA-33-APPEARANCE-012: global piano shadow uses half opacity').toContain('shadow-[0_-20px_60px_rgb(0_0_0/22.5%)]');
+    await expect(getComputedStyle(dock!).boxShadow, 'PIA-33-APPEARANCE-012: global piano shadow is visible').not.toBe('none');
+  },
+};
+
 export const LightThemeChordDuration: Story = {
   beforeEach: async () => {
     await resetStoryData(song('C G', {

@@ -9,6 +9,10 @@
 - PIA-33-APPEARANCE-007: Light mode uses blue piano-key highlights and visible chord-duration markers.
 - PIA-33-APPEARANCE-008: Amber and yellow hover accents use the active theme's semantic accent colors.
 - PIA-33-APPEARANCE-009: Light-theme played-key outlines and glows use the blue key accent, including strong chord matches.
+- PIA-33-APPEARANCE-010: The AI coach launcher uses the current theme's primary color.
+- PIA-33-APPEARANCE-011: Focusing the AI composer does not change its surface or outline in either theme.
+- PIA-33-APPEARANCE-012: The global piano dock shadow uses half its previous opacity.
+- PIA-33-APPEARANCE-013: AI user messages align to the right in every theme and message source.
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.

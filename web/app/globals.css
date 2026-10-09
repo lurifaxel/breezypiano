@@ -258,7 +258,7 @@ html[data-theme='dark'] {
 
 @layer base {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='number']):not([data-section-name]):focus-visible,
-  textarea:focus-visible {
+  textarea:not([data-ai-composer]):focus-visible {
     border-color: color-mix(in oklab, var(--primary) 70%, transparent) !important;
     background-color: color-mix(in oklab, var(--primary) 5%, transparent) !important;
     box-shadow: none !important;
