@@ -7,6 +7,7 @@
 - PIA-33-APPEARANCE-005: Each app theme defines semantic and legacy-utility color tokens, and shared app-shell styles consume those tokens without theme-specific override selectors.
 - PIA-33-APPEARANCE-006: Both themes preserve the shared corner radius; the brand mark is blue in light mode and gold in dark mode.
 - PIA-33-APPEARANCE-007: Light mode uses blue piano-key highlights and visible chord-duration markers.
+- PIA-33-APPEARANCE-008: Amber and yellow hover accents use the active theme's semantic accent colors.
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.

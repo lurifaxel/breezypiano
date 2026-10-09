@@ -341,6 +341,20 @@ html[data-theme='dark'] {
   background-color: var(--app-accent-teal-surface);
 }
 
+@layer utilities {
+  [data-app-shell] :is([class*='hover:text-amber-'], [class*='hover:text-yellow-']):hover {
+    color: var(--app-accent-amber) !important;
+  }
+
+  [data-app-shell] :is([class*='hover:bg-amber-'], [class*='hover:bg-yellow-']):hover {
+    background-color: var(--app-accent-amber-surface) !important;
+  }
+
+  [data-app-shell] :is([class*='hover:border-amber-'], [class*='hover:border-yellow-']):hover {
+    border-color: var(--app-accent-amber-border) !important;
+  }
+}
+
 [data-app-shell] [class~='text-white/20'] {
   color: var(--app-duration-neutral);
 }

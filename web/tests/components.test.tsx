@@ -139,6 +139,9 @@ describe('PIA-33-APPEARANCE-006/007: theme appearance details', () => {
     expect(css, 'PIA-33-APPEARANCE-007 light key highlight').toContain("html[data-theme='light'] [data-app-shell] [data-midi][data-active='true']");
     expect(css, 'PIA-33-APPEARANCE-007 readable duration token').toContain('--app-duration-neutral');
     expect(css, 'NAV-21 avoids hover utility matching').not.toContain("[class*='bg-white/']");
+    expect(css, 'PIA-33-APPEARANCE-008 themed hover text').toContain("[class*='hover:text-amber-']");
+    expect(css, 'PIA-33-APPEARANCE-008 themed hover surfaces').toContain("[class*='hover:bg-amber-']");
+    expect(css, 'PIA-33-APPEARANCE-008 semantic hover colors').toContain('var(--app-accent-amber)');
   });
 });
 
