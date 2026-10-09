@@ -43,6 +43,12 @@ export const Expanded: Story = {
     const chordNames = canvas.getAllByTestId('song-chord-label');
     await expect(canvas.queryByTestId('song-chord-roman-numeral')).toBeNull();
     await expect(miniKeyboards.every((keyboard) => keyboard.getBoundingClientRect().width < keyboard.closest('[data-testid="song-chord-keyboard-track"]')!.querySelector('[data-testid="song-chord-pitch-grid"]')!.getBoundingClientRect().width)).toBe(true);
+    for (const [index, keyboard] of miniKeyboards.entries()) {
+      const pitches = [...keyboard.querySelectorAll<HTMLElement>('[data-midi]')].map((key) => Number(key.dataset.midi));
+      await expect(Math.max(...pitches) - Math.min(...pitches), `PIA-30-OVERVIEW-003: ${chordNames[index]?.textContent ?? 'each chord'} keyboard spans at least one octave`).toBeGreaterThanOrEqual(12);
+    }
+    const tonicKeyPositions = miniKeyboards.map((keyboard) => keyboard.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().left);
+    await expect(tonicKeyPositions.every((left) => Math.abs(left - tonicKeyPositions[0]!) < 0.05), 'PIA-30-OVERVIEW-003: song tonic remains horizontally aligned across rows').toBe(true);
     await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
     await expect(new Set(chordNames.map((name) => (name as HTMLElement).style.left)).size).toBe(1);
     const leftmostKeyboard = [...miniKeyboards].sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)[0]!;
