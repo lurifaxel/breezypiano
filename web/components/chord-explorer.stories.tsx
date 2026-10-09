@@ -230,6 +230,24 @@ export const CompletedSongGuideHasNoFooter: Story = {
   },
 };
 
+export const ActiveChordGuide: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
+    const waitButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Wait for correct notes"]');
+    await expect(playButton).not.toBeNull();
+    await expect(waitButton).not.toBeNull();
+    await userEvent.click(waitButton!);
+    await userEvent.click(playButton!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const guideStatus = canvasElement.querySelector('[data-testid="song-guide-status"]');
+    const keyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
+    assertRequirement('SONG-KEYBOARD-005', Boolean(guideStatus?.textContent?.includes('grey keys = play now')), 'The active guide explains the grey key hints.');
+    await expect(keyboard?.querySelector('[class*="opacity-50"]')).not.toBeNull();
+  },
+};
+
 export const NewSongOverviewStartsCollapsed: Story = {
   beforeEach: () => resetStoryData(undefined, 'songs-create'),
   play: async ({ canvasElement }) => {
