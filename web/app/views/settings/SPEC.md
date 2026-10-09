@@ -22,7 +22,7 @@
 - SETTINGS-20: Settings places the OpenAI real-time voice toggle inside the main settings card.
 - PIA-10-SETTINGS-001: Settings is organized into General, MIDI, AI, and Keyboard menus.
 - PIA-10-SETTINGS-002: Selecting a settings menu shows its named settings section.
-- PIA-10-SETTINGS-003: Settings provides a Back to app control that returns to the Chord explorer.
+- PIA-10-SETTINGS-003: Settings closes through its close button, backdrop, or Escape and returns to the originating app view.
 - SETTINGS-29: Opening Settings replaces the regular left menu with settings categories, and returning restores the regular left menu and the originating view.
 - SETTINGS-30: Pressing Escape while Settings is open returns to the originating app view and restores the regular left menu.
 - SETTINGS-31: Settings displays only the controls for the active category.
@@ -36,7 +36,8 @@
 - SETTINGS-43: Account sync, MIDI settings, AI settings, and Keyboard settings titles appear above their neutral cards without category descriptions.
 - SETTINGS-44: Piano sample attribution appears only in MIDI settings.
 - SETTINGS-45: Diagnostics shows the local archive path and retention limits.
-- SETTINGS-46: The Settings and Back to app footer items use compact, balanced vertical spacing.
+- SETTINGS-46: Settings categories use the same rounded selected shape and hover color as the app sidebar.
+- SETTINGS-58: Settings categories and their content begin at a consistent top spacing.
 - SETTINGS-47: Development Settings includes a Diagnostics category.
 - SETTINGS-48: Diagnostics contains Verbose guide logs and automatic archive details.
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.

@@ -2,7 +2,6 @@
 
 import {
   Activity,
-  ArrowLeft,
   Keyboard,
   Music2,
   Sparkles,
@@ -42,7 +41,6 @@ export function SettingsDialogFrame({
             collapsed={false}
             onSelect={onSelect}
             onClose={() => {}}
-            onBack={onClose}
           />
         </aside>
         <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-8">{children}</div>
@@ -85,13 +83,11 @@ const categories = [
 export function SettingsSidebarMenu({
   section,
   onSelect,
-  onBack,
   onClose,
   collapsed = false,
 }: {
   section: SettingsSection;
   onSelect: (section: SettingsSection) => void;
-  onBack: () => void;
   onClose?: () => void;
   collapsed?: boolean;
 }) {
@@ -117,7 +113,7 @@ export function SettingsSidebarMenu({
                 onSelect(id);
                 onClose?.();
               }}
-              className={`flex w-full items-center px-3 py-2.5 text-sm ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
+              className={`flex w-full items-center rounded-lg px-3 py-2.5 text-sm ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
             >
               <Icon className="size-4 shrink-0" />
               <span
@@ -129,20 +125,6 @@ export function SettingsSidebarMenu({
             </button>
           ))}
       </nav>
-      <div className="-mb-8 mt-auto flex min-h-16 flex-col justify-center border-t border-white/8">
-        <button
-          type="button"
-          aria-label={collapsed ? 'Back to app' : undefined}
-          title={collapsed ? 'Back to app' : undefined}
-          onClick={onBack}
-          className={`flex w-full items-center px-3 py-1.5 text-sm ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} text-muted-foreground hover:bg-white/5 hover:text-foreground`}
-        >
-          <ArrowLeft className="size-4 shrink-0" />
-          <span data-sidebar-label className={collapsed ? 'lg:sr-only' : ''}>
-            Back to app
-          </span>
-        </button>
-      </div>
     </>
   );
 }

@@ -16,27 +16,19 @@ afterEach(() => cleanup());
 beforeEach(() => vi.clearAllMocks());
 
 describe('ACCOUNT-060: shared account sign-in dialog', () => {
-  it('offers three matching full-width vertical actions with the browser-only warning', () => {
+  it('offers Google and email actions with a browser-only warning icon', () => {
     render(<AccountAuthDialog open onOpenChange={() => {}} />);
     expect(screen.getByRole('button', { name: /sign in with google/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /sign in with email/i })).toBeTruthy();
     expect(screen.getByText(/songs and chats.*only.*browser.*not backed up/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /continue without an account/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /continue without an account/i })).toBeNull();
+    expect(screen.getByTestId('account-backup-warning-icon')).toBeTruthy();
     const actions = [
       screen.getByRole('button', { name: /sign in with google/i }),
       screen.getByRole('button', { name: /sign in with email/i }),
-      screen.getByRole('button', { name: /continue without an account/i }),
     ];
     expect(new Set(actions.map((button) => button.className)).size).toBe(1);
-    expect(actions.map((button) => button.parentElement?.tagName)).toEqual(['DIV', 'DIV', 'DIV']);
-  });
-
-  it('closes when the visitor continues anonymously', () => {
-    const onOpenChange = vi.fn();
-    render(<AccountAuthDialog open onOpenChange={onOpenChange} />);
-    fireEvent.click(screen.getByRole('button', { name: /continue without an account/i }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(mocks.logAppEvent).toHaveBeenCalledWith('account.auth_dialog.continued_anonymously', expect.any(Object));
+    expect(actions.map((button) => button.parentElement?.tagName)).toEqual(['DIV', 'DIV']);
   });
 
   it('starts Google OAuth without logging account details', () => {
@@ -74,6 +66,6 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /back/i }));
     expect(screen.getByRole('button', { name: /sign in with google/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /sign in with email/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /continue without an account/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /continue without an account/i })).toBeNull();
   });
 });

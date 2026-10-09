@@ -46,4 +46,12 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
     expect(screen.getByText('axel.norell@gmail.com')).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
   });
+
+  it('uses the regular sidebar hover color and balanced bottom spacing', () => {
+    render(<SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />);
+    const wrapper = screen.getByTestId('sidebar-account-menu');
+    expect(wrapper.className).toContain('pb-4');
+    fireEvent.click(screen.getByRole('button', { name: /anonymous, gratis/i }));
+    expect(screen.getByRole('menuitem', { name: 'Settings' }).className).toContain('focus:bg-white/5');
+  });
 });

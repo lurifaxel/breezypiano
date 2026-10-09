@@ -159,29 +159,24 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(screen.getByText('General settings')).toBeTruthy();
   });
 
-  it('shows settings categories and returns from settings', () => {
+  it('shows settings categories with the regular rounded highlight and no back control', () => {
     const onSelect = vi.fn();
-    const onBack = vi.fn();
     const onClose = vi.fn();
-    render(<SettingsSidebarMenu section="general" onSelect={onSelect} onBack={onBack} onClose={onClose} />);
+    render(<SettingsSidebarMenu section="general" onSelect={onSelect} onClose={onClose} />);
     expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Account' }).getAttribute('aria-current')).toBe('page');
+    const selected = screen.getByRole('button', { name: 'Account' });
+    expect(selected.getAttribute('aria-current')).toBe('page');
+    expect(selected.className).toContain('rounded-lg');
     fireEvent.click(screen.getByRole('button', { name: 'MIDI' }));
     expect(onSelect).toHaveBeenCalledWith('midi');
     expect(onClose).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to app' }));
-    expect(onBack).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Back to app' })).toBeNull();
   });
 
   it('keeps the footer control compact and aligned with the category rows', () => {
     render(<SettingsSidebarButton onClick={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('h-10');
     expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('px-3');
-  });
-
-  it('keeps the back action vertically compact', () => {
-    render(<SettingsSidebarMenu section="general" onSelect={vi.fn()} onBack={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Back to app' }).className).toContain('px-3 py-1.5');
   });
 
   it('restores the origin view after a page reload', () => {

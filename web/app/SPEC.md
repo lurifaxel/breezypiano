@@ -194,11 +194,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
-- ACCOUNT-060: The shared sign-in dialog presents Google, email, and anonymous continuation as identical full-width vertical buttons.
+- ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons.
+- ACCOUNT-064: The in-app sign-in dialog warns that browser-only data is not backed up with a red warning icon.
 - ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a question-mark icon and Anonymous · Gratis.
 - ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
 - SETTINGS-056: Settings opens in a modal over the current app view, retaining the existing categories and settings controls.
-- NAV-21: The bottom-left account control sits immediately above the piano area with compact spacing below it.
+- NAV-21: The bottom-left account control has bottom spacing equal to the sidebar's top inset.
 - ACCOUNT-063: Email sign-in collects an address, sends a one-time code, verifies the code, and supports returning to the sign-in choices.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.

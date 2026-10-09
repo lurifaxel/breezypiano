@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { logAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { getSupabase } from '@/lib/supabase';
@@ -143,10 +144,7 @@ export function AccountAuthDialog({
             <Button type="button" variant="outline" className="w-full justify-center" onClick={() => { setEmailView(true); setStatus(''); }}>
               Sign in with email
             </Button>
-            <Button type="button" variant="outline" className="w-full justify-center" onClick={() => { logAppEvent('account.auth_dialog.continued_anonymously', { feature: 'account', operation: 'continue-anonymously', stage: 'dialog' }); onOpenChange(false); }}>
-              Continue without an account
-            </Button>
-            <p className="text-xs text-muted-foreground">Your songs and chats are stored only in this browser and are not backed up.</p>
+            <p className="flex items-start gap-2 text-xs text-muted-foreground"><TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-400" />Your songs and chats are stored only in this browser and are not backed up.</p>
             {status ? <output className="block text-sm text-muted-foreground">{status}</output> : null}
           </div>
         )}

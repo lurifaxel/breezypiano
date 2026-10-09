@@ -36,7 +36,7 @@ export function SidebarAccountMenu({
   const label = signedIn ? firstName : 'Anonymous';
 
   return (
-    <div className="mt-auto border-t border-white/8 pt-3">
+    <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-3 pb-4">
       <DropdownMenu defaultOpen={defaultOpen}>
         <DropdownMenuTrigger
           render={
@@ -60,16 +60,16 @@ export function SidebarAccountMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" sideOffset={8} className="rounded-xl border border-white/10 bg-zinc-900 p-2 shadow-xl">
           {signedIn ? <div className="px-2 py-2 text-sm text-muted-foreground">{email}</div> : null}
-          <DropdownMenuItem onClick={onAccountClick}>
+          <DropdownMenuItem className="focus:bg-white/5 focus:text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground" onClick={onAccountClick}>
             <Settings /> Settings
           </DropdownMenuItem>
           <DropdownMenuSeparator className="my-2" />
           {signedIn ? (
-            <DropdownMenuItem onClick={onLogout}>
+            <DropdownMenuItem className="focus:bg-white/5 focus:text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground" onClick={onLogout}>
               <LogOut /> Log out
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem onClick={onLogin}>
+            <DropdownMenuItem className="focus:bg-white/5 focus:text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground" onClick={onLogin}>
               <LogIn /> Log in
             </DropdownMenuItem>
           )}
