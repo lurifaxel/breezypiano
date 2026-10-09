@@ -72,7 +72,6 @@ export const Hints: Story = {
   args: {
     activeNotes: [60],
     hintNotes: [64, 67],
-    upcomingHintNotes: [72],
     playedNotes: [55],
     playedNotesStrong: true,
   },
@@ -82,22 +81,18 @@ export const GuidedChordHints: Story = {
   args: {
     activeNotes: [],
     hintNotes: [60, 61],
-    upcomingHintNotes: [64, 66],
     guided: true,
     fitToWidth: false,
   },
   play: async ({ canvasElement }) => {
     const currentWhite = canvasElement.querySelector<HTMLElement>('[data-midi="60"]');
     const currentBlack = canvasElement.querySelector<HTMLElement>('[data-midi="61"]');
-    const upcomingWhite = canvasElement.querySelector<HTMLElement>('[data-midi="64"]');
-    const upcomingBlack = canvasElement.querySelector<HTMLElement>('[data-midi="66"]');
-    for (const key of [currentWhite, currentBlack, upcomingWhite, upcomingBlack]) await expect(key).not.toBeNull();
+    for (const key of [currentWhite, currentBlack]) await expect(key).not.toBeNull();
     await expect(currentWhite).toHaveClass('from-stone-100');
     await expect(currentWhite).not.toHaveClass('ring-2');
     await expect(currentBlack).toHaveClass('from-stone-400/50');
     await expect(currentBlack).not.toHaveClass('ring-2');
-    await expect(upcomingWhite).toHaveClass('opacity-20');
-    await expect(upcomingBlack).toHaveClass('opacity-20');
+    await expect(canvasElement.querySelector('[class*="opacity-"]')).toBeNull();
   },
 };
 

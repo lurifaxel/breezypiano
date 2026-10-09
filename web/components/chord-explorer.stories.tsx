@@ -231,7 +231,7 @@ export const CompletedSongGuideHasNoFooter: Story = {
 };
 
 export const ActiveChordGuide: Story = {
-  beforeEach: () => resetStoryData(song('C G Am F')),
+  beforeEach: () => resetStoryData(song('Am F G')),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
@@ -244,7 +244,8 @@ export const ActiveChordGuide: Story = {
     const guideStatus = canvasElement.querySelector('[data-testid="song-guide-status"]');
     const keyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
     assertRequirement('SONG-KEYBOARD-005', Boolean(guideStatus?.textContent?.includes('grey keys = play now')), 'The active guide explains the grey key hints.');
-    await expect(keyboard?.querySelector('[class*="opacity-20"]')).not.toBeNull();
+    assertRequirement('SONG-KEYBOARD-007', !keyboard?.querySelector('[data-preview="true"]'), 'Guided play hides stale selected-key previews during count-in.');
+    assertRequirement('SONG-KEYBOARD-006', !guideStatus?.textContent?.includes('coming next') && !keyboard?.querySelector('[class*="opacity-"]'), 'Guided play does not mark upcoming chord keys.');
   },
 };
 
