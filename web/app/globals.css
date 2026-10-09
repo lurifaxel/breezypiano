@@ -140,6 +140,9 @@ body {
 :root {
   --font-geist-sans: 'Geist', Arial, Helvetica, sans-serif;
   --font-geist-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html[data-theme='light'] {
   color-scheme: light;
   --background: oklch(0.985 0.012 85);
   --foreground: oklch(0.22 0.02 255);
@@ -173,9 +176,26 @@ body {
   --sidebar-accent-foreground: oklch(0.28 0.04 255);
   --sidebar-border: oklch(0.84 0.015 255 / 55%);
   --sidebar-ring: oklch(0.62 0.19 255);
+
+  --app-surface-deep: var(--card);
+  --app-surface-raised: var(--card);
+  --app-surface-mid: var(--card);
+  --app-overlay-dark: rgb(32 42 53 / 4%);
+  --app-overlay-light: rgb(32 42 53 / 4%);
+  --app-border-subtle: rgb(32 42 53 / 12%);
+  --app-foreground-bright: var(--foreground);
+  --app-foreground-strong: var(--foreground);
+  --app-foreground-soft: var(--foreground);
+  --app-accent-amber: var(--primary);
+  --app-accent-teal: var(--primary);
+  --app-danger: var(--destructive);
+  --app-accent-amber-border: color-mix(in oklab, var(--primary) 25%, transparent);
+  --app-accent-teal-border: color-mix(in oklab, var(--primary) 25%, transparent);
+  --app-accent-amber-surface: color-mix(in oklab, var(--primary) 8%, white);
+  --app-accent-teal-surface: color-mix(in oklab, var(--primary) 8%, white);
 }
 
-.dark {
+html[data-theme='dark'] {
   color-scheme: dark;
   --background: oklch(0.13 0.012 75);
   --foreground: oklch(0.96 0.012 85);
@@ -208,6 +228,23 @@ body {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  --app-surface-deep: #09090b;
+  --app-surface-raised: #18181b;
+  --app-surface-mid: #27272a;
+  --app-overlay-dark: rgb(0 0 0 / 35%);
+  --app-overlay-light: rgb(255 255 255 / 8%);
+  --app-border-subtle: rgb(255 255 255 / 10%);
+  --app-foreground-bright: #fff;
+  --app-foreground-strong: #f4f4f5;
+  --app-foreground-soft: #e4e4e7;
+  --app-accent-amber: #fcd34d;
+  --app-accent-teal: #5eead4;
+  --app-danger: #f87171;
+  --app-accent-amber-border: rgb(252 211 77 / 20%);
+  --app-accent-teal-border: rgb(94 234 212 / 20%);
+  --app-accent-amber-surface: rgb(252 211 77 / 8%);
+  --app-accent-teal-surface: rgb(94 234 212 / 8%);
 }
 
 @layer base {
@@ -235,56 +272,77 @@ body {
   }
 }
 
-html[data-theme='light'] [data-app-shell] [class*='bg-zinc-950'],
-html[data-theme='light'] [data-app-shell] [class*='bg-zinc-900'],
-html[data-theme='light'] [data-app-shell] [class*='bg-zinc-800'] {
-  background-color: var(--card);
+[data-app-shell] [class*='bg-zinc-950'] {
+  background-color: var(--app-surface-deep);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='bg-black/'] {
-  background-color: rgb(32 42 53 / 4%);
+[data-app-shell] [class*='bg-zinc-900'] {
+  background-color: var(--app-surface-raised);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='bg-white/'] {
-  background-color: rgb(32 42 53 / 4%);
+[data-app-shell] [class*='bg-zinc-800'] {
+  background-color: var(--app-surface-mid);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='border-white/'] {
-  border-color: rgb(32 42 53 / 12%);
+[data-app-shell] [class*='bg-black/'] {
+  background-color: var(--app-overlay-dark);
 }
 
-html[data-theme='light'] [data-app-shell] .text-white,
-html[data-theme='light'] [data-app-shell] [class*='text-zinc-100'],
-html[data-theme='light'] [data-app-shell] [class*='text-zinc-200'] {
-  color: var(--foreground);
+[data-app-shell] [class*='bg-white/'] {
+  background-color: var(--app-overlay-light);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='text-amber-'],
-html[data-theme='light'] [data-app-shell] [class*='text-teal-'] {
-  color: var(--primary);
+[data-app-shell] [class*='border-white/'] {
+  border-color: var(--app-border-subtle);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='text-red-'] {
-  color: var(--destructive);
+[data-app-shell] .text-white {
+  color: var(--app-foreground-bright);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='border-amber-'],
-html[data-theme='light'] [data-app-shell] [class*='border-teal-'] {
-  border-color: color-mix(in oklab, var(--primary) 25%, transparent);
+[data-app-shell] [class*='text-zinc-100'] {
+  color: var(--app-foreground-strong);
 }
 
-html[data-theme='light'] [data-app-shell] [class*='bg-amber-'],
-html[data-theme='light'] [data-app-shell] [class*='bg-teal-'] {
-  background-color: color-mix(in oklab, var(--primary) 8%, white);
+[data-app-shell] [class*='text-zinc-200'] {
+  color: var(--app-foreground-soft);
+}
+
+[data-app-shell] [class*='text-amber-'] {
+  color: var(--app-accent-amber);
+}
+
+[data-app-shell] [class*='text-teal-'] {
+  color: var(--app-accent-teal);
+}
+
+[data-app-shell] [class*='text-red-'] {
+  color: var(--app-danger);
+}
+
+[data-app-shell] [class*='border-amber-'] {
+  border-color: var(--app-accent-amber-border);
+}
+
+[data-app-shell] [class*='border-teal-'] {
+  border-color: var(--app-accent-teal-border);
+}
+
+[data-app-shell] [class*='bg-amber-'] {
+  background-color: var(--app-accent-amber-surface);
+}
+
+[data-app-shell] [class*='bg-teal-'] {
+  background-color: var(--app-accent-teal-surface);
+}
+
+[data-app-shell] .classical-dark,
+[data-app-shell] .classical-dark * {
+  color-scheme: dark;
 }
 
 [data-settings-section='appearance'] [data-testid='settings-card'] {
   display: none;
-}
-
-html[data-theme='light'] [data-app-shell] .classical-dark,
-html[data-theme='light'] [data-app-shell] .classical-dark * {
-  color-scheme: dark;
 }
 
 [data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:has(#midi-piano, [aria-label='Prefer connected MIDI piano for playback'], [aria-label='Show note names'], [aria-label='Play app sound for MIDI'], [aria-label='Lenient MIDI chord matching'])),
