@@ -44,7 +44,7 @@
 - GLOBAL-KEYBOARD-009: The visible keyboard range can be both horizontally scrolled and recentered around selected notes.
 - GLOBAL-KEYBOARD-010: The keyboard shows approximately five octaves on desktop and two to three octaves on mobile when space permits.
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
-- GLOBAL-KEYBOARD-012: The keyboard dock shows the currently played parsed chord at its top-left, or `--` when no notes are active.
+- GLOBAL-KEYBOARD-012: The global piano dock has minimal framing around the keyboard and does not display a played chord or key label.
 
 ## Practice activity
 

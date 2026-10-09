@@ -421,6 +421,9 @@ export const ChordExplorerWithoutPanels: Story = {
     await userEvent.clear(chordInput!);
     await userEvent.type(chordInput!, 'C');
     const piano = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
+    assertRequirement('GLOBAL-KEYBOARD-012', !canvasElement.querySelector('[data-testid="global-keyboard-chord"]'), 'The global piano has no played chord or key label above its keys.');
+    const pianoDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    assertRequirement('CHORD-EXPLORER-KEYBOARD-7', Boolean(pianoDock && !/pt-[23]|pb-[1-9]/.test(pianoDock.className)), 'The global piano dock uses minimal padding around its keyboard.');
     assertRequirement('CHORD-EXPLORER-KEYBOARD-8', ['60', '64', '67'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'Selected chord tones appear as gray previews on the global keyboard.');
     const pianoInput = piano?.querySelector<HTMLElement>('[role="application"]');
     pianoInput?.focus();
