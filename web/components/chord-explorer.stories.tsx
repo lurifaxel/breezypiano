@@ -227,6 +227,11 @@ export const CompletedSongGuideHasNoFooter: Story = {
     }
     assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
     assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'), 'Completed song guides hide microphone timing.');
+    const globalKeyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
+    const d4 = globalKeyboard?.querySelector<HTMLButtonElement>('[data-midi="62"]');
+    await expect(d4).not.toBeNull();
+    await userEvent.click(d4!);
+    assertRequirement('SONG-KEYBOARD-007', d4?.getAttribute('data-preview') === 'true', 'Selected-key previews return after guide completion.');
   },
 };
 
