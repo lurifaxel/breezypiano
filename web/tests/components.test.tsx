@@ -14,7 +14,7 @@ import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { VoiceInputButton } from '../components/voice-input-button';
 import { AiCoach } from '../components/ai-coach';
-import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
+import { SettingsDialogFrame, SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
@@ -149,6 +149,16 @@ describe('AI-CHAT-160: microphone input state', () => {
 });
 
 describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', () => {
+  it('SETTINGS-056: keeps the app visible behind the existing settings categories in a modal', () => {
+    const onSelect = vi.fn();
+    render(<><p>Chord explorer</p><SettingsDialogFrame open section="general" onSelect={onSelect} onClose={() => {}}><div>General settings</div></SettingsDialogFrame></>);
+    expect(screen.getByText('Chord explorer')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'MIDI' })).toBeTruthy();
+    expect(screen.getByText('General settings')).toBeTruthy();
+  });
+
   it('shows settings categories and returns from settings', () => {
     const onSelect = vi.fn();
     const onBack = vi.fn();

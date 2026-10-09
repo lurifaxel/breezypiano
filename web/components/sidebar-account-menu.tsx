@@ -45,7 +45,7 @@ export function SidebarAccountMenu({
               variant="ghost"
               aria-label={`Account: ${label}, ${plan}`}
               title={`${label} · ${plan}`}
-              className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] ${collapsed ? 'lg:justify-center' : ''}`}
+              className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`}
               data-testid="sidebar-account-trigger"
             />
           }

@@ -5,6 +5,11 @@ import { SidebarAccountMenu } from '../components/sidebar-account-menu';
 afterEach(() => cleanup());
 
 describe('ACCOUNT-061/062: sidebar account actions', () => {
+  it('uses the normal selected menu color while open', () => {
+    render(<SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Account: Anonymous, Gratis' }).className).toContain('aria-expanded:bg-white/10');
+  });
+
   it('shows the signed-in first name and plan, then opens the account menu', () => {
     const onAccountClick = vi.fn();
     const onLogout = vi.fn();

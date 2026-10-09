@@ -197,6 +197,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-060: The shared sign-in dialog presents Google, email, and anonymous continuation as identical full-width vertical buttons.
 - ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a question-mark icon and Anonymous · Gratis.
 - ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
+- SETTINGS-056: Settings opens in a modal over the current app view, retaining the existing categories and settings controls.
+- NAV-21: The bottom-left account control sits immediately above the piano area with compact spacing below it.
 - ACCOUNT-063: Email sign-in collects an address, sends a one-time code, verifies the code, and supports returning to the sign-in choices.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.

@@ -8,6 +8,8 @@ import {
   Sparkles,
   Settings,
 } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import type { ReactNode } from 'react';
 
 export type SettingsSection =
   | 'general'
@@ -15,6 +17,39 @@ export type SettingsSection =
   | 'ai'
   | 'shortcuts'
   | 'diagnostics';
+
+export function SettingsDialogFrame({
+  open,
+  section,
+  onSelect,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  section: SettingsSection;
+  onSelect: (section: SettingsSection) => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <DialogContent className="flex h-[min(90dvh,900px)] w-[min(96vw,1680px)] max-w-none gap-0 overflow-hidden bg-zinc-900 p-0 sm:w-[min(92vw,1680px)] sm:max-w-none lg:w-[min(88vw,1680px)]">
+        <DialogTitle className="sr-only">Settings</DialogTitle>
+        <aside className="flex w-36 shrink-0 flex-col overflow-y-auto border-r border-white/8 bg-black/10 p-2 sm:w-48 sm:p-3">
+          <p className="px-3 py-3 text-sm font-medium text-muted-foreground">Settings</p>
+          <SettingsSidebarMenu
+            section={section}
+            collapsed={false}
+            onSelect={onSelect}
+            onClose={() => {}}
+            onBack={onClose}
+          />
+        </aside>
+        <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-8">{children}</div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export function SettingsSidebarButton({
   onClick,

@@ -10,7 +10,7 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
-import { SettingsSidebarButton, SettingsSidebarMenu } from './settings-sidebar-menu';
+import { SettingsDialogFrame, SettingsSidebarButton } from './settings-sidebar-menu';
 import { SidebarBrand } from './sidebar-brand';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import { AccountAuthDialog } from './account-auth-dialog';
@@ -141,14 +141,44 @@ const settingItems = [
 
 export const SettingsMenu: Story = {
   render: () => <SettingsMenuStory />,
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByRole('dialog')).toBeInTheDocument();
+    await expect(page.getByRole('navigation', { name: 'Settings categories' })).toBeInTheDocument();
+  },
+};
+
+export const SettingsModal: Story = {
+  render: () => <SettingsModalStory />,
+  play: async () => {
+    const page = within(document.body);
+    await expect(page.getByText('Chord explorer workspace'), 'SETTINGS-056: the current app view remains behind Settings').toBeInTheDocument();
+    await expect(await page.findByRole('dialog', { name: 'Settings' }), 'SETTINGS-056: Settings opens as a dialog').toBeInTheDocument();
+    await expect(page.getByRole('navigation', { name: 'Settings categories' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'AI' })).toBeInTheDocument();
+    await fireEvent.click(page.getByRole('button', { name: 'MIDI' }));
+    await expect(page.getByRole('button', { name: 'MIDI' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('dialog')).toBeInTheDocument();
+    await fireEvent.click(page.getByRole('button', { name: 'Account' }));
+  },
 };
 
 export const AiSettings: Story = {
   render: () => <SettingsMenuStory initialSection="ai" />,
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByRole('dialog')).toBeInTheDocument();
+    await expect(page.getByRole('heading', { name: 'AI settings' })).toBeInTheDocument();
+  },
 };
 
 export const SignedInWithSyncFailure: Story = {
   render: () => <SettingsMenuStory initialSection="general" accountSyncFailed />,
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByRole('dialog')).toBeInTheDocument();
+    await expect(page.getByText(/Account sync failed/)).toBeInTheDocument();
+  },
 };
 
 export const AccountMenuStates: Story = {
@@ -162,7 +192,7 @@ export const AccountMenuStates: Story = {
           <div className="flex items-center px-2 pb-7"><SidebarBrand collapsed={false} /></div>
           <nav className="min-h-0 flex-1 space-y-1">
             <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Music2 className="size-4" />Chord explorer</button>
-            <button type="button" className="flex w-full items-center gap-3 rounded-lg bg-white/10 px-3 py-2.5 text-left"><Settings className="size-4" />Settings</button>
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Library className="size-4" />Songs</button>
           </nav>
           <SidebarAccountMenu {...account} collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
         </aside>
@@ -248,7 +278,7 @@ function SignedOutLoginStory() {
   );
 }
 
-function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed = false }: {
+function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = false }: {
   initialSection?: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
   accountSyncFailed?: boolean;
 }) {
@@ -260,17 +290,20 @@ function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed =
         ? 'Diagnostics'
         : `${settingItems.find(([id]) => id === section)?.[1] ?? 'Account'} settings`;
   return (
-    <main className="flex min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4 sm:flex">
-        <div className="flex items-center gap-3 px-2 pb-7">
-          <SidebarBrand collapsed={false} />
-        </div>
-        <SettingsSidebarMenu
-          section={section}
-          onSelect={setSection}
-          onBack={() => setSection('general')}
-        />
-      </aside>
+    <main className="min-h-[720px] bg-[radial-gradient(circle_at_top,#29200b_0%,#090806_46%)] font-sans text-sm text-foreground">
+      <div className="flex min-h-[720px]">
+        <aside className="flex w-64 shrink-0 flex-col border-r border-white/8 bg-black/20 p-4">
+          <div className="flex items-center gap-3 px-2 pb-7"><SidebarBrand collapsed={false} /></div>
+          <nav className="flex-1 space-y-1">
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg bg-white/10 px-3 py-2.5 text-left"><Music2 className="size-4" />Chord explorer</button>
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Pin className="size-4" />Pinned chords</button>
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Library className="size-4" />Songs</button>
+          </nav>
+          <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />
+        </aside>
+        <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16"><h1 className="text-xl font-semibold">Chord explorer workspace</h1><p className="mt-1 text-muted-foreground">Your personal chord explorer</p><div className="mt-8 rounded-2xl border border-white/10 bg-card/70 p-10 text-muted-foreground">Your current app view stays visible behind Settings.</div></section>
+      </div>
+      <SettingsDialogFrame open section={section} onSelect={setSection} onClose={() => setSection('general')}>
       <section className="min-w-0 flex-1 overflow-auto px-8 py-10 lg:px-16">
         <div className="mx-auto max-w-3xl">
           <h1 className="text-2xl font-semibold">{title}</h1>
@@ -447,6 +480,40 @@ function SettingsMenuStory({ initialSection = 'diagnostics', accountSyncFailed =
           </div>
         </div>
       </section>
+      </SettingsDialogFrame>
+    </main>
+  );
+}
+
+function SettingsModalStory() {
+  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const title = settingItems.find(([id]) => id === section)?.[1] ?? 'Account';
+  return (
+    <main className="min-h-screen bg-background font-sans text-sm text-foreground">
+      <div className="flex min-h-screen">
+        <aside className="flex w-64 shrink-0 flex-col border-r border-white/8 bg-zinc-950 p-4">
+          <div className="flex items-center px-2 pb-7"><SidebarBrand collapsed={false} /></div>
+          <nav className="flex-1 space-y-1">
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg bg-white/10 px-3 py-2.5 text-left"><Music2 className="size-4" />Chord explorer</button>
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Pin className="size-4" />Pinned chords</button>
+            <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Library className="size-4" />Songs</button>
+          </nav>
+          <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => setSettingsOpen(true)} onLogin={() => {}} onLogout={() => {}} />
+        </aside>
+        <section className="min-w-0 flex-1">
+          <header className="border-b border-white/8 px-8 py-5"><h1 className="text-xl font-semibold">Chord explorer workspace</h1><p className="mt-1 text-muted-foreground">Your personal chord explorer</p></header>
+          <div className="mx-auto mt-8 max-w-3xl px-8"><div className="rounded-2xl border border-white/10 bg-card/70 p-10 text-muted-foreground">Your current app view stays visible behind Settings.</div></div>
+        </section>
+      </div>
+      <SettingsDialogFrame open={settingsOpen} section={section} onSelect={setSection} onClose={() => setSettingsOpen(false)}>
+        <div className="mx-auto max-w-3xl">
+          <h2 className="text-xl font-semibold">{title}</h2>
+          <div className="mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl">
+            {section === 'general' ? <><h3 className="font-medium">Account sync</h3><p className="mt-2 text-muted-foreground">Use the app anonymously, or sign in to sync your non-secret data.</p></> : <><h3 className="font-medium">{title} settings</h3><p className="mt-2 text-muted-foreground">These existing settings stay available in the modal.</p></>}
+          </div>
+        </div>
+      </SettingsDialogFrame>
     </main>
   );
 }
