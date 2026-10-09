@@ -187,8 +187,25 @@ export const SignInDialogOpen: Story = {
     const dialog = await page.findByRole('dialog', { name: /sign in or create an account/i });
     await expect(dialog, 'ACCOUNT-060: shared sign-in dialog is open').toHaveAttribute('data-open', '');
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
-    await expect(page.getByRole('textbox', { name: 'Email address' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Sign in with email' })).toBeInTheDocument();
     await expect(page.getByRole('button', { name: 'Continue without an account' })).toBeInTheDocument();
+    await fireEvent.click(page.getByRole('button', { name: 'Sign in with email' }));
+    await expect(page.getByRole('textbox', { name: 'Email address' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Send code' })).toBeInTheDocument();
+  },
+};
+
+export const SignInChoices: Story = {
+  render: () => <main className="min-h-screen bg-background font-sans text-foreground"><AccountAuthDialog open onOpenChange={() => {}} /></main>,
+  play: async () => {
+    const page = within(document.body);
+    const buttons = [
+      await page.findByRole('button', { name: 'Sign in with Google' }),
+      page.getByRole('button', { name: 'Sign in with email' }),
+      page.getByRole('button', { name: 'Continue without an account' }),
+    ];
+    for (const button of buttons) await expect(button, 'ACCOUNT-060: sign-in choices use matching buttons').toBeInTheDocument();
+    await expect(new Set(buttons.map((button) => button.className)).size, 'ACCOUNT-060: sign-in choices use matching styles').toBe(1);
   },
 };
 

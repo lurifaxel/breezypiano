@@ -98,8 +98,9 @@ Navigation, landing routes, and cross-view account behavior remain manual view-l
 checks after removing the browser journeys. `ACCOUNT-004` and AI chat ordering retain
 focused logic coverage in `npm run test:unit`.
 
-`ACCOUNT-060` covers modal controls and auth requests, while live provider completion remains manual.
+`ACCOUNT-060` and `ACCOUNT-063` cover modal controls and auth requests. Live provider completion remains manual.
 `LANDING-016` covers CTA labels and destinations; the cross-domain modal launch remains manual.
+The hosted Supabase email template must include `{{ .Token }}` to deliver codes; email links remain supported.
 
 Voice command classification and transcript-to-action routing remain manual because
 they require a live AI response. Fresh-context routing after switching chats and
@@ -193,9 +194,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
-- ACCOUNT-060: The shared sign-in dialog offers Google, email magic links, and anonymous continuation with a browser-only data warning.
+- ACCOUNT-060: The shared sign-in dialog presents Google, email, and anonymous continuation as identical full-width vertical buttons.
 - ACCOUNT-061: The app sidebar shows account email and plan above navigation, with settings between account details and sign-out.
 - ACCOUNT-062: Signed-out sidebar users see a browser-only backup warning and a Log in action that opens the shared dialog.
+- ACCOUNT-063: Email sign-in collects an address, sends a one-time code, verifies the code, and supports returning to the sign-in choices.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
 - ACTIVITY-012: Uploaded practice activity stays visible when an older remote hydration finishes afterward.
