@@ -267,6 +267,14 @@ export const AiCoachThemeControls: Story = {
     const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
     await expect(dock!.className, 'PIA-33-APPEARANCE-012: global piano shadow uses half opacity').toContain('shadow-[0_-20px_60px_rgb(0_0_0/22.5%)]');
     await expect(getComputedStyle(dock!).boxShadow, 'PIA-33-APPEARANCE-012: global piano shadow is visible').not.toBe('none');
+    const sidebar = canvasElement.querySelector<HTMLElement>('[data-testid="sidebar"]');
+    const settingsButton = [...sidebar!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Settings');
+    const settingsFooter = settingsButton?.parentElement;
+    const dividerGap = settingsButton!.getBoundingClientRect().top - settingsFooter!.getBoundingClientRect().top;
+    const pianoGap = dock!.getBoundingClientRect().top - settingsButton!.getBoundingClientRect().bottom;
+    await expect(Math.abs(pianoGap - dividerGap), 'GLOBAL-KEYBOARD-013: Settings has equal spacing above its divider and below the piano dock').toBeLessThan(2);
+    const coach = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"]');
+    await expect(Math.abs(coach!.getBoundingClientRect().bottom - dock!.getBoundingClientRect().top), 'GLOBAL-KEYBOARD-014: AI coach ends at the global piano').toBeLessThan(1);
   },
 };
 

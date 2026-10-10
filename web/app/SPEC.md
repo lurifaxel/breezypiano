@@ -45,6 +45,8 @@
 - GLOBAL-KEYBOARD-010: The keyboard shows approximately five octaves on desktop and two to three octaves on mobile when space permits.
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
 - GLOBAL-KEYBOARD-012: The global piano dock has minimal framing around the keyboard and does not display a played chord or key label.
+- GLOBAL-KEYBOARD-013: The sidebar Settings button has equal small spacing above its divider and below the global piano dock.
+- GLOBAL-KEYBOARD-014: The open AI coach panel ends flush with the top edge of the global piano dock.
 
 ## Practice activity
 

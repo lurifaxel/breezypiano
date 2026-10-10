@@ -3543,7 +3543,7 @@ export function ChordExplorer({
   const ungroupedSongs = songs.filter((song) => !groupedSongIds.has(song.id));
 
   const sidebar = (
-    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-none flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-40 backdrop-blur-xl transition-[width,transform] duration-200 sm:pb-48 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : 'lg:w-[var(--sidebar-width)]'}`}>
+    <aside data-testid="sidebar" data-collapsed={sidebarCollapsed} style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties} className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-64 flex-none flex-col border-r border-white/8 bg-zinc-950/95 p-4 pb-[calc(var(--global-piano-dock-height)_+_2rem)] backdrop-blur-xl transition-[width,transform] duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarCollapsed ? 'lg:w-20 lg:px-2' : 'lg:w-[var(--sidebar-width)]'}`}>
       <div className={`flex items-center pb-7 ${sidebarCollapsed ? 'justify-between gap-1 px-2 lg:px-0' : 'justify-between px-2'}`}>
         <div className="flex items-center gap-3">
           <SidebarBrand collapsed={sidebarCollapsed} />

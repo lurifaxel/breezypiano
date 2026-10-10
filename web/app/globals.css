@@ -25,9 +25,23 @@
   --radius: 0.75rem;
 }
 
+[data-app-shell] {
+  --global-piano-dock-height: calc(6rem + 5px);
+}
+
 @media (min-width: 640px) {
   :root {
     --piano-white-key-width: max(42.15px, calc((100vw - 32px) / 52));
+  }
+
+  [data-app-shell] {
+    --global-piano-dock-height: calc(8rem + 5px);
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-app-shell] {
+    --global-piano-dock-height: calc(9rem + 5px);
   }
 }
 
