@@ -415,6 +415,19 @@ export const PinnedViewWithoutPanels: Story = {
   },
 };
 
+export const PinnedFirstChordSelectedOnStartup: Story = {
+  args: { initialChord: 'C' },
+  beforeEach: () => resetStoryData(undefined, 'pinned', ['C', 'Am']),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="pinned-content"] button'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const content = canvasElement.querySelector('[data-testid="pinned-content"]');
+    const firstChord = content?.querySelector<HTMLButtonElement>('button');
+    assertRequirement('PINNED-6', firstChord?.textContent?.trim() === 'C' && firstChord.getAttribute('aria-pressed') === 'true', 'The first pinned chord starts selected.');
+    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="chord-details"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('PINNED-6', canvasElement.querySelector('[data-testid="chord-details"] p')?.textContent?.trim() === 'C', 'The selected first chord details render at startup.');
+  },
+};
+
 export const ChordExplorerWithoutPanels: Story = {
   beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
   play: async ({ canvasElement }) => {
