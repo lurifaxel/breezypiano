@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+const accountMenuItemClass = 'text-muted-foreground hover:bg-white/5 hover:text-foreground focus:bg-white/5 focus:text-foreground focus:**:!text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground data-highlighted:**:!text-foreground';
+
 export function SidebarAccountMenu({
   signedIn,
   email,
@@ -60,17 +62,17 @@ export function SidebarAccountMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" sideOffset={8} className="rounded-xl border border-white/10 bg-zinc-900 p-2 shadow-xl">
           {signedIn ? <div className="px-2 py-2 text-sm text-muted-foreground">{email}</div> : null}
-          <DropdownMenuItem className="focus:bg-white/5 focus:text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground" onClick={onAccountClick}>
-            <Settings /> Settings
+          <DropdownMenuItem className={accountMenuItemClass} onClick={onAccountClick}>
+            <Settings className="text-inherit" /> Settings
           </DropdownMenuItem>
           <DropdownMenuSeparator className="my-2" />
           {signedIn ? (
-            <DropdownMenuItem className="focus:bg-white/5 focus:text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground" onClick={onLogout}>
-              <LogOut /> Log out
+            <DropdownMenuItem className={accountMenuItemClass} onClick={onLogout}>
+              <LogOut className="text-inherit" /> Log out
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem className="focus:bg-white/5 focus:text-foreground data-highlighted:bg-white/5 data-highlighted:text-foreground" onClick={onLogin}>
-              <LogIn /> Log in
+            <DropdownMenuItem className={accountMenuItemClass} onClick={onLogin}>
+              <LogIn className="text-inherit" /> Log in
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>

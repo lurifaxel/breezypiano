@@ -37,7 +37,7 @@
 - SETTINGS-44: Piano sample attribution appears only in MIDI settings.
 - SETTINGS-45: Diagnostics shows the local archive path and retention limits.
 - SETTINGS-46: Settings categories use the same rounded selected shape and hover color as the app sidebar.
-- SETTINGS-58: Settings categories and their content begin at a consistent top spacing.
+- SETTINGS-58: Settings modal headers use compact top spacing from the shared spacing scale.
 - SETTINGS-47: Development Settings includes a Diagnostics category.
 - SETTINGS-48: Diagnostics contains Verbose guide logs and automatic archive details.
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.

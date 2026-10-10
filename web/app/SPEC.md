@@ -194,8 +194,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
-- ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons.
+- ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
 - ACCOUNT-064: The in-app sign-in dialog warns that browser-only data is not backed up with a red warning icon.
+- ACCOUNT-065: Sidebar account menu items use the app sidebar's muted text and icon colors, changing both to foreground on hover.
 - ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a question-mark icon and Anonymous · Gratis.
 - ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
 - SETTINGS-056: Settings opens in a modal over the current app view, retaining the existing categories and settings controls.

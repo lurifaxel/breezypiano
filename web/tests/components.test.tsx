@@ -156,6 +156,8 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'MIDI' })).toBeTruthy();
+    expect(screen.getAllByText('Settings').find((element) => element.tagName === 'P')?.className).toContain('py-2');
+    expect(screen.getByTestId('settings-modal-content').className).toContain('sm:pt-4');
     expect(screen.getByText('General settings')).toBeTruthy();
   });
 

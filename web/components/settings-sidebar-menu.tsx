@@ -35,7 +35,7 @@ export function SettingsDialogFrame({
       <DialogContent className="flex h-[min(90dvh,900px)] w-[min(96vw,1680px)] max-w-none gap-0 overflow-hidden bg-zinc-900 p-0 sm:w-[min(92vw,1680px)] sm:max-w-none lg:w-[min(88vw,1680px)]">
         <DialogTitle className="sr-only">Settings</DialogTitle>
         <aside className="flex w-36 shrink-0 flex-col overflow-y-auto border-r border-white/8 bg-black/10 p-2 sm:w-48 sm:p-3">
-          <p className="px-3 py-3 text-sm font-medium text-muted-foreground">Settings</p>
+          <p data-testid="settings-modal-header" className="px-3 py-2 text-sm font-medium text-muted-foreground">Settings</p>
           <SettingsSidebarMenu
             section={section}
             collapsed={false}
@@ -43,7 +43,7 @@ export function SettingsDialogFrame({
             onClose={() => {}}
           />
         </aside>
-        <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-8">{children}</div>
+        <div data-testid="settings-modal-content" className="min-w-0 flex-1 overflow-y-auto p-4 sm:px-8 sm:pt-4 sm:pb-8">{children}</div>
       </DialogContent>
     </Dialog>
   );
@@ -113,9 +113,9 @@ export function SettingsSidebarMenu({
                 onSelect(id);
                 onClose?.();
               }}
-              className={`flex w-full items-center rounded-lg px-3 py-2.5 text-sm ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
+              className={`group flex w-full items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
             >
-              <Icon className="size-4 shrink-0" />
+              <Icon className="size-4 shrink-0 text-inherit" />
               <span
                 data-sidebar-label
                 className={collapsed ? 'lg:sr-only' : ''}

@@ -52,6 +52,8 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
     const wrapper = screen.getByTestId('sidebar-account-menu');
     expect(wrapper.className).toContain('pb-4');
     fireEvent.click(screen.getByRole('button', { name: /anonymous, gratis/i }));
-    expect(screen.getByRole('menuitem', { name: 'Settings' }).className).toContain('focus:bg-white/5');
+    const settings = screen.getByRole('menuitem', { name: 'Settings' });
+    expect(settings.className).toContain('focus:bg-white/5');
+    expect(settings.querySelector('svg')?.getAttribute('class')).toContain('text-inherit');
   });
 });

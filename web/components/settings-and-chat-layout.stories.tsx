@@ -211,7 +211,11 @@ export const SignedInAccountMenuOpen: Story = {
   play: async () => {
     const page = within(document.body);
     await expect(await page.findByText('axel.norell@gmail.com'), 'ACCOUNT-061: signed-in menu shows the email at the top').toBeInTheDocument();
-    await expect(await page.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
+    const settings = await page.findByRole('menuitem', { name: 'Settings' });
+    await expect(settings).toBeInTheDocument();
+    await fireEvent.pointerMove(settings);
+    const settingsIcon = settings.querySelector('svg');
+    await expect(settingsIcon, 'ACCOUNT-065: highlighted menu icon matches its label color').toHaveStyle({ color: getComputedStyle(settings).color });
     await expect(page.getByRole('separator')).toBeInTheDocument();
     await expect(await page.findByRole('menuitem', { name: 'Log out' })).toBeInTheDocument();
   },
@@ -234,10 +238,10 @@ export const SignInDialogOpen: Story = {
     const page = within(document.body);
     const dialog = await page.findByRole('dialog', { name: /sign in or create an account/i });
     await expect(dialog, 'ACCOUNT-060: shared sign-in dialog is open').toHaveAttribute('data-open', '');
-    await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
-    await expect(page.getByRole('button', { name: 'Sign in with email' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Continue with email' })).toBeInTheDocument();
     await expect(page.queryByRole('button', { name: 'Continue without an account' })).not.toBeInTheDocument();
-    await fireEvent.click(page.getByRole('button', { name: 'Sign in with email' }));
+    await fireEvent.click(page.getByRole('button', { name: 'Continue with email' }));
     await expect(page.getByRole('textbox', { name: 'Email address' })).toBeInTheDocument();
     await expect(page.getByRole('button', { name: 'Send code' })).toBeInTheDocument();
   },
@@ -248,8 +252,8 @@ export const SignInChoices: Story = {
   play: async () => {
     const page = within(document.body);
     const buttons = [
-      await page.findByRole('button', { name: 'Sign in with Google' }),
-      page.getByRole('button', { name: 'Sign in with email' }),
+      await page.findByRole('button', { name: 'Continue with Google' }),
+      page.getByRole('button', { name: 'Continue with email' }),
     ];
     for (const button of buttons) await expect(button, 'ACCOUNT-060: sign-in choices use matching buttons').toBeInTheDocument();
     await expect(new Set(buttons.map((button) => button.className)).size, 'ACCOUNT-060: sign-in choices use matching styles').toBe(1);
