@@ -76,7 +76,7 @@
 - LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
 - LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
 - LANDING-002: The landing page presents Gratis, Pianista, and Virtuoso as a progression from local practice to connected practice and advanced coaching.
-- LANDING-003: The landing page's `Try the app` action opens the app's sign-in dialog.
+- LANDING-003: The landing page's `Get started` action opens the app's sign-in dialog.
 - LANDING-004: The landing page remains usable on mobile without horizontal overflow.
 - LANDING-005: Requests to `app.breezypiano.com` render the Breezy Piano app at its root path.
 - LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
@@ -87,8 +87,8 @@
 - LANDING-014: The pricing section presents the tiers as a progression from local practice to connected practice and advanced coaching.
 - LANDING-011: The marketing page identifies the product as Breezy Piano and does not show the former product name.
 - LANDING-012: The See plans action targets the plans section.
-- LANDING-013: Each available plan's `Try the app` action opens the app's sign-in dialog.
-- LANDING-016: Marketing app links say `Try the app` and open the app's sign-in dialog.
+- LANDING-013: Each available plan's `Get started` action opens the app's sign-in dialog.
+- LANDING-016: Marketing app links say `Get started`; preview and development links stay on the current host, while production links use the app domain.
 
 ## Verification
 

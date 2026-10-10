@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { BreezyPianoLogo } from '@/components/sidebar-brand';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
+import { landingAppHref } from '@/lib/landing-links';
 
 export const landingMetadata: Metadata = {
   title: 'Breezy Piano | Find your way around the piano',
@@ -57,6 +58,8 @@ const plans = [
 ];
 
 export default function LandingPage() {
+  const appHref = landingAppHref(process.env.VERCEL_ENV, process.env.NODE_ENV);
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#11100d] text-[#f7f2e9]">
       <section className="relative isolate border-b border-white/10">
@@ -66,7 +69,7 @@ export default function LandingPage() {
             <BreezyPianoLogo />
             Breezy Piano
           </Link>
-          <a href="https://app.breezypiano.com/?auth=1" className="text-sm text-amber-100/75 transition hover:text-amber-100">Try the app <ArrowRight className="ml-1 inline size-4" /></a>
+          <a href={appHref} className="text-sm text-amber-100/75 transition hover:text-amber-100">Get started <ArrowRight className="ml-1 inline size-4" /></a>
         </nav>
 
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:gap-20 lg:pb-28 lg:pt-20">
@@ -75,7 +78,7 @@ export default function LandingPage() {
             <h1 className="max-w-3xl text-5xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-7xl">Make music your habit.</h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-[#c8c0b2] sm:text-xl">Breezy Piano helps you find your way around the piano, one beautiful chord and one joyful practice at a time.</p>
             <div className="mt-9 flex flex-wrap items-center gap-4">
-              <a href="https://app.breezypiano.com/?auth=1" className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 font-semibold text-[#241c0d] transition hover:bg-amber-200">Try the app <ArrowRight className="size-4" /></a>
+              <a href={appHref} className="inline-flex items-center gap-2 rounded-full bg-amber-300 px-6 py-3 font-semibold text-[#241c0d] transition hover:bg-amber-200">Get started <ArrowRight className="size-4" /></a>
               <Link href="#plans" className="rounded-full border border-white/15 px-6 py-3 text-sm font-medium text-[#e4ddcf] transition hover:border-white/30 hover:bg-white/5">See plans</Link>
             </div>
           </div>
@@ -112,21 +115,21 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl">
           <div className="max-w-2xl"><p className="text-sm font-medium uppercase tracking-[0.2em] text-teal-200">Find your next level</p><h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-5xl">Start anywhere. Keep getting better.</h2><p className="mt-5 text-lg leading-8 text-[#c8c0b2]">Start free, bring your own AI, or let Breezy Piano keep your progress moving across devices.</p></div>
           <div className="mt-12 grid gap-5 lg:grid-cols-3">
-            {plans.map((plan) => <PlanCard key={plan.title} {...plan} />)}
+            {plans.map((plan) => <PlanCard key={plan.title} {...plan} appHref={appHref} />)}
           </div>
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#918a7e] sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Breezy Piano</span><a href="https://app.breezypiano.com/?auth=1" className="text-amber-100/80 hover:text-amber-100">Try the app <ArrowRight className="ml-1 inline size-4" /></a></footer>
+      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#918a7e] sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Breezy Piano</span><a href={appHref} className="text-amber-100/80 hover:text-amber-100">Get started <ArrowRight className="ml-1 inline size-4" /></a></footer>
     </main>
   );
 }
 
-function PlanCard({ title, description, features, comingSoon = false }: { title: string; description: string; features: string[]; comingSoon?: boolean }) {
+function PlanCard({ title, description, features, appHref, comingSoon = false }: { title: string; description: string; features: string[]; appHref: string; comingSoon?: boolean }) {
   return <article className={`rounded-2xl border p-7 sm:p-8 ${comingSoon ? 'border-teal-200/25 bg-teal-200/[0.04]' : 'border-amber-200/25 bg-amber-200/[0.05]'}`}>
     <div className="flex items-start justify-between gap-4"><h3 className="text-2xl font-semibold">{title}</h3>{comingSoon ? <span className="rounded-full border border-teal-200/25 px-3 py-1 text-xs font-medium text-teal-100">Coming soon</span> : null}</div>
     <p className="mt-3 max-w-md leading-7 text-[#b8b0a3]">{description}</p>
     <ul className="mt-7 space-y-3">{features.map((feature) => <li key={feature} className="flex gap-3 text-sm text-[#e5ded1]"><Check className="mt-0.5 size-4 shrink-0 text-teal-200" />{feature}</li>)}</ul>
-    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Virtuoso is coming soon. Payment and checkout are not available yet.</p> : <a href="https://app.breezypiano.com/?auth=1" className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Try the app <ArrowRight className="size-4" /></a>}
+    {comingSoon ? <p className="mt-8 text-sm text-teal-100/70">Virtuoso is coming soon. Payment and checkout are not available yet.</p> : <a href={appHref} className="mt-8 inline-flex items-center gap-2 font-medium text-amber-200 hover:text-amber-100">Get started <ArrowRight className="size-4" /></a>}
   </article>;
 }
