@@ -106,6 +106,8 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 ## Persistence and boundaries
 
 - Pinned chords persist in local storage and are available from `Pinned chords`.
+- PINNED-6: When the app starts in `Pinned chords` with pinned chords available, the first chord is selected after storage and navigation restore.
+- PINNED-7: A user's pinned chord selection remains selected for the app session when navigating away and returning.
 - Settings persist through the settings mechanism.
 - The view must not claim a chord when the input is incomplete or unrecognized.
 - Audio failure should leave the UI usable through the available fallback behavior.

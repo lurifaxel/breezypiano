@@ -387,7 +387,7 @@ export const NewSongOverviewStartsCollapsed: Story = {
 
 export const PinnedViewWithoutPanels: Story = {
   args: { initialChord: 'C' },
-  beforeEach: () => resetStoryData(undefined, 'pinned', ['C']),
+  beforeEach: () => resetStoryData(undefined, 'pinned', ['C', 'Am']),
   play: async ({ canvasElement }) => {
     const pinnedNav = [...canvasElement.querySelectorAll('nav button')].find((button) => button.textContent?.includes('Pinned chords'));
     if (pinnedNav) await userEvent.click(pinnedNav);
@@ -399,8 +399,15 @@ export const PinnedViewWithoutPanels: Story = {
     for (let attempt = 0; attempt < 80 && ![...(content?.querySelectorAll('button') ?? [])].some((button) => button.textContent?.trim() === 'C'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     assertRequirement('PINNED-4', !content!.querySelector('[data-slot="card"]'), 'Pinned chords do not render inside a card.');
     const pinnedC = [...content!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'C');
-    assertRequirement('PINNED-1', Boolean(pinnedC), 'The pinned chord can be selected.');
-    await userEvent.click(pinnedC!);
+    const pinnedAm = [...content!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Am');
+    assertRequirement('PINNED-6', pinnedC?.getAttribute('aria-pressed') === 'true', 'The first pinned chord is selected at startup.');
+    assertRequirement('PINNED-1', Boolean(pinnedAm), 'Another pinned chord can be selected.');
+    await userEvent.click(pinnedAm!);
+    assertRequirement('PINNED-7', pinnedAm?.getAttribute('aria-pressed') === 'true', "The user's selected pinned chord is exposed as selected.");
+    const explorerNav = [...canvasElement.querySelectorAll('nav button')].find((button) => button.textContent?.includes('Chord explorer'));
+    await userEvent.click(explorerNav!);
+    await userEvent.click(pinnedNav!);
+    assertRequirement('PINNED-7', pinnedAm?.getAttribute('aria-pressed') === 'true', "The user's selection survives leaving and returning to Pinned chords.");
     for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="chord-details"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const details = canvasElement.querySelector('[data-testid="chord-details"]');
     assertRequirement('PINNED-1', Boolean(details), 'Selecting a pinned chord shows its chord details.');

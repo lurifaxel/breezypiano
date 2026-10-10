@@ -896,7 +896,7 @@ export function ChordExplorer({
     restoreLastRecognizedChord();
   };
 
-  const handleChordNameChange = (value: string) => {
+  const handleChordNameChange = useCallback((value: string) => {
     setMidiAnalysisPending(false);
     setMidiAnalysis(null);
     setChordQuery(value);
@@ -905,7 +905,7 @@ export function ChordExplorer({
     selectedKeysRef.current = nextChord?.midiNotes ?? [];
     setSelectedKeys(nextChord?.midiNotes ?? []);
     rememberRecognizedChord(nextChord?.midiNotes ?? [], value, 0);
-  };
+  }, [rememberRecognizedChord]);
 
   const clearChord = useCallback(() => {
     setMidiAnalysisPending(false);
@@ -1557,6 +1557,7 @@ export function ChordExplorer({
   }, []);
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
+  const pinnedSelectionInitializedRef = useRef(false);
   const [songs, setSongs] = useState<Song[]>([]);
   const songHistoryRef = useRef<SongHistory>({ present: null, past: [], future: [], undoTarget: null, redoTarget: null, groupedEditStart: null });
   const [durationDrag, setDurationDrag] = useState<{ songId: string; sectionId: string; chordIndex: number; units: number } | null>(null);
@@ -2279,7 +2280,7 @@ export function ChordExplorer({
     logAppEvent('navigation.view_changed', { view: activeView, hasSelectedSong: Boolean(selectedSongId) });
   }, [activeView, selectedSongId]);
 
-  const selectPinnedChord = (chord: string) => {
+  const selectPinnedChord = useCallback((chord: string) => {
     if (selectedPinnedChord === chord) {
       setSelectedPinnedChord(null);
       clearChord();
@@ -2287,7 +2288,13 @@ export function ChordExplorer({
     }
     setSelectedPinnedChord(chord);
     handleChordNameChange(chord);
-  };
+  }, [selectedPinnedChord, clearChord, handleChordNameChange]);
+
+  useEffect(() => {
+    if (!storageHydratedRef.current || pinnedSelectionInitializedRef.current || activeView !== 'pinned' || !pinnedChords.length) return;
+    pinnedSelectionInitializedRef.current = true;
+    selectPinnedChord(pinnedChords[0]!);
+  }, [activeView, pinnedChords, selectPinnedChord]);
 
   const togglePinnedChord = (chord: string) => {
     setPinnedChords((current) => current.includes(chord) ? current.filter((item) => item !== chord) : [...current, chord]);
@@ -4092,7 +4099,7 @@ export function ChordExplorer({
           {displayedView === 'pinned' ? (
             <section data-testid="pinned-content" className={`mx-auto max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-5">
-                {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
+                {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" aria-pressed={selectedPinnedChord === chord} onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
                 {selectedPinnedChord && selectedChord ? <ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /> : null}
               </div>
             </section>
