@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Mail, TriangleAlert } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { logAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { getSupabase } from '@/lib/supabase';
@@ -144,7 +144,6 @@ export function AccountAuthDialog({
             <Button type="button" variant="outline" className="w-full justify-center gap-2" onClick={() => { setEmailView(true); setStatus(''); }}>
               <Mail data-testid="email-provider-icon" aria-hidden="true" className="size-4 text-muted-foreground" /> Continue with email
             </Button>
-            <p className="flex items-start gap-2 text-xs text-muted-foreground"><TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-400" />Your songs and chats are stored only in this browser and are not backed up.</p>
             {status ? <output className="block text-sm text-muted-foreground">{status}</output> : null}
           </div>
         )}

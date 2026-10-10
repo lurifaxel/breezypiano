@@ -16,13 +16,13 @@ afterEach(() => cleanup());
 beforeEach(() => vi.clearAllMocks());
 
 describe('ACCOUNT-060: shared account sign-in dialog', () => {
-  it('offers Google and email actions with a browser-only warning icon', () => {
+  it('offers Google and email actions without a backup warning', () => {
     render(<AccountAuthDialog open onOpenChange={() => {}} />);
     expect(screen.getByRole('button', { name: /continue with google/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /continue with email/i })).toBeTruthy();
-    expect(screen.getByText(/songs and chats.*only.*browser.*not backed up/i)).toBeTruthy();
+    expect(screen.queryByText(/songs and chats.*only.*browser.*not backed up/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /continue without an account/i })).toBeNull();
-    expect(screen.getByTestId('account-backup-warning-icon')).toBeTruthy();
+    expect(screen.queryByTestId('account-backup-warning-icon')).toBeNull();
     const actions = [
       screen.getByRole('button', { name: /continue with google/i }),
       screen.getByRole('button', { name: /continue with email/i }),

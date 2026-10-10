@@ -203,6 +203,7 @@ export const AccountMenuStates: Story = {
     const page = within(document.body);
     await expect(page.getByRole('button', { name: 'Account: Anonymous, Gratis' }), 'ACCOUNT-062: anonymous account control is visible').toBeVisible();
     await expect(page.getByRole('button', { name: 'Account: Axel, Pianista' }), 'ACCOUNT-061: first name and plan are visible').toBeVisible();
+    await expect(page.getByTestId('account-backup-warning-icon'), 'ACCOUNT-064: anonymous row shows the backup warning icon').toBeVisible();
   },
 };
 
@@ -218,6 +219,7 @@ export const SignedInAccountMenuOpen: Story = {
     await expect(settingsIcon, 'ACCOUNT-065: highlighted menu icon matches its label color').toHaveStyle({ color: getComputedStyle(settings).color });
     await expect(page.getByRole('separator')).toBeInTheDocument();
     await expect(await page.findByRole('menuitem', { name: 'Log out' })).toBeInTheDocument();
+    await expect(page.queryByTestId('account-backup-warning-icon'), 'ACCOUNT-064: signed-in row has no backup warning icon').not.toBeInTheDocument();
   },
 };
 
@@ -229,6 +231,9 @@ export const AnonymousAccountMenuOpen: Story = {
     await expect(await page.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
     await expect(page.getByRole('separator')).toBeInTheDocument();
     await expect(await page.findByRole('menuitem', { name: 'Log in' })).toBeInTheDocument();
+    const accountTrigger = page.getByRole('button', { name: 'Account: Anonymous, Gratis' });
+    await expect(accountTrigger, 'ACCOUNT-064: anonymous row tooltip explains browser-only backup').toHaveAttribute('title', expect.stringMatching(/not backed up/i));
+    await expect(page.getByTestId('account-backup-warning-icon')).toBeInTheDocument();
   },
 };
 
@@ -241,6 +246,7 @@ export const SignInDialogOpen: Story = {
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
     await expect(page.getByRole('button', { name: 'Continue with email' })).toBeInTheDocument();
     await expect(page.queryByRole('button', { name: 'Continue without an account' })).not.toBeInTheDocument();
+    await expect(page.queryByText(/not backed up/i)).not.toBeInTheDocument();
     await fireEvent.click(page.getByRole('button', { name: 'Continue with email' }));
     await expect(page.getByRole('textbox', { name: 'Email address' })).toBeInTheDocument();
     await expect(page.getByRole('button', { name: 'Send code' })).toBeInTheDocument();

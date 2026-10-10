@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, LogIn, LogOut, Settings } from 'lucide-react';
+import { ChevronDown, LogIn, LogOut, Settings, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -46,14 +46,14 @@ export function SidebarAccountMenu({
               type="button"
               variant="ghost"
               aria-label={`Account: ${label}, ${plan}`}
-              title={`${label} · ${plan}`}
+              title={signedIn ? `${label} · ${plan}` : 'Your songs and chats are stored only in this browser and are not backed up.'}
               className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`}
               data-testid="sidebar-account-trigger"
             />
           }
         >
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-medium text-foreground">
-            {signedIn ? firstName[0]?.toLocaleUpperCase() : '?'}
+            {signedIn ? firstName[0]?.toLocaleUpperCase() : <TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="size-4 text-red-400" />}
           </span>
           <span data-sidebar-label className={`min-w-0 flex-1 truncate text-sm ${collapsed ? 'lg:sr-only' : ''}`}>
             {label} <span className="text-muted-foreground">· {plan}</span>

@@ -16,6 +16,7 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
     render(<SidebarAccountMenu signedIn email="axel.norell@gmail.com" plan="Pianista" collapsed={false} onAccountClick={onAccountClick} onLogin={() => {}} onLogout={onLogout} />);
     fireEvent.click(screen.getByRole('button', { name: /axel.*pianista/i }));
     expect(screen.getByText('A')).toBeTruthy();
+    expect(screen.queryByTestId('account-backup-warning-icon')).toBeNull();
     expect(screen.getByText('Axel')).toBeTruthy();
     expect(screen.getByText('axel.norell@gmail.com')).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
@@ -30,10 +31,11 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
   it('shows anonymous identity and opens a menu without an email when signed out', () => {
     const onLogin = vi.fn();
     render(<SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={onLogin} onLogout={() => {}} />);
-    expect(screen.getByText('?')).toBeTruthy();
+    expect(screen.getByTestId('account-backup-warning-icon')).toBeTruthy();
     expect(screen.getByText('Anonymous')).toBeTruthy();
     expect(screen.getByRole('button', { name: /anonymous, gratis/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /anonymous.*gratis/i }));
+    expect(screen.getByRole('button', { name: 'Account: Anonymous, Gratis' }).getAttribute('title')).toMatch(/not backed up/i);
     expect(screen.queryByText(/@/)).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('separator')).toBeTruthy();

@@ -195,7 +195,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
-- ACCOUNT-064: The in-app sign-in dialog warns that browser-only data is not backed up with a red warning icon.
+- ACCOUNT-064: The anonymous sidebar account row uses a red warning icon and a hover tooltip explaining that browser-only data is not backed up.
 - ACCOUNT-065: Sidebar account menu items use the app sidebar's muted text and icon colors, changing both to foreground on hover.
 - ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a question-mark icon and Anonymous · Gratis.
 - ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
