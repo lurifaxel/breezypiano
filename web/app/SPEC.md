@@ -210,6 +210,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-072: Account settings and the sidebar use the same logout action, and both show recoverable errors.
 - ACCOUNT-073: Email code verification runs once at a time and disables repeat submissions until it finishes.
 - ACCOUNT-074: Successful authentication closes the shared sign-in dialog, including when it opened from a landing link.
+- ACCOUNT-075: Escape while an account menu item has focus dismisses the menu without clearing the selected chord.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
 - ACTIVITY-012: Uploaded practice activity stays visible when an older remote hydration finishes afterward.

@@ -25,7 +25,7 @@ import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
-import { isInteractiveShortcutTarget } from '../lib/global-keyboard-shortcuts';
+import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '../lib/global-keyboard-shortcuts';
 
 afterEach(() => cleanup());
 
@@ -251,6 +251,17 @@ describe('ACCOUNT-070: global piano shortcuts respect interactive controls', () 
     expect(isInteractiveShortcutTarget(link)).toBe(true);
     expect(isInteractiveShortcutTarget(menuItem)).toBe(true);
     expect(isInteractiveShortcutTarget(document.createElement('main'))).toBe(false);
+  });
+
+  it('ACCOUNT-075: treats account menu items as interactive for Escape shortcuts', () => {
+    const menuItem = document.createElement('div');
+    menuItem.setAttribute('role', 'menuitem');
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.appendChild(menuItem);
+    expect(shouldClearChordOnEscape(menuItem)).toBe(false);
+    expect(shouldClearChordOnEscape(menu)).toBe(false);
+    expect(shouldClearChordOnEscape(document.createElement('main'))).toBe(true);
   });
 });
 

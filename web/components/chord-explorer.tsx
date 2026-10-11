@@ -95,7 +95,7 @@ import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SE
 import { getSupabase } from '@/lib/supabase';
 import { readBrowserData, writeBrowserData } from '@/lib/browser-persistence';
 import { isOpenAiTranscriptionEnabled } from '@/lib/voice-activity';
-import { isInteractiveShortcutTarget } from '@/lib/global-keyboard-shortcuts';
+import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '@/lib/global-keyboard-shortcuts';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { SongChordOverview } from './song-chord-overview';
@@ -1230,14 +1230,11 @@ export function ChordExplorer({
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const target = event.target;
-        if (target instanceof HTMLElement && target.closest('[data-slot="dialog-content"]')) return;
-        if (
-          target instanceof HTMLElement &&
-          target.matches('input, textarea, select, [contenteditable="true"]')
-        ) {
+        if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) {
           target.blur();
           return;
         }
+        if (!shouldClearChordOnEscape(target)) return;
         clearChord();
         return;
       }

@@ -92,6 +92,7 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     fireEvent.click(verifyButton);
 
     expect(verifyButton.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Back' }).hasAttribute('disabled')).toBe(true);
     expect(mocks.supabase.auth.verifyOtp).toHaveBeenCalledOnce();
     await act(async () => resolveVerification?.({ error: null }));
   });

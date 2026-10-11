@@ -189,7 +189,7 @@ export function AccountAuthDialog({
                 Send code
               </Button>
             )}
-            <Button type="button" variant="ghost" className="w-full justify-center" disabled={isSending} onClick={returnToChoices}>
+            <Button type="button" variant="ghost" className="w-full justify-center" disabled={isSending || isVerifying} onClick={returnToChoices}>
               Back
             </Button>
             {status ? <output className="block text-sm text-muted-foreground">{status}</output> : null}
