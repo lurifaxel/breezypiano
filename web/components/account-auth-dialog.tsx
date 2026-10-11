@@ -7,6 +7,7 @@ import { reportAppError } from '@/lib/app-diagnostics';
 import { clearOAuthAttempt, startOAuthAttempt } from '@/lib/oauth-diagnostics';
 import { getSupabase } from '@/lib/supabase';
 import { accountAuthRedirectUrl } from '@/lib/account-auth-redirect';
+import { emailAuthDescription } from '@/lib/account-auth-copy';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -150,7 +151,7 @@ export function AccountAuthDialog({
       <DialogContent className="min-w-0 sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>{emailView ? 'Sign in with email' : 'Sign in or create an account'}</DialogTitle>
-          <DialogDescription>{emailView ? 'We’ll email you a one-time code to sign in.' : 'Keep your songs and chats backed up with an account.'}</DialogDescription>
+          <DialogDescription>{emailView ? emailAuthDescription : 'Keep your songs and chats backed up with an account.'}</DialogDescription>
         </DialogHeader>
         {emailView ? (
           <div className="space-y-3">

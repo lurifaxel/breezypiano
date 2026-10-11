@@ -56,6 +56,7 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
     expect(screen.getByRole('textbox', { name: /email address/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /send code/i })).toBeTruthy();
+    expect(screen.getByText(/new here\?.*create your free account.*returning user\?.*sign you in/i)).toBeTruthy();
   });
 
   it('sends a code and verifies it before closing the dialog', async () => {
