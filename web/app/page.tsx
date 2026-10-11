@@ -20,6 +20,7 @@ type HomeProps = {
   searchParams: Promise<{
     chord?: string;
     demo?: string;
+    auth?: string;
   }>;
 };
 
@@ -32,6 +33,7 @@ export default async function Home({ searchParams }: HomeProps) {
     <ChordExplorer
       initialChord={params.chord ?? 'C'}
       initialDemoMode={params.demo === '1'}
+      initialAuthOpen={params.auth === '1'}
     />
   );
 }

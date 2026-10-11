@@ -22,6 +22,9 @@ export const shouldShowAccountSettingsPanel = (
   settingsSection: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics',
 ) => activeView === 'settings' && settingsSection === 'general';
 
+export const shouldCloseSettingsOnEscape = (key: string, childDialogOpen: boolean) =>
+  key === 'Escape' && !childDialogOpen;
+
 const appViews: readonly AppView[] = [
   'chord-explorer',
   'pinned',

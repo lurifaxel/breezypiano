@@ -22,9 +22,9 @@
 - SETTINGS-20: Settings places the OpenAI real-time voice toggle inside the main settings card.
 - PIA-10-SETTINGS-001: Settings is organized into General, MIDI, AI, and Keyboard menus.
 - PIA-10-SETTINGS-002: Selecting a settings menu shows its named settings section.
-- PIA-10-SETTINGS-003: Settings provides a Back to app control that returns to the Chord explorer.
-- SETTINGS-29: Opening Settings replaces the regular left menu with settings categories, and returning restores the regular left menu and the originating view.
-- SETTINGS-30: Pressing Escape while Settings is open returns to the originating app view and restores the regular left menu.
+- PIA-10-SETTINGS-003: Settings closes through its close button, backdrop, or Escape and returns to the originating app view.
+- SETTINGS-29: Opening Settings overlays the current app view and retains the regular left menu behind it.
+- SETTINGS-30: Pressing Escape closes only the topmost dialog; closing Settings returns to the originating app view.
 - SETTINGS-31: Settings displays only the controls for the active category.
 - SETTINGS-36: The Settings header subheading reads Account settings and preferences.
 - SETTINGS-37: Browser MIDI guidance appears only in the MIDI settings category.
@@ -36,16 +36,18 @@
 - SETTINGS-43: Account sync, MIDI settings, AI settings, and Keyboard settings titles appear above their neutral cards without category descriptions.
 - SETTINGS-44: Piano sample attribution appears only in MIDI settings.
 - SETTINGS-45: Diagnostics shows the local archive path and retention limits.
-- SETTINGS-46: The Settings and Back to app footer items use compact, balanced vertical spacing.
+- SETTINGS-46: Settings categories use the same rounded selected shape and hover color as the app sidebar.
+- SETTINGS-58: Settings modal headers use compact top spacing from the shared spacing scale.
 - SETTINGS-47: Development Settings includes a Diagnostics category.
 - SETTINGS-48: Diagnostics contains Verbose guide logs and automatic archive details.
 - SETTINGS-49: The Diagnostics category and its controls are unavailable in production.
 - SETTINGS-50: Local development AI settings provide an enabled-by-default toggle for including practice activity in AI context; the setting is browser-local and absent in production.
-- SETTINGS-51: [manual] Account authentication and synchronization stay active while navigating other app views and settings categories; the Account panel is only hidden, not unmounted.
+- SETTINGS-51: Account authentication and synchronization stay mounted while Settings is closed or another category is selected; only the Account panel is hidden.
+- SETTINGS-59: On narrow screens, settings categories stack above the content and remain horizontally scrollable without squeezing controls.
 - SETTINGS-56: Development Diagnostics provides a browser-local Voice traces toggle in Diagnostics, enabled by default, that controls visibility of voice transcripts in chat and retains the choice after reload.
 - SETTINGS-57: Development Diagnostics provides an off-by-default Save voice clips toggle that explains audio and transcript capture, retains its choice locally, and is absent in production.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
-- SETTINGS-22: Settings offers Google, Microsoft, Apple, and email magic-link sign-in.
+- SETTINGS-22: Settings offers Google and email sign-in; email supports both a one-time code and a sign-in link.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
 - SETTINGS-24: Settings asks whether to import persisted anonymous browser data after sign-in; live account state and default settings do not trigger the choice.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.

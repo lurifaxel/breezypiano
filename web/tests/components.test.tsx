@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AiVisualCard,
@@ -14,16 +15,17 @@ import { SpotifyTrackControls } from '../components/spotify-track-controls';
 import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { VoiceInputButton } from '../components/voice-input-button';
 import { AiCoach } from '../components/ai-coach';
-import { SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
+import { SettingsDialogFrame, SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
-import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
+import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
+import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '../lib/global-keyboard-shortcuts';
 
 afterEach(() => cleanup());
 
@@ -149,18 +151,56 @@ describe('AI-CHAT-160: microphone input state', () => {
 });
 
 describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', () => {
-  it('shows settings categories and returns from settings', () => {
+  it('SETTINGS-056: keeps the app visible behind the existing settings categories in a modal', () => {
     const onSelect = vi.fn();
-    const onBack = vi.fn();
-    const onClose = vi.fn();
-    render(<SettingsSidebarMenu section="general" onSelect={onSelect} onBack={onBack} onClose={onClose} />);
+    render(<><p>Chord explorer</p><SettingsDialogFrame open section="general" onSelect={onSelect} onClose={() => {}}><div>General settings</div></SettingsDialogFrame></>);
+    expect(screen.getByText('Chord explorer')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Account' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'MIDI' })).toBeTruthy();
+    expect(screen.getAllByText('Settings').find((element) => element.tagName === 'P')?.className).toContain('py-2');
+    expect(screen.getByTestId('settings-modal-content').className).toContain('sm:pt-4');
+    expect(screen.getByText('General settings')).toBeTruthy();
+  });
+
+  it('SETTINGS-51: keeps settings children mounted when the modal closes', () => {
+    const mounted = vi.fn();
+    const unmounted = vi.fn();
+    function Probe() {
+      useEffect(() => { mounted(); return unmounted; }, []);
+      return <div>Account lifecycle</div>;
+    }
+    function Harness({ open }: { open: boolean }) {
+      const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+      return <SettingsDialogFrame open={open} section={section} onSelect={setSection} onClose={vi.fn()}><div hidden={section !== 'general'}><Probe /></div></SettingsDialogFrame>;
+    }
+    const { rerender } = render(<Harness open />);
+    expect(mounted).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'AI' }));
+    expect(unmounted).not.toHaveBeenCalled();
+    rerender(<Harness open={false} />);
+    expect(unmounted).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('SETTINGS-59: stacks the settings categories above the content on narrow screens', () => {
+    render(<SettingsDialogFrame open section="general" onSelect={vi.fn()} onClose={vi.fn()}><div>General settings</div></SettingsDialogFrame>);
+    expect(screen.getByRole('dialog', { name: 'Settings' }).className).toContain('flex-col');
+    expect(screen.getByRole('navigation', { name: 'Settings categories' }).className).toContain('overflow-x-auto');
+  });
+
+  it('shows settings categories with the regular rounded highlight and no back control', () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    render(<SettingsSidebarMenu section="general" onSelect={onSelect} onClose={onClose} />);
+    expect(screen.getByRole('navigation', { name: 'Settings categories' })).toBeTruthy();
+    const selected = screen.getByRole('button', { name: 'Account' });
+    expect(selected.getAttribute('aria-current')).toBe('page');
+    expect(selected.className).toContain('rounded-lg');
     fireEvent.click(screen.getByRole('button', { name: 'MIDI' }));
     expect(onSelect).toHaveBeenCalledWith('midi');
     expect(onClose).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to app' }));
-    expect(onBack).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Back to app' })).toBeNull();
   });
 
   it('keeps the footer control compact and aligned with the category rows', () => {
@@ -169,15 +209,16 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('px-3');
   });
 
-  it('keeps the back action vertically compact', () => {
-    render(<SettingsSidebarMenu section="general" onSelect={vi.fn()} onBack={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Back to app' }).className).toContain('px-3 py-1.5');
-  });
-
   it('restores the origin view after a page reload', () => {
     const saved = serializeNavigationState({ activeView: 'settings', selectedSongId: 'song-1', settingsReturnView: 'songs' });
     expect(parseNavigationState(saved)).toMatchObject({ activeView: 'settings', selectedSongId: 'song-1', settingsReturnView: 'songs' });
     expect(parseNavigationState(JSON.stringify({ activeView: 'settings' }))?.settingsReturnView).toBe('chord-explorer');
+  });
+
+  it('SETTINGS-30: leaves Settings open when a child dialog owns Escape', () => {
+    expect(shouldCloseSettingsOnEscape('Escape', true)).toBe(false);
+    expect(shouldCloseSettingsOnEscape('Escape', false)).toBe(true);
+    expect(shouldCloseSettingsOnEscape('Enter', false)).toBe(false);
   });
 
   it('SONG-VIEW-031: restores the selected Falling mode after reload', () => {
@@ -196,6 +237,31 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(shouldShowAccountSettingsPanel('settings', 'general')).toBe(true);
     expect(shouldShowAccountSettingsPanel('settings', 'ai')).toBe(false);
     expect(shouldShowAccountSettingsPanel('songs', 'general')).toBe(false);
+  });
+});
+
+describe('ACCOUNT-070: global piano shortcuts respect interactive controls', () => {
+  it('does not consume keyboard activation on buttons, links, or menu items', () => {
+    const button = document.createElement('button');
+    const link = document.createElement('a');
+    link.href = '#';
+    const menuItem = document.createElement('div');
+    menuItem.setAttribute('role', 'menuitem');
+    expect(isInteractiveShortcutTarget(button)).toBe(true);
+    expect(isInteractiveShortcutTarget(link)).toBe(true);
+    expect(isInteractiveShortcutTarget(menuItem)).toBe(true);
+    expect(isInteractiveShortcutTarget(document.createElement('main'))).toBe(false);
+  });
+
+  it('ACCOUNT-075: treats account menu items as interactive for Escape shortcuts', () => {
+    const menuItem = document.createElement('div');
+    menuItem.setAttribute('role', 'menuitem');
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.appendChild(menuItem);
+    expect(shouldClearChordOnEscape(menuItem)).toBe(false);
+    expect(shouldClearChordOnEscape(menu)).toBe(false);
+    expect(shouldClearChordOnEscape(document.createElement('main'))).toBe(true);
   });
 });
 

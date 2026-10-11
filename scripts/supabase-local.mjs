@@ -242,7 +242,7 @@ async function ensureInstance(worktreePath) {
   const source = await readFile(resolve(supabaseRoot, 'config.toml'), 'utf8');
   await writeFile(resolve(instanceSupabaseRoot, 'config.toml'), createWorktreeConfig(source, projectId, ports));
   await writeFile(supabaseMetadataPath(worktreePath), JSON.stringify({ projectId, instance, ports, mode: isEphemeral() ? 'ephemeral' : 'persistent' }, null, 2) + '\n', { mode: 0o600 });
-  for (const name of ['migrations', 'seed.sql']) {
+  for (const name of ['migrations', 'seed.sql', 'templates']) {
     const target = resolve(instanceSupabaseRoot, name);
     try { await symlink(resolve(supabaseRoot, name), target); }
     catch (error) { if (error.code !== 'EEXIST') throw error; }

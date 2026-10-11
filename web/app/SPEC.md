@@ -76,7 +76,7 @@
 - LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
 - LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
 - LANDING-002: The landing page presents Gratis, Pianista, and Virtuoso as a progression from local practice to connected practice and advanced coaching.
-- LANDING-003: The landing page's `Try now` action links to `https://app.breezypiano.com`.
+- LANDING-003: The landing page's `Get started` action opens the app's sign-in dialog.
 - LANDING-004: The landing page remains usable on mobile without horizontal overflow.
 - LANDING-005: Requests to `app.breezypiano.com` render the Breezy Piano app at its root path.
 - LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
@@ -87,7 +87,8 @@
 - LANDING-014: The pricing section presents the tiers as a progression from local practice to connected practice and advanced coaching.
 - LANDING-011: The marketing page identifies the product as Breezy Piano and does not show the former product name.
 - LANDING-012: The See plans action targets the plans section.
-- LANDING-013: Each available plan's Start exploring action links to `https://app.breezypiano.com`.
+- LANDING-013: Each available plan's `Get started` action opens the app's sign-in dialog.
+- LANDING-016: Marketing app links say `Get started`; preview and development links stay on the current host, while production links use the app domain.
 
 ## Verification
 
@@ -96,6 +97,10 @@
 Navigation, landing routes, and cross-view account behavior remain manual view-level
 checks after removing the browser journeys. `ACCOUNT-004` and AI chat ordering retain
 focused logic coverage in `npm run test:unit`.
+
+`ACCOUNT-060` and `ACCOUNT-063` cover modal controls and auth requests. Live provider completion remains manual.
+`LANDING-016` covers CTA labels and destinations; the cross-domain modal launch remains manual.
+The hosted Supabase email template must include `{{ .Token }}` to deliver codes; email links remain supported.
 
 Voice command classification and transcript-to-action routing remain manual because
 they require a live AI response. Fresh-context routing after switching chats and
@@ -132,7 +137,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 ## Accounts and persistence
 
 - ACCOUNT-001: Anonymous users can use the app with browser-local persistence.
-- ACCOUNT-002: Users can sign in with Google, Microsoft, Apple, or an email magic link.
+- ACCOUNT-002: Users can sign in with Google or an email magic link.
 - ACCOUNT-003: Authenticated users persist non-secret app data in Supabase and recover it after reload.
 - ACCOUNT-004: OpenAI API keys remain browser-local and are never included in Supabase data.
 - ACCOUNT-005: Signing in detects browser-local app data and asks whether to import it.
@@ -189,6 +194,23 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
+- ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
+- ACCOUNT-064: The anonymous sidebar account row shows a red warning icon with a hover tooltip, and Account sync shows the same warning icon and text below sign-in when browser data can be imported.
+- ACCOUNT-065: Sidebar account menu items use the app sidebar's muted text and icon colors, changing both to foreground on hover.
+- ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a red warning icon and Anonymous · Gratis.
+- ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
+- SETTINGS-056: Settings opens in a modal over the current app view, retaining the existing categories and settings controls.
+- NAV-21: The bottom-left account control has bottom spacing equal to the sidebar's top inset.
+- ACCOUNT-063: Email sign-in collects an address, sends a one-time code and sign-in link, verifies the code against the submitted address, and supports returning to fresh sign-in choices.
+- ACCOUNT-066: Email sign-in disables send and resend actions while a request is pending and shows callback errors in the shared sign-in dialog.
+- ACCOUNT-067: OAuth and email sign-in return to the current app route, including `/app` on preview hosts.
+- ACCOUNT-068: Unrelated authenticated events preserve the resolved account plan; logout failures from every account entry point are reported and shown to the user.
+- ACCOUNT-070: Global piano shortcuts do not prevent standard keyboard activation of buttons or other interactive controls.
+- ACCOUNT-071: The anonymous account row exposes its browser backup warning on hover and keyboard focus.
+- ACCOUNT-072: Account settings and the sidebar use the same logout action, and both show recoverable errors.
+- ACCOUNT-073: Email code send, resend, and verification actions are mutually exclusive while a request is pending.
+- ACCOUNT-074: Successful authentication closes the shared sign-in dialog, including when it opened from a landing link.
+- ACCOUNT-075: Escape while an account menu item has focus dismisses the menu without clearing the selected chord.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
 - ACTIVITY-012: Uploaded practice activity stays visible when an older remote hydration finishes afterward.

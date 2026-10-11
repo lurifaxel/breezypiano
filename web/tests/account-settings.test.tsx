@@ -55,11 +55,15 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), onSignOut = vi.fn(async () => {}), onSignInComplete = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
   onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
+  onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
+  onRequestSignIn?: () => void;
+  onSignOut?: () => Promise<void>;
+  onSignInComplete?: () => void;
   persistenceMode?: 'browser' | 'account';
 }) {
   return <AccountSettings
@@ -68,6 +72,10 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
     onLoadChats={onChats}
     onAccountReadyChange={onReady}
     onSpotifyEligibilityChange={onEligibility}
+    onAccountSummaryChange={onAccountSummaryChange}
+    onRequestSignIn={onRequestSignIn}
+    onSignOut={onSignOut}
+    onSignInComplete={onSignInComplete}
     persistenceMode={persistenceMode}
   />;
 }
@@ -132,29 +140,24 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-token');
   });
 
-  it('PIA-32-SETTINGS-001: correlates OAuth start and successful callback events', async () => {
+  it('PIA-32-SETTINGS-001: correlates a successful OAuth callback with the shared account menu', async () => {
     let notifyAuthState: ((event: string, session: { user: { id: string } }) => void) | undefined;
     supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
-    supabase.auth.signInWithOAuth.mockResolvedValue({ error: null });
+    window.sessionStorage.setItem('breezypiano-oauth-attempt', JSON.stringify({ flowId: 'flow-success', provider: 'google', startedAt: Date.now() }));
     supabase.auth.onAuthStateChange.mockImplementation((callback) => {
       notifyAuthState = callback;
       return { data: { subscription: { unsubscribe: vi.fn() } } };
     });
-    render(<Harness />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Google' }));
-    await waitFor(() => expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.started', expect.objectContaining({
-      provider: 'google', stage: 'oauth', requestId: expect.any(String),
-    })));
-    const attempt = JSON.parse(window.sessionStorage.getItem('breezypiano-oauth-attempt') ?? 'null') as { flowId: string };
-    expect(attempt.flowId).toMatch(/^[0-9a-f-]{36}$/i);
+    const onSignInComplete = vi.fn();
+    render(<Harness onSignInComplete={onSignInComplete} />);
 
     await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-1' } }));
 
     expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.completed', expect.objectContaining({
-      provider: 'google', stage: 'oauth-callback', requestId: attempt.flowId,
+      provider: 'google', stage: 'oauth-callback', requestId: 'flow-success',
     }));
     expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
+    expect(onSignInComplete).toHaveBeenCalledOnce();
   });
 
   it('PIA-32-SETTINGS-001: reports an expired OAuth attempt on the next app visit', async () => {
@@ -172,14 +175,33 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
   });
 
+  it('ACCOUNT-072: reports sign-out errors from Account settings', async () => {
+    const onSignOut = vi.fn(async () => { throw new Error('network unavailable'); });
+    render(<Harness onSignOut={onSignOut} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+    expect(onSignOut).toHaveBeenCalledOnce();
+    expect((await screen.findByRole('status')).textContent).toMatch(/could not log out/i);
+  });
+
   it('SETTINGS-41: keeps account sync neutral and lets the settings view own its heading', () => {
     mocks.getSupabase.mockReturnValue(null);
-    render(<AccountSettings data={emptyData()} onLoad={() => {}} showHeading={false} />);
+    render(<AccountSettings data={emptyData()} onLoad={() => {}} onSignOut={async () => {}} showHeading={false} />);
 
     const card = screen.getByTestId('account-settings-card');
     expect(card.className).toContain('border-white/10');
     expect(card.className).toContain('bg-white/[0.03]');
     expect(screen.queryByText('Account sync')).toBeNull();
+  });
+
+  it('ACCOUNT-064: marks browser-only data below the import action with the shared warning', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    render(<Harness initial={{ ...emptyData(), songs: [song] }} />);
+
+    expect(await screen.findByText('Your songs and chats are stored only in this browser and are not backed up.')).toBeTruthy();
+    expect(screen.getByTestId('account-backup-warning-icon').getAttribute('class')).toContain('text-red-400');
+    expect(screen.queryByText(/After signing in, you can choose/)).toBeNull();
   });
 
   it('restores remote chats when an interrupted domain snapshot contains no chats', async () => {
@@ -196,6 +218,13 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     render(<Harness onEligibility={onEligibility} />);
 
     await waitFor(() => expect(onEligibility).toHaveBeenCalledWith('breezy-plan-restricted'));
+  });
+
+  it('ACCOUNT-060: sends settings sign-in requests to the shared dialog owner', () => {
+    const onRequestSignIn = vi.fn();
+    render(<Harness onRequestSignIn={onRequestSignIn} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in or create an account' }));
+    expect(onRequestSignIn).toHaveBeenCalledOnce();
   });
 
   it('restores browser chats when an interrupted account has no remote snapshot', async () => {
@@ -270,6 +299,37 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(accountEmail.parentElement?.parentElement?.className).toContain('pb-3');
     expect(screen.queryByText('Your paid account is the source of truth across devices.')).toBeNull();
     expect(screen.queryByText('Account ready.')).toBeNull();
+  });
+
+  it('ACCOUNT-061: reports signed-in email and the resolved account plan to the sidebar', async () => {
+    mocks.loadAccountData.mockResolvedValue(null);
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' }));
+  });
+
+  it('ACCOUNT-068: preserves the resolved plan when an authenticated auth event is unrelated', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string; email: string } }) => void) | undefined;
+    mocks.loadAccountData.mockResolvedValue(null);
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' }));
+
+    await act(async () => notifyAuthState?.('USER_UPDATED', { user: { id: 'user-1', email: 'pianist@example.com' } }));
+
+    expect(onAccountSummaryChange.mock.calls.at(-1)?.[0]).toEqual({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' });
+  });
+
+  it('ACCOUNT-066: forwards OAuth callback failures to the shared auth dialog', async () => {
+    const onOAuthCallbackError = vi.fn();
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    window.history.replaceState({}, '', '/app?error=access_denied&error_description=Provider%20cancelled');
+    render(<AccountSettings data={emptyData()} onLoad={() => {}} onSignOut={async () => {}} onOAuthCallbackError={onOAuthCallbackError} />);
+    await waitFor(() => expect(onOAuthCallbackError).toHaveBeenCalledWith('Sign-in failed. Reference: event-123.'));
   });
 
   it('ACCOUNT-033: keeps newer anonymous settings when the IndexedDB copy is stale', async () => {
