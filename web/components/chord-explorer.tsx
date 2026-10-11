@@ -4071,7 +4071,7 @@ export function ChordExplorer({
   ])];
 
   return (
-    <main className="min-h-screen overflow-hidden bg-background text-foreground">
+    <main data-app-shell className="min-h-screen overflow-hidden bg-background text-foreground">
       <AccountAuthDialog key={authDialogStatus || 'default'} open={authDialogOpen} initialStatus={authDialogStatus} onOpenChange={handleAuthDialogChange} />
       <SettingsDialogFrame open={activeView === 'settings'} section={settingsSection} onSelect={setSettingsSection} onClose={closeSettings}>
         <div hidden={settingsSection !== 'general'} className="mx-auto mb-8 max-w-3xl px-1 pt-3 sm:px-0">

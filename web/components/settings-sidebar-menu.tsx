@@ -34,9 +34,9 @@ export function SettingsDialogFrame({
 }) {
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
-      <DialogContent keepMounted className="flex h-[min(90dvh,900px)] w-[min(96vw,1680px)] max-w-none flex-col gap-0 overflow-hidden bg-zinc-900 p-0 sm:w-[min(92vw,1680px)] sm:max-w-none sm:flex-row lg:w-[min(88vw,1680px)]">
+      <DialogContent keepMounted className="flex h-[min(90dvh,900px)] w-[min(96vw,1680px)] max-w-none flex-col gap-0 overflow-hidden bg-background p-0 sm:w-[min(92vw,1680px)] sm:max-w-none sm:flex-row lg:w-[min(88vw,1680px)]">
         <DialogTitle className="sr-only">Settings</DialogTitle>
-        <aside className="flex w-full shrink-0 flex-col overflow-hidden border-b border-white/8 bg-black/10 p-2 sm:w-48 sm:border-b-0 sm:border-r sm:p-3">
+        <aside className="flex w-full shrink-0 flex-col overflow-hidden border-b border-border bg-muted/40 p-2 sm:w-48 sm:border-b-0 sm:border-r sm:p-3">
           <p data-testid="settings-modal-header" className="px-3 py-2 text-sm font-medium text-muted-foreground">Settings</p>
           <SettingsSidebarMenu
             section={section}

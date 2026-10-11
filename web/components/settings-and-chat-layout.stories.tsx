@@ -15,6 +15,7 @@ import { SidebarBrand } from './sidebar-brand';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import { AccountAuthDialog } from './account-auth-dialog';
 import { SidebarAccountMenu } from './sidebar-account-menu';
+import { applyAppearanceTheme } from '../lib/appearance-theme';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -150,6 +151,7 @@ export const SettingsMenu: Story = {
 
 export const SettingsModal: Story = {
   render: () => <SettingsModalStory />,
+  beforeEach: () => { applyAppearanceTheme(document, 'light'); return () => applyAppearanceTheme(document, 'light'); },
   play: async () => {
     const page = within(document.body);
     await expect(page.getByText('Chord explorer workspace'), 'SETTINGS-056: the current app view remains behind Settings').toBeInTheDocument();
@@ -160,6 +162,17 @@ export const SettingsModal: Story = {
     await expect(page.getByRole('button', { name: 'MIDI' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('dialog')).toBeInTheDocument();
     await fireEvent.click(page.getByRole('button', { name: 'Account' }));
+  },
+};
+
+
+export const SettingsModalDarkTheme: Story = {
+  render: () => <SettingsModalStory />,
+  beforeEach: () => { applyAppearanceTheme(document, 'dark'); return () => applyAppearanceTheme(document, 'light'); },
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByRole('dialog', { name: 'Settings' }), 'SETTINGS-056: dark Settings modal renders').toBeInTheDocument();
+    await expect(document.documentElement.dataset.theme, 'SETTINGS-056: dark theme is applied').toBe('dark');
   },
 };
 
@@ -514,7 +527,7 @@ function SettingsModalStory() {
   const [settingsOpen, setSettingsOpen] = useState(true);
   const title = settingItems.find(([id]) => id === section)?.[1] ?? 'Account';
   return (
-    <main className="min-h-screen bg-background font-sans text-sm text-foreground">
+    <main data-app-shell className="min-h-screen bg-background font-sans text-sm text-foreground">
       <div className="flex min-h-screen">
         <aside className="flex w-64 shrink-0 flex-col border-r border-white/8 bg-zinc-950 p-4">
           <div className="flex items-center px-2 pb-7"><SidebarBrand collapsed={false} /></div>
