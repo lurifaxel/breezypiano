@@ -213,7 +213,7 @@ export function SongChordOverview({
     </div>
     {expanded ? <div className="space-y-0">
       <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">
-      <div className="mx-auto w-max space-y-0" style={{ paddingLeft: `calc(${labelGutter})` }}>
+      <div className="w-max space-y-0" style={{ paddingLeft: `calc(${labelGutter})` }}>
       <div className="space-y-0">
         {chords.map((chord) => <fieldset
             key={chord.name}

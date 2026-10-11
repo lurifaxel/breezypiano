@@ -198,6 +198,9 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length >= 2 && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Visual modes must be icon-only, tooltip-labeled, and inside song playback controls.');
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-027', Boolean(songContent?.className.includes('max-w-none') && songContent.className.includes('px-[var(--page-gutter)]')), 'Selected song content fills its pane and uses the shared page gutter.');
+    const overviewScroll = overview?.querySelector<HTMLElement>('[data-testid="song-chord-overview-scroll"]');
+    assertRequirement('SONG-LAYOUT-027', Boolean(Number.parseFloat(getComputedStyle(songContent!).paddingLeft) <= 16), 'Main page content keeps the shared gutter at or below 16px on desktop.');
+    assertRequirement('SONG-LAYOUT-028', Boolean(overviewScroll?.firstElementChild && !overviewScroll.firstElementChild.classList.contains('mx-auto')), 'Overview keyboard tracks begin at the pane gutter instead of being centered.');
     assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
     const isWideSongPane = chordLayout!.getBoundingClientRect().width >= 820;
     if (isWideSongPane) {
