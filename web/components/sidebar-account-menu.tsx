@@ -2,6 +2,7 @@
 
 import { ChevronDown, LogIn, LogOut, Settings, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { browserBackupWarning } from '@/lib/account-auth-copy';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,7 +47,7 @@ export function SidebarAccountMenu({
               type="button"
               variant="ghost"
               aria-label={`Account: ${label}, ${plan}`}
-              title={signedIn ? `${label} · ${plan}` : 'Your songs and chats are stored only in this browser and are not backed up.'}
+              title={signedIn ? `${label} · ${plan}` : browserBackupWarning}
               className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`}
               data-testid="sidebar-account-trigger"
             />

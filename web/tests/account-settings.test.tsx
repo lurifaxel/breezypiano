@@ -186,6 +186,15 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(screen.queryByText('Account sync')).toBeNull();
   });
 
+  it('ACCOUNT-064: marks browser-only data below the import action with the shared warning', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    render(<Harness initial={{ ...emptyData(), songs: [song] }} />);
+
+    expect(await screen.findByText('Your songs and chats are stored only in this browser and are not backed up.')).toBeTruthy();
+    expect(screen.getByTestId('account-backup-warning-icon').getAttribute('class')).toContain('text-red-400');
+    expect(screen.queryByText(/After signing in, you can choose/)).toBeNull();
+  });
+
   it('restores remote chats when an interrupted domain snapshot contains no chats', async () => {
     mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
     const onChats = vi.fn();
