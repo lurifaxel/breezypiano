@@ -208,7 +208,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-070: Global piano shortcuts do not prevent standard keyboard activation of buttons or other interactive controls.
 - ACCOUNT-071: The anonymous account row exposes its browser backup warning on hover and keyboard focus.
 - ACCOUNT-072: Account settings and the sidebar use the same logout action, and both show recoverable errors.
-- ACCOUNT-073: Email code verification runs once at a time and disables repeat submissions until it finishes.
+- ACCOUNT-073: Email code send, resend, and verification actions are mutually exclusive while a request is pending.
 - ACCOUNT-074: Successful authentication closes the shared sign-in dialog, including when it opened from a landing link.
 - ACCOUNT-075: Escape while an account menu item has focus dismisses the menu without clearing the selected chord.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.

@@ -178,10 +178,10 @@ export function AccountAuthDialog({
                   placeholder="Six-digit code"
                   className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 text-sm"
                 />
-                <Button type="button" className="w-full justify-center" disabled={code.trim().length !== 6 || isVerifying} onClick={() => void verifyEmailCode()}>
+                <Button type="button" className="w-full justify-center" disabled={code.trim().length !== 6 || isVerifying || isSending} onClick={() => void verifyEmailCode()}>
                   {isVerifying ? 'Verifying…' : 'Verify code'}
                 </Button>
-                <Button type="button" variant="link" className="w-full" disabled={isSending} onClick={() => void sendEmailCode()}>
+                <Button type="button" variant="link" className="w-full" disabled={isSending || isVerifying} onClick={() => void sendEmailCode()}>
                   Resend code
                 </Button>
               </>
