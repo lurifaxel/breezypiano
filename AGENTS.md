@@ -32,25 +32,9 @@ Use a task branch from current `main`. If asked to use worktrees, set one up imm
 Creating and setting up a new task worktree is always authorized and encouraged; do not ask for approval.
 Keep generated evidence and large assets out of Git. Commit coherent changes and open every PR ready for review.
 
-After merging to `main`, check the Vercel deployment until it is ready. Inspect deployment
-logs and run a production smoke check for changed behavior. Fix failures on a task branch.
-
 ## Status reporting
 
 Every status report includes the current directory and the active git branch or worktree.
-
-## Specifications
-
-Keep short, atomic statements of user-visible behavior in each view's SPEC.md.
-An explicit user request to change behavior authorizes revising its spec.
-Ask only when the intended behavior is ambiguous; do not silently weaken existing
-requirements or tests to make verification pass.
-
-For each changed requirement, identify a focused assertion or label the gap as manual.
-Use stable requirement IDs for new statements and include IDs in test failures.
-Existing specs are being migrated incrementally; a spec file's existence does not prove coverage.
-For every feature, ask whether its lifecycle, state transitions, or failures need diagnostic events; add structured logs for any gaps.
-Use detailed local-only traces when extra context materially helps diagnosis, and preserve credential redaction.
 
 ## Verification contract
 
