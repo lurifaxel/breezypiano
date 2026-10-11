@@ -204,8 +204,12 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-063: Email sign-in collects an address, sends a one-time code and sign-in link, verifies the code against the submitted address, and supports returning to fresh sign-in choices.
 - ACCOUNT-066: Email sign-in disables send and resend actions while a request is pending and shows callback errors in the shared sign-in dialog.
 - ACCOUNT-067: OAuth and email sign-in return to the current app route, including `/app` on preview hosts.
-- ACCOUNT-068: Unrelated authenticated events preserve the resolved account plan; logout failures are reported and shown to the user.
+- ACCOUNT-068: Unrelated authenticated events preserve the resolved account plan; logout failures from every account entry point are reported and shown to the user.
 - ACCOUNT-070: Global piano shortcuts do not prevent standard keyboard activation of buttons or other interactive controls.
+- ACCOUNT-071: The anonymous account row exposes its browser backup warning on hover and keyboard focus.
+- ACCOUNT-072: Account settings and the sidebar use the same logout action, and both show recoverable errors.
+- ACCOUNT-073: Email code verification runs once at a time and disables repeat submissions until it finishes.
+- ACCOUNT-074: Successful authentication closes the shared sign-in dialog, including when it opened from a landing link.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
 - ACTIVITY-012: Uploaded practice activity stays visible when an older remote hydration finishes afterward.

@@ -76,6 +76,26 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('ACCOUNT-073: prevents concurrent verification requests', async () => {
+    mocks.supabase.auth.signInWithOtp.mockResolvedValue({ error: null });
+    let resolveVerification: ((value: { error: null }) => void) | undefined;
+    mocks.supabase.auth.verifyOtp.mockImplementation(() => new Promise((resolve) => { resolveVerification = resolve; }));
+    render(<AccountAuthDialog open onOpenChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: 'pianist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
+    await screen.findByRole('textbox', { name: /email code/i });
+    fireEvent.change(screen.getByRole('textbox', { name: /email code/i }), { target: { value: '123456' } });
+
+    const verifyButton = screen.getByRole('button', { name: /verify code/i });
+    fireEvent.click(verifyButton);
+    fireEvent.click(verifyButton);
+
+    expect(verifyButton.hasAttribute('disabled')).toBe(true);
+    expect(mocks.supabase.auth.verifyOtp).toHaveBeenCalledOnce();
+    await act(async () => resolveVerification?.({ error: null }));
+  });
+
   it('ACCOUNT-066: prevents concurrent email sends while the request is pending', async () => {
     let resolveSend: ((value: { error: null }) => void) | undefined;
     mocks.supabase.auth.signInWithOtp.mockImplementation(() => new Promise((resolve) => { resolveSend = resolve; }));
@@ -132,6 +152,27 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     await act(async () => resolveSend?.({ error: null }));
     expect(screen.getByRole('button', { name: /send code/i })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /email code/i })).toBeNull();
+  });
+
+  it('ACCOUNT-066: permits a fresh send after closing while an older request remains pending', async () => {
+    const pendingSends: Array<(value: { error: null }) => void> = [];
+    mocks.supabase.auth.signInWithOtp.mockImplementation(() => new Promise((resolve) => { pendingSends.push(resolve); }));
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return <><button type="button" onClick={() => setOpen(true)}>Open sign in</button><AccountAuthDialog open={open} onOpenChange={setOpen} /></>;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: 'pianist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /open sign in/i }));
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: 'pianist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
+
+    expect(mocks.supabase.auth.signInWithOtp).toHaveBeenCalledTimes(2);
+    await act(async () => pendingSends.forEach((resolve) => resolve({ error: null })));
   });
 
   it('ACCOUNT-066: displays an OAuth callback failure passed by the account lifecycle', () => {

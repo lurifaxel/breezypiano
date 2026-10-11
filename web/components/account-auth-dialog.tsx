@@ -30,18 +30,23 @@ export function AccountAuthDialog({
   const [codeSent, setCodeSent] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const sendingRef = useRef(false);
+  const verificationRef = useRef(false);
   const flowGeneration = useRef(0);
   const [status, setStatus] = useState(initialStatus);
 
   const resetFlow = () => {
     flowGeneration.current += 1;
+    sendingRef.current = false;
     setEmail('');
     setCode('');
     setEmailView(false);
     setCodeSent(false);
     setSubmittedEmail('');
     setIsSending(false);
+    verificationRef.current = false;
+    setIsVerifying(false);
     setStatus('');
   };
 
@@ -92,24 +97,36 @@ export function AccountAuthDialog({
       const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'email-otp' });
       if (flowGeneration.current === generation) setStatus(`A sign-in email could not be sent.${reference ? ` Reference: ${reference}.` : ''}`);
     } finally {
-      sendingRef.current = false;
-      if (flowGeneration.current === generation) setIsSending(false);
+      if (flowGeneration.current === generation) {
+        sendingRef.current = false;
+        setIsSending(false);
+      }
     }
   };
 
   const verifyEmailCode = async () => {
     const supabase = getSupabase();
-    if (!supabase || !submittedEmail || !code.trim()) return;
+    if (!supabase || !submittedEmail || !code.trim() || verificationRef.current) return;
+    verificationRef.current = true;
+    setIsVerifying(true);
+    const generation = flowGeneration.current;
     logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
     try {
       const { error } = await supabase.auth.verifyOtp({ email: submittedEmail, token: code.trim(), type: 'email' });
       if (error) throw error;
+      if (flowGeneration.current !== generation) return;
       logAppEvent('account.sign_in.completed', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
       handleOpenChange(false);
     } catch (error) {
+      if (flowGeneration.current !== generation) return;
       logAppEvent('account.sign_in.failed', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
       const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
       setStatus(`That code could not be verified.${reference ? ` Reference: ${reference}.` : ''}`);
+    } finally {
+      if (flowGeneration.current === generation) {
+        verificationRef.current = false;
+        setIsVerifying(false);
+      }
     }
   };
 
@@ -154,8 +171,8 @@ export function AccountAuthDialog({
                   placeholder="Six-digit code"
                   className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 text-sm"
                 />
-                <Button type="button" className="w-full justify-center" disabled={code.trim().length !== 6} onClick={() => void verifyEmailCode()}>
-                  Verify code
+                <Button type="button" className="w-full justify-center" disabled={code.trim().length !== 6 || isVerifying} onClick={() => void verifyEmailCode()}>
+                  {isVerifying ? 'Verifying…' : 'Verify code'}
                 </Button>
                 <Button type="button" variant="link" className="w-full" disabled={isSending} onClick={() => void sendEmailCode()}>
                   Resend code

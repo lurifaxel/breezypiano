@@ -55,13 +55,15 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), onSignOut = vi.fn(async () => {}), onSignInComplete = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
   onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
   onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
   onRequestSignIn?: () => void;
+  onSignOut?: () => Promise<void>;
+  onSignInComplete?: () => void;
   persistenceMode?: 'browser' | 'account';
 }) {
   return <AccountSettings
@@ -72,6 +74,8 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
     onSpotifyEligibilityChange={onEligibility}
     onAccountSummaryChange={onAccountSummaryChange}
     onRequestSignIn={onRequestSignIn}
+    onSignOut={onSignOut}
+    onSignInComplete={onSignInComplete}
     persistenceMode={persistenceMode}
   />;
 }
@@ -144,7 +148,8 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
       notifyAuthState = callback;
       return { data: { subscription: { unsubscribe: vi.fn() } } };
     });
-    render(<Harness />);
+    const onSignInComplete = vi.fn();
+    render(<Harness onSignInComplete={onSignInComplete} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Google' }));
     await waitFor(() => expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.started', expect.objectContaining({
@@ -159,6 +164,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
       provider: 'google', stage: 'oauth-callback', requestId: attempt.flowId,
     }));
     expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
+    expect(onSignInComplete).toHaveBeenCalledOnce();
   });
 
   it('PIA-32-SETTINGS-001: reports an expired OAuth attempt on the next app visit', async () => {
@@ -176,9 +182,19 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
   });
 
+  it('ACCOUNT-072: reports sign-out errors from Account settings', async () => {
+    const onSignOut = vi.fn(async () => { throw new Error('network unavailable'); });
+    render(<Harness onSignOut={onSignOut} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+    expect(onSignOut).toHaveBeenCalledOnce();
+    expect((await screen.findByRole('status')).textContent).toMatch(/could not log out/i);
+  });
+
   it('SETTINGS-41: keeps account sync neutral and lets the settings view own its heading', () => {
     mocks.getSupabase.mockReturnValue(null);
-    render(<AccountSettings data={emptyData()} onLoad={() => {}} showHeading={false} />);
+    render(<AccountSettings data={emptyData()} onLoad={() => {}} onSignOut={async () => {}} showHeading={false} />);
 
     const card = screen.getByTestId('account-settings-card');
     expect(card.className).toContain('border-white/10');
@@ -319,7 +335,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     const onOAuthCallbackError = vi.fn();
     supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
     window.history.replaceState({}, '', '/app?error=access_denied&error_description=Provider%20cancelled');
-    render(<AccountSettings data={emptyData()} onLoad={() => {}} onOAuthCallbackError={onOAuthCallbackError} />);
+    render(<AccountSettings data={emptyData()} onLoad={() => {}} onSignOut={async () => {}} onOAuthCallbackError={onOAuthCallbackError} />);
     await waitFor(() => expect(onOAuthCallbackError).toHaveBeenCalledWith('Sign-in failed. Reference: event-123.'));
   });
 

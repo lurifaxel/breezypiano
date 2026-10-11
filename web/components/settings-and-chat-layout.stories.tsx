@@ -245,7 +245,9 @@ export const AnonymousAccountMenuOpen: Story = {
     await expect(page.getByRole('separator')).toBeInTheDocument();
     await expect(await page.findByRole('menuitem', { name: 'Log in' })).toBeInTheDocument();
     const accountTrigger = page.getByRole('button', { name: 'Account: Anonymous, Gratis' });
-    await expect(accountTrigger, 'ACCOUNT-064: anonymous row tooltip explains browser-only backup').toHaveAttribute('title', expect.stringMatching(/not backed up/i));
+    accountTrigger.focus();
+    await expect(await page.findByRole('tooltip'), 'ACCOUNT-071: anonymous row warning is available on keyboard focus').toHaveTextContent(/not backed up/i);
+    await expect(accountTrigger).toHaveAttribute('aria-describedby', 'account-backup-warning-tooltip');
     await expect(page.getByTestId('account-backup-warning-icon')).toBeInTheDocument();
   },
 };

@@ -35,12 +35,20 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
     expect(screen.getByText('Anonymous')).toBeTruthy();
     expect(screen.getByRole('button', { name: /anonymous, gratis/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /anonymous.*gratis/i }));
-    expect(screen.getByRole('button', { name: 'Account: Anonymous, Gratis' }).getAttribute('title')).toMatch(/not backed up/i);
+    expect(screen.getByRole('button', { name: 'Account: Anonymous, Gratis' }).getAttribute('aria-describedby')).toContain('account-backup-warning-tooltip');
     expect(screen.queryByText(/@/)).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('separator')).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Log in' }));
     expect(onLogin).toHaveBeenCalledOnce();
+  });
+
+  it('ACCOUNT-071: exposes the backup warning when the anonymous row receives keyboard focus', async () => {
+    render(<SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />);
+    const trigger = screen.getByRole('button', { name: 'Account: Anonymous, Gratis' });
+    trigger.focus();
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/not backed up/i);
+    expect(trigger.getAttribute('aria-describedby')).toContain('account-backup-warning');
   });
 
   it('supports rendering an open menu state for visual stories', () => {

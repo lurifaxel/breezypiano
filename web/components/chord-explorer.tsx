@@ -1460,6 +1460,7 @@ export function ChordExplorer({
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     }
   }, [initialAuthOpen]);
+  const handleAuthSignInComplete = useCallback(() => handleAuthDialogChange(false), [handleAuthDialogChange]);
   const handleOAuthCallbackError = useCallback((message: string) => {
     setAuthDialogStatus(message);
     setAuthDialogOpen(true);
@@ -1492,6 +1493,19 @@ export function ChordExplorer({
   const [sidebarAccount, setSidebarAccount] = useState({ signedIn: false, email: '', name: '', plan: 'Gratis' });
   const updateSidebarAccount = useCallback((summary: { signedIn: boolean; email: string; name: string; plan: string }) => {
     setSidebarAccount((current) => current.signedIn === summary.signedIn && current.email === summary.email && current.name === summary.name && current.plan === summary.plan ? current : summary);
+  }, []);
+  const handleAccountSignOut = useCallback(async () => {
+    const supabase = getSupabase();
+    if (!supabase) throw new Error('Supabase is not configured.');
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      logAppEvent('account.sign_out.completed', { feature: 'account', operation: 'sign-out', stage: 'account-menu' });
+    } catch (error) {
+      reportAppError(error, { feature: 'account', operation: 'sign-out', stage: 'account-menu' });
+      logAppEvent('account.sign_out.failed', { feature: 'account', operation: 'sign-out', stage: 'account-menu' }, 'error');
+      throw new Error('Sign out failed.');
+    }
   }, []);
   const [settingsRevision, setSettingsRevision] = useState(0);
   const setPersistenceMode = useCallback((mode: 'browser' | 'account') => {
@@ -3547,19 +3561,7 @@ export function ChordExplorer({
         ))}
       </nav>
       </>
-      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={async () => {
-        const supabase = getSupabase();
-        if (!supabase) throw new Error('Supabase is not configured.');
-        try {
-          const { error } = await supabase.auth.signOut();
-          if (error) throw error;
-          logAppEvent('account.sign_out.completed', { feature: 'account', operation: 'sign-out', stage: 'sidebar' });
-        } catch (error) {
-          const reference = reportAppError(error, { feature: 'account', operation: 'sign-out', stage: 'sidebar' });
-          logAppEvent('account.sign_out.failed', { feature: 'account', operation: 'sign-out', stage: 'sidebar' }, 'error');
-          throw new Error(reference ? `Sign out failed. Reference: ${reference}.` : 'Sign out failed.');
-        }
-      }} />
+      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={handleAccountSignOut} />
       {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
@@ -4059,7 +4061,7 @@ export function ChordExplorer({
       <SettingsDialogFrame open={activeView === 'settings'} section={settingsSection} onSelect={setSettingsSection} onClose={closeSettings}>
         <div hidden={settingsSection !== 'general'} className="mx-auto mb-8 max-w-3xl px-1 pt-3 sm:px-0">
           <h1 className="mb-4 text-xl font-medium">Account sync</h1>
-          <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} onRequestSignIn={() => setAuthDialogOpen(true)} onAccountSummaryChange={updateSidebarAccount} onOAuthCallbackError={handleOAuthCallbackError} />
+          <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} onRequestSignIn={() => setAuthDialogOpen(true)} onAccountSummaryChange={updateSidebarAccount} onOAuthCallbackError={handleOAuthCallbackError} onSignOut={handleAccountSignOut} onSignInComplete={handleAuthSignInComplete} />
         </div>
         {renderSettingsContent()}
       </SettingsDialogFrame>

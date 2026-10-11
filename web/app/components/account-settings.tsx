@@ -28,6 +28,8 @@ type Props = {
   onRequestSignIn?: () => void;
   onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
   onOAuthCallbackError?: (message: string) => void;
+  onSignOut: () => Promise<void>;
+  onSignInComplete?: () => void;
 };
 
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
@@ -45,7 +47,7 @@ const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCo
   return reference;
 };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError }: Props) {
+export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError, onSignOut, onSignInComplete }: Props) {
   const [accountEmail, setAccountEmail] = useState('');
   const [accountName, setAccountName] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
@@ -54,19 +56,20 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const [pending, setPending] = useState<PendingChoice | null>(null);
   const [accountReady, setAccountReady] = useState(false);
   const [accountSyncFailed, setAccountSyncFailed] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
   const [status, setStatus] = useState('');
   const [hasFailedSnapshot, setHasFailedSnapshot] = useState(false);
   const supabase = getSupabase();
   const currentUserId = useRef<string | null>(null);
-  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError });
+  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete });
   const failedSnapshot = useRef<{ userId: string; data: AccountData } | null>(null);
   const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
     onAccountSummaryChange?.({ signedIn: Boolean(userId), email: accountEmail, name: accountName, plan: accountPlan });
   }, [accountEmail, accountName, accountPlan, onAccountSummaryChange, userId]);
   useEffect(() => {
-    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError };
-  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset, onOAuthCallbackError]);
+    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete };
+  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset, onOAuthCallbackError, onSignInComplete]);
 
   const browserSnapshot = useCallback(async () => {
     const stored = await readBrowserData();
@@ -84,6 +87,15 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       settings: persistenceMode === 'browser' ? { ...stored.settings, ...current.settings } : stored.settings,
     } satisfies AccountData;
   }, [persistenceMode]);
+
+  const signOut = async () => {
+    setSignOutError('');
+    try {
+      await onSignOut();
+    } catch {
+      setSignOutError('Could not log out. Please try again.');
+    }
+  };
 
   const syncLocalActivity = useCallback(async (userId: string, eventCount: number) => {
     if (eventCount > 0 && supabase) await syncPracticeActivity(supabase, userId, true);
@@ -296,7 +308,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     };
     void supabase.auth.getUser().then(({ data: result }) => {
       if (active) {
-        if (result.user) completeOAuthAttempt();
+        if (result.user) {
+          completeOAuthAttempt();
+          latest.current.onSignInComplete?.();
+        }
         currentUserId.current = result.user?.id ?? null;
         setUserId(result.user?.id ?? null);
         setAccountEmail(result.user?.email ?? '');
@@ -317,7 +332,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setAccountEmail(session?.user.email ?? '');
       const metadataName = session?.user.user_metadata?.full_name ?? session?.user.user_metadata?.name;
       setAccountName(typeof metadataName === 'string' ? metadataName : '');
-      if (event === 'SIGNED_IN' && session?.user) completeOAuthAttempt();
+      if (event === 'SIGNED_IN' && session?.user) {
+        completeOAuthAttempt();
+        latest.current.onSignInComplete?.();
+      }
       if (event === 'SIGNED_IN' && session?.user) latest.current.onSpotifyEligibilityChange?.('checking');
       if (event === 'SIGNED_OUT') latest.current.onSpotifyEligibilityChange?.('signed-out');
       if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
@@ -364,7 +382,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
 
   if (!supabase) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><p className="font-medium">Choose where to keep your Breezy Piano data</p><p className="mt-1 text-sm text-muted-foreground">We found data in this browser and in your account. Choose which version you want to use.</p>{status ? <output aria-live="polite" className="mt-2 block text-xs text-muted-foreground">{status}</output> : null}<div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void finishChoice('account')}>{labels.account}</Button><Button type="button" variant="outline" onClick={() => void finishChoice('browser')}>{labels.browser}</Button><Button type="button" onClick={() => void finishChoice('both', 'account')}>{labels.both} · account wins</Button><Button type="button" variant="outline" onClick={() => void finishChoice('both', 'browser')}>{labels.both} · browser wins</Button></div></div>;
-  if (userId && paidAccount) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
-  if (userId) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button></div>{accountSyncFailed ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
+  if (userId && paidAccount) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  if (userId) return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
   return <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Sign in to back up your songs and chats.</p><Button type="button" variant="outline" size="sm" className="mt-4" onClick={onRequestSignIn}>Sign in or create an account</Button>{hasImportableData(data) ? <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground"><TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-400" />{browserBackupWarning}</p> : null}{status ? <output aria-live="polite" className="mt-3 block text-xs text-muted-foreground">{status}</output> : null}</div>;
 }
