@@ -48,6 +48,7 @@
 }
 
 :root {
+  --page-gutter: clamp(1.25rem, 2vw, 2rem);
   --piano-white-key-width: max(26.77px, calc((100vw - 24px) / 52));
   --piano-black-key-width: calc(var(--piano-white-key-width) * 0.66);
   --radius: 0.75rem;

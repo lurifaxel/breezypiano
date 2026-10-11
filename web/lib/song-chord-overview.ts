@@ -20,9 +20,16 @@ export type SongChordOverview = {
 };
 
 export const songChordOverviewKeyboardRange = (tonicMidi: number, midiNotes: number[]) => {
-  const startMidi = Math.min(tonicMidi, ...midiNotes) - 2;
-  const paddedEndMidi = Math.max(tonicMidi, ...midiNotes) + 2;
-  return { startMidi, endMidi: Math.max(paddedEndMidi, startMidi + 12) };
+  let startMidi = Math.min(tonicMidi, ...midiNotes) - 2;
+  let endMidi = Math.max(Math.max(tonicMidi, ...midiNotes) + 2, startMidi + 12);
+  const startsOnBlackKey = [1, 3, 6, 8, 10].includes(((startMidi % 12) + 12) % 12);
+  while ([1, 3, 6, 8, 10].includes(((startMidi % 12) + 12) % 12)) startMidi -= 1;
+  if (startsOnBlackKey) {
+    startMidi -= 2;
+    while ([1, 3, 6, 8, 10].includes(((startMidi % 12) + 12) % 12)) startMidi -= 1;
+  }
+  while ([1, 3, 6, 8, 10].includes(((endMidi % 12) + 12) % 12)) endMidi += 1;
+  return { startMidi, endMidi };
 };
 
 const pitchClasses: Record<string, number> = {

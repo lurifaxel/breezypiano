@@ -4097,29 +4097,29 @@ export function ChordExplorer({
 
 
           {displayedView === 'pinned' ? (
-            <section data-testid="pinned-content" className={`mx-auto max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="pinned-content" className={`mx-auto max-w-4xl px-[var(--page-gutter)] pt-3 pb-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-5">
                 {pinnedChords.length ? <div className="flex flex-wrap gap-1.5">{pinnedChords.map((chord) => <button key={chord} type="button" aria-pressed={selectedPinnedChord === chord} onClick={() => selectPinnedChord(chord)} className={`rounded-md border px-2.5 py-1 font-mono text-sm transition-colors ${selectedPinnedChord === chord ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/10 p-6 text-sm text-muted-foreground">Pin a chord from the Chord explorer to see it here.</p>}
                 {selectedPinnedChord && selectedChord ? <ChordExplorerDetails chord={selectedChord} theory={selectedTheory} pinned={pinnedChords.includes(selectedChord.name)} onPlay={() => playChord(selectedKeys)} onTogglePin={() => togglePinnedChord(selectedChord.name)} compact /> : null}
               </div>
             </section>
           ) : displayedView === 'songs-create' ? (
-            <section className={`mx-auto max-w-2xl px-5 py-8 sm:px-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section className={`mx-auto max-w-2xl px-[var(--page-gutter)] py-8 lg:py-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <Card className="border-white/8 bg-card/80 shadow-xl backdrop-blur"><CardHeader><CardTitle>Create a song</CardTitle><CardDescription>Enter a title and artist to save it.</CardDescription></CardHeader><CardContent className="space-y-4"><form onSubmit={(event) => { event.preventDefault(); saveSong(); }} className="space-y-4"><Input aria-label="Song title" placeholder="Song title" value={songTitle} onChange={(event) => setSongTitle(event.target.value)} /><Input aria-label="Artist" placeholder="Artist" value={songArtist} onChange={(event) => setSongArtist(event.target.value)} />
                   <div><Button type="submit" className="bg-amber-400 text-zinc-950 hover:bg-amber-300" disabled={!songTitle.trim() || !songArtist.trim()}>Save song</Button></div>
                 </form></CardContent></Card>
             </section>
           ) : displayedView === 'songs' && !selectedSongId ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-[var(--page-gutter)] pt-3 pb-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <p data-testid="songs-empty-selection" className="text-sm text-muted-foreground">Select a song from the left menu.</p>
             </section>
           ) : displayedView === 'songs' && selectedSongId === '__legacy__' ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-[var(--page-gutter)] ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
               </div>
             </section>
           ) : displayedView === 'songs' ? (
-            <section data-testid="songs-content" className={`song-chord-layout-container mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`song-chord-layout-container mx-auto w-full max-w-none px-[var(--page-gutter)] ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
                 {songs.filter((song) => song.id === selectedSongId).length ? songs.filter((song) => song.id === selectedSongId).map((song) => {
                   const mode = resolveSongViewMode(songVisualModes[song.id], songViewFeatures);
@@ -4178,7 +4178,7 @@ export function ChordExplorer({
         className={
           liveCameraEnabled
             ? `relative mx-auto grid max-w-7xl gap-5 px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)] lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
-            : `relative mx-auto max-w-4xl px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
+            : `relative mx-auto max-w-4xl px-[var(--page-gutter)] pt-3 pb-8 sm:pt-4 lg:py-4 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`
         }
       >
         {liveCameraEnabled ? (

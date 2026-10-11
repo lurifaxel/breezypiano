@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   buildSongChordOverview,
   parseSongKey,
+  songChordOverviewKeyboardRange,
   songKeyForEdit,
   songKeyFromSignature,
   transposeSongKey,
@@ -41,6 +42,16 @@ void test('PIA-30-OVERVIEW-002/003/009: overview preserves chord identities and 
   assert.ok(overview.startMidi <= overview.tonicMidi - 2);
   assert.ok(overview.endMidi >= overview.tonicMidi + 2);
   assert.ok(overview.chords.every((chord) => chord.midiNotes.every((note) => note >= overview.startMidi && note <= overview.endMidi)));
+});
+
+void test('SONG-CHORD-OVERVIEW-022: overview keyboard bounds keep edge black keys fully visible', () => {
+  const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(((midi % 12) + 12) % 12);
+  for (const chord of buildSongChordOverview(['C', 'G', 'Am', 'F#dim7'], 'C').chords) {
+    const { startMidi, endMidi } = songChordOverviewKeyboardRange(60, chord.midiNotes);
+    assert.equal(isBlack(startMidi), false);
+    assert.equal(isBlack(endMidi), false);
+    assert.ok(endMidi - startMidi >= 12);
+  }
 });
 
 void test('PIA-30-OVERVIEW-009: chromatic chord roots use accidental Roman numerals', () => {
