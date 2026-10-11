@@ -4119,7 +4119,7 @@ export function ChordExplorer({
               </div>
             </section>
           ) : displayedView === 'songs' ? (
-            <section data-testid="songs-content" className={`mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
+            <section data-testid="songs-content" className={`song-chord-layout-container mx-auto w-full max-w-4xl px-5 sm:px-8 ${selectedSongId ? 'pt-3 pb-8 sm:pt-4 lg:py-4' : 'py-8 lg:py-12'} ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
               <div className="space-y-3">
                 {songs.filter((song) => song.id === selectedSongId).length ? songs.filter((song) => song.id === selectedSongId).map((song) => {
                   const mode = resolveSongViewMode(songVisualModes[song.id], songViewFeatures);
@@ -4139,8 +4139,9 @@ export function ChordExplorer({
                         }
                       /></SongHeaderPortal>
                     </div>
-                    {!isFallingNotesView ? <div className="space-y-1">
-                      {chordOverview ? <SongChordOverview
+                    {!isFallingNotesView ? chordOverview ? <div data-testid="song-chord-layout" data-overview-expanded={songChordOverviewExpanded[song.id] ?? true} className="song-chord-layout">
+                      <div data-testid="song-chord-overview-pane" className="song-chord-overview-pane">
+                        <SongChordOverview
                         songKey={chordOverview.key}
                         chords={chordOverview.chords}
                         range={chordOverview}
@@ -4157,7 +4158,13 @@ export function ChordExplorer({
                         onInvalidSongKey={(reason) => logAppEvent('song.chord_overview.key_edit_rejected', { songId: song.id, reason })}
                         keyEditorCommand={songKeyEditorCommand?.songId === song.id ? songKeyEditorCommand : undefined}
                         onKeyEditorCommandHandled={consumeSongKeyEditorCommand}
-                      /> : null}
+                        />
+                      </div>
+                      <div data-testid="song-sections-pane" className="song-sections-pane space-y-1">
+                        {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
+                        <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
+                      </div>
+                    </div> : <div className="space-y-1">
                       {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
                       <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
                     </div> : null}

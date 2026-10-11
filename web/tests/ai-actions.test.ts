@@ -38,7 +38,7 @@ void test('SONG-PLAY-026: voice actions explicitly control playback and wait mod
   assert.equal(validateAiAction({ type: 'set_song_wait_for_notes', songId: 'song-1', waitForNotes: 'no' }), null);
 });
 
-void test('PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overview without confirmation', () => {
+void test('SONG-LAYOUT-026/PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overview without confirmation', () => {
   for (const expanded of [true, false]) {
     const action = { type: 'set_song_chord_overview', songId: 'song-1', expanded } as const;
     assert.deepEqual(validateAiAction(action), action);

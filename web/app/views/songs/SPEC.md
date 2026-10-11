@@ -121,6 +121,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-015: The transpose offset has a tooltip that states the current semitone shift, including when the offset is zero.
 - SONG-LAYOUT-016: The Songs main pane uses the same maximum width as Chord Explorer and Pinned chords.
 - SONG-LAYOUT-017: The Chords overview heading uses neutral uppercase tracked subsection styling, with its collapse chevron on the same baseline.
+- SONG-LAYOUT-026: In Chords mode, the expanded Chords overview and song sections display side by side with a vertical divider when the song pane is at least 820px wide; narrower panes stack the overview before the sections. Collapsing the overview returns to one column with the minimized overview at the top and sections using the full width. Voice commands to collapse or expand the overview produce the same layout transitions.
 - SONG-LAYOUT-010: The selected song chord overview begins close below the page header.
 - SONG-LAYOUT-011: The chord overview chevron matches section chevrons and appears on hover or keyboard focus.
 - SONG-CHORD-REMOVE-001: Each chord remove control is attached to its top-right corner and overlaps the chord by about one quarter of the control's width and height.

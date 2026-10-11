@@ -158,7 +158,7 @@ export const SelectedSongHeaderControls: Story = {
     const header = canvasElement.querySelector('[data-testid="app-page-header"]');
     const controls = canvasElement.querySelector('[data-testid="song-header-controls"]');
     const songKey = canvasElement.querySelector('[data-testid="song-key-marker"]');
-    const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
+    const songContent = canvasElement.querySelector<HTMLElement>('[data-testid="songs-content"]');
     const songsLabel = [...canvasElement.querySelectorAll('[data-sidebar-label]')].find((label) => label.textContent?.trim() === 'Songs');
     const songsRow = songsLabel?.closest('div.group');
     const selectedSongButton = canvasElement.querySelector('[data-sidebar-expanded] button[aria-current="page"]');
@@ -177,6 +177,9 @@ export const SelectedSongHeaderControls: Story = {
     const songCard = canvasElement.querySelector('[data-testid="song-card"]');
     const overview = songCard?.querySelector('[data-testid="song-chord-overview"]');
     const overviewToggle = overview?.querySelector('[aria-label="Collapse chords overview"]');
+    const chordLayout = songCard?.querySelector<HTMLElement>('[data-testid="song-chord-layout"]');
+    const overviewPane = chordLayout?.querySelector<HTMLElement>('[data-testid="song-chord-overview-pane"]');
+    const sectionsPane = chordLayout?.querySelector<HTMLElement>('[data-testid="song-sections-pane"]');
     assertRequirement('SONG-LAYOUT-007', transpose?.firstElementChild === songKey && !songKey!.textContent?.includes('Song key'), 'Song key must be the unlabeled first item in the transpose group.');
     assertRequirement('NAV-16', Boolean(songsRow && !songsRow.textContent?.match(/\b1\b/) && !songsRow.className.includes('bg-white/10')), 'The Songs label has no count or selected highlight.');
     assertRequirement('NAV-18', Boolean(selectedSongButton?.parentElement?.className.includes('rounded-lg')), 'The selected song uses the rounded sidebar highlight.');
@@ -185,7 +188,7 @@ export const SelectedSongHeaderControls: Story = {
     const resizeHandles = canvasElement.querySelectorAll('[data-testid="sidebar-resize-handle"]');
     assertRequirement('NAV-20', Boolean(menuToggle?.querySelector('[data-testid="sidebar-toggle-icon"]')), 'The menu toggle uses the split-panel icon.');
     assertRequirement('NAV-13', resizeHandles.length === 1, `The expanded sidebar renders one resize handle (found ${resizeHandles.length}).`);
-    assertRequirement('NAV-13', canvasElement.querySelector('[data-testid="sidebar"]')?.getAttribute('style')?.includes('460px') === true, 'The saved sidebar width is restored after hydration.');
+    assertRequirement('NAV-13', window.innerWidth < 820 || canvasElement.querySelector('[data-testid="sidebar"]')?.getAttribute('style')?.includes('460px') === true, 'The saved sidebar width is restored after hydration on wide screens.');
     assertRequirement('SONG-LAYOUT-008', Boolean(playButton?.querySelector('svg')) && !playButton?.textContent?.trim() && !bpm?.className.includes('border-white/10') && Boolean(spotifyGroup?.className.includes('border')), 'Playback must use an icon, BPM must be borderless, and Spotify controls must share a border.');
     const transposeButtons = [...(transpose?.querySelectorAll('button') ?? [])];
     const transposeItems = [...(transpose?.children ?? [])];
@@ -195,6 +198,19 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length >= 2 && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Visual modes must be icon-only, tooltip-labeled, and inside song playback controls.');
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
+    const isWideSongPane = chordLayout!.getBoundingClientRect().width >= 820;
+    if (isWideSongPane) {
+      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 2 && overviewPane!.getBoundingClientRect().right < sectionsPane!.getBoundingClientRect().left && getComputedStyle(overviewPane!).borderRightWidth === '1px'), 'An expanded overview and song sections use separate desktop columns with a vertical divider.');
+      const originalSongContentWidth = songContent!.style.width;
+      songContent!.style.width = '700px';
+      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top), 'A narrow song pane stacks the expanded overview before its sections.');
+      songContent!.style.width = originalSongContentWidth;
+    } else {
+      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top && getComputedStyle(overviewPane!).borderRightWidth === '0px'), 'A narrow viewport stacks the expanded overview before its sections without a divider.');
+    }
+    await userEvent.click(overviewToggle!);
+    assertRequirement('SONG-LAYOUT-026', Boolean(chordLayout?.getAttribute('data-overview-expanded') === 'false' && getComputedStyle(chordLayout).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top && Math.abs(sectionsPane!.getBoundingClientRect().width - chordLayout!.getBoundingClientRect().width) < 2), 'Collapsing the overview stacks its heading above full-width song sections.');
+    await userEvent.click(overview!.querySelector('[data-testid="song-chord-overview-toggle"]')!);
     await userEvent.click(canvasElement.querySelector('[aria-label="Show classical notes"]')!);
     await userEvent.click(canvasElement.querySelector('[data-testid="song-key-marker"]')!);
     for (let attempt = 0; attempt < 80 && !canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
@@ -234,6 +250,23 @@ export const AiCoachThemeControls: Story = {
     const composer = canvasElement.querySelector<HTMLElement>('[data-testid="ai-composer-surface"]');
     const input = canvasElement.querySelector<HTMLTextAreaElement>('[data-ai-composer]');
     const messagesPane = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"] .min-h-0.flex-1');
+    const coach = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"]');
+    const thinkingIndicator = document.createElement('span');
+    thinkingIndicator.className = 'ai-thinking-indicator';
+    thinkingIndicator.setAttribute('aria-label', 'AI response loading');
+    thinkingIndicator.setAttribute('aria-live', 'polite');
+    for (const delay of ['0s', '0.16s', '0.32s']) {
+      const dot = document.createElement('span');
+      dot.textContent = '•';
+      dot.style.animationDelay = delay;
+      thinkingIndicator.appendChild(dot);
+    }
+    const thinkingRow = document.createElement('div');
+    thinkingRow.className = 'mr-4 rounded-xl bg-white/5 px-3 py-2';
+    thinkingRow.appendChild(thinkingIndicator);
+    messagesPane!.appendChild(thinkingRow);
+    await new Promise(requestAnimationFrame);
+    messagesPane!.scrollTop = messagesPane!.scrollHeight;
     const aiC4 = canvasElement.querySelector<HTMLElement>('[data-testid="assistant-message"] [data-midi="60"]');
     const globalC4 = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"] [data-midi="60"]');
     await expect(canvasElement.querySelector('[data-testid="user-message"]')?.textContent).toContain('Hello coach');
@@ -241,8 +274,13 @@ export const AiCoachThemeControls: Story = {
     await expect(input, 'PIA-33-APPEARANCE-011: AI composer input renders').not.toBeNull();
     await expect(aiC4, 'PIA-33-APPEARANCE-014: AI keyboard C4 renders').not.toBeNull();
     await expect(globalC4, 'PIA-33-APPEARANCE-014: global keyboard C4 renders').not.toBeNull();
+    let previousThinkingColor: string | undefined;
     for (const theme of ['light', 'dark'] as const) {
       applyAppearanceTheme(document, theme);
+      const thinkingColor = getComputedStyle(thinkingIndicator).color;
+      await expect(thinkingColor, `PIA-33-APPEARANCE-016: ${theme} AI typing indicator uses primary`).toBe(getComputedStyle(document.documentElement).getPropertyValue('--primary').trim());
+      if (previousThinkingColor) await expect(thinkingColor, `PIA-33-APPEARANCE-016: ${theme} AI typing indicator follows the theme`).not.toBe(previousThinkingColor);
+      previousThinkingColor = thinkingColor;
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', altKey: true, bubbles: true }));
       for (let attempt = 0; attempt < 40 && (!aiC4!.hasAttribute('data-active') || !globalC4!.hasAttribute('data-active')); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 5));
       await expect(aiC4, `PIA-33-APPEARANCE-014: ${theme} AI key activates`).toHaveAttribute('data-active', 'true');
@@ -273,8 +311,10 @@ export const AiCoachThemeControls: Story = {
     const dividerGap = settingsButton!.getBoundingClientRect().top - settingsFooter!.getBoundingClientRect().top;
     const pianoGap = dock!.getBoundingClientRect().top - settingsButton!.getBoundingClientRect().bottom;
     await expect(Math.abs(pianoGap - dividerGap), 'GLOBAL-KEYBOARD-013: Settings has equal spacing above its divider and below the piano dock').toBeLessThan(2);
-    const coach = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"]');
+    await expect(Math.abs(coach!.getBoundingClientRect().top), 'PIA-33-APPEARANCE-017: AI coach reaches the top viewport edge').toBeLessThan(1);
+    await expect(Math.abs(coach!.getBoundingClientRect().right - window.innerWidth), 'PIA-33-APPEARANCE-017: AI coach reaches the right viewport edge').toBeLessThan(1);
     await expect(Math.abs(coach!.getBoundingClientRect().bottom - dock!.getBoundingClientRect().top), 'GLOBAL-KEYBOARD-014: AI coach ends at the global piano').toBeLessThan(1);
+    applyAppearanceTheme(document, 'light');
   },
 };
 

@@ -15,6 +15,8 @@
 - PIA-33-APPEARANCE-013: AI user messages align to the right in every theme and message source.
 - PIA-33-APPEARANCE-014: Piano keys release immediately without retaining their active color during a transition.
 - PIA-33-APPEARANCE-015: Preview black keys remain fully opaque over the white keys.
+- PIA-33-APPEARANCE-016: The AI coach typing indicator uses the active theme's primary color.
+- PIA-33-APPEARANCE-017: The open AI coach aligns flush with the top and right viewport edges on wide and narrow screens, while staying above the global piano.
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.
