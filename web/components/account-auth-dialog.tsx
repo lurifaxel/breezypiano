@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Mail } from 'lucide-react';
 import { logAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
+import { clearOAuthAttempt, startOAuthAttempt } from '@/lib/oauth-diagnostics';
 import { getSupabase } from '@/lib/supabase';
 import { accountAuthRedirectUrl } from '@/lib/account-auth-redirect';
 import { Button } from '@/components/ui/button';
@@ -61,14 +62,19 @@ export function AccountAuthDialog({
       setStatus('Sign-in is unavailable. You can continue using the app in this browser.');
       return;
     }
-    logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'oauth', provider: 'google' });
+    const attempt = startOAuthAttempt('google');
+    logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'oauth', provider: 'google', requestId: attempt.flowId });
     try {
       const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: accountAuthRedirectUrl() } });
       if (!error) return;
-      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth', provider: 'google' });
+      clearOAuthAttempt();
+      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth-start', provider: 'google', requestId: attempt.flowId });
+      logAppEvent('account.sign_in.failed', { feature: 'account', operation: 'sign-in', stage: 'oauth-start', provider: 'google', requestId: attempt.flowId, errorName: error.name }, 'error');
       setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
     } catch (error) {
-      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth', provider: 'google' });
+      clearOAuthAttempt();
+      const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth-start', provider: 'google', requestId: attempt.flowId });
+      logAppEvent('account.sign_in.failed', { feature: 'account', operation: 'sign-in', stage: 'oauth-start', provider: 'google', requestId: attempt.flowId, errorName: error instanceof Error ? error.name : 'Error' }, 'error');
       setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
     }
   };

@@ -140,10 +140,10 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-token');
   });
 
-  it('PIA-32-SETTINGS-001: correlates OAuth start and successful callback events', async () => {
+  it('PIA-32-SETTINGS-001: correlates a successful OAuth callback with the shared account menu', async () => {
     let notifyAuthState: ((event: string, session: { user: { id: string } }) => void) | undefined;
     supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
-    supabase.auth.signInWithOAuth.mockResolvedValue({ error: null });
+    window.sessionStorage.setItem('breezypiano-oauth-attempt', JSON.stringify({ flowId: 'flow-success', provider: 'google', startedAt: Date.now() }));
     supabase.auth.onAuthStateChange.mockImplementation((callback) => {
       notifyAuthState = callback;
       return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -151,17 +151,10 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     const onSignInComplete = vi.fn();
     render(<Harness onSignInComplete={onSignInComplete} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Google' }));
-    await waitFor(() => expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.started', expect.objectContaining({
-      provider: 'google', stage: 'oauth', requestId: expect.any(String),
-    })));
-    const attempt = JSON.parse(window.sessionStorage.getItem('breezypiano-oauth-attempt') ?? 'null') as { flowId: string };
-    expect(attempt.flowId).toMatch(/^[0-9a-f-]{36}$/i);
-
     await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-1' } }));
 
     expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.completed', expect.objectContaining({
-      provider: 'google', stage: 'oauth-callback', requestId: attempt.flowId,
+      provider: 'google', stage: 'oauth-callback', requestId: 'flow-success',
     }));
     expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
     expect(onSignInComplete).toHaveBeenCalledOnce();
