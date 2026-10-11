@@ -274,7 +274,7 @@ export function PianoKeyboard({
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active && (guided
-                ? 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70'
+                ? 'bg-gradient-to-b from-stone-400 via-zinc-600 to-zinc-800'
                 : 'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]'),
               played && !active &&
                 'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',

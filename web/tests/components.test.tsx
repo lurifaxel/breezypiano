@@ -238,7 +238,7 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
       return <div>Account lifecycle</div>;
     }
     function Harness({ open }: { open: boolean }) {
-      const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+      const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
       return <SettingsDialogFrame open={open} section={section} onSelect={setSection} onClose={vi.fn()}><div hidden={section !== 'general'}><Probe /></div></SettingsDialogFrame>;
     }
     const { rerender } = render(<Harness open />);
@@ -425,7 +425,8 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(currentKey.className).toContain('from-stone-100');
     expect(currentKey.className).toContain('to-stone-300/70');
     expect(currentKey.className).not.toContain('ring-');
-    expect(currentBlackKey.className).toContain('from-stone-400/50');
+    expect(currentBlackKey.className).toContain('from-stone-400');
+    expect(currentBlackKey.className).not.toContain('stone-400/');
     expect(currentBlackKey.className).not.toContain('ring-');
     expect(currentKey.className).not.toMatch(/opacity-/);
     expect(currentBlackKey.className).not.toMatch(/opacity-/);

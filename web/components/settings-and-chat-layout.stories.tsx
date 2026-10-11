@@ -510,7 +510,7 @@ function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = fal
 }
 
 function SettingsModalStory() {
-  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+  const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
   const [settingsOpen, setSettingsOpen] = useState(true);
   const title = settingItems.find(([id]) => id === section)?.[1] ?? 'Account';
   return (

@@ -68,7 +68,7 @@ export default function LandingPage() {
             <BreezyPianoLogo />
             Breezy Piano
           </Link>
-          <a href={appHref} className="text-sm text-blue-700 transition hover:text-blue-900">Open the app <ArrowRight className="ml-1 inline size-4" /></a>
+          <a href={appHref} className="text-sm text-blue-700 transition hover:text-blue-900">Get started <ArrowRight className="ml-1 inline size-4" /></a>
         </nav>
 
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:gap-20 lg:pb-28 lg:pt-20">
@@ -77,7 +77,7 @@ export default function LandingPage() {
             <h1 className="max-w-3xl text-5xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-7xl">Make music your habit.</h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600 sm:text-xl">Breezy Piano helps you find your way around the piano, one beautiful chord and one joyful practice at a time.</p>
             <div className="mt-9 flex flex-wrap items-center gap-4">
-              <a href={appHref} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700">Try now <ArrowRight className="size-4" /></a>
+              <a href={appHref} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700">Get started <ArrowRight className="size-4" /></a>
               <Link href="#plans" className="rounded-full border border-slate-900/15 px-6 py-3 text-sm font-medium text-slate-700 transition hover:border-blue-500/50 hover:bg-blue-50">See plans</Link>
             </div>
           </div>
@@ -119,7 +119,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Breezy Piano</span><a href={appHref} className="text-blue-700 hover:text-blue-900">Try Breezy Piano <ArrowRight className="ml-1 inline size-4" /></a></footer>
+      <footer className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8"><span>© {new Date().getFullYear()} Breezy Piano</span><a href={appHref} className="text-blue-700 hover:text-blue-900">Get started <ArrowRight className="ml-1 inline size-4" /></a></footer>
     </main>
   );
 }
@@ -129,6 +129,6 @@ function PlanCard({ title, description, features, appHref, comingSoon = false }:
     <div className="flex items-start justify-between gap-4"><h3 className="text-2xl font-semibold">{title}</h3>{comingSoon ? <span className="rounded-full border border-blue-300 px-3 py-1 text-xs font-medium text-blue-700">Coming soon</span> : null}</div>
     <p className="mt-3 max-w-md leading-7 text-slate-600">{description}</p>
     <ul className="mt-7 space-y-3">{features.map((feature) => <li key={feature} className="flex gap-3 text-sm text-slate-700"><Check className="mt-0.5 size-4 shrink-0 text-blue-600" />{feature}</li>)}</ul>
-    {comingSoon ? <p className="mt-8 text-sm text-blue-800">Virtuoso is coming soon. Payment and checkout are not available yet.</p> : <a href={appHref} className="mt-8 inline-flex items-center gap-2 font-medium text-blue-700 hover:text-blue-900">{title === 'Gratis' ? 'Start playing' : 'Become a Pianista'} <ArrowRight className="size-4" /></a>}
+    {comingSoon ? <p className="mt-8 text-sm text-blue-800">Virtuoso is coming soon. Payment and checkout are not available yet.</p> : <a href={appHref} className="mt-8 inline-flex items-center gap-2 font-medium text-blue-700 hover:text-blue-900">Get started <ArrowRight className="size-4" /></a>}
   </article>;
 }
