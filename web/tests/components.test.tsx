@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AiVisualCard,
@@ -17,13 +18,14 @@ import { AiCoach } from '../components/ai-coach';
 import { SettingsDialogFrame, SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
-import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut } from '../lib/navigation-state';
+import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
+import { isInteractiveShortcutTarget } from '../lib/global-keyboard-shortcuts';
 
 afterEach(() => cleanup());
 
@@ -161,6 +163,32 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(screen.getByText('General settings')).toBeTruthy();
   });
 
+  it('SETTINGS-51: keeps settings children mounted when the modal closes', () => {
+    const mounted = vi.fn();
+    const unmounted = vi.fn();
+    function Probe() {
+      useEffect(() => { mounted(); return unmounted; }, []);
+      return <div>Account lifecycle</div>;
+    }
+    function Harness({ open }: { open: boolean }) {
+      const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+      return <SettingsDialogFrame open={open} section={section} onSelect={setSection} onClose={vi.fn()}><div hidden={section !== 'general'}><Probe /></div></SettingsDialogFrame>;
+    }
+    const { rerender } = render(<Harness open />);
+    expect(mounted).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'AI' }));
+    expect(unmounted).not.toHaveBeenCalled();
+    rerender(<Harness open={false} />);
+    expect(unmounted).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('SETTINGS-59: stacks the settings categories above the content on narrow screens', () => {
+    render(<SettingsDialogFrame open section="general" onSelect={vi.fn()} onClose={vi.fn()}><div>General settings</div></SettingsDialogFrame>);
+    expect(screen.getByRole('dialog', { name: 'Settings' }).className).toContain('flex-col');
+    expect(screen.getByRole('navigation', { name: 'Settings categories' }).className).toContain('overflow-x-auto');
+  });
+
   it('shows settings categories with the regular rounded highlight and no back control', () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
@@ -187,6 +215,12 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(parseNavigationState(JSON.stringify({ activeView: 'settings' }))?.settingsReturnView).toBe('chord-explorer');
   });
 
+  it('SETTINGS-30: leaves Settings open when a child dialog owns Escape', () => {
+    expect(shouldCloseSettingsOnEscape('Escape', true)).toBe(false);
+    expect(shouldCloseSettingsOnEscape('Escape', false)).toBe(true);
+    expect(shouldCloseSettingsOnEscape('Enter', false)).toBe(false);
+  });
+
   it('SONG-VIEW-031: restores the selected Falling mode after reload', () => {
     const saved = serializeNavigationState({ activeView: 'songs', selectedSongId: 'song-1', settingsReturnView: 'chord-explorer', selectedSongVisualMode: 'falling-notes' });
     expect(parseNavigationState(saved)).toMatchObject({ activeView: 'songs', selectedSongId: 'song-1', selectedSongVisualMode: 'falling-notes' });
@@ -203,6 +237,20 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(shouldShowAccountSettingsPanel('settings', 'general')).toBe(true);
     expect(shouldShowAccountSettingsPanel('settings', 'ai')).toBe(false);
     expect(shouldShowAccountSettingsPanel('songs', 'general')).toBe(false);
+  });
+});
+
+describe('ACCOUNT-070: global piano shortcuts respect interactive controls', () => {
+  it('does not consume keyboard activation on buttons, links, or menu items', () => {
+    const button = document.createElement('button');
+    const link = document.createElement('a');
+    link.href = '#';
+    const menuItem = document.createElement('div');
+    menuItem.setAttribute('role', 'menuitem');
+    expect(isInteractiveShortcutTarget(button)).toBe(true);
+    expect(isInteractiveShortcutTarget(link)).toBe(true);
+    expect(isInteractiveShortcutTarget(menuItem)).toBe(true);
+    expect(isInteractiveShortcutTarget(document.createElement('main'))).toBe(false);
   });
 });
 

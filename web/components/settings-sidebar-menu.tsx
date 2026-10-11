@@ -32,9 +32,9 @@ export function SettingsDialogFrame({
 }) {
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
-      <DialogContent className="flex h-[min(90dvh,900px)] w-[min(96vw,1680px)] max-w-none gap-0 overflow-hidden bg-zinc-900 p-0 sm:w-[min(92vw,1680px)] sm:max-w-none lg:w-[min(88vw,1680px)]">
+      <DialogContent keepMounted className="flex h-[min(90dvh,900px)] w-[min(96vw,1680px)] max-w-none flex-col gap-0 overflow-hidden bg-zinc-900 p-0 sm:w-[min(92vw,1680px)] sm:max-w-none sm:flex-row lg:w-[min(88vw,1680px)]">
         <DialogTitle className="sr-only">Settings</DialogTitle>
-        <aside className="flex w-36 shrink-0 flex-col overflow-y-auto border-r border-white/8 bg-black/10 p-2 sm:w-48 sm:p-3">
+        <aside className="flex w-full shrink-0 flex-col overflow-hidden border-b border-white/8 bg-black/10 p-2 sm:w-48 sm:border-b-0 sm:border-r sm:p-3">
           <p data-testid="settings-modal-header" className="px-3 py-2 text-sm font-medium text-muted-foreground">Settings</p>
           <SettingsSidebarMenu
             section={section}
@@ -95,7 +95,7 @@ export function SettingsSidebarMenu({
     <>
       <nav
         aria-label="Settings categories"
-        className="min-h-0 flex-1 space-y-1 overflow-y-auto"
+        className="flex min-h-0 flex-1 gap-1 overflow-x-auto sm:flex-col sm:space-y-1 sm:overflow-x-hidden sm:overflow-y-auto"
       >
         {categories
           .filter(
@@ -113,7 +113,7 @@ export function SettingsSidebarMenu({
                 onSelect(id);
                 onClose?.();
               }}
-              className={`group flex w-full items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
+              className={`group flex w-auto shrink-0 items-center rounded-lg px-3 py-2.5 text-sm transition-colors sm:w-full ${collapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'} ${section === id ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}
             >
               <Icon className="size-4 shrink-0 text-inherit" />
               <span

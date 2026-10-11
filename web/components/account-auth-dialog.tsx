@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Mail } from 'lucide-react';
 import { logAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { getSupabase } from '@/lib/supabase';
+import { accountAuthRedirectUrl } from '@/lib/account-auth-redirect';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,15 +18,37 @@ import {
 export function AccountAuthDialog({
   open,
   onOpenChange,
+  initialStatus = '',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialStatus?: string;
 }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [emailView, setEmailView] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
-  const [status, setStatus] = useState('');
+  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const sendingRef = useRef(false);
+  const flowGeneration = useRef(0);
+  const [status, setStatus] = useState(initialStatus);
+
+  const resetFlow = () => {
+    flowGeneration.current += 1;
+    setEmail('');
+    setCode('');
+    setEmailView(false);
+    setCodeSent(false);
+    setSubmittedEmail('');
+    setIsSending(false);
+    setStatus('');
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) resetFlow();
+    onOpenChange(nextOpen);
+  };
 
   const signInWithGoogle = async () => {
     const supabase = getSupabase();
@@ -35,7 +58,7 @@ export function AccountAuthDialog({
     }
     logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'oauth', provider: 'google' });
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: accountAuthRedirectUrl() } });
       if (!error) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'oauth', provider: 'google' });
       setStatus(`Sign-in could not be started.${reference ? ` Reference: ${reference}.` : ''}`);
@@ -47,33 +70,42 @@ export function AccountAuthDialog({
 
   const sendEmailCode = async () => {
     const supabase = getSupabase();
-    if (!supabase || !email.trim()) {
+    const targetEmail = codeSent ? submittedEmail : email.trim();
+    if (!supabase || !targetEmail || sendingRef.current) {
       setStatus('Email sign-in is unavailable.');
       return;
     }
+    sendingRef.current = true;
+    setIsSending(true);
+    const generation = flowGeneration.current;
     logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'email-otp' });
     try {
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+      const { error } = await supabase.auth.signInWithOtp({ email: targetEmail, options: { emailRedirectTo: accountAuthRedirectUrl() } });
       if (error) throw error;
+      if (flowGeneration.current !== generation) return;
+      setSubmittedEmail(targetEmail);
       setCodeSent(true);
       setStatus('Check your email for a sign-in link or six-digit code.');
       logAppEvent('account.sign_in.email_code_sent', { feature: 'account', operation: 'sign-in', stage: 'email-otp' });
     } catch (error) {
       logAppEvent('account.sign_in.failed', { feature: 'account', operation: 'sign-in', stage: 'email-otp' });
       const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'email-otp' });
-      setStatus(`A sign-in email could not be sent.${reference ? ` Reference: ${reference}.` : ''}`);
+      if (flowGeneration.current === generation) setStatus(`A sign-in email could not be sent.${reference ? ` Reference: ${reference}.` : ''}`);
+    } finally {
+      sendingRef.current = false;
+      if (flowGeneration.current === generation) setIsSending(false);
     }
   };
 
   const verifyEmailCode = async () => {
     const supabase = getSupabase();
-    if (!supabase || !email.trim() || !code.trim()) return;
+    if (!supabase || !submittedEmail || !code.trim()) return;
     logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
     try {
-      const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+      const { error } = await supabase.auth.verifyOtp({ email: submittedEmail, token: code.trim(), type: 'email' });
       if (error) throw error;
       logAppEvent('account.sign_in.completed', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
-      onOpenChange(false);
+      handleOpenChange(false);
     } catch (error) {
       logAppEvent('account.sign_in.failed', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
       const reference = reportAppError(error, { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
@@ -82,14 +114,16 @@ export function AccountAuthDialog({
   };
 
   const returnToChoices = () => {
+    flowGeneration.current += 1;
     setEmailView(false);
     setCodeSent(false);
     setCode('');
+    setSubmittedEmail('');
     setStatus('');
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="min-w-0 sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>{emailView ? 'Sign in with email' : 'Sign in or create an account'}</DialogTitle>
@@ -103,6 +137,7 @@ export function AccountAuthDialog({
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              disabled={codeSent || isSending}
               placeholder="you@example.com"
               className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 text-sm"
             />
@@ -122,16 +157,16 @@ export function AccountAuthDialog({
                 <Button type="button" className="w-full justify-center" disabled={code.trim().length !== 6} onClick={() => void verifyEmailCode()}>
                   Verify code
                 </Button>
-                <Button type="button" variant="link" className="w-full" onClick={() => void sendEmailCode()}>
+                <Button type="button" variant="link" className="w-full" disabled={isSending} onClick={() => void sendEmailCode()}>
                   Resend code
                 </Button>
               </>
             ) : (
-              <Button type="button" className="w-full justify-center" disabled={!email.trim()} onClick={() => void sendEmailCode()}>
+              <Button type="button" className="w-full justify-center" disabled={!email.trim() || isSending} onClick={() => void sendEmailCode()}>
                 Send code
               </Button>
             )}
-            <Button type="button" variant="ghost" className="w-full justify-center" onClick={returnToChoices}>
+            <Button type="button" variant="ghost" className="w-full justify-center" disabled={isSending} onClick={returnToChoices}>
               Back
             </Button>
             {status ? <output className="block text-sm text-muted-foreground">{status}</output> : null}

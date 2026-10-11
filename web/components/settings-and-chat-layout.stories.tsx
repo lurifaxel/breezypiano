@@ -163,6 +163,19 @@ export const SettingsModal: Story = {
   },
 };
 
+export const SettingsModalNarrow: Story = {
+  render: () => <SettingsModalStory />,
+  play: async () => {
+    const page = within(document.body);
+    const dialog = await page.findByRole('dialog', { name: 'Settings' });
+    const categories = page.getByRole('navigation', { name: 'Settings categories' });
+    await expect(dialog.className, 'SETTINGS-59: narrow Settings stacks its menu and content').toContain('flex-col');
+    await expect(categories.className, 'SETTINGS-59: category tabs can scroll horizontally').toContain('overflow-x-auto');
+    await expect(page.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Keyboard' })).toBeInTheDocument();
+  },
+};
+
 export const AiSettings: Story = {
   render: () => <SettingsMenuStory initialSection="ai" />,
   play: async () => {
@@ -508,7 +521,7 @@ function SettingsModalStory() {
             <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Pin className="size-4" />Pinned chords</button>
             <button type="button" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"><Library className="size-4" />Songs</button>
           </nav>
-          <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => setSettingsOpen(true)} onLogin={() => {}} onLogout={() => {}} />
+          <SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => setSettingsOpen(true)} onLogin={() => {}} onLogout={() => {}} />
         </aside>
         <section className="min-w-0 flex-1">
           <header className="border-b border-white/8 px-8 py-5"><h1 className="text-xl font-semibold">Chord explorer workspace</h1><p className="mt-1 text-muted-foreground">Your personal chord explorer</p></header>

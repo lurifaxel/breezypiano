@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { ChevronDown, LogIn, LogOut, Settings, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { browserBackupWarning } from '@/lib/account-auth-copy';
@@ -32,11 +33,20 @@ export function SidebarAccountMenu({
   defaultOpen?: boolean;
   onAccountClick: () => void;
   onLogin: () => void;
-  onLogout: () => void;
+  onLogout: () => void | Promise<void>;
 }) {
   const nameCandidate = name?.trim().split(/\s+/)[0] || email.split('@')[0]?.split(/[._+-]/)[0] || 'Account';
   const firstName = nameCandidate[0]?.toLocaleUpperCase() + nameCandidate.slice(1);
   const label = signedIn ? firstName : 'Anonymous';
+  const [actionStatus, setActionStatus] = useState('');
+  const handleLogout = async () => {
+    setActionStatus('');
+    try {
+      await onLogout();
+    } catch {
+      setActionStatus('Could not log out. Please try again.');
+    }
+  };
 
   return (
     <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-3 pb-4">
@@ -68,7 +78,7 @@ export function SidebarAccountMenu({
           </DropdownMenuItem>
           <DropdownMenuSeparator className="my-2" />
           {signedIn ? (
-            <DropdownMenuItem className={accountMenuItemClass} onClick={onLogout}>
+            <DropdownMenuItem className={accountMenuItemClass} onClick={() => { void handleLogout(); }}>
               <LogOut className="text-inherit" /> Log out
             </DropdownMenuItem>
           ) : (
@@ -78,6 +88,7 @@ export function SidebarAccountMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {actionStatus ? <output className="block px-2 pt-2 text-xs text-red-300">{actionStatus}</output> : null}
     </div>
   );
 }

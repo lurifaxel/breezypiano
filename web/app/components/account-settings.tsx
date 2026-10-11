@@ -27,6 +27,7 @@ type Props = {
   onReset?: () => void;
   onRequestSignIn?: () => void;
   onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
+  onOAuthCallbackError?: (message: string) => void;
 };
 
 type PendingChoice = { userId: string; browser: AccountData; account: AccountData };
@@ -44,7 +45,7 @@ const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCo
   return reference;
 };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange }: Props) {
+export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError }: Props) {
   const [accountEmail, setAccountEmail] = useState('');
   const [accountName, setAccountName] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
@@ -57,15 +58,15 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const [hasFailedSnapshot, setHasFailedSnapshot] = useState(false);
   const supabase = getSupabase();
   const currentUserId = useRef<string | null>(null);
-  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset });
+  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError });
   const failedSnapshot = useRef<{ userId: string; data: AccountData } | null>(null);
   const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
     onAccountSummaryChange?.({ signedIn: Boolean(userId), email: accountEmail, name: accountName, plan: accountPlan });
   }, [accountEmail, accountName, accountPlan, onAccountSummaryChange, userId]);
   useEffect(() => {
-    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset };
-  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset]);
+    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError };
+  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset, onOAuthCallbackError]);
 
   const browserSnapshot = useCallback(async () => {
     const stored = await readBrowserData();
@@ -268,13 +269,21 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (callbackError) {
       clearOAuthAttempt();
       const reference = reportOAuthFailure(attempt, 'oauth-callback', callbackError.errorCode, callbackError.errorMessage);
-      const message = `${attempt ? providerName[attempt.provider] : 'Sign-in'} sign-in failed.${reference ? ` Reference: ${reference}.` : ''}`;
-      queueMicrotask(() => { if (active) setStatus(message); });
+      const message = `${attempt ? `${providerName[attempt.provider]} sign-in` : 'Sign-in'} failed.${reference ? ` Reference: ${reference}.` : ''}`;
+      queueMicrotask(() => {
+        if (!active) return;
+        setStatus(message);
+        latest.current.onOAuthCallbackError?.(message);
+      });
     } else if (attempt && Date.now() - attempt.startedAt > oauthAttemptMaxAgeMs) {
       clearOAuthAttempt();
       const reference = reportOAuthFailure(attempt, 'oauth-timeout', 'attempt_expired', 'OAuth sign-in attempt expired.');
       const message = `${providerName[attempt.provider]} sign-in expired. Try again.${reference ? ` Reference: ${reference}.` : ''}`;
-      queueMicrotask(() => { if (active) setStatus(message); });
+      queueMicrotask(() => {
+        if (!active) return;
+        setStatus(message);
+        latest.current.onOAuthCallbackError?.(message);
+      });
     }
 
     const completeOAuthAttempt = () => {
@@ -311,7 +320,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       if (event === 'SIGNED_IN' && session?.user) completeOAuthAttempt();
       if (event === 'SIGNED_IN' && session?.user) latest.current.onSpotifyEligibilityChange?.('checking');
       if (event === 'SIGNED_OUT') latest.current.onSpotifyEligibilityChange?.('signed-out');
-      if (event !== 'TOKEN_REFRESHED') {
+      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
         setPaidAccount(false);
         setAccountPlan('Gratis');
         setAccountReady(false);

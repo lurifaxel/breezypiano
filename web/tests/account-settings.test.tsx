@@ -299,6 +299,30 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' }));
   });
 
+  it('ACCOUNT-068: preserves the resolved plan when an authenticated auth event is unrelated', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string; email: string } }) => void) | undefined;
+    mocks.loadAccountData.mockResolvedValue(null);
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenCalledWith({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' }));
+
+    await act(async () => notifyAuthState?.('USER_UPDATED', { user: { id: 'user-1', email: 'pianist@example.com' } }));
+
+    expect(onAccountSummaryChange.mock.calls.at(-1)?.[0]).toEqual({ signedIn: true, email: 'pianist@example.com', name: '', plan: 'Pianista' });
+  });
+
+  it('ACCOUNT-066: forwards OAuth callback failures to the shared auth dialog', async () => {
+    const onOAuthCallbackError = vi.fn();
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    window.history.replaceState({}, '', '/app?error=access_denied&error_description=Provider%20cancelled');
+    render(<AccountSettings data={emptyData()} onLoad={() => {}} onOAuthCallbackError={onOAuthCallbackError} />);
+    await waitFor(() => expect(onOAuthCallbackError).toHaveBeenCalledWith('Sign-in failed. Reference: event-123.'));
+  });
+
   it('ACCOUNT-033: keeps newer anonymous settings when the IndexedDB copy is stale', async () => {
     mocks.readBrowserData.mockResolvedValue({ ...emptyData(), settings: { showNoteNames: false } });
     render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);

@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountAuthDialog } from '../components/account-auth-dialog';
 
@@ -37,7 +38,17 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     mocks.supabase.auth.signInWithOAuth.mockResolvedValue({ error: null });
     render(<AccountAuthDialog open onOpenChange={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
-    expect(mocks.supabase.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: window.location.origin } });
+    expect(mocks.supabase.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: `${window.location.origin}/` } });
+    expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.started', expect.objectContaining({
+      provider: 'google', stage: 'oauth', requestId: expect.any(String),
+    }));
+    expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toContain('google');
+  });
+
+  it('ACCOUNT-067: returns preview sign-ins to the app route', async () => {
+    const { accountAuthRedirectUrl } = await import('../lib/account-auth-redirect');
+    expect(accountAuthRedirectUrl(new URL('https://preview.example/app?auth=1'))).toBe('https://preview.example/app?auth=1');
+    expect(accountAuthRedirectUrl(new URL('https://app.breezypiano.com/'))).toBe('https://app.breezypiano.com/');
   });
 
   it('opens the email entry view from the email action', () => {
@@ -55,11 +66,77 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
     fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: ' pianist@example.com ' } });
     fireEvent.click(screen.getByRole('button', { name: /send code/i }));
-    await waitFor(() => expect(mocks.supabase.auth.signInWithOtp).toHaveBeenCalledWith({ email: 'pianist@example.com', options: { emailRedirectTo: window.location.origin } }));
+    await waitFor(() => expect(mocks.supabase.auth.signInWithOtp).toHaveBeenCalledWith({ email: 'pianist@example.com', options: { emailRedirectTo: `${window.location.origin}/` } }));
+    const emailInput = screen.getByRole('textbox', { name: /email address/i }) as HTMLInputElement;
+    expect(emailInput.disabled).toBe(true);
+    fireEvent.change(emailInput, { target: { value: 'different@example.com' } });
     fireEvent.change(await screen.findByRole('textbox', { name: /email code/i }), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: /verify code/i }));
     await waitFor(() => expect(mocks.supabase.auth.verifyOtp).toHaveBeenCalledWith({ email: 'pianist@example.com', token: '123456', type: 'email' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('ACCOUNT-066: prevents concurrent email sends while the request is pending', async () => {
+    let resolveSend: ((value: { error: null }) => void) | undefined;
+    mocks.supabase.auth.signInWithOtp.mockImplementation(() => new Promise((resolve) => { resolveSend = resolve; }));
+    render(<AccountAuthDialog open onOpenChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: 'pianist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
+    expect(screen.getByRole('button', { name: /send code/i }).hasAttribute('disabled')).toBe(true);
+    expect(mocks.supabase.auth.signInWithOtp).toHaveBeenCalledOnce();
+    await act(async () => resolveSend?.({ error: null }));
+  });
+
+  it('ACCOUNT-066: disables Resend while a resend request is pending', async () => {
+    mocks.supabase.auth.signInWithOtp.mockResolvedValueOnce({ error: null });
+    let resolveResend: ((value: { error: null }) => void) | undefined;
+    mocks.supabase.auth.signInWithOtp.mockImplementationOnce(() => new Promise((resolve) => { resolveResend = resolve; }));
+    render(<AccountAuthDialog open onOpenChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: 'pianist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
+    await screen.findByRole('textbox', { name: /email code/i });
+    fireEvent.click(screen.getByRole('button', { name: /resend code/i }));
+    expect(screen.getByRole('button', { name: /resend code/i }).hasAttribute('disabled')).toBe(true);
+    expect(mocks.supabase.auth.signInWithOtp).toHaveBeenCalledTimes(2);
+    await act(async () => resolveResend?.({ error: null }));
+  });
+
+  it('ACCOUNT-066: resets the email view when the dialog closes', () => {
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return <><button type="button" onClick={() => setOpen(true)}>Open sign in</button><AccountAuthDialog open={open} onOpenChange={setOpen} /></>;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /open sign in/i }));
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeTruthy();
+  });
+
+  it('ACCOUNT-066: ignores a pending email request after its dialog has closed', async () => {
+    let resolveSend: ((value: { error: null }) => void) | undefined;
+    mocks.supabase.auth.signInWithOtp.mockImplementation(() => new Promise((resolve) => { resolveSend = resolve; }));
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return <><button type="button" onClick={() => setOpen(true)}>Open sign in</button><AccountAuthDialog open={open} onOpenChange={setOpen} /></>;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: /email address/i }), { target: { value: 'pianist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /open sign in/i }));
+    fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));
+    await act(async () => resolveSend?.({ error: null }));
+    expect(screen.getByRole('button', { name: /send code/i })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /email code/i })).toBeNull();
+  });
+
+  it('ACCOUNT-066: displays an OAuth callback failure passed by the account lifecycle', () => {
+    render(<AccountAuthDialog open initialStatus="Google sign-in failed. Reference: oauth-123." onOpenChange={() => {}} />);
+    expect(screen.getByRole('status').textContent).toContain('Google sign-in failed');
   });
 
   it('returns to the matching sign-in choices from the email view', () => {

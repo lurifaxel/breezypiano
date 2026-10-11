@@ -95,6 +95,7 @@ import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SE
 import { getSupabase } from '@/lib/supabase';
 import { readBrowserData, writeBrowserData } from '@/lib/browser-persistence';
 import { isOpenAiTranscriptionEnabled } from '@/lib/voice-activity';
+import { isInteractiveShortcutTarget } from '@/lib/global-keyboard-shortcuts';
 
 import { PianoKeyboard } from './piano-keyboard';
 import { SongChordOverview } from './song-chord-overview';
@@ -113,7 +114,7 @@ import { AccountSettings } from '@/app/components/account-settings';
 import { AccountAuthDialog } from './account-auth-dialog';
 import { SidebarAccountMenu } from './sidebar-account-menu';
 import { writeBrowserCredentials } from '@/lib/browser-persistence';
-import { parseNavigationState, serializeNavigationState, shouldShowNewSongShortcut, type AppView, type SongVisualMode } from '@/lib/navigation-state';
+import { parseNavigationState, serializeNavigationState, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape, type AppView, type SongVisualMode } from '@/lib/navigation-state';
 import { SpotifyTrackControls, type SpotifyPlaybackAccess } from './spotify-track-controls';
 import { SongHeaderLayout, SongPlaybackSettings } from './song-playback-settings';
 import { SpotifyTrackMenu } from './spotify-track-menu';
@@ -1229,6 +1230,7 @@ export function ChordExplorer({
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const target = event.target;
+        if (target instanceof HTMLElement && target.closest('[data-slot="dialog-content"]')) return;
         if (
           target instanceof HTMLElement &&
           target.matches('input, textarea, select, [contenteditable="true"]')
@@ -1241,12 +1243,7 @@ export function ChordExplorer({
       }
       const target = event.target;
       const isChordInput = target instanceof HTMLInputElement && target.getAttribute('aria-label')?.startsWith('Add chord to ');
-      if (
-        target instanceof HTMLElement &&
-        target.matches('input, textarea, select, [contenteditable="true"]')
-      ) {
-        if (!isChordInput) return;
-      }
+      if (isInteractiveShortcutTarget(target) && !isChordInput) return;
       if (activeViewRef.current === 'songs' && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) redoSongEditRef.current();
@@ -1279,7 +1276,7 @@ export function ChordExplorer({
     const handleComputerNoteDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.repeat) return;
       const target = event.target;
-      if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) return;
+      if (isInteractiveShortcutTarget(target)) return;
       const note = computerKeyboardNote(event.code, event.altKey, event.shiftKey);
       if (note === null) return;
       event.preventDefault();
@@ -1453,14 +1450,20 @@ export function ChordExplorer({
 
   const [activeView, setActiveView] = useState<AppView>('chord-explorer');
   const [authDialogOpen, setAuthDialogOpen] = useState(initialAuthOpen);
+  const [authDialogStatus, setAuthDialogStatus] = useState('');
   const handleAuthDialogChange = useCallback((open: boolean) => {
     setAuthDialogOpen(open);
+    if (!open) setAuthDialogStatus('');
     if (!open && initialAuthOpen) {
       const url = new URL(window.location.href);
       url.searchParams.delete('auth');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     }
   }, [initialAuthOpen]);
+  const handleOAuthCallbackError = useCallback((message: string) => {
+    setAuthDialogStatus(message);
+    setAuthDialogOpen(true);
+  }, []);
   const [settingsReturnView, setSettingsReturnView] = useState<Exclude<AppView, 'settings'>>('chord-explorer');
   const [activityUserId, setActivityUserId] = useState<string | null>(null);
   const [activitySummaryEnabled, setActivitySummaryEnabled] = useState(() => typeof window === 'undefined' || includeActivitySummary(window.localStorage, process.env.NODE_ENV));
@@ -1515,14 +1518,14 @@ export function ChordExplorer({
   useEffect(() => {
     if (activeView !== 'settings') return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (shouldCloseSettingsOnEscape(event.key, authDialogOpen)) {
         event.preventDefault();
         closeSettings();
       }
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [activeView, closeSettings]);
+  }, [activeView, authDialogOpen, closeSettings]);
   useEffect(() => {
     const refresh = () => setSettingsRevision((revision) => revision + 1);
     window.addEventListener('breezypiano-settings-change', refresh);
@@ -3544,7 +3547,19 @@ export function ChordExplorer({
         ))}
       </nav>
       </>
-      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={() => { void getSupabase()?.auth.signOut(); }} />
+      <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={async () => {
+        const supabase = getSupabase();
+        if (!supabase) throw new Error('Supabase is not configured.');
+        try {
+          const { error } = await supabase.auth.signOut();
+          if (error) throw error;
+          logAppEvent('account.sign_out.completed', { feature: 'account', operation: 'sign-out', stage: 'sidebar' });
+        } catch (error) {
+          const reference = reportAppError(error, { feature: 'account', operation: 'sign-out', stage: 'sidebar' });
+          logAppEvent('account.sign_out.failed', { feature: 'account', operation: 'sign-out', stage: 'sidebar' }, 'error');
+          throw new Error(reference ? `Sign out failed. Reference: ${reference}.` : 'Sign out failed.');
+        }
+      }} />
       {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
@@ -4040,12 +4055,12 @@ export function ChordExplorer({
 
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
-      <AccountAuthDialog open={authDialogOpen} onOpenChange={handleAuthDialogChange} />
+      <AccountAuthDialog key={authDialogStatus || 'default'} open={authDialogOpen} initialStatus={authDialogStatus} onOpenChange={handleAuthDialogChange} />
       <SettingsDialogFrame open={activeView === 'settings'} section={settingsSection} onSelect={setSettingsSection} onClose={closeSettings}>
-        {settingsSection === 'general' ? <div className="mx-auto mb-8 max-w-3xl px-1 pt-3 sm:px-0">
+        <div hidden={settingsSection !== 'general'} className="mx-auto mb-8 max-w-3xl px-1 pt-3 sm:px-0">
           <h1 className="mb-4 text-xl font-medium">Account sync</h1>
-          <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} onRequestSignIn={() => setAuthDialogOpen(true)} onAccountSummaryChange={updateSidebarAccount} />
-        </div> : null}
+          <AccountSettings data={accountData} onLoad={applyAccountData} showHeading={false} onLoadChats={(chats) => window.dispatchEvent(new CustomEvent('breezypiano-account-chat-load', { detail: chats }))} onAccountModeChange={setPersistenceMode} persistenceMode={accountMode} onAccountReadyChange={setAccountReady} onSpotifyEligibilityChange={setSpotifyEligibility} onReset={resetAccountData} onRequestSignIn={() => setAuthDialogOpen(true)} onAccountSummaryChange={updateSidebarAccount} onOAuthCallbackError={handleOAuthCallbackError} />
+        </div>
         {renderSettingsContent()}
       </SettingsDialogFrame>
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />

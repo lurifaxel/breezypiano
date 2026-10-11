@@ -58,4 +58,11 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
     expect(settings.className).toContain('focus:bg-white/5');
     expect(settings.querySelector('svg')?.getAttribute('class')).toContain('text-inherit');
   });
+
+  it('ACCOUNT-068: shows a retryable explanation when logout fails', async () => {
+    render(<SidebarAccountMenu signedIn email="axel.norell@gmail.com" plan="Pianista" collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={async () => { throw new Error('network unavailable'); }} />);
+    fireEvent.click(screen.getByRole('button', { name: /account: axel, pianista/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/could not log out/i);
+  });
 });

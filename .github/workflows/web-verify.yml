@@ -98,6 +98,19 @@ jobs:
         run: supabase db push --linked --dry-run
       - name: Apply production migrations
         run: supabase db push --linked --yes
+      - name: Push hosted Auth template
+        run: |
+          auth_config_dir="$(mktemp -d)"
+          trap 'rm -rf "$auth_config_dir"' EXIT
+          mkdir -p "$auth_config_dir/supabase/templates"
+          cp supabase/templates/magic_link.html "$auth_config_dir/supabase/templates/magic_link.html"
+          cat > "$auth_config_dir/supabase/config.toml" <<'EOF'
+          [auth.email.template.magic_link]
+          subject = "Your Breezy Piano sign-in code"
+          content_path = "./supabase/templates/magic_link.html"
+          EOF
+          supabase config diff --workdir "$auth_config_dir" --project-ref "$SUPABASE_PROJECT_REF"
+          supabase config push --workdir "$auth_config_dir" --project-ref "$SUPABASE_PROJECT_REF" --yes
       - name: Install Vercel CLI
         run: npm install --global vercel@59.26.0
       - name: Pull production project settings
