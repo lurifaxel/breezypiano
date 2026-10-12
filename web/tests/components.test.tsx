@@ -230,6 +230,12 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
     expect(screen.getByText('General settings')).toBeTruthy();
   });
 
+  it('SETTINGS-60: opens with focus on the Settings heading, not the selected Account category', async () => {
+    render(<SettingsDialogFrame open section="general" onSelect={vi.fn()} onClose={vi.fn()}><div>General settings</div></SettingsDialogFrame>);
+    const heading = screen.getByTestId('settings-modal-header');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
   it('SETTINGS-51: keeps settings children mounted when the modal closes', () => {
     const mounted = vi.fn();
     const unmounted = vi.fn();

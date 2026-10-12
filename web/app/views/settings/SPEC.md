@@ -62,6 +62,7 @@
 - SETTINGS-50: Local development AI settings provide an enabled-by-default toggle for including practice activity in AI context; the setting is browser-local and absent in production.
 - SETTINGS-51: Account authentication and synchronization stay mounted while Settings is closed or another category is selected; only the Account panel is hidden.
 - SETTINGS-59: On narrow screens, settings categories stack above the content and remain horizontally scrollable without squeezing controls.
+- SETTINGS-60: Opening Settings focuses its heading so the selected category does not appear keyboard-focused until the user navigates to it.
 - SETTINGS-56: Development Diagnostics provides a browser-local Voice traces toggle in Diagnostics, enabled by default, that controls visibility of voice transcripts in chat and retains the choice after reload.
 - SETTINGS-57: Development Diagnostics provides an off-by-default Save voice clips toggle that explains audio and transcript capture, retains its choice locally, and is absent in production.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.

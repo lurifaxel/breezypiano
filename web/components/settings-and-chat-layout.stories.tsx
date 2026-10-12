@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import {
   Activity,
   Keyboard,
@@ -157,6 +157,7 @@ export const SettingsModal: Story = {
     await expect(page.getByText('Chord explorer workspace'), 'SETTINGS-056: the current app view remains behind Settings').toBeInTheDocument();
     await expect(await page.findByRole('dialog', { name: 'Settings' }), 'SETTINGS-056: Settings opens as a dialog').toBeInTheDocument();
     await expect(page.getByRole('navigation', { name: 'Settings categories' })).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement, 'SETTINGS-60: opening Settings focuses its heading without focusing Account').toBe(page.getByTestId('settings-modal-header')));
     await expect(page.getByRole('button', { name: 'AI' })).toBeInTheDocument();
     await fireEvent.click(page.getByRole('button', { name: 'MIDI' }));
     await expect(page.getByRole('button', { name: 'MIDI' })).toHaveAttribute('aria-current', 'page');
