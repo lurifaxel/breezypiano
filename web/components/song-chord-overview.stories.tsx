@@ -42,21 +42,24 @@ export const Expanded: Story = {
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
     const chordNames = canvas.getAllByTestId('song-chord-label');
     await expect(canvas.queryByTestId('song-chord-roman-numeral')).toBeNull();
-    await expect(miniKeyboards.every((keyboard) => keyboard.getBoundingClientRect().width < keyboard.closest('[data-testid="song-chord-keyboard-track"]')!.querySelector('[data-testid="song-chord-pitch-grid"]')!.getBoundingClientRect().width)).toBe(true);
+    const keyCounts = miniKeyboards.map((keyboard) => keyboard.querySelectorAll('[data-midi]').length);
+    await expect(new Set(keyCounts).size, 'SONG-CHORD-OVERVIEW-023: every chord displays the same number of keys').toBe(1);
+    const keyboardWidths = miniKeyboards.map((keyboard) => keyboard.getBoundingClientRect().width);
+    await expect(Math.max(...keyboardWidths) - Math.min(...keyboardWidths), 'SONG-CHORD-OVERVIEW-023: chord keyboards all span the shared key range').toBeLessThan(0.05);
     for (const [index, keyboard] of miniKeyboards.entries()) {
       const pitches = [...keyboard.querySelectorAll<HTMLElement>('[data-midi]')].map((key) => Number(key.dataset.midi));
       await expect(Math.max(...pitches) - Math.min(...pitches), `PIA-30-OVERVIEW-003: ${chordNames[index]?.textContent ?? 'each chord'} keyboard spans at least one octave`).toBeGreaterThanOrEqual(12);
     }
     const tonicKeyPositions = miniKeyboards.map((keyboard) => keyboard.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().left);
     await expect(tonicKeyPositions.every((left) => Math.abs(left - tonicKeyPositions[0]!) < 0.05), 'PIA-30-OVERVIEW-003: song tonic remains horizontally aligned across rows').toBe(true);
-    await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size).toBeGreaterThan(1);
+    await expect(new Set(miniKeyboards.map((keyboard) => (keyboard as HTMLElement).style.left)).size, 'SONG-CHORD-OVERVIEW-023: the shared keyboard range stays aligned to the song key').toBe(1);
     await expect(new Set(chordNames.map((name) => (name as HTMLElement).style.left)).size).toBe(1);
     const leftmostKeyboard = [...miniKeyboards].sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)[0]!;
     const sharedNameBox = chordNames[0]!.getBoundingClientRect();
     await expect(leftmostKeyboard.getBoundingClientRect().left - sharedNameBox.right, 'PIA-30-OVERVIEW-015: labels align left of the leftmost chord keyboard').toBeLessThanOrEqual(20);
     await expect(miniKeyboards[0]!.getBoundingClientRect().top - canvas.getByTestId('song-key-marker').getBoundingClientRect().bottom, 'PIA-30-OVERVIEW-021: keyboards start close below the song key').toBeLessThanOrEqual(8);
     for (const [index, keyboard] of miniKeyboards.entries()) {
-      if (index > 0) await expect(keyboard.getBoundingClientRect().top - miniKeyboards[index - 1]!.getBoundingClientRect().bottom, 'PIA-30-OVERVIEW-021: adjacent keyboard rows have at most 4px gap').toBeLessThanOrEqual(4);
+      if (index > 0) await expect(keyboard.getBoundingClientRect().top - miniKeyboards[index - 1]!.getBoundingClientRect().bottom, 'PIA-30-OVERVIEW-021: adjacent keyboard rows have at most 8px gap').toBeLessThanOrEqual(8);
     }
     for (const [index, name] of chordNames.entries()) {
       const nameBox = name.getBoundingClientRect();

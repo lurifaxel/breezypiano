@@ -60,7 +60,7 @@ describe('ACCOUNT-061/062: sidebar account actions', () => {
   it('uses the regular sidebar hover color and balanced bottom spacing', () => {
     render(<SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} />);
     const wrapper = screen.getByTestId('sidebar-account-menu');
-    expect(wrapper.className).toContain('pb-4');
+    expect(wrapper.className).toContain('pb-2');
     fireEvent.click(screen.getByRole('button', { name: /anonymous, gratis/i }));
     const settings = screen.getByRole('menuitem', { name: 'Settings' });
     expect(settings.className).toContain('focus:bg-white/5');

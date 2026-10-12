@@ -1,11 +1,13 @@
 export type SongViewFeatures = {
   classicNotes: boolean;
   fallingNotes: boolean;
+  sectionRepeatControls: boolean;
 };
 
 export const readSongViewFeatures = (env: Record<string, string | undefined>): SongViewFeatures => ({
   classicNotes: env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES !== '0',
   fallingNotes: env.NEXT_PUBLIC_ENABLE_FALLING_NOTES !== '0',
+  sectionRepeatControls: env.NEXT_PUBLIC_ENABLE_SECTION_REPEAT_CONTROLS === '1',
 });
 
 export const songViewFeatures = readSongViewFeatures(process.env);

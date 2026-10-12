@@ -250,9 +250,12 @@ export const SignedInAccountMenuOpen: Story = {
 };
 
 export const AnonymousAccountMenuOpen: Story = {
-  render: () => <main className="min-h-screen bg-background p-6 font-sans text-foreground"><aside className="flex h-[680px] w-64 flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4"><SidebarBrand collapsed={false} /><nav className="min-h-0 flex-1" /><SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} /></aside></main>,
+  beforeEach: () => { applyAppearanceTheme(document, 'light'); return () => applyAppearanceTheme(document, 'light'); },
+  render: () => <main data-app-shell className="min-h-screen bg-background p-6 font-sans text-foreground"><aside className="flex h-[680px] w-64 flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4"><SidebarBrand collapsed={false} /><nav className="min-h-0 flex-1" /><SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} /></aside></main>,
   play: async () => {
     const page = within(document.body);
+    const menu = await page.findByRole('menu');
+    await expect(getComputedStyle(menu).backgroundColor, 'ACCOUNT-065: light theme account popup uses the palette surface').toBe(getComputedStyle(document.documentElement).getPropertyValue('--card').trim());
     await expect(page.queryByText(/@/), 'ACCOUNT-062: anonymous menu does not show an email').not.toBeInTheDocument();
     await expect(await page.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
     await expect(page.getByRole('separator')).toBeInTheDocument();

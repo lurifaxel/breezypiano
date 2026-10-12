@@ -104,12 +104,18 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-30-OVERVIEW-017: Narrow chord overviews scroll the shared key labels and chord rows together, keeping each chord name visible beside its keyboard.
 - PIA-30-OVERVIEW-018: Every overview keyboard key has the same rendered width as the matching key on the global piano at the same viewport size.
 - PIA-30-OVERVIEW-020: Overview keys render at least 95% of the global piano's key height at each responsive breakpoint.
-- PIA-30-OVERVIEW-021: Overview keyboard rows have at most 4px of vertical gap, and the first keyboard begins within 8px of the song-key label.
+- PIA-30-OVERVIEW-021: Overview keyboard rows have at most 8px of vertical gap, and the first keyboard begins within 8px of the song-key label.
 - SONG-CHORD-OVERVIEW-022: Each overview keyboard starts and ends on a white key so its edge black keys are fully visible.
+- SONG-CHORD-OVERVIEW-023: Every chord keyboard in one overview displays the same number of keys, aligned to the song key.
 - SONG-LAYOUT-001: On desktop, the selected song content fills the available middle pane width without reserving an empty secondary column.
 - SONG-LAYOUT-002: [manual] The selected song has no enclosing card; its controls, overview, and sections sit directly in the centered middle pane.
 - SONG-LAYOUT-003: When a song is selected, the Songs page header shows its editable title and `By` artist, while the main song card does not duplicate those fields.
 - SONG-LAYOUT-025: Section names and section speaker controls have transparent backgrounds at rest, focus, and hover.
+- SONG-LAYOUT-032: Section repeat multiplier controls are hidden by default; `NEXT_PUBLIC_ENABLE_SECTION_REPEAT_CONTROLS=1` restores them without changing repeat behavior.
+- SONG-LAYOUT-033: Disabling classic notes and falling notes leaves Chords as the only visible song view; the other implementations remain available when enabled.
+- SONG-LAYOUT-034: Section headers omit the clone icon and place speaker, collapse, and remove controls beside the section name; controls appear on hover or keyboard focus.
+- SONG-LAYOUT-035: Section drag handles appear on hover or focus and float just left of the section name without entering the sidebar; the name begins at the former handle's left edge.
+- SONG-CHORD-REMOVE-001: Chord shard delete controls use the theme primary color on hover, which is blue in the light theme.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
 - SONG-LAYOUT-018: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
 - SONG-LAYOUT-006: The editable song key appears beside the selected song title and artist, outside the overview body.
@@ -122,7 +128,10 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-015: The transpose offset has a tooltip that states the current semitone shift, including when the offset is zero.
 - SONG-LAYOUT-016: The Songs index uses the same maximum width as Chord Explorer and Pinned chords; selected song content fills the available middle pane.
 - SONG-LAYOUT-017: The Chords overview heading uses neutral uppercase tracked subsection styling, with its collapse chevron on the same baseline.
-- SONG-LAYOUT-026: In Chords mode, the expanded Chords overview and song sections display side by side with a vertical divider when the song pane is at least 820px wide; narrower panes stack the overview before the sections. Collapsing the overview returns to one column with the minimized overview at the top and sections using the full width. Voice commands to collapse or expand the overview produce the same layout transitions.
+- SONG-LAYOUT-026: In Chords mode, song chords and lyrics occupy the left desktop pane, and the expanded overview occupies the right pane. The default split is equal, with a vertical divider when the song pane is at least 820px wide; narrower panes stack the overview before the sections. Voice commands collapse or expand the overview.
+- SONG-LAYOUT-029: On wide screens, users resize the expanded overview and song panes by dragging their divider, using its arrow-key controls, or asking the voice coach. The default split is equal, each pane retains at least 320px, and voice resize requests set the overview share between 30% and 70%.
+- SONG-LAYOUT-030: Section repeat multipliers align directly after section content instead of at the far right.
+- SONG-LAYOUT-031: With the overview minimized, the song content forms a horizontally centered, content-width column capped by the available pane width.
 - SONG-LAYOUT-027: Main page content uses the shared 12–16px responsive page gutter; selected song content fills the available pane width so the overview and sections are not narrowed by a centered max-width cap.
 - SONG-LAYOUT-028: The chord overview keyboard strip starts at the pane gutter instead of centering in the available width.
 - SONG-LAYOUT-010: The selected song chord overview begins close below the page header.

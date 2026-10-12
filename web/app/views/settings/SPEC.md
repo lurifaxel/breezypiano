@@ -11,7 +11,7 @@
 - PIA-33-APPEARANCE-009: Light-theme played-key outlines and glows use the blue key accent, including strong chord matches.
 - PIA-33-APPEARANCE-010: The AI coach launcher uses the current theme's primary color.
 - PIA-33-APPEARANCE-011: Focusing the AI composer does not change its surface or outline in either theme.
-- PIA-33-APPEARANCE-012: The global piano dock shadow uses half its previous opacity.
+- PIA-33-APPEARANCE-012: The global piano dock has no shadow above it.
 - PIA-33-APPEARANCE-013: AI user messages align to the right in every theme and message source.
 - PIA-33-APPEARANCE-014: Piano keys release immediately without retaining their active color during a transition.
 - PIA-33-APPEARANCE-015: Preview black keys remain fully opaque over the white keys.

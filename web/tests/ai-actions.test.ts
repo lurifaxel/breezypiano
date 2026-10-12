@@ -48,6 +48,15 @@ void test('SONG-LAYOUT-026/PIA-30-OVERVIEW-011: voice can expand or collapse a s
   assert.equal(validateAiAction({ type: 'set_song_chord_overview', songId: 'song-1', expanded: 'yes' }), null);
 });
 
+void test('SONG-LAYOUT-029: voice can resize song panes within supported bounds', () => {
+  const action = { type: 'set_song_chord_pane_split', songId: 'song-1', overviewPercent: 65 } as const;
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(requiresAiConfirmation(action), false);
+  assert.match(describeAiAction(action), /Set song overview width to 65%/);
+  assert.equal(validateAiAction({ ...action, overviewPercent: 29 }), null);
+  assert.equal(validateAiAction({ ...action, overviewPercent: 71 }), null);
+});
+
 void test('PIA-30-OVERVIEW-011: voice can operate the song key editor', () => {
   for (const operation of ['open', 'fill', 'save', 'cancel'] as const) {
     const action = { type: 'set_song_key_editor', songId: 'song-1', operation, songKey: operation === 'fill' ? 'D' : null } as const;

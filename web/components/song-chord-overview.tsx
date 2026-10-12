@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
-import { parseSongKey, songChordOverviewKeyboardRange, type SongChordOverviewItem } from '@/lib/song-chord-overview';
+import { parseSongKey, type SongChordOverviewItem } from '@/lib/song-chord-overview';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
 import { cn } from '@/lib/utils';
@@ -51,15 +51,9 @@ export function SongChordOverview({
   const midiKeys = Array.from({ length: range.endMidi - range.startMidi + 1 }, (_, index) => range.startMidi + index);
   const whiteKeys = midiKeys.filter((midi) => !isBlackKey(midi));
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
+  const songKeyAnchorUnits = keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
   const labelGutter = `${Math.max(0, ...chords.map(({ name }) => name.length))}ch + 1rem`;
-  const chordKeyboardLeft = (chord: SongChordOverviewItem) => {
-    const { startMidi: rowStart, endMidi: rowEnd } = songChordOverviewKeyboardRange(range.tonicMidi, chord.midiNotes);
-    const rowWhiteKeys = Array.from({ length: rowEnd - rowStart + 1 }, (_, index) => rowStart + index).filter((midi) => !isBlackKey(midi));
-    const rowTonicOffset = rowWhiteKeys.filter((midi) => midi < range.tonicMidi).length + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
-    const songKeyAnchorUnits = keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
-    return ((songKeyAnchorUnits - rowTonicOffset) / whiteKeys.length) * 100;
-  };
-  const chordLabelLeft = chords.length ? Math.min(...chords.map(chordKeyboardLeft)) : 0;
+  const chordLabelLeft = 0;
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -115,16 +109,10 @@ export function SongChordOverview({
   }, []);
 
   const miniKeyboard = (chord: SongChordOverviewItem) => {
-    const { startMidi: rowStart, endMidi: rowEnd } = songChordOverviewKeyboardRange(range.tonicMidi, chord.midiNotes);
-    const rowMidiKeys = Array.from(
-      { length: rowEnd - rowStart + 1 },
-      (_, index) => rowStart + index,
-    );
-    const rowWhiteKeys = rowMidiKeys.filter((midi) => !isBlackKey(midi));
-    const rowTonicOffset = rowWhiteKeys.filter((midi) => midi < range.tonicMidi).length + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
-    const songKeyAnchorUnits = keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
+    const rowMidiKeys = midiKeys;
+    const rowWhiteKeys = whiteKeys;
     const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
-    const left = `${((songKeyAnchorUnits - rowTonicOffset) / whiteKeys.length) * 100}%`;
+    const left = '0%';
 
     return (
       <div data-testid="song-chord-keyboard-track" className="relative h-[92px] w-max sm:h-[124px] lg:h-[140px]">
@@ -214,7 +202,7 @@ export function SongChordOverview({
     {expanded ? <div className="space-y-0">
       <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">
       <div className="w-max space-y-0" style={{ paddingLeft: `calc(${labelGutter})` }}>
-      <div className="space-y-0">
+      <div className="space-y-1">
         {chords.map((chord) => <fieldset
             key={chord.name}
             data-testid="song-chord-overview-row"

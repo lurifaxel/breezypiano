@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent } from 'storybook/test';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
+import { enabledSongViewModes, songViewFeatures } from '../lib/song-view-features';
 import { ChordExplorer } from './chord-explorer';
 
 type SongFixture = {
@@ -195,7 +196,7 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-013', Boolean(transpose && !transpose.textContent?.includes('Transpose') && transposeButtons.length === 4 && transposeButtons.every((button) => button.title) && transposeItems[0] === songKey && transposeItems[1] === transposeButtons[1] && transposeItems[2] === transpose?.querySelector('[aria-live="polite"]') && transposeItems[3] === transposeButtons[2] && transpose.querySelector('[aria-live="polite"]')?.textContent?.trim() === '0'), 'Transpose controls show key, decrement, offset, increment, and reset in order, with tooltips and no label.');
     assertRequirement('SONG-LAYOUT-009', Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'Display modes must be vertically centered in a joined segmented control.');
     const visualModeButtons = [...(viewGroup?.querySelectorAll('button') ?? [])];
-    assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length >= 2 && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Visual modes must be icon-only, tooltip-labeled, and inside song playback controls.');
+    assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length === enabledSongViewModes(songViewFeatures).length && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Only enabled visual modes appear as icon-only, tooltip-labeled controls inside song playback controls.');
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-027', Boolean(songContent?.className.includes('max-w-none') && songContent.className.includes('px-[var(--page-gutter)]')), 'Selected song content fills its pane and uses the shared page gutter.');
     const overviewScroll = overview?.querySelector<HTMLElement>('[data-testid="song-chord-overview-scroll"]');
@@ -204,7 +205,8 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
     const isWideSongPane = chordLayout!.getBoundingClientRect().width >= 820;
     if (isWideSongPane) {
-      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 2 && overviewPane!.getBoundingClientRect().right < sectionsPane!.getBoundingClientRect().left && getComputedStyle(overviewPane!).borderRightWidth === '1px'), 'An expanded overview and song sections use separate desktop columns with a vertical divider.');
+      const paneResizer = chordLayout!.querySelector<HTMLElement>('[data-testid="song-chord-pane-resizer"]');
+      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 3 && sectionsPane!.getBoundingClientRect().right <= paneResizer!.getBoundingClientRect().left && paneResizer!.getBoundingClientRect().right <= overviewPane!.getBoundingClientRect().left && Math.abs(sectionsPane!.getBoundingClientRect().top - overviewPane!.getBoundingClientRect().top) < 2 && getComputedStyle(paneResizer!).display !== 'none'), `Song sections occupy the left column and the overview occupies the right column on the same row (grid ${getComputedStyle(chordLayout!).gridTemplateColumns}; sections ${sectionsPane!.getBoundingClientRect().left}-${sectionsPane!.getBoundingClientRect().right} at ${sectionsPane!.getBoundingClientRect().top}; divider ${paneResizer!.getBoundingClientRect().left}-${paneResizer!.getBoundingClientRect().right}; overview ${overviewPane!.getBoundingClientRect().left} at ${overviewPane!.getBoundingClientRect().top}; display ${getComputedStyle(paneResizer!).display}).`);
       const originalSongContentWidth = songContent!.style.width;
       songContent!.style.width = '700px';
       assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top), 'A narrow song pane stacks the expanded overview before its sections.');
@@ -213,14 +215,32 @@ export const SelectedSongHeaderControls: Story = {
       assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top && getComputedStyle(overviewPane!).borderRightWidth === '0px'), 'A narrow viewport stacks the expanded overview before its sections without a divider.');
     }
     await userEvent.click(overviewToggle!);
-    assertRequirement('SONG-LAYOUT-026', Boolean(chordLayout?.getAttribute('data-overview-expanded') === 'false' && getComputedStyle(chordLayout).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top && Math.abs(sectionsPane!.getBoundingClientRect().width - chordLayout!.getBoundingClientRect().width) < 2), 'Collapsing the overview stacks its heading above full-width song sections.');
+    const minimizedLayoutRect = chordLayout!.getBoundingClientRect();
+    const songContentRect = songContent!.getBoundingClientRect();
+    const minimizedLayoutCentered = Math.abs((minimizedLayoutRect.left + minimizedLayoutRect.right) / 2 - (songContentRect.left + songContentRect.right) / 2) < 2;
+    const minimizedLayoutFits = songContentRect.width > 600 ? minimizedLayoutRect.width < songContentRect.width - 80 : minimizedLayoutRect.width <= songContentRect.width;
+    assertRequirement('SONG-LAYOUT-031', Boolean(chordLayout?.getAttribute('data-overview-expanded') === 'false' && minimizedLayoutCentered && minimizedLayoutFits), `Minimized overview content is centered and fits its available width (layout ${minimizedLayoutRect.left}-${minimizedLayoutRect.right}; parent ${songContentRect.left}-${songContentRect.right}).`);
+    const sectionRepeat = songContent!.querySelector<HTMLElement>('[aria-label^="Repeat section"]');
+    assertRequirement('SONG-LAYOUT-032', songViewFeatures.sectionRepeatControls ? Boolean(sectionRepeat) : sectionRepeat === null, 'Section repeat controls follow their feature flag.');
+    const section = songContent!.querySelector<HTMLElement>('[data-section-id]');
+    const sectionActions = section?.querySelector<HTMLElement>('[data-testid="section-header-actions"]');
+    const dragHandle = section?.querySelector<HTMLElement>('[data-testid="section-drag-handle"]');
+    assertRequirement('SONG-LAYOUT-034', Boolean(section && sectionActions && !section.querySelector('[aria-label^="Clone "]') && sectionActions.querySelector('[aria-label^="Play "]') && sectionActions.querySelector('[aria-label^="Collapse "]') && sectionActions.querySelector('[aria-label^="Remove "]') && getComputedStyle(sectionActions).opacity === '0' && sectionActions.className.includes('group-hover/section:opacity-100') && sectionActions.className.includes('group-focus-within/section:opacity-100')), 'Section actions sit beside the name, omit cloning, and reveal on hover or focus.');
+    assertRequirement('SONG-LAYOUT-035', Boolean(dragHandle && getComputedStyle(dragHandle).position === 'absolute' && getComputedStyle(dragHandle).opacity === '0' && dragHandle.className.includes('group-hover/section:opacity-100') && dragHandle.className.includes('focus-visible:opacity-100')), 'Section drag handles float outside the name row and reveal on hover or focus.');
+    const chordDelete = songContent!.querySelector<HTMLButtonElement>('[aria-label="Remove C"]');
+    assertRequirement('SONG-CHORD-REMOVE-001', Boolean(chordDelete?.className.includes('hover:text-primary')), 'Chord shard deletion uses the theme primary hover color.');
     await userEvent.click(overview!.querySelector('[data-testid="song-chord-overview-toggle"]')!);
-    await userEvent.click(canvasElement.querySelector('[aria-label="Show classical notes"]')!);
-    await userEvent.click(canvasElement.querySelector('[data-testid="song-key-marker"]')!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const keyEditor = canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]');
-    assertRequirement('SONG-LAYOUT-014', Boolean(keyEditor), 'The song key editor opens from Notes mode.');
-    await userEvent.click(keyEditor!.querySelector('[aria-label="Cancel key edit"]')!);
+    const classicalNotesToggle = canvasElement.querySelector<HTMLElement>('[aria-label="Show classical notes"]');
+    if (classicalNotesToggle) {
+      await userEvent.click(classicalNotesToggle);
+      await userEvent.click(canvasElement.querySelector('[data-testid="song-key-marker"]')!);
+      for (let attempt = 0; attempt < 80 && !canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+      const keyEditor = canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]');
+      assertRequirement('SONG-LAYOUT-014', Boolean(keyEditor), 'The song key editor opens from Notes mode when that view is enabled.');
+      await userEvent.click(keyEditor!.querySelector('[aria-label="Cancel key edit"]')!);
+    } else {
+      assertRequirement('SONG-LAYOUT-033', visualModeButtons.length === 1, 'Chords is the only view when notes modes are disabled.');
+    }
     await userEvent.click(canvasElement.querySelector('[aria-label="Show chords"]')!);
     await userEvent.click(canvasElement.querySelector('[aria-label="Open AI coach"]')!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
@@ -228,6 +248,110 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('NAV-14', mainPaneWidth >= 320, `Opening the AI coach preserves a 320px main pane (found ${mainPaneWidth}px).`);
     assertRequirement('NAV-13', window.localStorage.getItem('breezypiano-sidebar-width') === '460', 'Clamping around the AI coach preserves the preferred sidebar width.');
     await userEvent.click(canvasElement.querySelector('[aria-label="Close AI coach"]')!);
+  },
+};
+
+export const BalancedOverviewWithCollapsedSidebar: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G Am F'));
+    window.localStorage.setItem('breezypiano-sidebar-collapsed', 'true');
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-layout"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const sidebar = canvasElement.querySelector<HTMLElement>('[data-testid="sidebar"]');
+    const layout = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-layout"]');
+    const overview = layout?.querySelector<HTMLElement>('[data-testid="song-chord-overview-pane"]');
+    const sections = layout?.querySelector<HTMLElement>('[data-testid="song-sections-pane"]');
+    await expect(sidebar, 'SONG-LAYOUT-026: collapsed sidebar state renders').toHaveAttribute('data-collapsed', 'true');
+    await expect(layout, 'SONG-LAYOUT-026: selected song uses the expanded overview layout').toHaveAttribute('data-overview-expanded', 'true');
+    await expect(Math.abs(overview!.getBoundingClientRect().width - sections!.getBoundingClientRect().width), 'SONG-LAYOUT-026: overview and chords share desktop width equally').toBeLessThan(8);
+  },
+};
+
+export const CenteredMinimizedOverview: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G Am F'));
+    window.localStorage.setItem('breezypiano-sidebar-collapsed', 'true');
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-layout"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const layout = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-layout"]');
+    const overview = layout?.querySelector<HTMLElement>('[data-testid="song-chord-overview-pane"]');
+    const sections = layout?.querySelector<HTMLElement>('[data-testid="song-sections-pane"]');
+    const songContent = canvasElement.querySelector<HTMLElement>('[data-testid="songs-content"]');
+    await expect(layout, 'SONG-LAYOUT-031: selected song layout renders').not.toBeNull();
+    await userEvent.click(canvasElement.querySelector('[data-testid="song-chord-overview-toggle"]')!);
+    const layoutRect = layout!.getBoundingClientRect();
+    const parentRect = songContent!.getBoundingClientRect();
+    await expect(layout, 'SONG-LAYOUT-031: overview is minimized').toHaveAttribute('data-overview-expanded', 'false');
+    await expect(Math.abs((layoutRect.left + layoutRect.right) / 2 - (parentRect.left + parentRect.right) / 2), 'SONG-LAYOUT-031: minimized pane is centered').toBeLessThan(2);
+    if (parentRect.width > 600) await expect(layoutRect.width, 'SONG-LAYOUT-031: desktop minimized pane fits its contents').toBeLessThan(parentRect.width - 80);
+    else await expect(layoutRect.width, 'SONG-LAYOUT-031: narrow minimized pane fits the available width').toBeLessThanOrEqual(parentRect.width);
+    await expect(overview!.getBoundingClientRect().top).toBeLessThan(sections!.getBoundingClientRect().top);
+  },
+};
+
+export const ResizableChordPanes: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G Am F'));
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-layout"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const layout = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-layout"]');
+    const overview = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-overview-pane"]');
+    const divider = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-pane-resizer"]');
+    await expect(layout, 'SONG-LAYOUT-029: wide song pane renders').not.toBeNull();
+    await expect(layout, 'SONG-LAYOUT-029: overview starts expanded').toHaveAttribute('data-overview-expanded', 'true');
+    await expect(divider, 'SONG-LAYOUT-029: adjustable pane divider renders').not.toBeNull();
+    await expect(divider, 'SONG-LAYOUT-029: divider is keyboard accessible').toHaveAttribute('role', 'separator');
+    if (layout!.getBoundingClientRect().width < 820) {
+      await expect(getComputedStyle(divider!).display, 'SONG-LAYOUT-026: narrow panes hide the desktop divider').toBe('none');
+      return;
+    }
+    const originalWidth = overview!.getBoundingClientRect().width;
+    const layoutRect = layout!.getBoundingClientRect();
+    const pointerX = layoutRect.left + layoutRect.width * 0.35;
+    const dividerRect = divider!.getBoundingClientRect();
+    await userEvent.pointer([
+      { target: divider!, keys: '[MouseLeft>]', coords: { clientX: dividerRect.left + 12, clientY: dividerRect.top + 12 } },
+      { target: divider!, coords: { clientX: pointerX, clientY: dividerRect.top + 12 } },
+      { target: divider!, keys: '[/MouseLeft]', coords: { clientX: pointerX, clientY: dividerRect.top + 12 } },
+    ]);
+    await new Promise(requestAnimationFrame);
+    await expect(overview!.getBoundingClientRect().width, `SONG-LAYOUT-029: dragging the divider widens the overview pane (initial ${originalWidth}; layout ${layoutRect.left}-${layoutRect.right}; pointer ${pointerX}; divider value ${divider!.getAttribute('aria-valuenow')})`).toBeGreaterThan(originalWidth + 80);
+    const resizedWidth = overview!.getBoundingClientRect().width;
+    const resizedPercent = Number(divider!.getAttribute('aria-valuenow'));
+    divider!.focus();
+    divider!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    await expect(overview!.getBoundingClientRect().width, 'SONG-LAYOUT-029: arrow keys resize the overview pane').toBeLessThan(resizedWidth);
+    await expect(Number(divider!.getAttribute('aria-valuenow')), 'SONG-LAYOUT-029: arrow-key resize updates the accessible value').toBe(resizedPercent - 5);
+  },
+};
+
+export const AiCoachHeaderAndPianoEdges: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G Am F'));
+  },
+  play: async ({ canvasElement }) => {
+    const header = canvasElement.querySelector<HTMLElement>('[data-testid="app-page-header"]');
+    const launcher = canvasElement.querySelector<HTMLElement>('[aria-label="Open AI coach"]');
+    await expect(header, 'LAYOUT-005: app header renders').not.toBeNull();
+    await expect(launcher, 'LAYOUT-005: AI coach launcher renders').not.toBeNull();
+    await userEvent.click(launcher!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const coach = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"]');
+    await expect(coach, 'LAYOUT-005: AI coach opens').not.toBeNull();
+    await expect(Math.abs(header!.getBoundingClientRect().right - coach!.getBoundingClientRect().left), 'LAYOUT-005: top bar reaches the AI coach without a gap').toBeLessThan(1);
+    const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    await expect(dock!.className, 'PIA-33-APPEARANCE-012: global piano shadow is removed').not.toContain('shadow-');
+    await expect(getComputedStyle(dock!).boxShadow, 'PIA-33-APPEARANCE-012: global piano shadow is removed').toBe('none');
   },
 };
 
@@ -252,6 +376,9 @@ export const AiCoachThemeControls: Story = {
     await userEvent.click(launcher!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const composer = canvasElement.querySelector<HTMLElement>('[data-testid="ai-composer-surface"]');
+    applyAppearanceTheme(document, 'light');
+    await expect(composer, 'APP-THEME-002: light theme AI composer renders').not.toBeNull();
+    await expect(getComputedStyle(composer!).backgroundColor, 'APP-THEME-002: AI composer uses the same light surface as the top bar').toBe('rgb(244, 245, 246)');
     const input = canvasElement.querySelector<HTMLTextAreaElement>('[data-ai-composer]');
     const messagesPane = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"] .min-h-0.flex-1');
     const coach = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"]');
@@ -307,8 +434,6 @@ export const AiCoachThemeControls: Story = {
       input!.blur();
     }
     const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
-    await expect(dock!.className, 'PIA-33-APPEARANCE-012: global piano shadow uses half opacity').toContain('shadow-[0_-20px_60px_rgb(0_0_0/22.5%)]');
-    await expect(getComputedStyle(dock!).boxShadow, 'PIA-33-APPEARANCE-012: global piano shadow is visible').not.toBe('none');
     const sidebar = canvasElement.querySelector<HTMLElement>('[data-testid="sidebar"]');
     const settingsButton = [...sidebar!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Settings');
     const settingsFooter = settingsButton?.parentElement;
@@ -339,6 +464,18 @@ export const LightThemeChordDuration: Story = {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-duration-handle]'); attempt++) {
       await new Promise((resolve) => window.setTimeout(resolve, 50));
     }
+    const pageHeader = canvasElement.querySelector<HTMLElement>('[data-testid="app-page-header"]');
+    await expect(pageHeader, 'APP-THEME-001: song view renders its themed top bar').not.toBeNull();
+    await expect(getComputedStyle(pageHeader!).backgroundColor, 'APP-THEME-002: light theme top bar uses its neutral surface token').toBe('rgb(244, 245, 246)');
+    const appCanvas = canvasElement.querySelector<HTMLElement>('[data-app-shell]');
+    await expect(getComputedStyle(appCanvas!).backgroundColor, 'APP-THEME-002: light theme app canvas is near white').toBe('oklch(0.995 0.003 255)');
+    await expect(getComputedStyle(canvasElement.querySelector<HTMLElement>('[data-theme-backdrop]')!).display, 'APP-THEME-002: light theme removes warm decorative gradients').toBe('none');
+    const neutralSurface = canvasElement.querySelector<HTMLElement>('[class~="bg-white/5"]');
+    await expect(neutralSurface, 'APP-THEME-001: song view renders a neutral translucent surface').not.toBeNull();
+    await expect(getComputedStyle(neutralSurface!).backgroundColor, 'APP-THEME-001: light theme preserves neutral surface tint').toBe('rgba(32, 42, 53, 0.04)');
+    const accountMenu = canvasElement.querySelector<HTMLElement>('[data-testid="sidebar-account-menu"]');
+    const pianoDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    await expect(Math.abs(pianoDock!.getBoundingClientRect().top - accountMenu!.getBoundingClientRect().bottom), 'GLOBAL-KEYBOARD-015: account control sits close to the global piano').toBeLessThanOrEqual(12);
     const duration = canvasElement.querySelector<HTMLElement>('[data-duration-handle][aria-label^="Duration for G,"]');
     const beatDot = duration?.querySelector<HTMLElement>('[data-duration-dot]');
     await expect(duration, 'PIA-33-APPEARANCE-007: one-beat chord duration renders').toHaveAttribute('aria-label', expect.stringContaining('0 bars and 1 beat'));
