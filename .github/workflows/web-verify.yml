@@ -104,12 +104,11 @@ jobs:
           trap 'rm -f "$auth_patch"' EXIT
           jq -n --arg subject 'Your Breezy Piano sign-in code' --rawfile content supabase/templates/magic_link.html \
             '{mailer_subjects_magic_link: $subject, mailer_templates_magic_link_content: $content}' > "$auth_patch"
-          curl --fail --silent --show-error --request PATCH \
+          curl --fail-with-body --silent --show-error --request PATCH \
             "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/config/auth" \
             --header "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             --header 'Content-Type: application/json' \
-            --data-binary "@${auth_patch}" \
-            --output /dev/null
+            --data-binary "@${auth_patch}"
           echo 'Updated the hosted magic-link email template.'
       - name: Install Vercel CLI
         run: npm install --global vercel@59.26.0
