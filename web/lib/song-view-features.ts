@@ -5,8 +5,8 @@ export type SongViewFeatures = {
 };
 
 export const readSongViewFeatures = (env: Record<string, string | undefined>): SongViewFeatures => ({
-  classicNotes: env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES !== '0',
-  fallingNotes: env.NEXT_PUBLIC_ENABLE_FALLING_NOTES !== '0',
+  classicNotes: env.NEXT_PUBLIC_ENABLE_CLASSIC_NOTES === '1',
+  fallingNotes: env.NEXT_PUBLIC_ENABLE_FALLING_NOTES === '1',
   sectionRepeatControls: env.NEXT_PUBLIC_ENABLE_SECTION_REPEAT_CONTROLS === '1',
 });
 

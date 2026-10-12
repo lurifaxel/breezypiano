@@ -1,10 +1,6 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import {
-  Card,
-  CardContent,
-} from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { getVoiceTraceVisibility, setVoiceTraceVisibility, subscribeVoiceTraceVisibility } from '@/lib/voice-trace-visibility';
 import { getVoiceClipCapture, setVoiceClipCapture, subscribeVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
@@ -23,8 +19,8 @@ export function DiagnosticsSettingsPanel({
   return (
     <div>
       {title ? <h1 className="mb-4 text-xl font-medium">{title}</h1> : null}
-      <Card data-testid="diagnostics-settings-card" className="border-white/8 bg-card/80 shadow-xl backdrop-blur">
-        <CardContent className="space-y-5">
+      <div data-testid="diagnostics-settings-card" className="divide-y divide-border border-t border-border">
+        <div className="space-y-5 py-4">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-medium">Verbose guide logs</p>
@@ -58,8 +54,8 @@ export function DiagnosticsSettingsPanel({
         <p className="text-sm text-muted-foreground">
           Local traces include AI prompts, responses, and saved memories. Known credential fields and common token formats are redacted.
         </p>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

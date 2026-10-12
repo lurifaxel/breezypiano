@@ -113,11 +113,13 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-025: Section names and section speaker controls have transparent backgrounds at rest, focus, and hover.
 - SONG-LAYOUT-032: Section repeat multiplier controls are hidden by default; `NEXT_PUBLIC_ENABLE_SECTION_REPEAT_CONTROLS=1` restores them without changing repeat behavior.
 - SONG-LAYOUT-033: Disabling classic notes and falling notes leaves Chords as the only visible song view; the other implementations remain available when enabled.
-- SONG-LAYOUT-034: Section headers omit the clone icon and place speaker, collapse, and remove controls beside the section name; controls appear on hover or keyboard focus.
+- SONG-LAYOUT-034: Section headers omit the clone icon and place collapse, speaker, and remove controls close to the section name; controls appear on hover or keyboard focus.
 - SONG-LAYOUT-035: Section drag handles appear on hover or focus and float just left of the section name without entering the sidebar; the name begins at the former handle's left edge.
 - SONG-CHORD-REMOVE-001: Chord shard delete controls use the theme primary color on hover, which is blue in the light theme.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
 - SONG-LAYOUT-018: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
+- SONG-LAYOUT-036: Song key and transpose controls are inside the same playback control group as BPM and playback.
+- SONG-LAYOUT-037: Section header controls order collapse before speaker and sit immediately after the section name.
 - SONG-LAYOUT-006: The editable song key appears beside the selected song title and artist, outside the overview body.
 - SONG-LAYOUT-007: The song key appears without a label at the left edge of the transpose control group.
 - SONG-LAYOUT-008: Song playback shows play and stop icons; BPM digits have no separate border, and Spotify controls share one bordered group.
@@ -352,7 +354,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-VIEW-012: The Songs view remains usable when no chord is selected.
 - SONG-VIEW-013: Classical Notes and Falling notes are independently controlled by build-time feature flags, and disabled modes are not rendered or selectable.
 - SONG-VIEW-014: When both optional notes-view flags are disabled, the Songs view hides the display-mode toggle while Chords remains the active presentation.
-- SONG-VIEW-015: Classical Notes and Falling notes are enabled by default and can each be disabled with their build-time flag set to `0`.
+- SONG-VIEW-015: Classical Notes and Falling notes are disabled by default; each appears only when its build-time flag is set to `1`.
+- SONG-VIEW-034: When Chords is the only enabled song view, the three-mode toggle is hidden.
 - SONG-VIEW-016 [manual]: Falling notes fill the available space directly above the global keyboard, and note columns stay aligned with its visible keys while scrolling.
 - SONG-VIEW-017: Falling notes follow the shared playback cursor, touch and pass through the keyboard at their scheduled time, then continue downward behind it.
 - SONG-VIEW-018: A note highlights as correctly played only when its matching key is held during that note's scheduled time.
@@ -447,6 +450,8 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-028: Lyrics render below their chord row and its duration markers.
 - PIA-28-029: Chord duration markers sit half as far below their shards as before the spacing adjustment.
 - PIA-28-030: The visible Add chord input aligns with the chord chip top.
+- PIA-28-034: Hovering below the final lyrics row reveals an Add chord input; focusing it opens a new chord row like Enter on the prior row, and entered chords are added there.
+- SONG-SPOTIFY-025: Spotify controls do not show an idle message when no track is playing.
 - PIA-28-031: Sequence-backed section playback keeps every tone audible through its configured chord span, preserves overlapping tones, and advances at that span's end.
 - PIA-28-032: App-audio chord playback keeps the rendered level within 3 dB through the chord body and across the next chord attack.
 - PIA-28-033: When BREEZYPIANO_AUDIO_SUSTAIN_MODE=loop at build time, app audio loops detected sustain regions when every chord note supports one, then releases at note-off; otherwise the entire chord uses the oscillator bridge.
@@ -521,7 +526,7 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-LOG-077`: Guided visual snapshots are emitted after guide start, stop, advance, completion, restart, and MIDI release state changes.
 - `SONG-LOG-078`: Guide start and state logs include the song title, artist, section names, target modes, and a safe target fingerprint.
 - `SONG-PLAY-025`: Guided playback uses each shard's persisted display mode when deriving its playable targets.
-- `SONG-PLAY-026`: Section speaker playback highlights the playing chord with the manual-play golden fill and previews the next chord with the manual-play teal outline.
+- `SONG-PLAY-026`: Section speaker playback highlights the current chord with the theme primary fill and previews the next chord with a theme primary outline.
 
 ## Verification contract
 

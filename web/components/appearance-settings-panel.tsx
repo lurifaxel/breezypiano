@@ -1,6 +1,5 @@
 'use client';
 
-import { Card, CardContent } from './ui/card';
 import { Switch } from './ui/switch';
 
 export function AppearanceSettingsPanel({
@@ -11,8 +10,7 @@ export function AppearanceSettingsPanel({
   onDarkModeChange: (enabled: boolean) => void;
 }) {
   return (
-    <Card className="border-border bg-card/80 shadow-xl backdrop-blur">
-      <CardContent className="flex items-center justify-between gap-4 p-6">
+    <div className="flex items-center justify-between gap-4 border-t border-border py-4">
         <div>
           <p className="font-medium">Dark mode</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -24,7 +22,6 @@ export function AppearanceSettingsPanel({
           checked={darkMode}
           onCheckedChange={onDarkModeChange}
         />
-      </CardContent>
-    </Card>
+    </div>
   );
 }

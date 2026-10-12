@@ -63,8 +63,7 @@ export function SongPlaybackSettings({
   onVisualModeChange?: (mode: SongVisualMode) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs text-muted-foreground" aria-label="Song playback">
         <label htmlFor={id} className="whitespace-nowrap">BPM</label>
         <Input id={id} aria-label="Song BPM" type="number" min={40} max={240} step={1} value={bpm} disabled={bpmDisabled} onChange={(event) => onBpmChange(Number(event.target.value))} className="h-7 w-16 border-transparent bg-transparent px-1 text-center tabular-nums" />
         <Button type="button" variant={playing ? 'default' : 'outline'} size="icon-sm" aria-label={playing ? 'Stop song' : 'Play song'} aria-pressed={playing} onClick={onTogglePlay} disabled={!canPlay}>{playing ? <Square /> : <Play />}</Button>
@@ -74,8 +73,7 @@ export function SongPlaybackSettings({
             {mode === 'chords' ? <span aria-hidden="true" className="size-4 bg-current [mask:url('/icons/piano.svg')_center/contain_no-repeat]" /> : mode === 'notes' ? <Music2 /> : <span aria-hidden="true" className="size-4 bg-current [mask:url('/icons/falling-notes.svg')_center/contain_no-repeat]" />}
           </ToggleGroupItem>)}
         </ToggleGroup> : null}
-      </div>
-      <div className="flex items-center gap-1 rounded-lg border border-white/10 px-1 py-1 text-xs text-muted-foreground" aria-label="Song transpose">
+      <div className="flex items-center gap-1 border-l border-border pl-1 text-xs text-muted-foreground" aria-label="Song transpose">
         {songKey ? <Button type="button" variant="ghost" size="xs" data-testid="song-key-marker" aria-label={`Song key ${songKey}, edit`} title={`Song key ${songKey}. Click to edit the key.`} onClick={() => onEditSongKey ? onEditSongKey() : window.dispatchEvent(new CustomEvent('breezypiano-edit-song-key'))} className="px-1 font-mono text-xs text-amber-200">{songKey}</Button> : null}
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Transpose song down" title="Transpose down one semitone" onClick={() => onTranspose(transposeOffset - 1)}><Minus /></Button>
         <span aria-live="polite" aria-label={`Transposition ${transposeOffset > 0 ? '+' : ''}${transposeOffset} semitones`} title={transposeTooltip(transposeOffset)} className="px-1.5 tabular-nums">{transposeOffset > 0 ? '+' : ''}{transposeOffset}</span>

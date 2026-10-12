@@ -19,7 +19,7 @@ function AppearanceSettingsStory({
   return (
     <main data-app-shell className="min-h-64 bg-background p-8 text-foreground">
       <section className="mx-auto max-w-3xl">
-        <h1 className="mb-5 text-xl font-medium">Appearance settings</h1>
+        <h1 className="mb-2 text-xl font-medium">Appearance settings</h1>
         <AppearanceSettingsPanel
           darkMode={darkMode}
           onDarkModeChange={setDarkMode}
@@ -43,6 +43,7 @@ export const LightModeByDefault: Story = {
     await waitFor(() =>
       expect(document.documentElement.dataset.theme).toBe('light'),
     );
+    await expect(canvasElement.querySelector('[data-slot="card"]')).toBeNull();
     await expect(
       within(canvasElement).getByRole('switch', { name: 'Dark mode' }),
     ).not.toBeChecked();

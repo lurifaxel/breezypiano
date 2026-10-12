@@ -176,6 +176,8 @@ export const SelectedSongHeaderControls: Story = {
     const spotifyGroup = header!.querySelector('[data-testid="spotify-controls-box"]');
     const viewGroup = header!.querySelector('[data-testid="song-view-toggles"]');
     const songCard = canvasElement.querySelector('[data-testid="song-card"]');
+    assertRequirement('SONG-LAYOUT-036', Boolean(transpose?.closest('[aria-label="Song playback"]') && !transpose.className.includes('rounded') && !transpose.className.includes('border-white')), 'Transpose controls share the BPM and playback group.');
+    assertRequirement('SONG-VIEW-034', songViewFeatures.classicNotes || songViewFeatures.fallingNotes || !viewGroup, 'The view toggle is hidden when Chords is the only enabled view.');
     const overview = songCard?.querySelector('[data-testid="song-chord-overview"]');
     const overviewToggle = overview?.querySelector('[aria-label="Collapse chords overview"]');
     const chordLayout = songCard?.querySelector<HTMLElement>('[data-testid="song-chord-layout"]');
@@ -194,9 +196,9 @@ export const SelectedSongHeaderControls: Story = {
     const transposeButtons = [...(transpose?.querySelectorAll('button') ?? [])];
     const transposeItems = [...(transpose?.children ?? [])];
     assertRequirement('SONG-LAYOUT-013', Boolean(transpose && !transpose.textContent?.includes('Transpose') && transposeButtons.length === 4 && transposeButtons.every((button) => button.title) && transposeItems[0] === songKey && transposeItems[1] === transposeButtons[1] && transposeItems[2] === transpose?.querySelector('[aria-live="polite"]') && transposeItems[3] === transposeButtons[2] && transpose.querySelector('[aria-live="polite"]')?.textContent?.trim() === '0'), 'Transpose controls show key, decrement, offset, increment, and reset in order, with tooltips and no label.');
-    assertRequirement('SONG-LAYOUT-009', Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'Display modes must be vertically centered in a joined segmented control.');
+    assertRequirement('SONG-LAYOUT-009', enabledSongViewModes(songViewFeatures).length === 1 ? viewGroup === null : Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'The view toggle is hidden for one mode and joined for multiple modes.')
     const visualModeButtons = [...(viewGroup?.querySelectorAll('button') ?? [])];
-    assertRequirement('SONG-LAYOUT-012', Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length === enabledSongViewModes(songViewFeatures).length && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Only enabled visual modes appear as icon-only, tooltip-labeled controls inside song playback controls.');
+    assertRequirement('SONG-LAYOUT-012', enabledSongViewModes(songViewFeatures).length === 1 ? visualModeButtons.length === 0 : Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length === enabledSongViewModes(songViewFeatures).length && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Only multiple enabled visual modes appear as icon-only controls inside song playback controls.')
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-027', Boolean(songContent?.className.includes('max-w-none') && songContent.className.includes('px-[var(--page-gutter)]')), 'Selected song content fills its pane and uses the shared page gutter.');
     const overviewScroll = overview?.querySelector<HTMLElement>('[data-testid="song-chord-overview-scroll"]');
@@ -225,7 +227,10 @@ export const SelectedSongHeaderControls: Story = {
     const section = songContent!.querySelector<HTMLElement>('[data-section-id]');
     const sectionActions = section?.querySelector<HTMLElement>('[data-testid="section-header-actions"]');
     const dragHandle = section?.querySelector<HTMLElement>('[data-testid="section-drag-handle"]');
-    assertRequirement('SONG-LAYOUT-034', Boolean(section && sectionActions && !section.querySelector('[aria-label^="Clone "]') && sectionActions.querySelector('[aria-label^="Play "]') && sectionActions.querySelector('[aria-label^="Collapse "]') && sectionActions.querySelector('[aria-label^="Remove "]') && getComputedStyle(sectionActions).opacity === '0' && sectionActions.className.includes('group-hover/section:opacity-100') && sectionActions.className.includes('group-focus-within/section:opacity-100')), 'Section actions sit beside the name, omit cloning, and reveal on hover or focus.');
+    const actionButtons = [...(sectionActions?.querySelectorAll('button') ?? [])];
+    const sectionName = section?.querySelector<HTMLElement>('[data-section-name]');
+    const actionGap = sectionName && sectionActions ? sectionActions.getBoundingClientRect().left - sectionName.getBoundingClientRect().right : Infinity;
+    assertRequirement('SONG-LAYOUT-034/037', Boolean(section && sectionActions && !section.querySelector('[aria-label^="Clone "]') && actionButtons[0]?.getAttribute('aria-label')?.startsWith('Collapse ') && actionButtons[1]?.getAttribute('aria-label')?.startsWith('Play ') && actionButtons[2]?.getAttribute('aria-label')?.startsWith('Remove ') && actionGap <= 8 && getComputedStyle(sectionActions).opacity === '0' && sectionActions.className.includes('group-hover/section:opacity-100') && sectionActions.className.includes('group-focus-within/section:opacity-100')), 'Collapse, speaker, and remove sit close to the section name and reveal on hover or focus.');
     assertRequirement('SONG-LAYOUT-035', Boolean(dragHandle && getComputedStyle(dragHandle).position === 'absolute' && getComputedStyle(dragHandle).opacity === '0' && dragHandle.className.includes('group-hover/section:opacity-100') && dragHandle.className.includes('focus-visible:opacity-100')), 'Section drag handles float outside the name row and reveal on hover or focus.');
     const chordDelete = songContent!.querySelector<HTMLButtonElement>('[aria-label="Remove C"]');
     assertRequirement('SONG-CHORD-REMOVE-001', Boolean(chordDelete?.className.includes('hover:text-primary')), 'Chord shard deletion uses the theme primary hover color.');
@@ -239,9 +244,10 @@ export const SelectedSongHeaderControls: Story = {
       assertRequirement('SONG-LAYOUT-014', Boolean(keyEditor), 'The song key editor opens from Notes mode when that view is enabled.');
       await userEvent.click(keyEditor!.querySelector('[aria-label="Cancel key edit"]')!);
     } else {
-      assertRequirement('SONG-LAYOUT-033', visualModeButtons.length === 1, 'Chords is the only view when notes modes are disabled.');
+      assertRequirement('SONG-VIEW-034', visualModeButtons.length === 0, 'The view toggle is hidden when Chords is the only enabled view.');
     }
-    await userEvent.click(canvasElement.querySelector('[aria-label="Show chords"]')!);
+    const showChords = canvasElement.querySelector<HTMLElement>('[aria-label="Show chords"]');
+    if (showChords) await userEvent.click(showChords);
     await userEvent.click(canvasElement.querySelector('[aria-label="Open AI coach"]')!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const mainPaneWidth = canvasElement.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect().width ?? 0;
@@ -1218,5 +1224,37 @@ export const EmptyLyricsPlaceholderOnHover: Story = {
     const opacity = () => getComputedStyle(lyrics, '::before').opacity;
     if (opacity() !== '0') throw new Error('PIA-9-LYRICS-014: The empty Lyrics placeholder stays hidden until hover.');
     if (!lyrics.className.includes('hover:empty:before:opacity-100')) throw new Error('PIA-9-LYRICS-014: The empty Lyrics placeholder has a hover-only reveal rule.');
+  },
+};
+
+export const AddChordBelowLyrics: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F', { lyrics: 'Autumn leaves' })),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-testid="add-chord-below-lyrics"] input');
+    if (!input) throw new Error('PIA-28-034: Add chord appears below lyrics.');
+    input.focus();
+    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[aria-label="Add chord to Verse line 2"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 25));
+    const nextRow = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to Verse line 2"]');
+    if (!nextRow) throw new Error('PIA-28-034: Focusing the bottom input opens a new chord row.');
+    await userEvent.type(nextRow, 'Dm{Enter}');
+    await expect(canvasElement.querySelector('[data-chord-row-break="true"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-chord-lane]')?.textContent).toContain('Dm');
+  },
+};
+
+export const SectionPlaybackPrimaryHighlight: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const speaker = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play Verse chords"]');
+    if (!speaker) throw new Error('SONG-PLAY-026: Section speaker is available.');
+    await userEvent.click(speaker);
+    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-section-playback="current"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 25));
+    const current = canvasElement.querySelector<HTMLElement>('[data-section-playback="current"]');
+    const following = canvasElement.querySelector<HTMLElement>('[data-section-playback="following"]');
+    await expect(current?.className).toContain('bg-primary');
+    await expect(current?.className).toContain('text-primary-foreground');
+    await expect(following?.className).toContain('border-primary');
   },
 };

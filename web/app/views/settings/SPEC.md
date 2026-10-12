@@ -47,11 +47,11 @@
 - SETTINGS-36: The Settings header subheading reads Account settings and preferences.
 - SETTINGS-37: Browser MIDI guidance appears only in the MIDI settings category.
 - SETTINGS-38: [manual] AI memory appears only in the AI settings category.
-- SETTINGS-39: Settings groups use consistent neutral cards and dividers rather than category-specific colors.
+- SETTINGS-39: Settings categories use compact heading spacing and separate preference groups with horizontal dividers, without boxed cards.
 - SETTINGS-40: The Account category does not show AI coach or API key controls.
-- SETTINGS-41: Account sync uses the same neutral settings box styling as other settings.
-- SETTINGS-42: The Account, AI, and MIDI categories keep their primary controls within the shared settings card rather than separate colored boxes.
-- SETTINGS-43: Account sync, MIDI settings, AI settings, and Keyboard settings titles appear above their neutral cards without category descriptions.
+- SETTINGS-41: Account sync and Spotify controls appear without an enclosing box and use a horizontal divider between sections.
+- SETTINGS-42: The Account, AI, and MIDI categories keep their controls in the pane without colored boxes; horizontal dividers separate sections.
+- SETTINGS-43: Account sync, MIDI settings, AI settings, and Keyboard settings titles appear above their controls without extra card titles or descriptions.
 - SETTINGS-44: Piano sample attribution appears only in MIDI settings.
 - SETTINGS-45: Diagnostics shows the local archive path and retention limits.
 - SETTINGS-46: Settings categories use the same rounded selected shape and hover color as the app sidebar.
@@ -63,6 +63,7 @@
 - SETTINGS-51: Account authentication and synchronization stay mounted while Settings is closed or another category is selected; only the Account panel is hidden.
 - SETTINGS-59: On narrow screens, settings categories stack above the content and remain horizontally scrollable without squeezing controls.
 - SETTINGS-60: Opening Settings focuses its heading so the selected category does not appear keyboard-focused until the user navigates to it.
+- SETTINGS-61: Appearance controls begin at the same compact spacing below their heading as other settings categories.
 - SETTINGS-56: Development Diagnostics provides a browser-local Voice traces toggle in Diagnostics, enabled by default, that controls visibility of voice transcripts in chat and retains the choice after reload.
 - SETTINGS-57: Development Diagnostics provides an off-by-default Save voice clips toggle that explains audio and transcript capture, retains its choice locally, and is absent in production.
 - SETTINGS-21: Settings shows the current account state and sign-in controls.

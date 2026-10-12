@@ -89,8 +89,9 @@ describe('PIA-33-APPEARANCE-002: appearance settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
     expect(onSelect).toHaveBeenCalledWith('appearance');
 
-    render(<AppearanceSettingsPanel darkMode={false} onDarkModeChange={vi.fn()} />);
+    const { container } = render(<AppearanceSettingsPanel darkMode={false} onDarkModeChange={vi.fn()} />);
     expect(screen.getByRole('switch', { name: 'Dark mode' }).getAttribute('aria-checked')).toBe('false');
+    expect(container.querySelector('[data-slot="card"]')).toBeNull();
   });
 
   it('updates the selected appearance immediately', () => {
@@ -142,6 +143,16 @@ describe('PIA-33-APPEARANCE-006/007: theme appearance details', () => {
     expect(css, 'PIA-33-APPEARANCE-008 themed hover text').toContain("[class*='hover:text-amber-']");
     expect(css, 'PIA-33-APPEARANCE-008 themed hover surfaces').toContain("[class*='hover:bg-amber-']");
     expect(css, 'PIA-33-APPEARANCE-008 semantic hover colors').toContain('var(--app-accent-amber)');
+  });
+});
+
+describe('SONG-LAYOUT-036: transpose group', () => {
+  it('groups transpose controls with BPM and playback', () => {
+    render(<SongPlaybackSettings id="song-bpm-group" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} songKey="C" />);
+    const playback = screen.getByLabelText('Song playback');
+    const transpose = screen.getByLabelText('Song transpose');
+    expect(playback.contains(transpose)).toBe(true);
+    expect(transpose.className).not.toMatch(/rounded|border-white/);
   });
 });
 
@@ -1004,6 +1015,13 @@ describe('SONG-NOTES-019: responsive sheet notation and source-authored slurs', 
 });
 
 describe('SONG-SPOTIFY-008/009/010: Spotify playback controls', () => {
+  it('SONG-SPOTIFY-025: hides idle playback text when connected without a track', async () => {
+    const request = vi.fn(async (path: string) => path.endsWith('/connection') ? { connected: true } : { devices: [], playback: null });
+    render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(screen.queryByText('No Spotify track is playing.')).toBeNull();
+  });
+
   it('SONG-SPOTIFY-015: disconnected playback keeps muted controls visible and shows its hint on tap', async () => {
     const request = vi.fn(async () => ({ connected: false }));
     render(<SpotifyTrackControls title="Autumn Leaves" trackUrl="https://open.spotify.com/track/track-1" request={request} />);

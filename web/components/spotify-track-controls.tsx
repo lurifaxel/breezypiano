@@ -460,10 +460,6 @@ export function SpotifyTrackControls({
           {playback.item?.name ?? 'Nothing is playing'} · {clock(progress)}
           {duration ? ` / ${clock(duration)}` : ''}
         </p>
-      ) : access === 'connected' ? (
-        <p className="text-xs text-muted-foreground">
-          No Spotify track is playing.
-        </p>
       ) : null}
     </section>
   );

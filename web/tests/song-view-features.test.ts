@@ -3,11 +3,15 @@ import test from 'node:test';
 
 import { enabledSongViewModes, readSongViewFeatures, resolveSongViewMode } from '../lib/song-view-features.ts';
 
-void test('SONG-VIEW-015: notes views default to enabled', () => {
+void test('SONG-VIEW-015/034: notes views default to hidden behind explicit flags', () => {
   const features = readSongViewFeatures({});
 
-  assert.deepEqual(features, { classicNotes: true, fallingNotes: true, sectionRepeatControls: false });
-  assert.deepEqual(enabledSongViewModes(features), ['chords', 'notes', 'falling-notes']);
+  assert.deepEqual(features, { classicNotes: false, fallingNotes: false, sectionRepeatControls: false });
+  assert.deepEqual(enabledSongViewModes(features), ['chords']);
+});
+
+void test('SONG-VIEW-015: only explicit one enables either notes view', () => {
+  assert.deepEqual(readSongViewFeatures({ NEXT_PUBLIC_ENABLE_CLASSIC_NOTES: '1', NEXT_PUBLIC_ENABLE_FALLING_NOTES: '1' }), { classicNotes: true, fallingNotes: true, sectionRepeatControls: false });
 });
 
 void test('SONG-VIEW-015: an explicit zero disables either notes view', () => {

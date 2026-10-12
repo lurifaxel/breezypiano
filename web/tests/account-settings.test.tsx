@@ -190,8 +190,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     render(<AccountSettings data={emptyData()} onLoad={() => {}} onSignOut={async () => {}} showHeading={false} />);
 
     const card = screen.getByTestId('account-settings-card');
-    expect(card.className).toContain('border-white/10');
-    expect(card.className).toContain('bg-white/[0.03]');
+    expect(card.className).not.toMatch(/border|bg-white|rounded/);
     expect(screen.queryByText('Account sync')).toBeNull();
   });
 
