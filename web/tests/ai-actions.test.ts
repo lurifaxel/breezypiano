@@ -38,7 +38,7 @@ void test('SONG-PLAY-026: voice actions explicitly control playback and wait mod
   assert.equal(validateAiAction({ type: 'set_song_wait_for_notes', songId: 'song-1', waitForNotes: 'no' }), null);
 });
 
-void test('PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overview without confirmation', () => {
+void test('SONG-LAYOUT-026/PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overview without confirmation', () => {
   for (const expanded of [true, false]) {
     const action = { type: 'set_song_chord_overview', songId: 'song-1', expanded } as const;
     assert.deepEqual(validateAiAction(action), action);
@@ -46,6 +46,15 @@ void test('PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overvi
     assert.match(describeAiAction(action), expanded ? /Expand chord overview/ : /Collapse chord overview/);
   }
   assert.equal(validateAiAction({ type: 'set_song_chord_overview', songId: 'song-1', expanded: 'yes' }), null);
+});
+
+void test('SONG-LAYOUT-029: voice can resize song panes within supported bounds', () => {
+  const action = { type: 'set_song_chord_pane_split', songId: 'song-1', overviewPercent: 65 } as const;
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(requiresAiConfirmation(action), false);
+  assert.match(describeAiAction(action), /Set song overview width to 65%/);
+  assert.equal(validateAiAction({ ...action, overviewPercent: 29 }), null);
+  assert.equal(validateAiAction({ ...action, overviewPercent: 71 }), null);
 });
 
 void test('PIA-30-OVERVIEW-011: voice can operate the song key editor', () => {

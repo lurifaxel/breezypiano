@@ -15,6 +15,7 @@ import { SidebarBrand } from './sidebar-brand';
 import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import { AccountAuthDialog } from './account-auth-dialog';
 import { SidebarAccountMenu } from './sidebar-account-menu';
+import { applyAppearanceTheme } from '../lib/appearance-theme';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -150,6 +151,7 @@ export const SettingsMenu: Story = {
 
 export const SettingsModal: Story = {
   render: () => <SettingsModalStory />,
+  beforeEach: () => { applyAppearanceTheme(document, 'light'); return () => applyAppearanceTheme(document, 'light'); },
   play: async () => {
     const page = within(document.body);
     await expect(page.getByText('Chord explorer workspace'), 'SETTINGS-056: the current app view remains behind Settings').toBeInTheDocument();
@@ -160,6 +162,17 @@ export const SettingsModal: Story = {
     await expect(page.getByRole('button', { name: 'MIDI' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('dialog')).toBeInTheDocument();
     await fireEvent.click(page.getByRole('button', { name: 'Account' }));
+  },
+};
+
+
+export const SettingsModalDarkTheme: Story = {
+  render: () => <SettingsModalStory />,
+  beforeEach: () => { applyAppearanceTheme(document, 'dark'); return () => applyAppearanceTheme(document, 'light'); },
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByRole('dialog', { name: 'Settings' }), 'SETTINGS-056: dark Settings modal renders').toBeInTheDocument();
+    await expect(document.documentElement.dataset.theme, 'SETTINGS-056: dark theme is applied').toBe('dark');
   },
 };
 
@@ -237,9 +250,12 @@ export const SignedInAccountMenuOpen: Story = {
 };
 
 export const AnonymousAccountMenuOpen: Story = {
-  render: () => <main className="min-h-screen bg-background p-6 font-sans text-foreground"><aside className="flex h-[680px] w-64 flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4"><SidebarBrand collapsed={false} /><nav className="min-h-0 flex-1" /><SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} /></aside></main>,
+  beforeEach: () => { applyAppearanceTheme(document, 'light'); return () => applyAppearanceTheme(document, 'light'); },
+  render: () => <main data-app-shell className="min-h-screen bg-background p-6 font-sans text-foreground"><aside className="flex h-[680px] w-64 flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4"><SidebarBrand collapsed={false} /><nav className="min-h-0 flex-1" /><SidebarAccountMenu signedIn={false} email="" plan="Gratis" collapsed={false} defaultOpen onAccountClick={() => {}} onLogin={() => {}} onLogout={() => {}} /></aside></main>,
   play: async () => {
     const page = within(document.body);
+    const menu = await page.findByRole('menu');
+    await expect(getComputedStyle(menu).backgroundColor, 'ACCOUNT-065: light theme account popup uses the palette surface').toBe(getComputedStyle(document.documentElement).getPropertyValue('--card').trim());
     await expect(page.queryByText(/@/), 'ACCOUNT-062: anonymous menu does not show an email').not.toBeInTheDocument();
     await expect(await page.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
     await expect(page.getByRole('separator')).toBeInTheDocument();
@@ -303,10 +319,10 @@ function SignedOutLoginStory() {
 }
 
 function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = false }: {
-  initialSection?: 'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
+  initialSection?: 'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
   accountSyncFailed?: boolean;
 }) {
-  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
+  const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
   const title =
     section === 'general'
       ? 'Account sync'
@@ -510,11 +526,11 @@ function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = fal
 }
 
 function SettingsModalStory() {
-  const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+  const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
   const [settingsOpen, setSettingsOpen] = useState(true);
   const title = settingItems.find(([id]) => id === section)?.[1] ?? 'Account';
   return (
-    <main className="min-h-screen bg-background font-sans text-sm text-foreground">
+    <main data-app-shell className="min-h-screen bg-background font-sans text-sm text-foreground">
       <div className="flex min-h-screen">
         <aside className="flex w-64 shrink-0 flex-col border-r border-white/8 bg-zinc-950 p-4">
           <div className="flex items-center px-2 pb-7"><SidebarBrand collapsed={false} /></div>

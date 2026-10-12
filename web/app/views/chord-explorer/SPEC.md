@@ -29,8 +29,8 @@ Chord explorer is the primary workspace for naming, hearing, inspecting, and edi
 - The global piano keyboard is interactive: clicking a key toggles that MIDI note in the selected voicing.
 - CHORD-EXPLORER-KEYBOARD-1: When keyboard note names are shown, only C keys include an octave label, such as `C4`.
 - CHORD-EXPLORER-KEYBOARD-2: Other displayed keyboard keys show only their pitch class, such as `D`, `F#`, or `B`.
-- CHORD-EXPLORER-KEYBOARD-6: The global keyboard identifies the currently played parsed chord at its top-left.
-- CHORD-EXPLORER-KEYBOARD-7: The global keyboard shows only the current chord or tone name, without a label or bordered background.
+- CHORD-EXPLORER-KEYBOARD-6: The global keyboard does not display the currently played chord or tone above its keys.
+- CHORD-EXPLORER-KEYBOARD-7: The global piano dock uses only minimal framing around the keyboard.
 - CHORD-EXPLORER-KEYBOARD-8: Selected chord tones appear as gray previews on the global keyboard, matching AI chord keyboards.
 - CHORD-EXPLORER-KEYBOARD-9: Global keyboard centering includes selected gray chord tones alongside currently played notes, using its existing deadband and throttle.
 - CHORD-EXPLORER-KEYBOARD-10: The global piano opens with C4 centered unless a song pitch range determines its initial view.
@@ -87,6 +87,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 
 - CHORD-EXPLORER-AI-CHAT-1: The AI chat content area has a solid gray background, excluding the top bar; assistant messages have no separate background fill.
 - CHORD-EXPLORER-AI-CHAT-2: For song edits, the AI uses a chord for simultaneous harmony and a sequence whenever ordered notes or note timing are needed, including melodies, runs, riffs, and flourishes.
+- CHORD-EXPLORER-AI-CHAT-3: The open chat panel reaches the top and right viewport edges while ending at the global piano.
 
 ## Preferences and shortcuts
 
@@ -106,6 +107,8 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 ## Persistence and boundaries
 
 - Pinned chords persist in local storage and are available from `Pinned chords`.
+- PINNED-6: When the app starts in `Pinned chords` with pinned chords available, the first chord is selected after storage and navigation restore.
+- PINNED-7: A user's pinned chord selection remains selected for the app session when navigating away and returning.
 - Settings persist through the settings mechanism.
 - The view must not claim a chord when the input is incomplete or unrecognized.
 - Audio failure should leave the UI usable through the available fallback behavior.

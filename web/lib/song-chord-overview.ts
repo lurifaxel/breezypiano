@@ -19,6 +19,19 @@ export type SongChordOverview = {
   tonicMidi: number;
 };
 
+export const songChordOverviewKeyboardRange = (tonicMidi: number, midiNotes: number[]) => {
+  let startMidi = Math.min(tonicMidi, ...midiNotes) - 2;
+  let endMidi = Math.max(Math.max(tonicMidi, ...midiNotes) + 2, startMidi + 12);
+  const startsOnBlackKey = [1, 3, 6, 8, 10].includes(((startMidi % 12) + 12) % 12);
+  while ([1, 3, 6, 8, 10].includes(((startMidi % 12) + 12) % 12)) startMidi -= 1;
+  if (startsOnBlackKey) {
+    startMidi -= 2;
+    while ([1, 3, 6, 8, 10].includes(((startMidi % 12) + 12) % 12)) startMidi -= 1;
+  }
+  while ([1, 3, 6, 8, 10].includes(((endMidi % 12) + 12) % 12)) endMidi += 1;
+  return { startMidi, endMidi };
+};
+
 const pitchClasses: Record<string, number> = {
   C: 0, 'C#': 1, Db: 1, Cb: 11, 'B#': 0, D: 2, 'D#': 3, Eb: 3, E: 4, Fb: 4, 'E#': 5, F: 5,
   'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
@@ -148,11 +161,16 @@ export const buildSongChordOverview = (chordNames: string[], songKey: string): S
     });
   }
 
-  const notes = chords.flatMap((chord) => chord.midiNotes);
+  const keyboardRanges = chords.map((chord) => songChordOverviewKeyboardRange(tonicMidi, chord.midiNotes));
+  const overviewRange = keyboardRanges.length
+    ? {
+        startMidi: Math.min(...keyboardRanges.map(({ startMidi }) => startMidi)),
+        endMidi: Math.max(...keyboardRanges.map(({ endMidi }) => endMidi)),
+      }
+    : { startMidi: tonicMidi - 2, endMidi: tonicMidi + 2 };
   return {
     chords,
-    startMidi: Math.min(tonicMidi, ...notes) - 2,
-    endMidi: Math.max(tonicMidi, ...notes) + 2,
+    ...overviewRange,
     tonicMidi,
   };
 };

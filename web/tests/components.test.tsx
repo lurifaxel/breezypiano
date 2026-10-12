@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AiVisualCard,
@@ -16,6 +18,8 @@ import { SpotifyTrackMenu } from '../components/spotify-track-menu';
 import { VoiceInputButton } from '../components/voice-input-button';
 import { AiCoach } from '../components/ai-coach';
 import { SettingsDialogFrame, SettingsSidebarButton, SettingsSidebarMenu } from '../components/settings-sidebar-menu';
+import { AppearanceSettingsPanel } from '../components/appearance-settings-panel';
+import { applyAppearanceTheme, readAppearanceTheme, saveAppearanceTheme } from '../lib/appearance-theme';
 import { SidebarBrand } from '../components/sidebar-brand';
 import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-panel';
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape } from '../lib/navigation-state';
@@ -67,14 +71,77 @@ describe('NAV-12: sidebar Breezy Piano branding', () => {
   it('keeps the round mark on mobile and collapsed headers', () => {
     const { rerender, container } = render(<SidebarBrand collapsed={false} />);
     const logo = container.querySelector('[data-brand-mark]');
-    expect(logo?.getAttribute('style')).toContain('/brand/breezy-piano-logo-round.svg');
+    expect(logo?.hasAttribute('data-brand-mark')).toBe(true);
     expect(screen.getByText('Breezy Piano').className).not.toContain('lg:sr-only');
 
     rerender(<SidebarBrand collapsed />);
-    expect(container.querySelector('[data-brand-mark]')?.getAttribute('style')).toContain('/brand/breezy-piano-logo-round.svg');
+    expect(container.querySelector('[data-brand-mark]')?.hasAttribute('data-brand-mark')).toBe(true);
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('size-9');
     expect(container.querySelector('[data-brand-mark]')?.className).toContain('lg:size-8');
     expect(screen.getByText('Breezy Piano').className).toContain('lg:sr-only');
+  });
+});
+
+describe('PIA-33-APPEARANCE-002: appearance settings', () => {
+  it('offers an Appearance category and an accessible dark-mode toggle', () => {
+    const onSelect = vi.fn();
+    render(<SettingsSidebarMenu section="appearance" onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
+    expect(onSelect).toHaveBeenCalledWith('appearance');
+
+    render(<AppearanceSettingsPanel darkMode={false} onDarkModeChange={vi.fn()} />);
+    expect(screen.getByRole('switch', { name: 'Dark mode' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('updates the selected appearance immediately', () => {
+    const onDarkModeChange = vi.fn();
+    render(<AppearanceSettingsPanel darkMode={false} onDarkModeChange={onDarkModeChange} />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    expect(onDarkModeChange).toHaveBeenCalledWith(true, expect.anything());
+  });
+
+  it('PIA-33-APPEARANCE-001/003: defaults to light and restores device-local choices', () => {
+    window.localStorage.removeItem('breezypiano-theme');
+    expect(readAppearanceTheme(window.localStorage)).toBe('light');
+    saveAppearanceTheme(window.localStorage, 'dark');
+    expect(readAppearanceTheme(window.localStorage)).toBe('dark');
+    applyAppearanceTheme(document, 'dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    saveAppearanceTheme(window.localStorage, 'light');
+    applyAppearanceTheme(document, 'light');
+    expect(readAppearanceTheme(window.localStorage)).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+});
+
+describe('PIA-33-APPEARANCE-005: theme palette tokens', () => {
+  it('defines compatibility colors per theme and consumes them in shared app-shell rules', () => {
+    const css = readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf8');
+    const lightTokens = css.match(/html\[data-theme='light'\]\s*\{[\s\S]*?--app-surface-deep:[\s\S]*?\}/)?.[0];
+    const darkTokens = css.match(/html\[data-theme='dark'\]\s*\{[\s\S]*?--app-surface-deep:[\s\S]*?\}/)?.[0];
+
+    expect(lightTokens, 'PIA-33-APPEARANCE-005 light token set').toBeTruthy();
+    expect(darkTokens, 'PIA-33-APPEARANCE-005 dark token set').toBeTruthy();
+    expect(css, 'PIA-33-APPEARANCE-005 shared utility token consumers').toContain('background-color: var(--app-surface-deep)');
+    expect(css, 'PIA-33-APPEARANCE-005 avoids theme-specific compatibility utility overrides').not.toContain("html[data-theme='light'] [data-app-shell] [class*=");
+  });
+});
+
+describe('PIA-33-APPEARANCE-006/007: theme appearance details', () => {
+  it('keeps shared corners, theme-specific marks, and readable light-theme piano accents', () => {
+    const css = readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf8');
+    const sharedRoot = css.match(/:root\s*\{[^}]*\}/)?.[0] ?? '';
+
+    expect(sharedRoot, 'PIA-33-APPEARANCE-006 shared radius').toContain('--radius: 0.75rem');
+    expect(css, 'PIA-33-APPEARANCE-006 light brand mark').toContain("data-theme='light'] [data-brand-mark]");
+    expect(css, 'PIA-33-APPEARANCE-006 dark brand mark').toContain('breezy-piano-logo-round-gold.svg');
+    expect(css, 'PIA-33-APPEARANCE-007 light key highlight').toContain("html[data-theme='light'] [data-app-shell] [data-midi][data-active='true']");
+    expect(css, 'PIA-33-APPEARANCE-007 readable duration token').toContain('--app-duration-neutral');
+    expect(css, 'NAV-21 avoids hover utility matching').not.toContain("[class*='bg-white/']");
+    expect(css, 'PIA-33-APPEARANCE-008 themed hover text').toContain("[class*='hover:text-amber-']");
+    expect(css, 'PIA-33-APPEARANCE-008 themed hover surfaces').toContain("[class*='hover:bg-amber-']");
+    expect(css, 'PIA-33-APPEARANCE-008 semantic hover colors').toContain('var(--app-accent-amber)');
   });
 });
 
@@ -171,7 +238,7 @@ describe('SETTINGS-29/PIA-10-SETTINGS-001/002/003: restored settings sidebar', (
       return <div>Account lifecycle</div>;
     }
     function Harness({ open }: { open: boolean }) {
-      const [section, setSection] = useState<'general' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
+      const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>('general');
       return <SettingsDialogFrame open={open} section={section} onSelect={setSection} onClose={vi.fn()}><div hidden={section !== 'general'}><Probe /></div></SettingsDialogFrame>;
     }
     const { rerender } = render(<Harness open />);
@@ -358,7 +425,8 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     expect(currentKey.className).toContain('from-stone-100');
     expect(currentKey.className).toContain('to-stone-300/70');
     expect(currentKey.className).not.toContain('ring-');
-    expect(currentBlackKey.className).toContain('from-stone-400/50');
+    expect(currentBlackKey.className).toContain('from-stone-400');
+    expect(currentBlackKey.className).not.toContain('stone-400/');
     expect(currentBlackKey.className).not.toContain('ring-');
     expect(currentKey.className).not.toMatch(/opacity-/);
     expect(currentBlackKey.className).not.toMatch(/opacity-/);

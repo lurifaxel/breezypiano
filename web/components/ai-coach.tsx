@@ -165,12 +165,12 @@ const parseVisualCalls = (calls: Map<string, { name: string; arguments: string }
   })
   .filter((visual): visual is AiVisual => Boolean(visual));
 
-const AiChatParts = ({ messageId, parts, practiceActiveNotes, practiceFeedbacks }: { messageId: string; parts: AiChatPart[]; practiceActiveNotes: Record<string, number[]>; practiceFeedbacks: Record<string, AiPracticeFeedback> }) => {
+const AiChatParts = ({ messageId, parts, practiceActiveNotes, practiceFeedbacks, heldNotes }: { messageId: string; parts: AiChatPart[]; practiceActiveNotes: Record<string, number[]>; practiceFeedbacks: Record<string, AiPracticeFeedback>; heldNotes: number[] }) => {
   let visualIndex = 0;
   return <div className="mt-3 space-y-3" aria-label="AI playing examples">{parts.map((part, index) => {
     if (part.type === 'text') return <div key={`text-${index}`} className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{part.text}</Streamdown></div>;
     const currentVisualIndex = visualIndex++;
-    return <AiVisualCard key={`visual-${index}`} visual={part.visual} userActiveNotes={chatVisualState(practiceActiveNotes, messageId, currentVisualIndex) ?? []} feedback={chatVisualState(practiceFeedbacks, messageId, currentVisualIndex)} />;
+    return <AiVisualCard key={`visual-${index}`} visual={part.visual} userActiveNotes={(chatVisualState(practiceActiveNotes, messageId, currentVisualIndex) ?? []).filter((note) => heldNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, messageId, currentVisualIndex)} />;
   })}</div>;
 };
 
@@ -473,6 +473,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0] ?? null;
   const allMessages = activeChat?.messages ?? [];
   const messages = getVisibleChatMessages(allMessages, process.env.NODE_ENV !== 'production' && showVoiceTranscripts);
+  const latestVisualKey = messages.flatMap((message) => (message.visuals ?? []).map((_, index) => chatVisualKey(message.id, index))).at(-1);
+  const currentPracticeActiveNotes: Record<string, number[]> = {};
+  if (latestVisualKey && practiceActiveNotes[latestVisualKey]) currentPracticeActiveNotes[latestVisualKey] = practiceActiveNotes[latestVisualKey];
 
 
   const scrolledChatIdRef = useRef<string | null>(null);
@@ -497,14 +500,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       lastVisualKeyRef.current = latestVisualKey;
       practiceEventsRef.current = [];
       previousInputNotesRef.current = [...inputNotes];
-      window.setTimeout(() => setPracticeActiveNotes({}), 0);
       return;
     }
     const previousNotes = previousInputNotesRef.current;
     const currentNotes = [...new Set(inputNotes)].sort((a, b) => a - b);
     previousInputNotesRef.current = currentNotes;
     if (!currentNotes.length) {
-      window.setTimeout(() => setPracticeActiveNotes({}), 0);
       if (previousNotes.length) {
         practiceAttemptRef.current += 1;
         const chordMatch = chooseAiPracticeMatch(candidates
@@ -552,10 +553,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const latestVisual = candidates[0];
     if (!match && !latestVisual) return;
     if (match) {
-      setPracticeActiveNotes((current) => ({ ...current, [match.key]: activeAiPracticeNotes(match.visual, currentNotes, practiceEventsRef.current) }));
+      setPracticeActiveNotes({ [match.key]: activeAiPracticeNotes(match.visual, currentNotes, practiceEventsRef.current) });
       if (match.visual.type === 'chord') return;
     }
-    if (!match) setPracticeActiveNotes((current) => ({ ...current, [latestVisual!.key]: [] }));
+    if (!match) setPracticeActiveNotes({ [latestVisual!.key]: [] });
     const reactionKey = match
       ? `${practiceAttemptRef.current}:${match.key}:${match.result.status}:${match.result.progress}`
       : `${practiceAttemptRef.current}:${latestVisual!.key}:miss:${newlyPressed.join(',')}`;
@@ -2144,11 +2145,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   if (!open) return <>
-    <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-purple-300/30 bg-purple-950/90 shadow-xl" onClick={() => setOpen(true)} aria-label={`${listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}${busy ? ' AI coach is working.' : ''}`} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}{busy ? <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3 animate-spin rounded-full border-2 border-amber-200 border-t-transparent" /> : null}</Button>
+    <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-primary/40 !bg-primary !text-primary-foreground shadow-xl hover:!bg-primary/90" onClick={() => setOpen(true)} aria-label={`${listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}${busy ? ' AI coach is working.' : ''}`} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}{busy ? <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3 animate-spin rounded-full border-2 border-amber-200 border-t-transparent" /> : null}</Button>
   </>;
 
   return <>
-   <aside className="fixed inset-x-0 top-0 bottom-52 z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-4 lg:right-4 lg:bottom-52 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-2xl" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px - 16px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={!storageHydrated || busy}>
+   <aside className="fixed inset-x-0 top-0 bottom-[var(--global-piano-dock-height)] z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-0 lg:right-0 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-none" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px - 16px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={!storageHydrated || busy}>
      {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, persistableChats(chats)).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch(() => {}) : undefined); }}>Retry chat sync</Button></div> : null}
     <div className="relative flex items-center gap-2 border-b border-white/10 bg-zinc-950/98 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
@@ -2163,11 +2164,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     <div ref={messagesScrollRef} onScroll={(event) => { const element = event.currentTarget; followStreamRef.current = isChatAtBottom(element.scrollHeight, element.scrollTop, element.clientHeight); }} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} data-testid={message.role === 'user' ? 'user-message' : 'assistant-message'} className={`group relative w-fit max-w-full rounded-xl px-3 py-2 ${message.source === 'voice' ? 'border border-white/10 bg-zinc-800/30 text-zinc-400' : message.role === 'user' ? 'ml-auto max-w-[85%] bg-teal-300/15 text-teal-50' : 'mr-auto text-foreground'}`}>
+      {messages.map((message) => <div key={message.id} data-testid={message.role === 'user' ? 'user-message' : 'assistant-message'} className={`group relative w-fit max-w-full rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-auto' : 'mr-auto'} ${message.source === 'voice' ? 'max-w-[85%] border border-white/10 bg-zinc-800/30 text-zinc-400' : message.role === 'user' ? 'max-w-[85%] bg-teal-300/15 text-teal-50' : 'text-foreground'}`}>
         {message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}
         {editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy || pendingAttachmentUploads > 0}>Save</Button></div></form>
-          : message.parts?.length ? <AiChatParts messageId={message.id} parts={message.parts} practiceActiveNotes={practiceActiveNotes} practiceFeedbacks={practiceFeedbacks} />
-            : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={chatVisualState(practiceActiveNotes, message.id, index) ?? []} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}</> : message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={chatVisualState(practiceActiveNotes, message.id, index) ?? []} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}
+          : message.parts?.length ? <AiChatParts messageId={message.id} parts={message.parts} practiceActiveNotes={currentPracticeActiveNotes} practiceFeedbacks={practiceFeedbacks} heldNotes={inputNotes} />
+            : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={(chatVisualState(currentPracticeActiveNotes, message.id, index) ?? []).filter((note) => inputNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}</> : message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={(chatVisualState(currentPracticeActiveNotes, message.id, index) ?? []).filter((note) => inputNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}
         {message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}
         {message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}
       </div>)}
@@ -2180,8 +2181,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>
       {!editingMessageId ? <AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /> : null}
       {attachmentError ? <p role="alert" className="mb-2 text-xs text-red-200">{attachmentError}</p> : null}
-      <div data-testid="ai-composer-surface" className="rounded-xl border border-white/15 bg-black/20 px-2.5 focus-within:border-white/25">
-      <Textarea ref={draftInputRef} name="message" rows={3} className="max-h-40 min-h-16 min-w-0 resize-none border-0 !bg-transparent px-0 py-2 text-sm shadow-none focus-visible:!bg-transparent focus-visible:ring-0 dark:!bg-transparent" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} />
+      <div data-testid="ai-composer-surface" className="app-input-surface rounded-xl border border-white/15 px-2.5">
+      <Textarea ref={draftInputRef} data-ai-composer name="message" rows={3} className="max-h-40 min-h-16 min-w-0 resize-none border-0 !bg-transparent px-0 py-2 text-sm shadow-none focus-visible:border-transparent focus-visible:!bg-transparent focus-visible:ring-0 focus-visible:outline-none dark:!bg-transparent" value={editingMessageId ? '' : draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Ask your coach…" aria-label="Message AI coach" disabled={Boolean(editingMessageId)} />
         <input ref={attachmentInputRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={(event) => { void addAttachmentFiles([...event.target.files ?? []]); event.currentTarget.value = ''; }} />
         <div className="flex items-center gap-1 pb-1">
           <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach images" title="Attach images" disabled={busy || pendingAttachmentUploads > 0}><ImagePlus /></Button>

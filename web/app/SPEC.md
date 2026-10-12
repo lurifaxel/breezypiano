@@ -17,6 +17,7 @@
 - NAV-18: A selected song uses the same rounded highlight shape as other selected sidebar navigation items.
 - NAV-19: Active sidebar item highlights span the full width of their menu row.
 - NAV-20: The left menu toggle uses the compact split-panel icon shown in the reference image.
+- NAV-21: Inactive sidebar items show no selected background; only the active destination receives a persistent highlight.
 - NAV-7: On desktop, the left menu never exceeds the viewport height.
 - NAV-8: If menu content exceeds the viewport, only the menu content scrolls.
 - NAV-9: The Settings control remains reachable within the viewport.
@@ -43,7 +44,15 @@
 - GLOBAL-KEYBOARD-009: The visible keyboard range can be both horizontally scrolled and recentered around selected notes.
 - GLOBAL-KEYBOARD-010: The keyboard shows approximately five octaves on desktop and two to three octaves on mobile when space permits.
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
-- GLOBAL-KEYBOARD-012: The keyboard dock shows the currently played parsed chord at its top-left, or `--` when no notes are active.
+- GLOBAL-KEYBOARD-012: The global piano dock has minimal framing around the keyboard and does not display a played chord or key label.
+- GLOBAL-KEYBOARD-013: The sidebar Settings button has equal small spacing above its divider and below the global piano dock.
+- GLOBAL-KEYBOARD-014: The open AI coach panel ends flush with the top edge of the global piano dock.
+- GLOBAL-KEYBOARD-015: The sidebar account control sits just above the global piano dock with only a small gap.
+
+## Theme surfaces
+
+- APP-THEME-001: Neutral translucent surfaces retain their black or white tint in every theme; palette values stay centralized in theme tokens.
+- APP-THEME-002: In light theme, the main app canvas is near white, while the top bar and AI composer share one neutral, darker surface token.
 
 ## Practice activity
 
@@ -70,8 +79,11 @@
 - LAYOUT-002: The middle pane shrinks when the AI coach opens or widens and expands when the coach closes or narrows.
 - LAYOUT-003: The middle pane content remains horizontally centered within its available space as either neighboring pane changes.
 - LAYOUT-004: On desktop, the middle pane's right edge reaches the viewport when chat is closed and the available boundary beside chat when chat is open.
+- LAYOUT-005: On desktop, the top bar reaches the AI coach pane without a gap when the coach is open.
 
 ## Marketing landing page
+
+- PIA-33-LANDING-001: The marketing page uses the app's warm ivory surfaces and blue primary accent.
 
 - LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
 - LANDING-001: The public root site explains Breezy Piano's value proposition with a clear headline and app imagery.
@@ -196,7 +208,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
 - ACCOUNT-064: The anonymous sidebar account row shows a red warning icon with a hover tooltip, and Account sync shows the same warning icon and text below sign-in when browser data can be imported.
-- ACCOUNT-065: Sidebar account menu items use the app sidebar's muted text and icon colors, changing both to foreground on hover.
+- ACCOUNT-065: The sidebar account menu uses themed surfaces and muted text and icon colors, changing both to foreground on hover.
 - ACCOUNT-061: The bottom-left sidebar account control shows a round first-name initial and first name with plan when signed in; anonymous visitors see a red warning icon and Anonymous · Gratis.
 - ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
 - SETTINGS-056: Settings opens in a modal over the current app view, retaining the existing categories and settings controls.
@@ -582,7 +594,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 
 ## Input focus styling
 
-- UI-INPUT-001: Focused text inputs use the same restrained amber active-border treatment as selected chord shards.
+- UI-INPUT-001: Focused text inputs use the same restrained primary-color active-border treatment as selected chord shards.
 - UI-INPUT-002: Focused text inputs do not use the default bright yellow focus border or ring.
 
 ## Diagnostics logging

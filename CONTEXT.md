@@ -4,6 +4,9 @@ Practice activity records how a player uses Breezy Piano and what they play. It 
 
 ## Language
 
+**Appearance theme**:
+A visual color palette chosen for the app's presentation.
+
 **Practice activity**:
 An ordered record of player note input and meaningful Breezy Piano actions.
 _Avoid_: Session log, telemetry

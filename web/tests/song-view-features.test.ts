@@ -6,12 +6,16 @@ import { enabledSongViewModes, readSongViewFeatures, resolveSongViewMode } from 
 void test('SONG-VIEW-015: notes views default to enabled', () => {
   const features = readSongViewFeatures({});
 
-  assert.deepEqual(features, { classicNotes: true, fallingNotes: true });
+  assert.deepEqual(features, { classicNotes: true, fallingNotes: true, sectionRepeatControls: false });
   assert.deepEqual(enabledSongViewModes(features), ['chords', 'notes', 'falling-notes']);
 });
 
 void test('SONG-VIEW-015: an explicit zero disables either notes view', () => {
-  assert.deepEqual(readSongViewFeatures({ NEXT_PUBLIC_ENABLE_CLASSIC_NOTES: '0', NEXT_PUBLIC_ENABLE_FALLING_NOTES: '0' }), { classicNotes: false, fallingNotes: false });
+  assert.deepEqual(readSongViewFeatures({ NEXT_PUBLIC_ENABLE_CLASSIC_NOTES: '0', NEXT_PUBLIC_ENABLE_FALLING_NOTES: '0' }), { classicNotes: false, fallingNotes: false, sectionRepeatControls: false });
+});
+
+void test('SONG-LAYOUT-032: section repeat controls can be restored by feature flag', () => {
+  assert.equal(readSongViewFeatures({ NEXT_PUBLIC_ENABLE_SECTION_REPEAT_CONTROLS: '1' }).sectionRepeatControls, true);
 });
 
 void test('SONG-VIEW-013: each notes-view flag exposes only its mode', () => {

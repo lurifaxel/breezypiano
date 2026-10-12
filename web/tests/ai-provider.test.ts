@@ -56,6 +56,13 @@ void test('PIA-30-OVERVIEW-011: voice has a safe action for expanding and collap
   assert.match(aiCoachInstructions, /set_song_key_editor/);
 });
 
+void test('SONG-LAYOUT-029: voice instructions expose the song pane split control', () => {
+  const tool = aiTools.find((candidate) => candidate.name === 'set_song_chord_pane_split');
+  assert.ok(tool);
+  assert.match(JSON.stringify(tool.parameters), /overviewPercent/);
+  assert.match(aiCoachInstructions, /set_song_chord_pane_split/);
+});
+
 void test('AI-ACTIVITY-004: the coach has read-only tools for practice history', () => {
   const readApp = aiTools.find((tool) => tool.name === 'read_app');
   const parameters = readApp?.parameters as unknown as { properties?: Record<string, { enum?: string[] }> } | undefined;

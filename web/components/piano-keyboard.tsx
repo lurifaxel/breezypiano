@@ -203,7 +203,7 @@ export function PianoKeyboard({
                 </small>
               ) : null;
               const classNames = cn(
-        'relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-colors sm:rounded-b-[3px]',
+        'relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-none sm:rounded-b-[3px]',
         fitToWidth ? 'min-w-0 flex-1' : `flex-none ${standardPianoWhiteKeyWidthClass}`,
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
@@ -218,7 +218,7 @@ export function PianoKeyboard({
                   'bg-gradient-to-b from-stone-200 to-stone-400/80',
                 played &&
                   (playedNotesStrong
-                    ? 'ring-2 ring-inset ring-amber-200 shadow-[0_0_24px_rgb(245_158_11/80%)]'
+                    ? 'ring-2 ring-inset ring-[var(--app-key-played-ring)] shadow-[0_0_24px_var(--app-key-played-glow)]'
                     : 'ring-2 ring-inset ring-stone-400/80 shadow-[0_0_12px_rgb(168_162_158/28%)]'),
               );
               return interactive ? (
@@ -231,6 +231,7 @@ export function PianoKeyboard({
                   data-preview={preview ? 'true' : undefined}
                   data-center={center ? 'true' : undefined}
                   data-played={played ? 'true' : undefined}
+                  data-played-strong={played && playedNotesStrong ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
                   onClick={() => onToggleNote?.(midi)}
@@ -244,6 +245,7 @@ export function PianoKeyboard({
                 data-preview={preview ? 'true' : undefined}
                 data-center={center ? 'true' : undefined}
                 data-played={played ? 'true' : undefined}
+                data-played-strong={played && playedNotesStrong ? 'true' : undefined}
                   data-midi={midi}
                   className={classNames}
                 >
@@ -264,21 +266,21 @@ export function PianoKeyboard({
             const played = playedNotes.includes(midi);
             const center = centerNotes.includes(midi);
             const classNames = cn(
-              'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-colors sm:rounded-b-[3px]',
+              'absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]',
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
-                'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70',
+                'bg-gradient-to-b from-stone-400 via-zinc-600 to-zinc-800',
               active &&
                 'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active && (guided
-                ? 'bg-gradient-to-b from-stone-400/50 via-zinc-600/60 to-zinc-800/70'
+                ? 'bg-gradient-to-b from-stone-400 via-zinc-600 to-zinc-800'
                 : 'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]'),
               played && !active &&
                 'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
               played &&
                 (playedNotesStrong
-                  ? 'ring-2 ring-inset ring-amber-100 shadow-[0_0_22px_rgb(245_158_11/90%)]'
+                  ? 'ring-2 ring-inset ring-[var(--app-key-played-ring)] shadow-[0_0_22px_var(--app-key-played-glow)]'
                   : 'ring-2 ring-inset ring-stone-400/80 shadow-[0_0_10px_rgb(168_162_158/32%)]'),
             );
             const sharedProps = {
@@ -286,6 +288,7 @@ export function PianoKeyboard({
               'data-preview': preview ? ('true' as const) : undefined,
               'data-center': center ? ('true' as const) : undefined,
               'data-played': played ? ('true' as const) : undefined,
+              'data-played-strong': played && playedNotesStrong ? ('true' as const) : undefined,
               'data-midi': midi,
               className: classNames,
               style: { left: `${left}%`, width: fitToWidth ? `${(0.66 / whiteKeys.length) * 100}%` : 'var(--piano-black-key-width)' },

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { PianoKeyboard } from './piano-keyboard';
 
 const meta = {
@@ -13,6 +14,36 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
+
+export const LightThemeActiveChord: Story = {
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    const activeKey = canvasElement.querySelector<HTMLElement>('[data-midi="60"][data-active="true"]');
+    await expect(activeKey, 'PIA-33-APPEARANCE-007: active C4 renders').not.toBeNull();
+    await expect(getComputedStyle(activeKey!).borderColor, 'PIA-33-APPEARANCE-007: active light-theme key uses blue').toBe('rgb(59, 130, 246)');
+  },
+};
+
+export const LightThemeStrongPlayedChord: Story = {
+  args: { activeNotes: [60, 64, 67], playedNotes: [60, 64, 67], playedNotesStrong: true },
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'light');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    const playedKey = canvasElement.querySelector<HTMLElement>('[data-midi="60"][data-active="true"][data-played="true"][data-played-strong="true"]');
+    await expect(playedKey, 'PIA-33-APPEARANCE-009: matching held C4 is both active and played').not.toBeNull();
+    const ringColor = getComputedStyle(playedKey!).getPropertyValue('--tw-ring-color').trim();
+    const playedColor = getComputedStyle(document.documentElement).getPropertyValue('--app-key-played-ring').trim();
+    await expect(ringColor, 'PIA-33-APPEARANCE-009: strong played ring follows the light key accent').toBe(playedColor);
+    await expect(getComputedStyle(playedKey!).boxShadow, 'PIA-33-APPEARANCE-009: strong played glow follows the light key accent').toContain('rgba(59, 130, 246');
+  },
+};
 
 export const InitialC4Centering: Story = {
   args: { activeNotes: [], previewNotes: [], initialCenterNote: 60, fitToWidth: false },
@@ -90,19 +121,23 @@ export const GuidedChordHints: Story = {
     for (const key of [currentWhite, currentBlack]) await expect(key).not.toBeNull();
     await expect(currentWhite).toHaveClass('from-stone-100');
     await expect(currentWhite).not.toHaveClass('ring-2');
-    await expect(currentBlack).toHaveClass('from-stone-400/50');
+    await expect(currentBlack).toHaveClass('from-stone-400');
+    await expect(currentBlack).not.toHaveClass('from-stone-400/50');
     await expect(currentBlack).not.toHaveClass('ring-2');
     await expect(canvasElement.querySelector('[class*="opacity-"]')).toBeNull();
   },
 };
 
 export const PreviewNotes: Story = {
-  args: { activeNotes: [60], previewNotes: [60, 64, 67], centerPreviewNotesWithActive: true, fitToWidth: true, interactive: true },
+  args: { activeNotes: [60], previewNotes: [60, 61, 64, 67], centerPreviewNotesWithActive: true, fitToWidth: true, interactive: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'C4' })).toHaveAttribute('data-active', 'true');
     await expect(canvas.getByRole('button', { name: 'E4' })).toHaveAttribute('data-preview', 'true');
     await expect(canvas.getByRole('button', { name: 'E4' })).not.toHaveAttribute('data-active', 'true');
+    const previewBlackKey = canvasElement.querySelector<HTMLElement>('[data-midi="61"][data-preview="true"]');
+    await expect(previewBlackKey, 'PIA-33-APPEARANCE-015: preview black key renders').not.toBeNull();
+    await expect(getComputedStyle(previewBlackKey!).backgroundImage, 'PIA-33-APPEARANCE-015: preview black key is opaque').not.toMatch(/rgba\([^)]*,\s*0\.[0-9]+\)/);
   },
 };
 

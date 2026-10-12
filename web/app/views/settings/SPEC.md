@@ -1,5 +1,23 @@
 # Settings specification
 
+- PIA-33-APPEARANCE-001: New users see light mode by default, and an existing device-local dark-mode preference is honored before the app renders.
+- PIA-33-APPEARANCE-002: Settings has an Appearance category with an accessible dark-mode toggle that updates the app immediately.
+- PIA-33-APPEARANCE-003: The selected appearance persists on the current device after reload and does not sync to the account.
+- PIA-33-APPEARANCE-004: Light mode uses warm ivory surfaces and blue primary accents across the app and marketing site; the logo uses the blue accent, and the Songs view has no picture background.
+- PIA-33-APPEARANCE-005: Each app theme defines semantic and legacy-utility color tokens, and shared app-shell styles consume those tokens without theme-specific override selectors.
+- PIA-33-APPEARANCE-006: Both themes preserve the shared corner radius; the brand mark is blue in light mode and gold in dark mode.
+- PIA-33-APPEARANCE-007: Light mode uses blue piano-key highlights and visible chord-duration markers.
+- PIA-33-APPEARANCE-008: Amber and yellow hover accents use the active theme's semantic accent colors.
+- PIA-33-APPEARANCE-009: Light-theme played-key outlines and glows use the blue key accent, including strong chord matches.
+- PIA-33-APPEARANCE-010: The AI coach launcher uses the current theme's primary color.
+- PIA-33-APPEARANCE-011: Focusing the AI composer does not change its surface or outline in either theme.
+- PIA-33-APPEARANCE-012: The global piano dock has no shadow above it.
+- PIA-33-APPEARANCE-013: AI user messages align to the right in every theme and message source.
+- PIA-33-APPEARANCE-014: Piano keys release immediately without retaining their active color during a transition.
+- PIA-33-APPEARANCE-015: Preview black keys remain fully opaque over the white keys.
+- PIA-33-APPEARANCE-016: The AI coach typing indicator uses the active theme's primary color.
+- PIA-33-APPEARANCE-017: The open AI coach aligns flush with the top and right viewport edges on wide and narrow screens, while staying above the global piano.
+
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.
 - SETTINGS-3: When a MIDI output is connected and no saved preference exists, Prefer connected MIDI piano for playback is enabled by default.

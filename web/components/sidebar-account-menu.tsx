@@ -50,7 +50,7 @@ export function SidebarAccountMenu({
   };
 
   return (
-    <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-3 pb-4">
+    <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-3 pb-2">
       <DropdownMenu defaultOpen={defaultOpen}>
         {signedIn ? (
           <DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} title={`${label} · ${plan}`} className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />}>
