@@ -38,7 +38,7 @@ describe('PIA-30-OVERVIEW-001/003/004/010/015/018: stacked song chord overview',
     expect(row.querySelector('[data-testid="song-chord-roman-numeral"]')).toBeNull();
   });
 
-  it('sizes each piano to its chord and aligns the song tonic across rows', () => {
+  it('shows a uniform key count and aligns the song tonic across rows', () => {
     const layoutChords: SongChordOverviewItem[] = [
       { name: 'C', midiNotes: [60, 64, 67], romanNumeral: 'I' },
       { name: 'G7', midiNotes: [55, 59, 62, 65], romanNumeral: 'V7' },
@@ -46,8 +46,11 @@ describe('PIA-30-OVERVIEW-001/003/004/010/015/018: stacked song chord overview',
     const { container } = render(<SongChordOverview songKey="C" chords={layoutChords} range={{ startMidi: 51, endMidi: 73, tonicMidi: 60 }} />);
     const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
     expect(keyboards.every((keyboard) => keyboard.classList.contains('w-max'))).toBe(true);
-    expect(new Set(keyboards.map((keyboard) => keyboard.querySelectorAll('[data-midi]').length)).size).toBe(2);
-    expect(new Set(keyboards.map((keyboard) => keyboard.style.left)).size).toBe(2);
+    expect(
+      new Set(keyboards.map((keyboard) => keyboard.querySelectorAll('[data-midi]').length)).size,
+      'SONG-CHORD-OVERVIEW-023: all overview keyboards show the same number of keys',
+    ).toBe(1);
+    expect(new Set(keyboards.map((keyboard) => keyboard.style.left)).size).toBe(1);
     expect(new Set(keyboards.map((keyboard) => keyboard.dataset.songKeyAnchor)).size).toBe(1);
     const pitchGrids = container.querySelectorAll('[data-testid="song-chord-pitch-grid"]');
     expect(pitchGrids).toHaveLength(2);
