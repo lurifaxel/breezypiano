@@ -112,7 +112,7 @@ focused logic coverage in `npm run test:unit`.
 
 `ACCOUNT-060` and `ACCOUNT-063` cover modal controls and auth requests. Live provider completion remains manual.
 `LANDING-016` covers CTA labels and destinations; the cross-domain modal launch remains manual.
-The hosted Supabase email template must include `{{ .Token }}` to deliver codes; email links remain supported.
+Production uses Supabase's default hosted magic-link template. Local Auth keeps its custom template for OTP and link development flows.
 
 Voice command classification and transcript-to-action routing remain manual because
 they require a live AI response. Fresh-context routing after switching chats and
@@ -213,7 +213,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-062: The bottom-left account control opens a menu with optional signed-in email, Settings, a divider, and Log out or Log in; Log in opens the shared dialog.
 - SETTINGS-056: Settings opens in a modal over the current app view, retaining the existing categories and settings controls.
 - NAV-21: The bottom-left account control has bottom spacing equal to the sidebar's top inset.
-- ACCOUNT-063: Email sign-in collects an address, sends a one-time code and sign-in link, verifies the code against the submitted address, and supports returning to fresh sign-in choices.
+- ACCOUNT-063: Email sign-in collects an address, completes production sign-in through the hosted link, and supports local code verification and returning to fresh choices.
 - ACCOUNT-066: Email sign-in disables send and resend actions while a request is pending and shows callback errors in the shared sign-in dialog.
 - ACCOUNT-067: OAuth and email sign-in return to the current app route, including `/app` on preview hosts.
 - ACCOUNT-068: Unrelated authenticated events preserve the resolved account plan; logout failures from every account entry point are reported and shown to the user.
@@ -223,6 +223,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-073: Email code send, resend, and verification actions are mutually exclusive while a request is pending.
 - ACCOUNT-074: Successful authentication closes the shared sign-in dialog, including when it opened from a landing link.
 - ACCOUNT-075: Escape while an account menu item has focus dismisses the menu without clearing the selected chord.
+- ACCOUNT-076: Production email sign-in leaves Supabase's hosted magic-link template at its default.
 - ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
 - ACTIVITY-012: Uploaded practice activity stays visible when an older remote hydration finishes afterward.

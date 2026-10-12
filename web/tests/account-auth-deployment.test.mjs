@@ -8,12 +8,10 @@ await test('ACCOUNT-063/067: auth email template supports both the one-time code
   assert.match(template, /{{\s*\.ConfirmationURL\s*}}/);
 });
 
-await test('ACCOUNT-066: production deploys only the hosted magic-link template after migrations', async () => {
+await test('ACCOUNT-076: production keeps the default hosted magic-link template', async () => {
   const workflow = await readFile(new URL('../../.github/workflows/web-verify.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /api\.supabase\.com\/v1\/projects\/\$\{SUPABASE_PROJECT_REF\}\/config\/auth/);
-  assert.match(workflow, /mailer_subjects_magic_link/);
-  assert.match(workflow, /mailer_templates_magic_link_content/);
-  assert.doesNotMatch(workflow, /supabase config push/);
-  assert.ok(workflow.indexOf('Apply production migrations') < workflow.indexOf('Push hosted Auth template'));
-  assert.ok(workflow.indexOf('Push hosted Auth template') < workflow.indexOf('Deploy production after migrations'));
+  assert.doesNotMatch(workflow, /Push hosted Auth template|config\/auth|mailer_subjects_magic_link|mailer_templates_magic_link_content/);
+  const migrationsStep = workflow.indexOf('Apply production migrations');
+  const deployStep = workflow.indexOf('Deploy production after migrations');
+  assert.ok(migrationsStep >= 0 && migrationsStep < deployStep);
 });
