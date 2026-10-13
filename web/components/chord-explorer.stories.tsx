@@ -635,6 +635,8 @@ export const ChordExplorerWithoutPanels: Story = {
     const chordInput = canvasElement.querySelector<HTMLInputElement>('#chord-name');
     await userEvent.clear(chordInput!);
     await userEvent.type(chordInput!, 'C');
+    const rootInversion = canvasElement.querySelector<HTMLButtonElement>('[data-testid="chord-details"] [aria-label="Root position"]');
+    assertRequirement('PIA-33-APPEARANCE-019', Boolean(rootInversion?.className.includes('data-[state=on]:bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))]')), 'The selected root inversion uses the active theme primary tint.');
     const piano = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
     assertRequirement('GLOBAL-KEYBOARD-012', !canvasElement.querySelector('[data-testid="global-keyboard-chord"]'), 'The global piano has no played chord or key label above its keys.');
     const pianoDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
@@ -1288,5 +1290,15 @@ export const AccountSettingsPane: Story = {
     assertRequirement('SETTINGS-65', Boolean(document.querySelector('[data-testid="settings-section-ai"] h1')?.textContent?.includes('AI settings')), 'AI settings appear after selection.');
     await selectCategory('Account');
     assertRequirement('SETTINGS-65', Boolean(accountSection && !accountSection.hidden && accountSection.getClientRects().length && accountSection.querySelector('[data-testid="account-settings-card"]')?.getClientRects().length), 'Account controls visibly return after switching categories.');
+  },
+};
+
+export const InversionThemeTint: Story = {
+  args: { initialChord: 'C' },
+  beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="chord-details"] [aria-label="Root position"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const selectedInversion = canvasElement.querySelector<HTMLElement>('[data-testid="chord-details"] [aria-label="Root position"]');
+    assertRequirement('PIA-33-APPEARANCE-019', Boolean(selectedInversion?.className.includes('data-[state=on]:bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))]')), 'The selected root inversion uses the active theme primary tint.');
   },
 };
