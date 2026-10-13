@@ -17,6 +17,7 @@
 - PIA-33-APPEARANCE-015: Preview black keys remain fully opaque over the white keys.
 - PIA-33-APPEARANCE-016: The AI coach typing indicator uses the active theme's primary color.
 - PIA-33-APPEARANCE-017: The open AI coach aligns flush with the top and right viewport edges on wide and narrow screens, while staying above the global piano.
+- PIA-33-APPEARANCE-018: Outline and ghost button hover surfaces use a subtle tint of the active theme's primary color.
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.
@@ -44,6 +45,10 @@
 - SETTINGS-29: Opening Settings overlays the current app view and retains the regular left menu behind it.
 - SETTINGS-30: Pressing Escape closes only the topmost dialog; closing Settings returns to the originating app view.
 - SETTINGS-31: Settings displays only the controls for the active category.
+- SETTINGS-62: Settings content starts without a divider directly below its category heading.
+- SETTINGS-64: Development-only setting rows use a blue highlight and include a description.
+- SETTINGS-65: Account controls use the shared centered settings pane and appear below their heading when returning from another category.
+- SETTINGS-66: [manual] AI settings use consistent spacing between the API key title, description, and field.
 - SETTINGS-36: The Settings header subheading reads Account settings and preferences.
 - SETTINGS-37: Browser MIDI guidance appears only in the MIDI settings category.
 - SETTINGS-38: [manual] AI memory appears only in the AI settings category.

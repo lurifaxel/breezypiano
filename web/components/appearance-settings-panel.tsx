@@ -10,7 +10,7 @@ export function AppearanceSettingsPanel({
   onDarkModeChange: (enabled: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-border py-4">
+    <div className="flex items-center justify-between gap-4 py-2">
         <div>
           <p className="font-medium">Dark mode</p>
           <p className="mt-1 text-sm text-muted-foreground">

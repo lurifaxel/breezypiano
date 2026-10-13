@@ -354,6 +354,12 @@ describe('SETTINGS-48: diagnostics contains only its own controls', () => {
     const onVerboseChange = vi.fn();
     render(<DiagnosticsSettingsPanel verbose={false} onVerboseChange={onVerboseChange} />);
     expect(screen.getByRole('switch', { name: 'Verbose guide logs' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Verbose guide logs' }).closest('.bg-blue-50')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Voice traces' }).closest('.bg-blue-50')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Save voice clips locally' }).closest('.bg-blue-50')).toBeTruthy();
+    expect(screen.getByText('Include raw clicks, keyboard presses, and MIDI events.')).toBeTruthy();
+    expect(screen.getByText('Show recognized voice messages in the chat while diagnosing dictation.')).toBeTruthy();
+    expect(screen.getByText(/Save submitted audio clips and transcripts/)).toBeTruthy();
     expect(screen.getByText(/saved to web\/artifacts\/guide-logs/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Export diagnostics' })).toBeNull();
     expect(screen.queryByLabelText('OpenAI API key')).toBeNull();
@@ -372,6 +378,8 @@ describe('SETTINGS-50: local AI activity context setting', () => {
     const onEnabledChange = vi.fn();
     render(<PracticeActivitySetting enabled onEnabledChange={onEnabledChange} />);
     const setting = screen.getByRole('switch', { name: 'Include activity summary in AI context' });
+    expect(setting.closest('.bg-blue-50')).toBeTruthy();
+    expect(screen.getByText('Local development setting for testing hidden practice context.')).toBeTruthy();
     expect(setting.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(setting);
     expect(onEnabledChange.mock.calls[0]?.[0]).toBe(false);

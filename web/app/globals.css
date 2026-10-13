@@ -519,7 +519,3 @@ html[data-theme='dark'] [data-brand-mark] {
 [data-settings-section='diagnostics'] [data-testid='settings-card'] {
   display: none;
 }
-
-[data-settings-section='general'] {
-  display: none;
-}

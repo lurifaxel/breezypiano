@@ -18,10 +18,9 @@ export function DiagnosticsSettingsPanel({
   const saveVoiceClips = useSyncExternalStore(subscribeVoiceClipCapture, getVoiceClipCapture, () => false);
   return (
     <div>
-      {title ? <h1 className="mb-4 text-xl font-medium">{title}</h1> : null}
-      <div data-testid="diagnostics-settings-card" className="divide-y divide-border border-t border-border">
-        <div className="space-y-5 py-4">
-        <div className="flex items-center justify-between gap-4">
+      {title ? <h1 className="mb-2 text-xl font-medium">{title}</h1> : null}
+      <div data-testid="diagnostics-settings-card" className="space-y-4">
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-300 bg-blue-50 p-4 dark:border-blue-300/30 dark:bg-blue-300/10">
           <div>
             <p className="font-medium">Verbose guide logs</p>
             <p className="text-sm text-muted-foreground">
@@ -34,14 +33,14 @@ export function DiagnosticsSettingsPanel({
             onCheckedChange={onVerboseChange}
           />
         </div>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-300 bg-blue-50 p-4 dark:border-blue-300/30 dark:bg-blue-300/10">
           <div>
             <p className="font-medium">Voice traces</p>
             <p className="text-sm text-muted-foreground">Show recognized voice messages in the chat while diagnosing dictation.</p>
           </div>
           <Switch aria-label="Voice traces" checked={voiceTraces} onCheckedChange={setVoiceTraceVisibility} />
         </div>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-300 bg-blue-50 p-4 dark:border-blue-300/30 dark:bg-blue-300/10">
           <div>
             <p className="font-medium">Save voice clips locally</p>
             <p className="text-sm text-muted-foreground">Save submitted audio clips and transcripts in web/artifacts/voice-clips. Local only; removed after 30 days or when the archive exceeds 100 MB.</p>
@@ -54,7 +53,6 @@ export function DiagnosticsSettingsPanel({
         <p className="text-sm text-muted-foreground">
           Local traces include AI prompts, responses, and saved memories. Known credential fields and common token formats are redacted.
         </p>
-        </div>
       </div>
     </div>
   );

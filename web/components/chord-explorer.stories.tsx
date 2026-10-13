@@ -1258,3 +1258,35 @@ export const SectionPlaybackPrimaryHighlight: Story = {
     await expect(following?.className).toContain('border-primary');
   },
 };
+
+export const AccountSettingsPane: Story = {
+  beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
+  play: async ({ canvasElement }) => {
+    const accountButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Account: Anonymous, Gratis"]');
+    assertRequirement('SETTINGS-65', Boolean(accountButton), 'The app account menu is available.');
+    await userEvent.click(accountButton!);
+    let settingsMenuItem: HTMLElement | undefined;
+    for (let attempt = 0; attempt < 80 && !settingsMenuItem; attempt++) {
+      settingsMenuItem = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Settings');
+      if (!settingsMenuItem) await new Promise((resolve) => window.setTimeout(resolve, 25));
+    }
+    assertRequirement('SETTINGS-65', Boolean(settingsMenuItem), 'The account menu exposes Settings.');
+    await userEvent.click(settingsMenuItem!);
+
+    const accountSection = document.querySelector<HTMLElement>('[data-testid="settings-section-general"]');
+    const accountCard = accountSection?.querySelector('[data-testid="account-settings-card"]');
+    for (let attempt = 0; attempt < 80 && !accountCard?.getClientRects().length; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 25));
+    assertRequirement('SETTINGS-65', Boolean(accountSection && !accountSection.hidden && accountSection.getClientRects().length && accountSection.querySelector('h1')?.textContent?.includes('Account sync') && accountCard?.getClientRects().length), 'Account settings visibly show their heading and account controls.');
+
+    const settingsNav = document.querySelector<HTMLElement>('[aria-label="Settings categories"]');
+    const selectCategory = async (name: string) => {
+      const button = [...(settingsNav?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((item) => item.textContent?.trim() === name);
+      assertRequirement('SETTINGS-65', Boolean(button), `${name} settings category is available.`);
+      await userEvent.click(button!);
+    };
+    await selectCategory('AI');
+    assertRequirement('SETTINGS-65', Boolean(document.querySelector('[data-testid="settings-section-ai"] h1')?.textContent?.includes('AI settings')), 'AI settings appear after selection.');
+    await selectCategory('Account');
+    assertRequirement('SETTINGS-65', Boolean(accountSection && !accountSection.hidden && accountSection.getClientRects().length && accountSection.querySelector('[data-testid="account-settings-card"]')?.getClientRects().length), 'Account controls visibly return after switching categories.');
+  },
+};
