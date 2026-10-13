@@ -208,6 +208,18 @@ export const SignedInWithSyncFailure: Story = {
   },
 };
 
+export const FirstSignInCarryover: Story = {
+  render: () => <SettingsMenuStory initialSection="general" accountCarryoverRequired />,
+  play: async () => {
+    const page = within(document.body);
+    await expect(await page.findByRole('dialog')).toBeInTheDocument();
+    await expect(page.getByText('Move your browser data to your account?')).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Carry over data' })).toBeInTheDocument();
+    await expect(page.getByRole('button', { name: 'Keep browser data separate' })).toBeInTheDocument();
+    await expect(page.queryByRole('button', { name: /account wins|browser wins/i })).toBeNull();
+  },
+};
+
 export const AccountMenuStates: Story = {
   render: () => (
     <main className="grid min-h-screen gap-8 bg-background p-6 font-sans text-sm text-foreground md:grid-cols-2">
@@ -319,11 +331,13 @@ function SignedOutLoginStory() {
   );
 }
 
-function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = false }: {
+function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = false, accountCarryoverRequired = false }: {
   initialSection?: 'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics';
   accountSyncFailed?: boolean;
+  accountCarryoverRequired?: boolean;
 }) {
   const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
+  const [showCarryover] = useState(accountCarryoverRequired);
   const title =
     section === 'general'
       ? 'Account sync'
@@ -350,7 +364,16 @@ function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = fal
           <h1 className="text-2xl font-semibold">{title}</h1>
           <div className={section === 'diagnostics' || section === 'general' ? 'mt-5' : 'mt-5 rounded-2xl border border-white/10 bg-card/80 p-5 shadow-xl'}>
             {section === 'general' ? (
-              accountSyncFailed ? (
+              showCarryover ? (
+                <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <p className="font-medium">Move your browser data to your account?</p>
+                  <p className="mt-1 text-sm text-muted-foreground">This is a one-time choice for your account. Account data wins if records conflict.</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className="rounded-lg bg-white/10 px-3 py-2">Carry over data</button>
+                    <button type="button" className="rounded-lg border border-white/10 px-3 py-2">Keep browser data separate</button>
+                  </div>
+                </div>
+              ) : accountSyncFailed ? (
                 <div data-testid="account-settings-card" className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>

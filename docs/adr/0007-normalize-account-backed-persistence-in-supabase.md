@@ -6,6 +6,8 @@ Date: 2026-09-17
 
 Superseded by [ADR-0008](0008-use-canonical-score-graphs-and-defer-unmodeled-persistence.md)
 
+Policy revised by [11. Use account data after one-time browser carryover](0011-use-account-data-after-one-time-browser-carryover.md)
+
 ## Context
 
 The current `account_data` table stores several domains in one JSON document.

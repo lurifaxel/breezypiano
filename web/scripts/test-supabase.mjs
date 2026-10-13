@@ -47,6 +47,18 @@ try {
   assert.equal(otherEntitlementError, null, 'ACCOUNT-056: reading another entitlement is allowed but scoped by RLS');
   assert.deepEqual(otherEntitlements, [], 'ACCOUNT-056: another user cannot read entitlement details');
 
+  const carryoverChoice = { user_id: created[0], decision: 'carry', completed_at: null };
+  const { error: carryoverWriteError } = await clients[0].from('account_data_carryover').upsert(carryoverChoice, { onConflict: 'user_id', ignoreDuplicates: true });
+  assert.equal(carryoverWriteError, null, 'ACCOUNT-069: paid account can store its carryover decision');
+  const { data: ownCarryover, error: carryoverReadError } = await clients[0].from('account_data_carryover').select('decision,completed_at').eq('user_id', created[0]).single();
+  assert.equal(carryoverReadError, null, 'ACCOUNT-069: paid account can read its carryover decision');
+  assert.equal(ownCarryover.decision, 'carry', 'ACCOUNT-069: carryover decision round-trips');
+  const { data: otherCarryover, error: otherCarryoverError } = await clients[1].from('account_data_carryover').select('decision').eq('user_id', created[0]);
+  assert.equal(otherCarryoverError, null, 'ACCOUNT-069: decision reads remain scoped by RLS');
+  assert.deepEqual(otherCarryover, [], 'ACCOUNT-069: another account cannot read the decision');
+  const { error: freeCarryoverError } = await clients[2].from('account_data_carryover').insert({ user_id: created[2], decision: 'skip' });
+  assert.ok(freeCarryoverError, 'ACCOUNT-069: free accounts cannot write paid carryover decisions');
+
   const activity = {
     user_id: created[0], id: randomUUID(), occurred_at: new Date().toISOString(),
     kind: 'view_selected', song_id: null, attempt_id: null, event: { view: 'settings' },

@@ -4,6 +4,18 @@ Practice activity records how a player uses Breezy Piano and what they play. It 
 
 ## Language
 
+**Browser data**:
+Data created by an unsigned-in user and stored in that browser. It remains separate from account data.
+_Avoid_: Local account data
+
+**Data carryover**:
+The one-time choice to add browser data to a Breezy Piano account.
+_Avoid_: Import choice, sync choice
+
+**Account data**:
+The data associated with a signed-in Breezy Piano account and shared across its devices.
+_Avoid_: Browser data
+
 **Appearance theme**:
 A visual color palette chosen for the app's presentation.
 
