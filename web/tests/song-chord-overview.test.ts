@@ -54,6 +54,12 @@ void test('SONG-CHORD-OVERVIEW-022: overview keyboard bounds keep edge black key
   }
 });
 
+void test('SONG-CHORD-OVERVIEW-024: overview adds one white key of context before its calculated range', () => {
+  const { startMidi, endMidi } = songChordOverviewKeyboardRange(60, [60, 64, 67]);
+  assert.equal(startMidi, 53);
+  assert.equal(endMidi, 71);
+});
+
 void test('PIA-30-OVERVIEW-009: chromatic chord roots use accidental Roman numerals', () => {
   const overview = buildSongChordOverview(['Db', 'C#'], 'C');
   assert.equal(overview.chords[0]?.romanNumeral, '♭II');
