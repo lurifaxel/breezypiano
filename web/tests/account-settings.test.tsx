@@ -372,7 +372,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Carry over data' }));
     await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
 
-    expect(mocks.saveAccountData.mock.calls[0]?.[2].settings.showNoteNames).toBe(false);
+    expect(mocks.saveAccountData.mock.calls[0]?.[2].settings.showNoteNames).toBe(true);
   });
 
   it('ACTIVITY-010: keeps the import choice open when counting activity fails after selection', async () => {
@@ -403,21 +403,49 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(saved.chats).toEqual([remoteChat]);
   });
 
-  it('ACCOUNT-053: retries browser cleanup before restoring readiness after reload recovery', async () => {
+  it('ACCOUNT-053/070: retries pending carryover cleanup after reload recovery', async () => {
     mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
     mocks.loadAccountCarryoverDecision.mockResolvedValue({ decision: 'carry', completed: false });
     mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('IndexedDB unavailable'));
     const onReady = vi.fn();
     render(<Harness onReady={onReady} />);
 
-    await screen.findByRole('button', { name: 'Sign out' });
     const retry = await screen.findByRole('button', { name: 'Retry sync' });
-    expect(mocks.clearBrowserPersistence).not.toHaveBeenCalled();
-    expect(onReady).toHaveBeenCalledWith(true);
+    expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(1);
+    expect(mocks.completeAccountCarryover).not.toHaveBeenCalled();
+    expect(mocks.clearPendingAccountSnapshot).toHaveBeenCalledWith('user-1');
+    expect(mocks.writePendingAccountSnapshot).toHaveBeenCalledWith('user-1', expect.any(Object));
+    expect(onReady).not.toHaveBeenCalledWith(true);
     fireEvent.click(retry);
 
-    await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.completeAccountCarryover).toHaveBeenCalledOnce());
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(2);
     expect(onReady).toHaveBeenCalledWith(true);
+  });
+
+  it('SETTINGS-24: keeps newer browser settings during carryover when IndexedDB is stale', async () => {
+    mocks.loadAccountData.mockResolvedValue(null);
+    mocks.readBrowserData.mockResolvedValue({ ...emptyData(), songs: [song], settings: { showNoteNames: false } });
+    render(<Harness initial={{ ...emptyData(), songs: [song], settings: { showNoteNames: true } }} />);
+
+    await screen.findByText('Move your browser data to your account?');
+    fireEvent.click(screen.getByRole('button', { name: 'Carry over data' }));
+
+    await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+    expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].settings.showNoteNames).toBe(true);
+  });
+
+  it('ACCOUNT-053: keeps separate browser data during completed-choice recovery', async () => {
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), songs: [song], chats: [] });
+    mocks.loadAccountCarryoverDecision.mockResolvedValue({ decision: 'skip', completed: true });
+    const onReady = vi.fn();
+    render(<Harness onReady={onReady} />);
+
+    await screen.findByRole('button', { name: 'Sign out' });
+    expect(mocks.clearBrowserPersistence).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledWith(true);
+    expect(mocks.completeAccountCarryover).not.toHaveBeenCalled();
   });
 
   it('ACCOUNT-058: ignores live account settings when deciding whether browser import is needed', async () => {
@@ -454,7 +482,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
     expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].songs).toEqual([song]);
     expect(mocks.chooseAccountCarryover).toHaveBeenCalledWith(supabase, 'user-1', 'carry');
-    expect(mocks.completeAccountCarryover).toHaveBeenCalledWith(supabase, 'user-1');
+    await waitFor(() => expect(mocks.completeAccountCarryover).toHaveBeenCalledWith(supabase, 'user-1'));
   });
 
   it('ACCOUNT-070: first sign-in with no account snapshot waits for the carryover choice', async () => {

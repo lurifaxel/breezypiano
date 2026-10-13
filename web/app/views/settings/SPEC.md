@@ -69,7 +69,7 @@
 - SETTINGS-21: Settings shows the current account state and sign-in controls.
 - SETTINGS-22: Settings offers Google and email sign-in; email supports both a one-time code and a sign-in link.
 - SETTINGS-23: Settings offers sign-out without deleting browser-local or account data.
-- SETTINGS-24: On an account's first eligible sign-in with persisted anonymous browser data, Settings asks once whether to carry it over; account records win ID conflicts, and live state or default settings do not trigger the choice.
+- SETTINGS-24: On an account's first eligible sign-in with persisted anonymous browser data, Settings asks once whether to carry it over; current browser settings override stale stored copies, while live defaults do not trigger the choice.
 - SETTINGS-62: The carryover decision applies across devices; later sign-ins load account data without prompting, while data created anonymously remains available after sign-out.
 - SETTINGS-25: Settings reports account sync failures without blocking local app use.
 - SETTINGS-26: Email account access is labelled Continue with email and explains that first use creates an account.

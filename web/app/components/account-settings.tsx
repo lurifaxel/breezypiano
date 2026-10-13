@@ -47,7 +47,7 @@ const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCo
   return reference;
 };
 
-export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError, onSignOut, onSignInComplete }: Props) {
+export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError, onSignOut, onSignInComplete }: Props) {
   const [accountEmail, setAccountEmail] = useState('');
   const [accountName, setAccountName] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
@@ -84,9 +84,16 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       guidedResults: current.guidedResults.length ? current.guidedResults : stored.guidedResults,
       chats: browserImportableChats(current.chats.length ? current.chats : stored.chats),
       memories: current.memories.length ? current.memories : stored.memories,
-      settings: stored.settings,
+      settings: persistenceMode === 'browser'
+        ? {
+            ...stored.settings,
+            ...Object.fromEntries(Object.keys(stored.settings)
+              .filter((key) => key in current.settings)
+              .map((key) => [key, current.settings[key]])),
+          }
+        : stored.settings,
     } satisfies AccountData;
-  }, []);
+  }, [persistenceMode]);
 
   const signOut = async () => {
     setSignOutError('');
@@ -252,7 +259,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setHasFailedSnapshot(true);
         setPaidAccount(true);
         stage = 'activity-import';
-        if (carryover?.decision === 'carry' && !carryover.completed) await syncLocalActivity(id, browser.activityEventCount ?? 0);
+        const finishingCarryover = carryover?.decision === 'carry' && !carryover.completed;
+        if (finishingCarryover) await syncLocalActivity(id, browser.activityEventCount ?? 0);
+        if (finishingCarryover) {
+          stage = 'carryover-recovery';
+          await saveAndActivate(id, recovered, 'Your browser data was carried over.', false, browser, true, true);
+          logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage });
+          return;
+        }
         stage = 'activate';
         await activateAccount(recovered, false, browser, false);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
