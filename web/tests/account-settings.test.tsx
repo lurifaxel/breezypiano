@@ -296,16 +296,29 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
   it('retries carryover activation after browser cleanup initially fails', async () => {
     mocks.loadAccountData.mockResolvedValue(null);
     mocks.readBrowserData.mockResolvedValue({ ...emptyData(), songs: [song] });
-    mocks.clearBrowserPersistence.mockRejectedValueOnce(new Error('IndexedDB unavailable'));
+    const operations: string[] = [];
+    mocks.clearBrowserPersistence.mockImplementation(async () => {
+      operations.push('clear-browser');
+      if (operations.filter((operation) => operation === 'clear-browser').length === 1) {
+        throw new Error('IndexedDB unavailable');
+      }
+    });
+    mocks.completeAccountCarryover.mockImplementation(async () => {
+      operations.push('complete-carryover');
+      if (mocks.carryoverDecision) mocks.carryoverDecision.completed = true;
+    });
     const onReady = vi.fn();
     render(<Harness onReady={onReady} />);
 
     await screen.findByText('Move your browser data to your account?');
     fireEvent.click(screen.getByRole('button', { name: 'Carry over data' }));
     await screen.findByText(/Account sync failed\. Your browser data remains available\. Retry when connected\./);
+    expect(operations).toEqual(['clear-browser']);
+    expect(mocks.carryoverDecision).toEqual({ decision: 'carry', completed: false });
     fireEvent.click(screen.getByRole('button', { name: 'Carry over data' }));
 
-    await waitFor(() => expect(mocks.clearBrowserPersistence).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.completeAccountCarryover).toHaveBeenCalledOnce());
+    expect(operations).toEqual(['clear-browser', 'clear-browser', 'complete-carryover']);
     expect(onReady).toHaveBeenCalledWith(true);
   });
 

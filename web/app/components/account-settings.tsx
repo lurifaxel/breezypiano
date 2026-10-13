@@ -101,11 +101,12 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (eventCount > 0 && supabase) await syncPracticeActivity(supabase, userId, true);
   }, [supabase]);
 
-  const activateAccount = useCallback(async (account: AccountData, discardLocalActivity = true, browserBackup = account, clearBrowserData = true) => {
+  const activateAccount = useCallback(async (account: AccountData, discardLocalActivity = true, browserBackup = account, clearBrowserData = true, afterCleanup?: () => Promise<void>) => {
     latest.current.onAccountModeChange?.('account');
     try {
       if (clearBrowserData) await clearBrowserPersistence();
       if (discardLocalActivity) await clearLocalPracticeActivity();
+      await afterCleanup?.();
     } catch (error) {
       latest.current.onAccountModeChange?.('browser');
       try {
@@ -129,11 +130,13 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (!supabase) return;
     try {
       await saveAccountData(supabase, id, buildSyncSnapshot(account));
-      if (completeCarryover) await completeAccountCarryover(supabase, id);
       failedSnapshot.current = null;
       setHasFailedSnapshot(false);
       await clearPendingAccountSnapshot(id);
-      await activateAccount(account, discardLocalActivity, browserBackup, clearBrowserData);
+      await activateAccount(
+        account, discardLocalActivity, browserBackup, clearBrowserData,
+        completeCarryover ? () => completeAccountCarryover(supabase, id) : undefined,
+      );
       setAccountSyncFailed(false);
       setStatus(message);
     } catch (error) {
