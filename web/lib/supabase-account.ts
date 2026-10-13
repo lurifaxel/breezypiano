@@ -92,6 +92,34 @@ export const loadAccountEntitlement = async (client: SupabaseClient, userId: str
   return result.data as { tier?: unknown } | null;
 };
 
+export type AccountCarryoverDecision = { decision: 'carry' | 'skip'; completed: boolean };
+
+export const loadAccountCarryoverDecision = async (client: SupabaseClient, userId: string): Promise<AccountCarryoverDecision | null> => {
+  const result = await client.from('account_data_carryover').select('decision,completed_at').eq('user_id', userId).maybeSingle();
+  if (result.error) throw result.error;
+  return result.data ? { decision: result.data.decision as 'carry' | 'skip', completed: Boolean(result.data.completed_at) } : null;
+};
+
+export const chooseAccountCarryover = async (client: SupabaseClient, userId: string, decision: 'carry' | 'skip') => {
+  const result = await client.from('account_data_carryover').upsert({
+    user_id: userId, decision, completed_at: decision === 'skip' ? new Date().toISOString() : null,
+  }, { onConflict: 'user_id', ignoreDuplicates: true });
+  if (result.error) throw result.error;
+  const saved = await loadAccountCarryoverDecision(client, userId);
+  if (!saved) throw new Error('Could not record the account data carryover choice.');
+  return saved;
+};
+
+export const completeAccountCarryover = async (client: SupabaseClient, userId: string) => {
+  const result = await client.from('account_data_carryover').update({ completed_at: new Date().toISOString() })
+    .eq('user_id', userId).eq('decision', 'carry').is('completed_at', null).select('user_id').maybeSingle();
+  if (result.error) throw result.error;
+  if (!result.data) {
+    const current = await loadAccountCarryoverDecision(client, userId);
+    if (!current?.completed) throw new Error('Could not finish the account data carryover.');
+  }
+};
+
 export const loadAccountChats = async (client: SupabaseClient, userId: string) => {
   const conversations = await read(client, 'conversations', userId);
   const messages = await read(client, 'messages', userId);

@@ -205,6 +205,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-056: Authenticated users can read their own paid entitlement to initialize account sync.
 - ACCOUNT-057: Paid account sync can read and replace normalized account records when project-wide default API grants are disabled.
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
+- ACCOUNT-069: Paid accounts persist one browser-data carryover decision per account; existing account data is treated as already decided after deployment.
+- ACCOUNT-070: First sign-in asks whether to carry over persisted anonymous browser data only when such data exists; account records win ID conflicts, and a failed carryover resumes without asking again.
+- ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
 - ACCOUNT-064: The anonymous sidebar account row shows a red warning icon with a hover tooltip, and Account sync shows the same warning icon and text below sign-in when browser data can be imported.
