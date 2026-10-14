@@ -63,6 +63,11 @@ void test('SONG-LAYOUT-029: voice instructions expose the song pane split contro
   assert.match(aiCoachInstructions, /set_song_chord_pane_split/);
 });
 
+void test('SONG-PLAY-033: voice instructions expose the metronome control', () => {
+  assert.ok(aiTools.some((tool) => tool.name === 'set_song_metronome'));
+  assert.match(aiCoachInstructions, /set_song_metronome/);
+});
+
 void test('AI-ACTIVITY-004: the coach has read-only tools for practice history', () => {
   const readApp = aiTools.find((tool) => tool.name === 'read_app');
   const parameters = readApp?.parameters as unknown as { properties?: Record<string, { enum?: string[] }> } | undefined;

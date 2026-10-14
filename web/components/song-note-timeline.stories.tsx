@@ -13,6 +13,7 @@ import { SongPlaybackSettings } from './song-playback-settings';
 function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWaitForNotes = true, playedNotes = [], targetPitches = [], bpmDisabled = false }: { children: React.ReactNode; bpm: number; sectionName: string; transposeOffset: number; initialWaitForNotes?: boolean; playedNotes?: number[]; targetPitches?: number[]; bpmDisabled?: boolean }) {
   const [waitForNotes, setWaitForNotes] = useState(initialWaitForNotes);
   const [playing, setPlaying] = useState(false);
+  const [metronomeEnabled, setMetronomeEnabled] = useState(true);
   const [visualMode, setVisualMode] = useState<'chords' | 'notes' | 'falling-notes'>('notes');
   return <main className="min-h-screen overflow-hidden bg-background text-foreground">
     <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(245_158_11/13%),transparent_38%),radial-gradient(circle_at_90%_15%,rgb(45_212_191/10%),transparent_32%)]" />
@@ -24,7 +25,7 @@ function SongsViewFrame({ children, bpm, sectionName, transposeOffset, initialWa
         <header className="border-b border-white/8 bg-black/20 backdrop-blur-xl">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
             <div><h1 className="font-heading text-lg font-semibold tracking-tight">Notation sample</h1><p className="text-xs text-muted-foreground">By Storybook</p></div>
-            <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} transposeOffset={transposeOffset} onTranspose={() => undefined} songKey="C" visualMode={visualMode} visualModes={['chords', 'notes', 'falling-notes']} onVisualModeChange={setVisualMode} />
+            <SongPlaybackSettings id="storybook-song-bpm" bpm={bpm} bpmDisabled={bpmDisabled} onBpmChange={() => undefined} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes={waitForNotes} onToggleWaitForNotes={() => setWaitForNotes((value) => !value)} metronomeEnabled={metronomeEnabled} onToggleMetronome={() => setMetronomeEnabled((value) => !value)} transposeOffset={transposeOffset} onTranspose={() => undefined} songKey="C" visualMode={visualMode} visualModes={['chords', 'notes', 'falling-notes']} onVisualModeChange={setVisualMode} />
           </div>
         </header>
         <section aria-label="Song sections" className="mx-auto w-full max-w-4xl space-y-3 px-5 pt-3 pb-8 sm:px-8 sm:pt-4 lg:py-4">

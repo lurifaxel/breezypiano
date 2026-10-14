@@ -36,7 +36,7 @@ afterEach(() => cleanup());
 describe('SONG-PLAY-024: wait-for-notes setting', () => {
   it('exposes the current mode and keeps the toggle beside Play', () => {
     const onToggle = vi.fn();
-    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} transposeOffset={0} onTranspose={() => {}} />);
+    render(<SongPlaybackSettings id="song-bpm-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={onToggle} metronomeEnabled onToggleMetronome={() => {}} transposeOffset={0} onTranspose={() => {}} />);
     const play = screen.getByRole('button', { name: 'Play song' });
     const wait = screen.getByRole('button', { name: 'Wait for correct notes' });
     expect(play.compareDocumentPosition(wait) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -46,14 +46,27 @@ describe('SONG-PLAY-024: wait-for-notes setting', () => {
   });
 
   it('SONG-PLAY-031: disables tempo edits during count-in', () => {
-    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} />);
+    render(<SongPlaybackSettings id="song-bpm-count-in" bpm={100} bpmDisabled onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} metronomeEnabled onToggleMetronome={() => {}} transposeOffset={0} onTranspose={() => {}} />);
     expect(screen.getByRole('spinbutton', { name: 'Song BPM' })).toHaveProperty('disabled', true);
+  });
+});
+
+describe('SONG-PLAY-032: audible metronome setting', () => {
+  it('shows the current state beside wait-for-notes and toggles it', () => {
+    const onToggle = vi.fn();
+    render(<SongPlaybackSettings id="metronome-test" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} metronomeEnabled onToggleMetronome={onToggle} transposeOffset={0} onTranspose={() => {}} />);
+    const wait = screen.getByRole('button', { name: 'Wait for correct notes' });
+    const metronome = screen.getByRole('button', { name: 'Turn metronome off' });
+    expect(wait.compareDocumentPosition(metronome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(metronome.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(metronome);
+    expect(onToggle).toHaveBeenCalledOnce();
   });
 });
 
 describe('SONG-LAYOUT-015: transpose offset tooltip', () => {
   it('describes zero and nonzero semitone offsets', () => {
-    const props = { id: 'transpose-tooltip', bpm: 100, onBpmChange: () => {}, canPlay: true, playing: false, onTogglePlay: () => {}, waitForNotes: true, onToggleWaitForNotes: () => {}, onTranspose: () => {} };
+    const props = { id: 'transpose-tooltip', bpm: 100, onBpmChange: () => {}, canPlay: true, playing: false, onTogglePlay: () => {}, waitForNotes: true, onToggleWaitForNotes: () => {}, metronomeEnabled: true, onToggleMetronome: () => {}, onTranspose: () => {} };
     const { rerender } = render(<SongPlaybackSettings {...props} transposeOffset={0} />);
     const offset = screen.getByLabelText('Transposition 0 semitones');
     expect(offset.getAttribute('title')).toBe('No transposition');
@@ -148,7 +161,7 @@ describe('PIA-33-APPEARANCE-006/007: theme appearance details', () => {
 
 describe('SONG-LAYOUT-036: transpose group', () => {
   it('groups transpose controls with BPM and playback', () => {
-    render(<SongPlaybackSettings id="song-bpm-group" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} songKey="C" />);
+    render(<SongPlaybackSettings id="song-bpm-group" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} metronomeEnabled onToggleMetronome={() => {}} transposeOffset={0} onTranspose={() => {}} songKey="C" />);
     const playback = screen.getByLabelText('Song playback');
     const transpose = screen.getByLabelText('Song transpose');
     expect(playback.contains(transpose)).toBe(true);
