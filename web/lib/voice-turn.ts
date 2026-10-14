@@ -20,6 +20,20 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
 };
 
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+
+export const voiceConfirmationIntent = (transcript: string): 'confirm' | 'cancel' | null => {
+  const words = transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');
+  if (['yes', 'yes please', 'confirm', 'confirm it', 'do it', 'go ahead', 'proceed'].includes(words)) return 'confirm';
+  if (['no', 'no thanks', 'cancel', 'cancel it', 'keep it', 'do not delete'].includes(words)) return 'cancel';
+  return null;
+};
+export const handleSongDeletionVoiceConfirmation = (actionType: string | undefined, transcript: string, confirm: () => void, cancel: () => void) => {
+  if (actionType !== 'delete_song' && actionType !== 'delete_section') return false;
+  const intent = voiceConfirmationIntent(transcript);
+  if (!intent) return false;
+  (intent === 'confirm' ? confirm : cancel)();
+  return true;
+};
 export const resumeIdleWaiters = (busy: boolean, pendingAction: boolean, waiters: Array<() => void>) => {
   if (!isVoiceTurnBlocked(busy, pendingAction)) waiters.splice(0).forEach((resume) => resume());
 };

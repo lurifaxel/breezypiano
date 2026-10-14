@@ -47,6 +47,12 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-013: Adding a newline to one lyrics field does not create, remove, or change another chord line's lyrics field.
 - PIA-9-LYRICS-012: Blurring multiple lyrics fields preserves every field's latest text.
 
+## Deletion
+
+- SONG-DELETE-001: Deleting a song or section from its controls opens a confirmation dialog; cancel preserves it and confirm deletes it.
+- SONG-DELETE-002: Deletion confirmations use the song and section names, and summarize long chord additions by count.
+- SONG-DELETE-003: With voice input active, spoken “confirm” applies a song or section deletion and spoken “cancel” preserves it.
+
 ## Creation
 
 - The Songs view has an Add chord text input.

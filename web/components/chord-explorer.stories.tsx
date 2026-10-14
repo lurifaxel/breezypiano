@@ -729,6 +729,55 @@ export const SongsViewWithoutSelection: Story = {
   },
 };
 
+export const SongDeletionConfirmation: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Delete Autumn Leaves"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const songBefore = canvasElement.querySelector('[data-testid="song-card"]');
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[aria-label="Delete Autumn Leaves"]')!);
+    const dialog = document.querySelector('[data-testid="song-deletion-confirmation"]');
+    assertRequirement('SONG-DELETE-001', Boolean(songBefore && canvasElement.querySelector('[data-testid="song-card"]') && dialog), 'Deleting a song asks for confirmation without removing it.');
+    assertRequirement('SONG-DELETE-002', Boolean(dialog?.textContent?.includes('Autumn Leaves')), 'The song confirmation names the song.');
+    await userEvent.click([...dialog!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Cancel')!);
+    assertRequirement('SONG-DELETE-001', Boolean(canvasElement.querySelector('[data-testid="song-card"]')), 'Cancel keeps the song.');
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[aria-label="Delete Autumn Leaves"]')!);
+  },
+};
+
+export const SectionDeletionConfirmation: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Remove Verse"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[aria-label="Remove Verse"]')!);
+    const dialog = document.querySelector('[data-testid="song-deletion-confirmation"]');
+    assertRequirement('SONG-DELETE-001', Boolean(canvasElement.querySelector('[data-testid="song-card"]') && dialog), 'Deleting a section asks for confirmation without removing it.');
+    assertRequirement('SONG-DELETE-002', Boolean(dialog?.textContent?.includes('Verse')), 'The section confirmation names the section.');
+    await userEvent.click([...dialog!.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Cancel')!);
+    assertRequirement('SONG-DELETE-001', Boolean(canvasElement.querySelector('[aria-label="Remove Verse"]')), 'Cancel keeps the section.');
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[aria-label="Remove Verse"]')!);
+  },
+};
+
+export const SongDeletionAfterConfirmation: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Delete Autumn Leaves"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[aria-label="Delete Autumn Leaves"]')!);
+    await userEvent.click([...document.querySelectorAll('[data-testid="song-deletion-confirmation"] button')].find((button) => button.textContent?.trim() === 'Delete song')!);
+    assertRequirement('SONG-DELETE-001', !canvasElement.querySelector('[data-testid="song-card"]'), 'Confirm removes the song.');
+  },
+};
+
+export const SectionDeletionAfterConfirmation: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F')),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Remove Verse"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[aria-label="Remove Verse"]')!);
+    await userEvent.click([...document.querySelectorAll('[data-testid="song-deletion-confirmation"] button')].find((button) => button.textContent?.trim() === 'Delete section')!);
+    assertRequirement('SONG-DELETE-001', Boolean(canvasElement.querySelector('[data-testid="song-card"]') && !canvasElement.querySelector('[aria-label="Remove Verse"]')), 'Confirm removes the section only.');
+  },
+};
+
 export const DenseSingleRow: Story = {
   beforeEach: () => resetStoryData(song('C G Am F Dm Em F G')),
 };

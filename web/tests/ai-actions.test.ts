@@ -10,14 +10,23 @@ void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   assert.equal(requiresAiConfirmation(edit), true);
   assert.equal(requiresAiConfirmation({ type: 'play_chord', chord: 'C' }), false);
   assert.equal(isDestructiveAiAction(deletion), true);
-  assert.match(describeAiAction(deletion), /Delete song song-1/);
+  assert.equal(describeAiAction(deletion), 'Delete song');
+  assert.equal(describeAiAction(deletion, () => 'Autumn Leaves'), 'Delete song “Autumn Leaves”');
   assert.deepEqual(validateAiAction(edit), edit);
+});
+
+void test('SONG-DELETE-002: confirmation copy uses names and summarizes sequences by count', () => {
+  const sequence = { type: 'add_sequence', songId: 'song-1', sectionId: 'section-1', notes: Array.from({ length: 10 }, (_, index) => ({ pitch: 60 + index, start: index, duration: 1 })) } as const;
+  const name = (id: string) => ({ 'song-1': 'Autumn Leaves', 'section-1': 'Verse' })[id];
+  assert.equal(describeAiAction(sequence, name), 'Add a 10-note sequence to section “Verse”');
+  assert.equal(describeAiAction({ type: 'delete_section', songId: 'song-1', sectionId: 'section-1' }, name), 'Delete section “Verse” from song “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C G Am F Dm Em F G' }, name), 'Add section “Bridge” with 8 chords to song “Autumn Leaves”');
 });
 
 void test('SONG-VIEW-022: voice can start or stop song playback without confirmation', () => {
   const action = { type: 'set_song_playback', songId: 'song-1', playing: true } as const;
   assert.equal(requiresAiConfirmation(action), false);
-  assert.equal(describeAiAction(action), 'Start playback for song song-1');
+  assert.equal(describeAiAction(action), 'Start song playback');
   assert.deepEqual(validateAiAction(action), action);
 });
 
@@ -97,7 +106,8 @@ void test('SONG-AI-SEQ-001: appends an ordered AI sequence as one timed shard', 
   const action = { type: 'add_sequence', songId: 'imagine', sectionId: 'intro', notes: sequence } as const;
   assert.deepEqual(validateAiAction(action), action);
   assert.equal(requiresAiConfirmation(action), true);
-  assert.match(describeAiAction(action), /4-note sequence.*intro/i);
+  assert.match(describeAiAction(action), /4-note sequence/);
+  assert.doesNotMatch(describeAiAction(action), /intro|song-1/i);
   assert.equal(validateAiAction({ ...action, notes: [{ ...sequence[0], pitch: 10 }] }), null);
   assert.equal(validateAiAction({ ...action, notes: [{ ...sequence[0], duration: 0 }] }), null);
   assert.equal(validateAiAction({ ...action, notes: [sequence[1], sequence[0]] }), null);
