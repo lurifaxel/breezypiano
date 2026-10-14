@@ -1,5 +1,6 @@
 import { normalizeSpotifyTrackUrl } from './spotify.ts';
 import { parseSongKey } from './song-chord-overview.ts';
+import { progressionChordCount } from './song-edit.ts';
 
 export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
 
@@ -77,7 +78,7 @@ const isValidSequenceNotes = (value: unknown): value is Array<{ pitch: number; s
 
 export const isDestructiveAiAction = (action: AiAction) => destructiveActions.has(action.type);
 export const requiresAiConfirmation = (action: AiAction) => !immediatelySafeActions.has(action.type);
-const progressionChordCount = (progression?: string) => progression?.trim().split(/[\s,|]+/).filter((token) => token && !/^(?:x|x\d+|\d+)$/i.test(token)).length ?? 0;
+const chordCountCopy = (count: number) => `${count} ${count === 1 ? 'chord' : 'chords'}`;
 
 export const describeAiAction = (action: AiAction, nameForId: (id: string) => string | undefined = () => undefined) => {
   const named = (id: string, kind: string) => {
@@ -90,13 +91,18 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string) => st
     case 'interact_with_dialog': return `${action.operation} ${action.label} in the open dialog`;
     case 'create_song': {
       const chordCount = action.sections?.reduce((count, section) => count + progressionChordCount(section.progression), 0) ?? 0;
-      return `Create song “${action.title}” by ${action.artist}${chordCount ? ` with ${chordCount} chords` : ''}`;
+      return `Create song “${action.title}” by ${action.artist}${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''}`;
     }
     case 'set_song_spotify': return `Set Spotify track for ${named(action.songId, 'song')}`;
-    case 'rename_song': return `Update the name of ${named(action.songId, 'song')}`;
+    case 'rename_song': {
+      const song = named(action.songId, 'song');
+      if (action.title && action.artist) return `Update ${song} to “${action.title}” by ${action.artist}`;
+      if (action.title) return `Rename ${song} to “${action.title}”`;
+      return `Change artist for ${song} to “${action.artist}”`;
+    }
     case 'add_section': {
       const chordCount = progressionChordCount(action.progression);
-      return `Add section “${action.name}”${chordCount ? ` with ${chordCount} chords` : ''} to ${named(action.songId, 'song')}`;
+      return `Add section “${action.name}”${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''} to ${named(action.songId, 'song')}`;
     }
     case 'set_section_lyrics': return `Set lyrics for ${named(action.sectionId, 'section')}`;
     case 'set_chord_groups': return `Set chord groups in ${named(action.sectionId, 'section')}`;
