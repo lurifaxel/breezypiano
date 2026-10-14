@@ -4607,7 +4607,7 @@ export function ChordExplorer({
         <DialogContent data-testid="song-deletion-confirmation">
           <DialogHeader>
             <DialogTitle>{pendingDeletionSection ? `Delete “${pendingDeletionSection.name || 'Section'}”?` : `Delete “${pendingDeletionSong?.title ?? 'song'}”?`}</DialogTitle>
-            <DialogDescription>{pendingDeletionSection ? `This will remove the section from “${pendingDeletionSong?.title ?? 'song'}”. With voice input active, say “confirm” or “cancel”.` : 'This will remove the song and all of its sections. With voice input active, say “confirm” or “cancel”.'}</DialogDescription>
+            <DialogDescription>{pendingDeletionSection ? `This will remove the section from “${pendingDeletionSong?.title ?? 'song'}”.` : 'This will remove the song and all of its sections.'}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={cancelSongDeletion}>Cancel</Button>

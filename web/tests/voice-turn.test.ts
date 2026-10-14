@@ -54,6 +54,9 @@ void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmati
 
 void test('SONG-DELETE-003: spoken confirmation accepts clear yes and no commands only', () => {
   assert.equal(voiceConfirmationIntent('Yes, please.'), 'confirm');
+  assert.equal(voiceConfirmationIntent('Confirm'), 'confirm');
+  assert.equal(voiceConfirmationIntent('Delete song'), 'confirm');
+  assert.equal(voiceConfirmationIntent('Delete section.'), 'confirm');
   assert.equal(voiceConfirmationIntent('go ahead'), 'confirm');
   assert.equal(voiceConfirmationIntent('No thanks.'), 'cancel');
   assert.equal(voiceConfirmationIntent('keep it'), 'cancel');

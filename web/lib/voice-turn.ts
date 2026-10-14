@@ -23,7 +23,7 @@ export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => bus
 
 export const voiceConfirmationIntent = (transcript: string): 'confirm' | 'cancel' | null => {
   const words = transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');
-  if (['yes', 'yes please', 'confirm', 'confirm it', 'do it', 'go ahead', 'proceed'].includes(words)) return 'confirm';
+  if (['yes', 'yes please', 'confirm', 'confirm it', 'do it', 'go ahead', 'proceed', 'delete song', 'delete section'].includes(words)) return 'confirm';
   if (['no', 'no thanks', 'cancel', 'cancel it', 'keep it', 'do not delete'].includes(words)) return 'cancel';
   return null;
 };
