@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -163,6 +163,34 @@ describe('AI-CHAT-159: composer textarea surface', () => {
     expect(textarea.className).toContain('!bg-transparent');
     expect(textarea.className).toContain('focus-visible:!bg-transparent');
     expect(textarea.className).toContain('dark:!bg-transparent');
+  });
+});
+
+describe('SONG-DELETE-003: active voice input uses current confirmation callbacks', () => {
+  it('routes a transcript through the latest deletion callback after the dialog context changes', () => {
+    class FakeRecognition {
+      static instance: FakeRecognition | undefined;
+      onresult: ((event: { resultIndex: number; results: Array<Array<{ transcript: string }>> }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() { FakeRecognition.instance = this; }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', {
+      configurable: true,
+      value: FakeRecognition,
+    });
+    const props = { context: {}, apiKey: '', aiVoiceEnabled: false, aiTranscriptionEnabled: false, autoSendEnabled: false, aiRealtimeEnabled: false, midiActive: false, inputNotes: [], onAction: () => ({ ok: true as const, summary: '' }), onReadCapability: () => ({}), memories: [], onMemoriesChange: () => {}, open: true };
+    const staleCallback = vi.fn(() => false);
+    const currentCallback = vi.fn(() => true);
+    const { rerender } = render(<AiCoach {...props} onVoiceConfirmation={staleCallback} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start transcription' }));
+    rerender(<AiCoach {...props} onVoiceConfirmation={currentCallback} />);
+
+    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'delete song' }]] }));
+
+    expect(staleCallback).not.toHaveBeenCalled();
+    expect(currentCallback).toHaveBeenCalledWith('delete song');
   });
 });
 

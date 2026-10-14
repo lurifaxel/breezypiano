@@ -418,6 +418,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const draftAttachmentsRef = useRef<ChatAttachment[]>([]);
   const pendingAttachmentUploadsRef = useRef(0);
   const pendingActionRef = useRef<AiAction | null>(null);
+  const voiceConfirmationRef = useRef(onVoiceConfirmation);
+  const pendingConfirmationCallbacksRef = useRef({ accept: () => {}, cancel: () => {} });
   const chatRequestGenerationRef = useRef(0);
   const failedUserIdRef = useRef<string | null>(null);
   const failedAttachmentIdsRef = useRef(new Set<string>());
@@ -951,8 +953,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (!transcript) return;
     logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
     logLocalAppEvent('ai.transcription.result_trace', { transcript });
-    if (onVoiceConfirmation?.(transcript)) return;
-    if (handleSongDeletionVoiceConfirmation(pendingActionRef.current?.type, transcript, acceptAction, cancelPendingAction)) return;
+    if (voiceConfirmationRef.current?.(transcript)) return;
+    if (handleSongDeletionVoiceConfirmation(pendingActionRef.current?.type, transcript, pendingConfirmationCallbacksRef.current.accept, pendingConfirmationCallbacksRef.current.cancel)) return;
     voiceTranscriptQueueRef.current.push({ transcript, generation: chatRequestGenerationRef.current });
     void processVoiceTranscriptQueue();
   }
@@ -2089,6 +2091,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     queueSpeech('Action cancelled.', true);
     showRequestStatus('Action cancelled.', 5000);
   };
+
+  useLayoutEffect(() => {
+    voiceConfirmationRef.current = onVoiceConfirmation;
+    pendingConfirmationCallbacksRef.current = { accept: acceptAction, cancel: cancelPendingAction };
+  });
 
   const startEdit = (message: ChatMessage) => {
     editingDraftRef.current = { content: draft, attachments: draftAttachmentsRef.current };
