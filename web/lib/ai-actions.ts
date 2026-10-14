@@ -80,9 +80,9 @@ export const isDestructiveAiAction = (action: AiAction) => destructiveActions.ha
 export const requiresAiConfirmation = (action: AiAction) => !immediatelySafeActions.has(action.type);
 const chordCountCopy = (count: number) => `${count} ${count === 1 ? 'chord' : 'chords'}`;
 
-export const describeAiAction = (action: AiAction, nameForId: (id: string) => string | undefined = () => undefined) => {
-  const named = (id: string, kind: string) => {
-    const name = nameForId(id);
+export const describeAiAction = (action: AiAction, nameForId: (id: string, songId?: string) => string | undefined = () => undefined) => {
+  const named = (id: string, kind: string, songId?: string) => {
+    const name = nameForId(id, songId);
     return name ? `${kind} “${name}”` : kind;
   };
   switch (action.type) {
@@ -96,9 +96,11 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string) => st
     case 'set_song_spotify': return `Set Spotify track for ${named(action.songId, 'song')}`;
     case 'rename_song': {
       const song = named(action.songId, 'song');
-      if (action.title && action.artist) return `Update ${song} to “${action.title}” by ${action.artist}`;
-      if (action.title) return `Rename ${song} to “${action.title}”`;
-      return `Change artist for ${song} to “${action.artist}”`;
+      const changes = [
+        ...(action.title === undefined ? [] : [action.title ? `set title to “${action.title}”` : 'clear the title']),
+        ...(action.artist === undefined ? [] : [action.artist ? `set artist to “${action.artist}”` : 'clear the artist']),
+      ];
+      return `Update ${song}: ${changes.join(' and ')}`;
     }
     case 'add_section': {
       const chordCount = progressionChordCount(action.progression);
@@ -135,7 +137,7 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string) => st
     case 'move_song_to_group': return `Move ${named(action.songId, 'song')} to ${named(action.groupId, 'song group')}`;
     case 'group_songs': return `Group ${named(action.firstSongId, 'song')} and ${named(action.secondSongId, 'song')}`;
     case 'delete_song': return `Delete ${named(action.songId, 'song')}`;
-    case 'delete_section': return `Delete ${named(action.sectionId, 'section')} from ${named(action.songId, 'song')}`;
+    case 'delete_section': return `Delete ${named(action.sectionId, 'section', action.songId)} from ${named(action.songId, 'song')}`;
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from ${named(action.sectionId, 'section')}`;
     case 'delete_song_group': return `Delete ${named(action.groupId, 'song group')}`;
     case 'delete_guided_result': return 'Delete guided result';

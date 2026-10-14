@@ -3147,10 +3147,12 @@ export function ChordExplorer({
     setPendingSongDeletion(null);
   };
 
-  const describeActionForConfirmation = (action: AiAction) => describeAiAction(action, (id) => {
+  const describeActionForConfirmation = (action: AiAction) => describeAiAction(action, (id, songId) => {
     const song = songs.find((item) => item.id === id);
     if (song) return song.title;
-    const section = songs.flatMap((item) => item.sections).find((item) => item.id === id);
+    const section = songId
+      ? songs.find((item) => item.id === songId)?.sections.find((item) => item.id === id)
+      : songs.flatMap((item) => item.sections).find((item) => item.id === id);
     if (section) return section.name || 'Section';
     return songGroups.find((group) => group.id === id)?.name;
   });

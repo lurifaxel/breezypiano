@@ -23,9 +23,13 @@ void test('SONG-DELETE-002: confirmation copy uses names and summarizes sequence
   assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C G Am F Dm Em F G' }, name), 'Add section “Bridge” with 8 chords to song “Autumn Leaves”');
   assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C ×4' }, name), 'Add section “Bridge” with 1 chord to song “Autumn Leaves”');
   assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C nonsense' }, name), 'Add section “Bridge” with 1 chord to song “Autumn Leaves”');
-  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', artist: 'Billie Holiday' }, name), 'Change artist for song “Autumn Leaves” to “Billie Holiday”');
-  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: 'Autumn Leaves' }, name), 'Rename song “Autumn Leaves” to “Autumn Leaves”');
-  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: 'Autumn Leaves', artist: 'Billie Holiday' }, name), 'Update song “Autumn Leaves” to “Autumn Leaves” by Billie Holiday');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', artist: 'Billie Holiday' }, name), 'Update song “Autumn Leaves”: set artist to “Billie Holiday”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: 'Autumn Leaves' }, name), 'Update song “Autumn Leaves”: set title to “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: 'Autumn Leaves', artist: 'Billie Holiday' }, name), 'Update song “Autumn Leaves”: set title to “Autumn Leaves” and set artist to “Billie Holiday”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: '' }, name), 'Update song “Autumn Leaves”: clear the title');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: '', artist: 'New Artist' }, name), 'Update song “Autumn Leaves”: clear the title and set artist to “New Artist”');
+  const scopedName = (id: string, songId?: string) => id === 'song-2' ? 'Second Song' : id === 'section-1' && songId === 'song-2' ? 'Second Verse' : name(id);
+  assert.equal(describeAiAction({ type: 'delete_section', songId: 'song-2', sectionId: 'section-1' }, scopedName), 'Delete section “Second Verse” from song “Second Song”');
 });
 
 void test('SONG-VIEW-022: voice can start or stop song playback without confirmation', () => {
