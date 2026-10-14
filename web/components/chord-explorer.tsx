@@ -36,8 +36,6 @@ import {
   Trash2,
   Volume2,
   X,
-  Mic,
-  MicOff,
 } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -4235,7 +4233,7 @@ export function ChordExplorer({
                   return <div data-testid="song-card" key={song.id} className={`${selectedSongId ? 'space-y-1' : 'space-y-3'} ${songChordOverviewExpanded[song.id] === false ? 'song-card-overview-minimized' : ''}`}>
                     <div>
                       <SongHeaderPortal targetId={selectedSongId === song.id ? 'song-header-controls' : null}><SongHeaderLayout
-                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} metronomeEnabled={songMetronomeEnabled[song.id] ?? true} onToggleMetronome={() => setSongMetronome(song.id, !(songMetronomeEnabled[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} onEditSongKey={() => { setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' })); songKeyEditorCommandIdRef.current += 1; setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: 'open' }); }} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
+                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} metronomeEnabled={songMetronomeEnabled[song.id] ?? true} onToggleMetronome={() => setSongMetronome(song.id, !(songMetronomeEnabled[song.id] ?? true))} microphoneTiming={microphoneTiming} onToggleMicrophoneTiming={isGuideMode && !isSongGuideComplete ? () => void toggleMicrophoneTiming(song.id) : undefined} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} onEditSongKey={() => { setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' })); songKeyEditorCommandIdRef.current += 1; setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: 'open' }); }} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
                         actions={
                           <>
                           <div data-testid="spotify-controls-box" aria-label="Spotify controls" className="flex items-center gap-1 rounded-lg border border-white/10 p-1">
@@ -4689,7 +4687,6 @@ export function ChordExplorer({
           showNoteNames={showNoteNames}
           className="h-24 rounded-lg sm:h-32 lg:h-36"
         />
-        {isGuideMode && !isSongGuideComplete ? <div data-testid="song-guide-status" className="mt-2 flex justify-end"><Button type="button" variant="outline" size="icon-sm" data-testid="guide-microphone-timing" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}</Button></div> : null}
       </div>
       {shouldShowNewSongShortcut(activeView) ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>

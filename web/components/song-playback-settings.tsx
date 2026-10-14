@@ -1,6 +1,6 @@
 'use client';
 
-import { Hourglass, Metronome, Minus, Music2, Play, Plus, RotateCcw, Square } from 'lucide-react';
+import { Hourglass, Metronome, Mic, MicOff, Minus, Music2, Play, Plus, RotateCcw, Square } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -38,6 +38,8 @@ export function SongPlaybackSettings({
   onToggleWaitForNotes,
   metronomeEnabled,
   onToggleMetronome,
+  microphoneTiming = false,
+  onToggleMicrophoneTiming,
   bpmDisabled = false,
   transposeOffset,
   onTranspose,
@@ -57,6 +59,8 @@ export function SongPlaybackSettings({
   onToggleWaitForNotes: () => void;
   metronomeEnabled: boolean;
   onToggleMetronome: () => void;
+  microphoneTiming?: boolean;
+  onToggleMicrophoneTiming?: () => void;
   bpmDisabled?: boolean;
   transposeOffset: number;
   onTranspose: (offset: number) => void;
@@ -73,6 +77,7 @@ export function SongPlaybackSettings({
         <Button type="button" variant={playing ? 'default' : 'outline'} size="icon-sm" aria-label={playing ? 'Stop song' : 'Play song'} aria-pressed={playing} onClick={onTogglePlay} disabled={!canPlay}>{playing ? <Square /> : <Play />}</Button>
         <Button type="button" variant={waitForNotes ? 'default' : 'outline'} size="icon-sm" aria-label={waitForNotes ? 'Wait for correct notes' : 'Keep playing at tempo'} aria-pressed={waitForNotes} onClick={onToggleWaitForNotes} title={waitForNotes ? 'Wait for correct notes' : 'Keep playing at tempo'}><Hourglass /></Button>
         <Button type="button" variant={metronomeEnabled ? 'default' : 'outline'} size="icon-sm" aria-label={metronomeEnabled ? 'Turn metronome off' : 'Turn metronome on'} aria-pressed={metronomeEnabled} onClick={onToggleMetronome} title={metronomeEnabled ? 'Metronome on' : 'Metronome off'}><Metronome /></Button>
+        {onToggleMicrophoneTiming ? <Button type="button" variant={microphoneTiming ? 'default' : 'outline'} size="icon-sm" data-testid="guide-microphone-timing" aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'} aria-pressed={microphoneTiming} onClick={onToggleMicrophoneTiming}>{microphoneTiming ? <MicOff /> : <Mic />}</Button> : null}
         {visualModes.length > 1 && visualMode && onVisualModeChange ? <ToggleGroup data-testid="song-view-toggles" multiple={false} value={[visualMode]} onValueChange={(value) => { const next = value[0]; if (next === 'chords' || next === 'notes' || next === 'falling-notes') onVisualModeChange(next); }} variant="outline" size="sm" spacing={0} aria-label="Song visual mode" className="shrink-0 items-center">
           {visualModes.map((mode) => <ToggleGroupItem key={mode} value={mode} aria-label={mode === 'chords' ? 'Show chords' : mode === 'notes' ? 'Show classical notes' : 'Show falling notes'} title={mode === 'chords' ? 'Chords' : mode === 'notes' ? 'Notes' : 'Falling notes'}>
             {mode === 'chords' ? <span aria-hidden="true" className="size-4 bg-current [mask:url('/icons/piano.svg')_center/contain_no-repeat]" /> : mode === 'notes' ? <Music2 /> : <span aria-hidden="true" className="size-4 bg-current [mask:url('/icons/falling-notes.svg')_center/contain_no-repeat]" />}

@@ -511,7 +511,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-KEYBOARD-006: The global keyboard does not highlight upcoming chord notes during guided chord playback.
 - SONG-KEYBOARD-007: Guided chord hints suppress selected-key previews during count-in and all active playback, including the final chord tail, then restore them after playback stops.
 - SONG-KEYBOARD-008: After a guided chord matches, the grey global-keyboard hint shows the next chord while held notes retain their separate styling.
-- SONG-KEYBOARD-009: The global piano has no visible text below it in any state; active guide microphone timing remains available through an accessible icon button.
+- SONG-KEYBOARD-009: The global piano dock contains only the keyboard; active guide microphone timing appears in song playback controls as an accessible icon button.
 - During guided practice and song playback, every target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Theme primary outlines identify the current chord shard; following shards retain their usual appearance; held keys use separate keyboard-state styling.

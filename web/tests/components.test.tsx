@@ -64,6 +64,18 @@ describe('SONG-PLAY-032: audible metronome setting', () => {
   });
 });
 
+describe('SONG-KEYBOARD-009: microphone timing placement', () => {
+  it('keeps the accessible microphone toggle in song playback controls', () => {
+    const onToggle = vi.fn();
+    render(<SongPlaybackSettings id="song-bpm-microphone" bpm={100} onBpmChange={() => {}} canPlay playing onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} metronomeEnabled onToggleMetronome={() => {}} microphoneTiming onToggleMicrophoneTiming={onToggle} transposeOffset={0} onTranspose={() => {}} />);
+    const microphone = screen.getByRole('button', { name: 'Stop microphone timing' });
+    expect(microphone.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText('Song playback').contains(microphone)).toBe(true);
+    fireEvent.click(microphone);
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
+});
+
 describe('SONG-LAYOUT-015: transpose offset tooltip', () => {
   it('describes zero and nonzero semitone offsets', () => {
     const props = { id: 'transpose-tooltip', bpm: 100, onBpmChange: () => {}, canPlay: true, playing: false, onTogglePlay: () => {}, waitForNotes: true, onToggleWaitForNotes: () => {}, metronomeEnabled: true, onToggleMetronome: () => {}, onTranspose: () => {} };

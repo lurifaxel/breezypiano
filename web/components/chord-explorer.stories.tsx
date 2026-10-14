@@ -497,7 +497,7 @@ export const FinalChordGuideAdvancesAfterPenultimateMatch: Story = {
     const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
     await expect(playButton).not.toBeNull();
     await userEvent.click(playButton!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'); attempt++) {
       await new Promise((resolve) => window.setTimeout(resolve, 50));
     }
     assertRequirement('CHORD-EXPLORER-GUIDE-1', Boolean(canvasElement.querySelector('[data-testid="guide-microphone-timing"]')), 'Active song guides retain microphone timing.');
@@ -514,9 +514,11 @@ export const FinalChordGuideAdvancesAfterPenultimateMatch: Story = {
     for (let attempt = 0; attempt < 40 && !dKey?.className.includes('from-stone-100'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     assertRequirement('SONG-PLAY-034', Boolean(finalShard?.className.includes('border-amber-200') && !finalShard.className.includes('border-teal-300')), 'The final chord becomes the current shard after the prior match.');
     assertRequirement('SONG-KEYBOARD-008', Boolean(dKey?.className.includes('from-stone-100')), 'The global piano switches its grey hint to the final chord.');
-    const guideStatus = canvasElement.querySelector<HTMLElement>('[data-testid="song-guide-status"]');
-    assertRequirement('SONG-KEYBOARD-009', guideStatus?.textContent?.trim() === '', 'The global piano has no visible text beneath it.');
-    assertRequirement('SONG-KEYBOARD-009', Boolean(guideStatus?.querySelector('[aria-label="Enable microphone timing"]')), 'Microphone timing remains accessible through its icon button.');
+    const globalDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    const keyboard = globalDock?.querySelector('[aria-label="Global piano keyboard"]');
+    const microphoneToggle = canvasElement.querySelector('[aria-label="Song playback"] [aria-label="Enable microphone timing"]');
+    assertRequirement('SONG-KEYBOARD-009', globalDock?.children.length === 1 && globalDock.firstElementChild === keyboard, 'The global piano dock contains only the keyboard.');
+    assertRequirement('SONG-KEYBOARD-009', Boolean(microphoneToggle), 'Active guide microphone timing remains accessible in song playback controls.');
   },
 };
 
@@ -530,14 +532,16 @@ export const ActiveChordGuide: Story = {
     await expect(waitButton).not.toBeNull();
     await userEvent.click(waitButton!);
     await userEvent.click(playButton!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const guideStatus = canvasElement.querySelector('[data-testid="song-guide-status"]');
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const keyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
+    const globalDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
     const metronome = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Turn metronome off"]');
+    const microphoneToggle = canvasElement.querySelector('[data-testid="guide-microphone-timing"]');
     const followingShard = [...canvasElement.querySelectorAll<HTMLButtonElement>('[data-lane-item] button')].find((button) => button.textContent?.trim() === 'F');
-    assertRequirement('SONG-KEYBOARD-005', Boolean(guideStatus?.textContent?.includes('grey keys = play now')), 'The active guide explains the grey key hints.');
+    assertRequirement('SONG-KEYBOARD-009', globalDock?.children.length === 1 && globalDock.firstElementChild === keyboard, 'The active guide keeps the global piano dock free of controls and text.');
+    assertRequirement('SONG-KEYBOARD-009', Boolean(microphoneToggle?.closest('[aria-label="Song playback"]')), 'Microphone timing remains in song playback controls.');
     assertRequirement('SONG-KEYBOARD-007', !keyboard?.querySelector('[data-preview="true"]'), 'Guided play hides stale selected-key previews during count-in.');
-    assertRequirement('SONG-KEYBOARD-006', !guideStatus?.textContent?.includes('coming next') && !keyboard?.querySelector('[class*="opacity-"]'), 'Guided play does not mark upcoming chord keys.');
+    assertRequirement('SONG-KEYBOARD-006', !keyboard?.querySelector('[class*="opacity-"]'), 'Guided play does not mark upcoming chord keys.');
     assertRequirement('SONG-PLAY-019', Boolean(followingShard?.className.includes('border-white/10') && !followingShard.className.includes('border-teal-300')), 'The following chord shard keeps its usual appearance.');
     assertRequirement('SONG-PLAY-032', Boolean(metronome?.getAttribute('aria-pressed') === 'true'), 'The metronome starts enabled.');
     await userEvent.click(metronome!);
