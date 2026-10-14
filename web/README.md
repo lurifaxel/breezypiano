@@ -73,6 +73,16 @@ not launch a browser or call paid AI services.
 Run the focused rendered UI suite with `npm run test:components`. Run
 `npm run verify` before handing off or pushing a release-sensitive change.
 
+## Continuous voice browser test
+
+Install Chromium once with `npx --no-install playwright install chromium`, then run
+`npm run test:voice-browser`. It uses Chromium's virtual microphone with a checked-in
+PCM fixture and stubs transcription and AI responses. It needs no physical microphone
+or provider key and remains opt-in outside routine verification. Ignored
+`web/artifacts/voice-two-utterances-*` folders contain a sanitized timeline and report,
+plus screenshots and a focused trace on failure. Five runs are retained; uploaded audio
+and transcript text are excluded.
+
 ## Storybook and screenshots
 
 Storybook documents reusable component states. Start it with `npm run storybook`.

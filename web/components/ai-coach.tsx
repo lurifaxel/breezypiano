@@ -68,6 +68,8 @@ type AiCoachProps = {
 };
 
 type BrowserRecognition = { continuous: boolean; interimResults: boolean; lang?: string; onresult: ((event: { resultIndex?: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; start: () => void; stop?: () => void };
+type VoiceCorrelation = { voiceSessionId: string; clipId?: string };
+type VoiceConfirmationSnapshot = { action: AiAction | null; externalToken: unknown };
 
 const storageKey = 'breezypiano-ai-chat';
 const paneWidthStorageKey = 'breezypiano-ai-pane-width';
@@ -445,6 +447,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const voiceCaptureNodeRef = useRef<AudioWorkletNode | null>(null);
   const voiceClipSegmenterRef = useRef<ReturnType<typeof createVoiceClipSegmenter> | null>(null);
   const submitVoiceClipRef = useRef<((clip: VoiceAudioClip) => void) | null>(null);
+  const voiceSessionIdRef = useRef<string | null>(null);
+  const speechCandidateRef = useRef(false);
+  const recordingSegmentRef = useRef(false);
   const micLevelAudioContextRef = useRef<AudioContext | null>(null);
   const micLevelTimerRef = useRef<number | null>(null);
   const realtimeConnectionRef = useRef<RTCPeerConnection | null>(null);
@@ -467,11 +472,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const autoSendEligibleRef = useRef(false);
   const autoSendSubmittingRef = useRef(false);
   const nextVoiceResultIndexRef = useRef(0);
-  const orderedVoiceResultsRef = useRef(createOrderedVoiceResults<string | null>());
+  const orderedVoiceResultsRef = useRef(createOrderedVoiceResults<{ transcript: string | null; correlation: VoiceCorrelation; capturedConfirmation: VoiceConfirmationSnapshot }>());
   const pendingChatNavigationRef = useRef<{ command: string; exampleIndex?: number } | null>(null);
-  const voiceTranscriptQueueRef = useRef<Array<{ transcript: string; generation: number }>>([]);
+  const voiceTranscriptQueueRef = useRef<Array<{ transcript: string; generation: number; correlation: VoiceCorrelation }>>([]);
   const voiceQueueActiveRef = useRef(false);
-  const voiceSendRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const voiceSendRef = useRef<(text: string, correlation: VoiceCorrelation) => Promise<void>>(async () => {});
   const requestIdleWaitersRef = useRef<Array<() => void>>([]);
   const practiceEventsRef = useRef<AiPracticeEvent[]>([]);
   const previousInputNotesRef = useRef<number[]>([]);
@@ -953,20 +958,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
-  function appendTranscript(transcript: string, capturedConfirmation?: { action: AiAction | null; externalToken: unknown }) {
+  function appendTranscript(transcript: string, correlation: VoiceCorrelation, capturedConfirmation?: VoiceConfirmationSnapshot) {
     if (!transcript) return;
-    logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
-    logLocalAppEvent('ai.transcription.result_trace', { transcript });
+    logAppEvent('ai.transcription.completed', { ...correlation, transcriptLength: transcript.length });
+    logLocalAppEvent('ai.transcription.result_trace', { ...correlation, transcript });
     const confirmationIsCurrent = !capturedConfirmation || isVoiceConfirmationCurrent(capturedConfirmation.action, pendingActionRef.current, capturedConfirmation.externalToken, voiceConfirmationTokenRef.current);
     if (confirmationIsCurrent && !pendingActionRef.current && voiceConfirmationRef.current?.(transcript)) return;
     if (confirmationIsCurrent && handleSongDeletionVoiceConfirmation(pendingActionRef.current?.type, transcript, pendingConfirmationCallbacksRef.current.accept, pendingConfirmationCallbacksRef.current.cancel)) return;
-    voiceTranscriptQueueRef.current.push({ transcript, generation: chatRequestGenerationRef.current });
+    voiceTranscriptQueueRef.current.push({ transcript, generation: chatRequestGenerationRef.current, correlation });
     void processVoiceTranscriptQueue();
   }
 
-  function completeVoiceTranscript(index: number, transcript: string | null, capturedConfirmation: { action: AiAction | null; externalToken: unknown }) {
-    for (const readyTranscript of orderedVoiceResultsRef.current.complete(index, transcript)) {
-      if (readyTranscript) appendTranscript(readyTranscript, capturedConfirmation);
+  function completeVoiceTranscript(index: number, transcript: string | null, correlation: VoiceCorrelation, capturedConfirmation: VoiceConfirmationSnapshot) {
+    for (const readyTranscript of orderedVoiceResultsRef.current.complete(index, { transcript, correlation, capturedConfirmation })) {
+      if (readyTranscript.transcript) appendTranscript(readyTranscript.transcript, readyTranscript.correlation, readyTranscript.capturedConfirmation);
     }
   }
 
@@ -982,7 +987,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const queued = voiceTranscriptQueueRef.current.shift();
         if (queued) {
           await waitForRequestIdle(() => isVoiceTurnBlocked(busyRef.current, Boolean(pendingActionRef.current)), (resume) => requestIdleWaitersRef.current.push(resume));
-          if (isVoiceTurnCurrent(queued.generation, chatRequestGenerationRef.current)) await voiceSendRef.current(queued.transcript);
+          if (isVoiceTurnCurrent(queued.generation, chatRequestGenerationRef.current)) await voiceSendRef.current(queued.transcript, queued.correlation);
         }
       }
     } finally {
@@ -1038,6 +1043,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const stopTranscription = (reason: 'user' | 'setup_failure' | 'capture_failure' | 'unmount' = 'user') => {
     const wasListening = shouldKeepListeningRef.current;
+    const voiceSessionId = voiceSessionIdRef.current;
     autoSendEligibleRef.current = false;
     clearAutoSendTimer();
     shouldKeepListeningRef.current = false;
@@ -1059,7 +1065,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setListening(false);
     setSpeechCandidate(false);
     setRecordingSegment(false);
-    if (wasListening) logAppEvent('ai.transcription.stopped', { reason });
+    if (voiceSessionId && speechCandidateRef.current) logAppEvent('ai.transcription.capture_state', { voiceSessionId, state: 'listening' });
+    if (voiceSessionId && recordingSegmentRef.current) logAppEvent('ai.transcription.capture_state', { voiceSessionId, state: 'not_recording' });
+    if (wasListening) logAppEvent('ai.transcription.stopped', { voiceSessionId, reason });
+    voiceSessionIdRef.current = null;
+    speechCandidateRef.current = false;
+    recordingSegmentRef.current = false;
   };
 
   const stopRealtime = () => {
@@ -1111,6 +1122,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   useEffect(() => () => stopRealtime(), []);
 
   const transcribeWithOpenAi = async () => {
+    const voiceSessionId = crypto.randomUUID();
+    voiceSessionIdRef.current = voiceSessionId;
+    speechCandidateRef.current = false;
+    recordingSegmentRef.current = false;
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Audio recording is not supported in this browser.');
     const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextConstructor) throw new Error('Local voice activity detection is not supported in this browser.');
@@ -1151,9 +1166,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const durationMs = Math.round(clip.samples.length / audioContext.sampleRate * 1_000);
       const audio = new File([wav], 'dictation.wav', { type: wav.type });
       const clipId = crypto.randomUUID();
+      const correlation = { voiceSessionId, clipId };
       setPendingTranscriptions((count) => count + 1);
-      logAppEvent('ai.transcription.clip.ready', { clipId, durationMs, audioBytes: audio.size, endReason: clip.reason });
-      logLocalAppEvent('ai.transcription.clip_trace', { clipId, durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
+      logAppEvent('ai.transcription.clip.ready', { ...correlation, durationMs, audioBytes: audio.size, endReason: clip.reason });
+      logLocalAppEvent('ai.transcription.clip_trace', { ...correlation, durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
       const archiveClip = (metadata: { capturedAt: string; durationMs: number; sampleRate: number; endReason: string; outcome: 'transcribed' | 'failed'; status: number | null; failureStage: string | null; transcript: string }) => {
         if (!getVoiceClipCapture()) return;
         const form = new FormData();
@@ -1174,6 +1190,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         let audioBytes: number | undefined;
         let audioType: string | undefined;
         let responseError: string | undefined;
+        const uploadStartedAt = performance.now();
         try {
           audioBytes = audio.size;
           audioType = audio.type;
@@ -1183,6 +1200,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const language = isSupportedTranscriptionLanguage(navigator.language);
           if (language) form.set('language', language);
           failureStage = 'request';
+          logAppEvent('ai.transcription.upload.started', correlation);
           const response = await fetch('/api/ai/transcribe', { method: 'POST', headers: await authHeaders(), body: form });
           responseStatus = response.status;
           const payload = await response.json() as { error?: string; text?: string };
@@ -1191,15 +1209,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             throw new Error(responseError);
           }
           const transcript = payload.text?.trim() ?? '';
+          logAppEvent('ai.transcription.upload.completed', { ...correlation, status: responseStatus, uploadDurationMs: Math.round(performance.now() - uploadStartedAt), transcriptLength: transcript.length });
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'transcribed', status: responseStatus ?? 200, failureStage: null, transcript });
-          completeVoiceTranscript(resultIndex, voiceTranscriptForGeneration(chatGeneration, chatRequestGenerationRef.current, transcript), capturedConfirmation);
+          completeVoiceTranscript(resultIndex, voiceTranscriptForGeneration(chatGeneration, chatRequestGenerationRef.current, transcript), correlation, capturedConfirmation);
         } catch (error) {
-          completeVoiceTranscript(resultIndex, null, capturedConfirmation);
+          logAppEvent('ai.transcription.upload.failed', { ...correlation, status: responseStatus, uploadDurationMs: Math.round(performance.now() - uploadStartedAt), stage: failureStage, errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+          completeVoiceTranscript(resultIndex, null, correlation, capturedConfirmation);
           setError(isActionableTranscriptionFailure(responseStatus, responseError) ?? transcriptionRetryMessage);
           setOpen(true);
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'failed', status: responseStatus ?? null, failureStage, transcript: '' });
           const context = transcriptionFailureLogContext({ stage: failureStage, status: responseStatus, audioBytes, audioType, durationMs, errorName: error instanceof Error ? error.name : 'unknown', responseError });
-          logAppEvent('ai.transcription.failed', context.standard, 'warn');
+          logAppEvent('ai.transcription.failed', { ...correlation, ...context.standard }, 'warn');
           logLocalAppEvent('ai.transcription.failure_trace', context.local, 'warn');
         } finally {
           setPendingTranscriptions((count) => Math.max(0, count - 1));
@@ -1209,7 +1229,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     submitVoiceClipRef.current = submitClip;
     shouldKeepListeningRef.current = true;
     setListening(true);
-    logAppEvent('ai.transcription.started', { provider: 'openai', capture: 'local_pcm' });
+    logAppEvent('ai.transcription.started', { voiceSessionId, provider: 'openai', capture: 'local_pcm' });
     captureNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
       if (!shouldKeepListeningRef.current || voiceCaptureNodeRef.current !== captureNode) return;
       const samples = event.data instanceof Float32Array ? event.data : new Float32Array(event.data as unknown as ArrayBuffer);
@@ -1219,9 +1239,19 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         lastLevelUpdateAt = now;
       }
       const speechDetected = canCaptureVoice(midiActiveRef.current, voiceActivityDetector.isSpeech(samples));
-      setSpeechCandidate(voiceActivityDetector.speechCandidate);
+      const candidate = voiceActivityDetector.speechCandidate;
+      if (candidate !== speechCandidateRef.current) {
+        speechCandidateRef.current = candidate;
+        logAppEvent('ai.transcription.capture_state', { voiceSessionId, state: candidate ? 'speech_candidate' : 'listening' });
+      }
+      setSpeechCandidate(candidate);
       const clips = segmenter.push(samples, voiceActivityDetector.speechCandidate, speechDetected);
-      setRecordingSegment(segmenter.isRecording);
+      const recording = segmenter.isRecording;
+      if (recording !== recordingSegmentRef.current) {
+        recordingSegmentRef.current = recording;
+        logAppEvent('ai.transcription.capture_state', { voiceSessionId, state: recording ? 'recording' : 'not_recording' });
+      }
+      setRecordingSegment(recording);
       clips.forEach(submitClip);
     };
   };
@@ -1235,27 +1265,30 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     }
     if (aiTranscriptionEnabled) {
       void transcribeWithOpenAi().catch((error: unknown) => {
+        const voiceSessionId = voiceSessionIdRef.current;
         stopTranscription('setup_failure');
         setListening(false);
         setError(isActionableTranscriptionFailure(undefined, undefined, error instanceof Error ? error.name : undefined) ?? transcriptionRetryMessage);
         setOpen(true);
-        logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+        logAppEvent('ai.transcription.failed', { voiceSessionId, provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
       });
       return;
     }
     const speechWindow = window as Window & { SpeechRecognition?: new () => BrowserRecognition; webkitSpeechRecognition?: new () => BrowserRecognition };
     const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!SpeechRecognition) { setError('Voice transcription is not supported in this browser.'); logAppEvent('ai.transcription.unavailable', {}, 'warn'); return; }
+    const voiceSessionId = crypto.randomUUID();
+    voiceSessionIdRef.current = voiceSessionId;
     const recognition = new SpeechRecognition();
     recognitionRef.current = recognition;
     shouldKeepListeningRef.current = true;
     recognition.lang = navigator.language || 'en-US';
     recognition.continuous = true;
     recognition.interimResults = false;
-    recognition.onresult = (event) => { for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) appendTranscript(event.results[index]?.[0]?.transcript ?? ''); };
+    recognition.onresult = (event) => { for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) appendTranscript(event.results[index]?.[0]?.transcript ?? '', { voiceSessionId }); };
     recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
     setListening(true);
-    logAppEvent('ai.transcription.started', { provider: 'browser' });
+    logAppEvent('ai.transcription.started', { voiceSessionId, provider: 'browser' });
     void (async () => {
       try {
         const stream = await navigator.mediaDevices?.getUserMedia({ audio: true });
@@ -1426,7 +1459,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     logLocalAppEvent('ai.voice.command.request_trace', { requestId, action: voiceActionForLocalTrace(action), confirmationRequired: true });
   };
 
-  const send = async (submittedContent = '', voiceRouting = false) => {
+  const send = async (submittedContent = '', voiceRouting = false, voiceCorrelation?: VoiceCorrelation) => {
     const content = (submittedContent || draftInputRef.current?.value || draft).trim();
     const attachments = voiceRouting ? [] : draftAttachments;
     const autoSendSubmitting = autoSendSubmittingRef.current;
@@ -1519,6 +1552,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       });
     }).catch(() => logAppEvent('ai.chat.naming_failed', {}, 'warn'));
     const requestId = crypto.randomUUID();
+    if (voiceRouting && voiceCorrelation) logAppEvent('ai.voice.turn.request_linked', { ...voiceCorrelation, requestId });
     const startedAt = currentTime();
     const voiceDecisionStartedAt = voiceRouting ? monotonicTime() : null;
     const logVoiceDecision = (decision: VoiceDecision, action?: AiAction) => {
@@ -1536,7 +1570,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     let phase = 'request';
     let requestCompleted = false;
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
-    logAppEvent('ai.request.started', { requestId, messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
+    logAppEvent('ai.request.started', { requestId, ...(voiceRouting ? voiceCorrelation : {}), messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
       const response = await fetch('/api/ai', {
         method: 'POST',
@@ -2042,7 +2076,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   useLayoutEffect(() => {
-    voiceSendRef.current = (text) => send(text, true);
+    voiceSendRef.current = (text, correlation) => send(text, true, correlation);
   });
   useLayoutEffect(() => {
     resumeQueuedVoiceTurns();

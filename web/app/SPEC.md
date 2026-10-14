@@ -423,6 +423,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-037: System One represents ARIA options as activatable controls in voice-dialog choices.
 - AI-TRANSCRIBE-038: Transcription failures open a minimized coach and show actionable recovery guidance. [manual]
 - AI-TRANSCRIBE-039: Transcription clips are bound to the chat generation active when upload began; late results cannot enter a newly selected chat.
+- AI-TRANSCRIBE-040: An opt-in headless Chromium voice test feeds a labeled PCM WAV fixture through microphone capture and verifies continuous segmentation, ordered routing actions, and silence rejection.
+- AI-TRANSCRIBE-041: Voice diagnostics link capture states, clips, transcription uploads, routing requests, and actions by session, clip, and request IDs; the opt-in browser run saves a sanitized timeline and report, captures a screenshot and failure trace, retains five runs, and excludes uploaded audio and transcript text.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
@@ -637,7 +639,9 @@ The AI coach change requires focused assertions for panel state, context, persis
 The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-025 and LOG-027 require manual checks for shutdown retry and credential-header redaction. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 
 Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
-capture and cleanup are manual checks after removing the browser journey.
+capture and cleanup run through `npm run test:voice-browser`, which covers
+AI-TRANSCRIBE-040/041. Timeline sanitization is asserted by
+`tests/voice-test-artifacts.test.ts`.
 Real microphone hardware and live provider accuracy require manual verification.
 AI-VOICE-008/009 archive, production exclusion, and retention behavior is asserted in
 `tests/dev-voice-clip-archive.test.ts`; the browser microphone-to-archive flow is manual.

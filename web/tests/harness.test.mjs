@@ -15,6 +15,7 @@ void test('TEST-ARCH-001: routine verification uses fast logic and jsdom tests',
   );
   assert.match(scripts['test:unit'], /test:logic.*test:components/);
   assert.match(scripts['test:components'], /vitest run/);
+  assert.match(scripts['test:voice-browser'], /test-voice-browser\.mjs/);
   assert.equal(
     scripts['verify:all'],
     'npm run verify',
