@@ -118,18 +118,18 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'set_repeat_region': {
       const startMeasure = nameForId(action.startMeasureId, action.songId);
       const endMeasure = nameForId(action.endMeasureId, action.songId);
-      const range = startMeasure && endMeasure ? `measures ${startMeasure} through ${endMeasure}` : 'the specified measure range';
+      const range = startMeasure && endMeasure ? `${startMeasure} through ${endMeasure}` : 'the specified measure range';
       return `Repeat ${range} in ${named(action.songId, 'song')} ${action.times} times`;
     }
     case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.mode} mode`;
     case 'rename_section': return `Rename ${named(action.sectionId, 'section', action.songId)} to “${action.name}”`;
-    case 'rename_song_group': return `Rename song group to “${action.name}”`;
+    case 'rename_song_group': return `Rename ${named(action.groupId, 'song group')} to “${action.name}”`;
     case 'reorder_chords': return `Move chord ${action.sourceIndex + 1} in ${named(action.sectionId, 'section', action.songId)}`;
-    case 'group_chords': return `Group two chords in ${named(action.sectionId, 'section', action.songId)}`;
+    case 'group_chords': return `Group chords ${action.firstIndex + 1} and ${action.secondIndex + 1} in ${named(action.sectionId, 'section', action.songId)}`;
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
     case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
-    case 'set_song_bpm': return `Set song tempo to ${action.bpm} BPM`;
+    case 'set_song_bpm': return `Set ${named(action.songId, 'song')} tempo to ${action.bpm} BPM`;
     case 'set_song_playback': return `${action.playing ? 'Start' : 'Stop'} song playback`;
     case 'set_song_playing': return `${action.playing ? 'Start' : 'Stop'} song playback`;
     case 'set_song_wait_for_notes': return `Turn wait-for-notes mode ${action.waitForNotes ? 'on' : 'off'}`;

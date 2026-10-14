@@ -3156,7 +3156,7 @@ export function ChordExplorer({
       : songs.flatMap((item) => item.sections).find((item) => item.id === id);
     if (section) return section.name || 'Section';
     const measure = targetSong?.score?.measures.find((item) => item.id === id);
-    if (measure) return String(measure.index + 1);
+    if (measure) return `${targetSong?.sections.find((item) => item.id === measure.sectionId)?.name || 'Section'}, measure ${measure.index + 1}`;
     const result = guidedResults.find((item) => item.id === id);
     if (result) {
       const resultSong = songs.find((item) => item.id === result.songId);
