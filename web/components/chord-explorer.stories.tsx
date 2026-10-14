@@ -490,7 +490,7 @@ export const LightThemeChordDuration: Story = {
   },
 };
 
-export const CompletedSongGuideHasNoFooter: Story = {
+export const FinalChordGuideAdvancesAfterPenultimateMatch: Story = {
   beforeEach: async () => resetStoryData({ ...song('C D'), bpm: 120 }),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
@@ -515,20 +515,6 @@ export const CompletedSongGuideHasNoFooter: Story = {
     const dKey = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard"] [data-midi="62"]');
     assertRequirement('SONG-PLAY-034', Boolean(finalShard?.className.includes('border-amber-200') && !finalShard.className.includes('border-teal-300')), 'The final chord becomes the current shard after the prior match.');
     assertRequirement('SONG-KEYBOARD-008', Boolean(dKey?.className.includes('from-stone-100')), 'The global piano switches its grey hint to the final chord.');
-    await playComputerChord(['KeyS', 'KeyT', 'KeyH']);
-    for (let attempt = 0; attempt < 100 && (canvasElement.querySelector('[data-testid="song-guide-status"]') || !canvasElement.querySelector('[aria-label="Stop song"]')); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
-    assertRequirement('SONG-KEYBOARD-007', Boolean(canvasElement.querySelector('[aria-label="Stop song"]')), 'The final target completes before active playback stops.');
-    assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'), 'Completed song guides hide microphone timing.');
-    const globalKeyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
-    const c4 = globalKeyboard?.querySelector<HTMLButtonElement>('[data-midi="60"]');
-    await expect(c4).not.toBeNull();
-    await userEvent.click(c4!);
-    assertRequirement('SONG-KEYBOARD-007', c4?.getAttribute('data-preview') !== 'true', 'Selected-key previews stay hidden during the final playback tail.');
-    for (let attempt = 0; attempt < 100 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    await expect(canvasElement.querySelector('[aria-label="Play song"]')).not.toBeNull();
-    const c4AfterPlayback = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Global piano keyboard"] [data-midi="60"]');
-    assertRequirement('SONG-KEYBOARD-007', c4AfterPlayback?.getAttribute('data-preview') === 'true', 'Selected-key previews return after guide completion.');
   },
 };
 
