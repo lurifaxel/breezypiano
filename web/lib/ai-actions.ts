@@ -106,21 +106,21 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
       const chordCount = progressionChordCount(action.progression);
       return `Add section “${action.name}”${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''} to ${named(action.songId, 'song')}`;
     }
-    case 'set_section_lyrics': return `Set lyrics for ${named(action.sectionId, 'section')}`;
-    case 'set_chord_groups': return `Set chord groups in ${named(action.sectionId, 'section')}`;
-    case 'clone_section': return `Copy ${named(action.sectionId, 'section')}`;
-    case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section')} to ${action.chord}`;
-    case 'add_chord': return `Add ${action.chord} to ${named(action.sectionId, 'section')}`;
-    case 'add_sequence': return `Add a ${action.notes.length}-note sequence to ${named(action.sectionId, 'section')}`;
+    case 'set_section_lyrics': return `Set lyrics for ${named(action.sectionId, 'section', action.songId)}`;
+    case 'set_chord_groups': return `Set chord groups in ${named(action.sectionId, 'section', action.songId)}`;
+    case 'clone_section': return `Copy ${named(action.sectionId, 'section', action.songId)}`;
+    case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.chord}`;
+    case 'add_chord': return `Add ${action.chord} to ${named(action.sectionId, 'section', action.songId)}`;
+    case 'add_sequence': return `Add a ${action.notes.length}-note sequence to ${named(action.sectionId, 'section', action.songId)}`;
     case 'pin_chord': return `Pin chord ${action.chord}`;
     case 'transpose_song': return `Transpose ${named(action.songId, 'song')} by ${action.semitones} semitones`;
-    case 'set_section_repeats': return `Set ${named(action.sectionId, 'section')} to repeat ${action.repeats} times`;
+    case 'set_section_repeats': return `Set ${named(action.sectionId, 'section', action.songId)} to repeat ${action.repeats} times`;
     case 'set_repeat_region': return `Repeat the selected measures ${action.times} times`;
-    case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section')} to ${action.mode} mode`;
-    case 'rename_section': return `Rename ${named(action.sectionId, 'section')} to “${action.name}”`;
+    case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.mode} mode`;
+    case 'rename_section': return `Rename ${named(action.sectionId, 'section', action.songId)} to “${action.name}”`;
     case 'rename_song_group': return `Rename song group to “${action.name}”`;
-    case 'reorder_chords': return `Move chord ${action.sourceIndex + 1} in ${named(action.sectionId, 'section')}`;
-    case 'group_chords': return 'Group two chords';
+    case 'reorder_chords': return `Move chord ${action.sourceIndex + 1} in ${named(action.sectionId, 'section', action.songId)}`;
+    case 'group_chords': return `Group two chords in ${named(action.sectionId, 'section', action.songId)}`;
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
     case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
@@ -138,7 +138,7 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'group_songs': return `Group ${named(action.firstSongId, 'song')} and ${named(action.secondSongId, 'song')}`;
     case 'delete_song': return `Delete ${named(action.songId, 'song')}`;
     case 'delete_section': return `Delete ${named(action.sectionId, 'section', action.songId)} from ${named(action.songId, 'song')}`;
-    case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from ${named(action.sectionId, 'section')}`;
+    case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from ${named(action.sectionId, 'section', action.songId)}`;
     case 'delete_song_group': return `Delete ${named(action.groupId, 'song group')}`;
     case 'delete_guided_result': return 'Delete guided result';
   }

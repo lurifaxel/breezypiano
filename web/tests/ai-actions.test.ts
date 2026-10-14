@@ -30,6 +30,7 @@ void test('SONG-DELETE-002: confirmation copy uses names and summarizes sequence
   assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: '', artist: 'New Artist' }, name), 'Update song “Autumn Leaves”: clear the title and set artist to “New Artist”');
   const scopedName = (id: string, songId?: string) => id === 'song-2' ? 'Second Song' : id === 'section-1' && songId === 'song-2' ? 'Second Verse' : name(id);
   assert.equal(describeAiAction({ type: 'delete_section', songId: 'song-2', sectionId: 'section-1' }, scopedName), 'Delete section “Second Verse” from song “Second Song”');
+  assert.equal(describeAiAction({ type: 'add_chord', songId: 'song-2', sectionId: 'section-1', chord: 'Am' }, scopedName), 'Add Am to section “Second Verse”');
 });
 
 void test('SONG-VIEW-022: voice can start or stop song playback without confirmation', () => {

@@ -21,14 +21,18 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
 
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
 
+const normalizeConfirmationTranscript = (transcript: string) => transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');
+
 export const voiceConfirmationIntent = (transcript: string): 'confirm' | 'cancel' | null => {
-  const words = transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');
+  const words = normalizeConfirmationTranscript(transcript);
   if (['yes', 'yes please', 'confirm', 'confirm it', 'do it', 'go ahead', 'proceed', 'delete song', 'delete section'].includes(words)) return 'confirm';
   if (['no', 'no thanks', 'cancel', 'cancel it', 'keep it', 'do not delete'].includes(words)) return 'cancel';
   return null;
 };
 export const handleSongDeletionVoiceConfirmation = (actionType: string | undefined, transcript: string, confirm: () => void, cancel: () => void) => {
   if (actionType !== 'delete_song' && actionType !== 'delete_section') return false;
+  const words = normalizeConfirmationTranscript(transcript);
+  if ((words === 'delete song' && actionType !== 'delete_song') || (words === 'delete section' && actionType !== 'delete_section')) return true;
   const intent = voiceConfirmationIntent(transcript);
   if (!intent) return false;
   (intent === 'confirm' ? confirm : cancel)();

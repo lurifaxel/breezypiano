@@ -65,6 +65,9 @@ void test('SONG-DELETE-003: spoken confirmation accepts clear yes and no command
   let cancelled = 0;
   assert.equal(handleSongDeletionVoiceConfirmation('delete_song', 'yes', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
   assert.equal(handleSongDeletionVoiceConfirmation('delete_section', 'cancel', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
+  assert.equal(handleSongDeletionVoiceConfirmation('delete_song', 'delete section', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
+  assert.equal(handleSongDeletionVoiceConfirmation('delete_section', 'delete song', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
+  assert.deepEqual([confirmed, cancelled], [1, 1]);
   assert.equal(handleSongDeletionVoiceConfirmation('edit_song_chord', 'yes', () => { confirmed += 1; }, () => { cancelled += 1; }), false);
   assert.deepEqual([confirmed, cancelled], [1, 1]);
 });
