@@ -135,7 +135,7 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'set_song_wait_for_notes': return `Turn wait-for-notes mode ${action.waitForNotes ? 'on' : 'off'}`;
     case 'set_midi_device': return `Select MIDI ${action.kind} ${action.deviceId ? named(action.deviceId, 'device') : 'automatically'}`;
     case 'refresh_midi': return 'Refresh MIDI devices';
-    case 'set_song_visual_mode': return `Show song in ${action.mode} mode`;
+    case 'set_song_visual_mode': return `Show ${named(action.songId, 'song')} in ${action.mode} mode`;
     case 'set_song_chord_overview': return `${action.expanded ? 'Expand' : 'Collapse'} chord overview`;
     case 'set_song_chord_pane_split': return `Set song overview width to ${action.overviewPercent}%`;
     case 'set_song_key_editor': return `${action.operation} song key editor`;

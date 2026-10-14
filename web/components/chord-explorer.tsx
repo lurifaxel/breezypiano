@@ -3149,12 +3149,14 @@ export function ChordExplorer({
 
   const describeActionForConfirmation = (action: AiAction) => describeAiAction(action, (id, songId) => {
     const song = songs.find((item) => item.id === id);
-    if (song) return song.title;
+    if (song) return song.title || 'Untitled song';
     const targetSong = songs.find((item) => item.id === songId);
     const section = songId
       ? targetSong?.sections.find((item) => item.id === id)
       : songs.flatMap((item) => item.sections).find((item) => item.id === id);
     if (section) return section.name || 'Section';
+    const midiDevice = [...midiInputs, ...midiOutputs].find((device) => device.id === id);
+    if (midiDevice) return midiDevice.name || id;
     const measure = targetSong?.score?.measures.find((item) => item.id === id);
     if (measure) return `${targetSong?.sections.find((item) => item.id === measure.sectionId)?.name || 'Section'}, measure ${measure.index + 1}`;
     const result = guidedResults.find((item) => item.id === id);
@@ -4158,6 +4160,7 @@ export function ChordExplorer({
   ])];
   const pendingDeletionSong = pendingSongDeletion ? songs.find((song) => song.id === pendingSongDeletion.songId) : undefined;
   const pendingDeletionSection = pendingSongDeletion?.sectionId ? pendingDeletionSong?.sections.find((section) => section.id === pendingSongDeletion.sectionId) : undefined;
+  if (pendingSongDeletion && (!pendingDeletionSong || (pendingSongDeletion.sectionId && !pendingDeletionSection))) setPendingSongDeletion(null);
 
   return (
     <main data-app-shell className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -4617,8 +4620,8 @@ export function ChordExplorer({
       <Dialog open={Boolean(pendingDeletionSong && (!pendingSongDeletion?.sectionId || pendingDeletionSection))} onOpenChange={(open) => { if (!open) cancelSongDeletion(); }}>
         <DialogContent data-testid="song-deletion-confirmation">
           <DialogHeader>
-            <DialogTitle>{pendingDeletionSection ? `Delete “${pendingDeletionSection.name || 'Section'}”?` : `Delete “${pendingDeletionSong?.title ?? 'song'}”?`}</DialogTitle>
-            <DialogDescription>{pendingDeletionSection ? `This will remove the section from “${pendingDeletionSong?.title ?? 'song'}”.` : 'This will remove the song and all of its sections.'}</DialogDescription>
+            <DialogTitle>{pendingDeletionSection ? `Delete “${pendingDeletionSection.name || 'Section'}”?` : `Delete “${pendingDeletionSong?.title || 'Untitled song'}”?`}</DialogTitle>
+            <DialogDescription>{pendingDeletionSection ? `This will remove the section from “${pendingDeletionSong?.title || 'Untitled song'}”.` : 'This will remove the song and all of its sections.'}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={cancelSongDeletion}>Cancel</Button>

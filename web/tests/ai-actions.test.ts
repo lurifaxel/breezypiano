@@ -34,6 +34,8 @@ void test('SONG-DELETE-002: confirmation copy uses names and summarizes sequence
   assert.equal(describeAiAction({ type: 'set_repeat_region', songId: 'song-2', repeatId: 'repeat-1', startMeasureId: 'start-id', endMeasureId: 'end-id', times: 4 }, (id) => ({ 'song-2': 'Second Song', 'start-id': 'Verse, measure 2', 'end-id': 'Chorus, measure 4' })[id]), 'Repeat Verse, measure 2 through Chorus, measure 4 in song “Second Song” 4 times');
   assert.equal(describeAiAction({ type: 'delete_guided_result', resultId: 'result-1' }, (id) => id === 'result-1' ? 'Autumn Leaves, Verse, Am, Oct 14 at 8 PM' : undefined), 'Delete practice result “Autumn Leaves, Verse, Am, Oct 14 at 8 PM”');
   assert.equal(describeAiAction({ type: 'set_song_bpm', songId: 'song-2', bpm: 100 }, scopedName), 'Set song “Second Song” tempo to 100 BPM');
+  assert.equal(describeAiAction({ type: 'set_song_visual_mode', songId: 'song-2', mode: 'notes' }, scopedName), 'Show song “Second Song” in notes mode');
+  assert.equal(describeAiAction({ type: 'set_midi_device', kind: 'input', deviceId: 'piano-in' }, (id) => id === 'piano-in' ? 'Studio Piano' : undefined), 'Select MIDI input device “Studio Piano”');
   assert.equal(describeAiAction({ type: 'rename_song_group', groupId: 'group-2', name: 'Practice' }, (id) => id === 'group-2' ? 'Warmups' : undefined), 'Rename song group “Warmups” to “Practice”');
   assert.equal(describeAiAction({ type: 'group_chords', songId: 'song-2', sectionId: 'section-1', firstIndex: 0, secondIndex: 3 }, scopedName), 'Group chords 1 and 4 in section “Second Verse”');
 });
