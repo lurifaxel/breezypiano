@@ -34,7 +34,7 @@ export const handleSongDeletionVoiceConfirmation = (actionType: string | undefin
   const words = normalizeConfirmationTranscript(transcript);
   if ((words === 'delete song' && actionType !== 'delete_song') || (words === 'delete section' && actionType !== 'delete_section')) return true;
   const intent = voiceConfirmationIntent(transcript);
-  if (!intent) return false;
+  if (!intent) return true;
   (intent === 'confirm' ? confirm : cancel)();
   return true;
 };

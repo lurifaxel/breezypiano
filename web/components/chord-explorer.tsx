@@ -3150,10 +3150,19 @@ export function ChordExplorer({
   const describeActionForConfirmation = (action: AiAction) => describeAiAction(action, (id, songId) => {
     const song = songs.find((item) => item.id === id);
     if (song) return song.title;
+    const targetSong = songs.find((item) => item.id === songId);
     const section = songId
-      ? songs.find((item) => item.id === songId)?.sections.find((item) => item.id === id)
+      ? targetSong?.sections.find((item) => item.id === id)
       : songs.flatMap((item) => item.sections).find((item) => item.id === id);
     if (section) return section.name || 'Section';
+    const measure = targetSong?.score?.measures.find((item) => item.id === id);
+    if (measure) return String(measure.index + 1);
+    const result = guidedResults.find((item) => item.id === id);
+    if (result) {
+      const resultSong = songs.find((item) => item.id === result.songId);
+      const resultSection = resultSong?.sections.find((item) => item.id === result.sectionId);
+      return `${resultSong?.title ?? 'Song'}, ${resultSection?.name || 'Section'}, ${result.targetChord}, ${new Date(result.timestamp).toLocaleString()}`;
+    }
     return songGroups.find((group) => group.id === id)?.name;
   });
 

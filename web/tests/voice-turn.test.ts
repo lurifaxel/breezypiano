@@ -52,7 +52,7 @@ void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmati
   assert.equal(completed, true);
 });
 
-void test('SONG-DELETE-003: spoken confirmation accepts clear yes and no commands only', () => {
+void test('SONG-DELETE-003: spoken confirmation accepts clear commands and isolates a pending deletion', () => {
   assert.equal(voiceConfirmationIntent('Yes, please.'), 'confirm');
   assert.equal(voiceConfirmationIntent('Confirm'), 'confirm');
   assert.equal(voiceConfirmationIntent('Delete song'), 'confirm');
@@ -67,6 +67,7 @@ void test('SONG-DELETE-003: spoken confirmation accepts clear yes and no command
   assert.equal(handleSongDeletionVoiceConfirmation('delete_section', 'cancel', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
   assert.equal(handleSongDeletionVoiceConfirmation('delete_song', 'delete section', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
   assert.equal(handleSongDeletionVoiceConfirmation('delete_section', 'delete song', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
+  assert.equal(handleSongDeletionVoiceConfirmation('delete_song', 'change the tempo', () => { confirmed += 1; }, () => { cancelled += 1; }), true);
   assert.deepEqual([confirmed, cancelled], [1, 1]);
   assert.equal(handleSongDeletionVoiceConfirmation('edit_song_chord', 'yes', () => { confirmed += 1; }, () => { cancelled += 1; }), false);
   assert.deepEqual([confirmed, cancelled], [1, 1]);

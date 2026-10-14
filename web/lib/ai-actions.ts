@@ -115,7 +115,12 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'pin_chord': return `Pin chord ${action.chord}`;
     case 'transpose_song': return `Transpose ${named(action.songId, 'song')} by ${action.semitones} semitones`;
     case 'set_section_repeats': return `Set ${named(action.sectionId, 'section', action.songId)} to repeat ${action.repeats} times`;
-    case 'set_repeat_region': return `Repeat the selected measures ${action.times} times`;
+    case 'set_repeat_region': {
+      const startMeasure = nameForId(action.startMeasureId, action.songId);
+      const endMeasure = nameForId(action.endMeasureId, action.songId);
+      const range = startMeasure && endMeasure ? `measures ${startMeasure} through ${endMeasure}` : 'the specified measure range';
+      return `Repeat ${range} in ${named(action.songId, 'song')} ${action.times} times`;
+    }
     case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.mode} mode`;
     case 'rename_section': return `Rename ${named(action.sectionId, 'section', action.songId)} to “${action.name}”`;
     case 'rename_song_group': return `Rename song group to “${action.name}”`;
@@ -140,7 +145,7 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'delete_section': return `Delete ${named(action.sectionId, 'section', action.songId)} from ${named(action.songId, 'song')}`;
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from ${named(action.sectionId, 'section', action.songId)}`;
     case 'delete_song_group': return `Delete ${named(action.groupId, 'song group')}`;
-    case 'delete_guided_result': return 'Delete guided result';
+    case 'delete_guided_result': return `Delete ${named(action.resultId, 'practice result')}`;
   }
 };
 

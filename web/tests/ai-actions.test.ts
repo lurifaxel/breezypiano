@@ -31,6 +31,8 @@ void test('SONG-DELETE-002: confirmation copy uses names and summarizes sequence
   const scopedName = (id: string, songId?: string) => id === 'song-2' ? 'Second Song' : id === 'section-1' && songId === 'song-2' ? 'Second Verse' : name(id);
   assert.equal(describeAiAction({ type: 'delete_section', songId: 'song-2', sectionId: 'section-1' }, scopedName), 'Delete section “Second Verse” from song “Second Song”');
   assert.equal(describeAiAction({ type: 'add_chord', songId: 'song-2', sectionId: 'section-1', chord: 'Am' }, scopedName), 'Add Am to section “Second Verse”');
+  assert.equal(describeAiAction({ type: 'set_repeat_region', songId: 'song-2', repeatId: 'repeat-1', startMeasureId: 'start-id', endMeasureId: 'end-id', times: 4 }, (id) => ({ 'song-2': 'Second Song', 'start-id': '2', 'end-id': '4' })[id]), 'Repeat measures 2 through 4 in song “Second Song” 4 times');
+  assert.equal(describeAiAction({ type: 'delete_guided_result', resultId: 'result-1' }, (id) => id === 'result-1' ? 'Autumn Leaves, Verse, Am, Oct 14 at 8 PM' : undefined), 'Delete practice result “Autumn Leaves, Verse, Am, Oct 14 at 8 PM”');
 });
 
 void test('SONG-VIEW-022: voice can start or stop song playback without confirmation', () => {
