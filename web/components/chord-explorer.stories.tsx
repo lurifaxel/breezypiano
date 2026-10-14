@@ -509,12 +509,14 @@ export const FinalChordGuideAdvancesAfterPenultimateMatch: Story = {
       await new Promise((resolve) => window.setTimeout(resolve, 250));
     };
     await playComputerChord(['KeyA', 'KeyD', 'KeyG']);
-    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="song-guide-status"]')?.textContent?.includes('Play D'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    assertRequirement('SONG-KEYBOARD-007', Boolean(canvasElement.querySelector('[data-testid="song-guide-status"]')?.textContent?.includes('Play D')), 'The first matched chord advances guided play to the final chord.');
     const finalShard = [...canvasElement.querySelectorAll<HTMLButtonElement>('[data-lane-item] button')].find((button) => button.textContent?.trim() === 'D');
     const dKey = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard"] [data-midi="62"]');
+    for (let attempt = 0; attempt < 40 && !dKey?.className.includes('from-stone-100'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     assertRequirement('SONG-PLAY-034', Boolean(finalShard?.className.includes('border-amber-200') && !finalShard.className.includes('border-teal-300')), 'The final chord becomes the current shard after the prior match.');
     assertRequirement('SONG-KEYBOARD-008', Boolean(dKey?.className.includes('from-stone-100')), 'The global piano switches its grey hint to the final chord.');
+    const guideStatus = canvasElement.querySelector<HTMLElement>('[data-testid="song-guide-status"]');
+    assertRequirement('SONG-KEYBOARD-009', guideStatus?.textContent?.trim() === '', 'The global piano has no visible text beneath it.');
+    assertRequirement('SONG-KEYBOARD-009', Boolean(guideStatus?.querySelector('[aria-label="Enable microphone timing"]')), 'Microphone timing remains accessible through its icon button.');
   },
 };
 
