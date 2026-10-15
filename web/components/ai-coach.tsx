@@ -473,6 +473,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const autoSendSubmittingRef = useRef(false);
   const nextVoiceResultIndexRef = useRef(0);
   const orderedVoiceResultsRef = useRef(createOrderedVoiceResults<{ transcript: string | null; correlation: VoiceCorrelation; capturedConfirmation: VoiceConfirmationSnapshot }>());
+  const browserRecognitionConfirmationRef = useRef<VoiceConfirmationSnapshot | null>(null);
   const pendingChatNavigationRef = useRef<{ command: string; exampleIndex?: number } | null>(null);
   const voiceTranscriptQueueRef = useRef<Array<{ transcript: string; generation: number; correlation: VoiceCorrelation }>>([]);
   const voiceQueueActiveRef = useRef(false);
@@ -958,6 +959,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
+  const captureVoiceConfirmation = (): VoiceConfirmationSnapshot => ({ action: pendingActionRef.current, externalToken: voiceConfirmationTokenRef.current });
+
   function appendTranscript(transcript: string, correlation: VoiceCorrelation, capturedConfirmation?: VoiceConfirmationSnapshot) {
     if (!transcript) return;
     logAppEvent('ai.transcription.completed', { ...correlation, transcriptLength: transcript.length });
@@ -1160,7 +1163,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
     const submitClip = (clip: VoiceAudioClip) => {
       const chatGeneration = chatRequestGenerationRef.current;
-      const capturedConfirmation = { action: pendingActionRef.current, externalToken: voiceConfirmationTokenRef.current };
+      const capturedConfirmation = captureVoiceConfirmation();
       const resultIndex = nextVoiceResultIndexRef.current++;
       const wav = encodeMonoPcmWav(clip.samples, audioContext.sampleRate);
       const durationMs = Math.round(clip.samples.length / audioContext.sampleRate * 1_000);
@@ -1285,8 +1288,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     recognition.lang = navigator.language || 'en-US';
     recognition.continuous = true;
     recognition.interimResults = false;
-    recognition.onresult = (event) => { for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) appendTranscript(event.results[index]?.[0]?.transcript ?? '', { voiceSessionId }); };
-    recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
+    recognition.onresult = (event) => { for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) appendTranscript(event.results[index]?.[0]?.transcript ?? '', { voiceSessionId }, browserRecognitionConfirmationRef.current ?? captureVoiceConfirmation()); };
+    recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { try { browserRecognitionConfirmationRef.current = captureVoiceConfirmation(); recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
     setListening(true);
     logAppEvent('ai.transcription.started', { voiceSessionId, provider: 'browser' });
     void (async () => {
@@ -1310,6 +1313,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         }
       } catch { /* Browser speech recognition can still capture if level monitoring is unavailable. */ }
       if (!shouldKeepListeningRef.current || recognitionRef.current !== recognition) return;
+      browserRecognitionConfirmationRef.current = captureVoiceConfirmation();
       try { recognition.start(); } catch (caught) {
         setListening(false);
         shouldKeepListeningRef.current = false;
@@ -1318,6 +1322,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
     })();
   };
+
+  useEffect(() => {
+    const recognition = recognitionRef.current;
+    const captured = browserRecognitionConfirmationRef.current;
+    if (recognition && shouldKeepListeningRef.current && captured && !isVoiceConfirmationCurrent(captured.action, pendingActionRef.current, captured.externalToken, voiceConfirmationTokenRef.current)) recognition.stop?.();
+  }, [pendingAction, voiceConfirmationToken]);
 
   const voiceActive = listening;
   const voiceInputState = !listening ? 'inactive' : recordingSegment ? 'recording' : speechCandidate ? 'speech-detected' : 'listening';

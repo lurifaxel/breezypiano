@@ -34,6 +34,12 @@ void test('AI-TRANSCRIBE-034: transcription results drain in clip capture order'
   const ordered = createOrderedVoiceResults();
   assert.deepEqual(ordered.complete(1, 'second'), []);
   assert.deepEqual(ordered.complete(0, 'first'), ['first', 'second']);
+  const orderedContexts = createOrderedVoiceResults<{ transcript: string; target: string }>();
+  assert.deepEqual(orderedContexts.complete(1, { transcript: 'confirm', target: 'current' }), []);
+  assert.deepEqual(orderedContexts.complete(0, { transcript: 'yes', target: 'old' }), [
+    { transcript: 'yes', target: 'old' },
+    { transcript: 'confirm', target: 'current' },
+  ]);
   assert.deepEqual(ordered.complete(3, 'fourth'), []);
   assert.deepEqual(ordered.complete(2, ''), ['', 'fourth']);
 });
