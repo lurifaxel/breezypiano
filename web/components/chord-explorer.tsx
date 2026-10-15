@@ -978,12 +978,6 @@ export function ChordExplorer({
   }, [playSpeakerThroughMidi]);
 
   const playSequenceNote = async (notes: MidiSequenceNote[], overlap = false) => {
-    setSongSequencePlayedNotes(notes.map((note) => note.pitch));
-    if (songSequencePlayedNotesTimerRef.current !== null) window.clearTimeout(songSequencePlayedNotesTimerRef.current);
-    songSequencePlayedNotesTimerRef.current = window.setTimeout(() => {
-      setSongSequencePlayedNotes([]);
-      songSequencePlayedNotesTimerRef.current = null;
-    }, Math.max(1, ...notes.map((note) => note.duration)));
     const output = midiOutputRef.current;
     if (shouldUseMidiPlayback(playSpeakerThroughMidi, output)) {
       try {
@@ -3093,7 +3087,7 @@ export function ChordExplorer({
         ...current,
         [section.id]: { currentIndex: index, followingIndex: index + 1 < chords.length ? index + 1 : null },
       }));
-      setSongSequencePlayedNotes(chord.midiSequence?.map((note) => note.pitch) ?? chord.midiNotes ?? []);
+      setSongSequencePlayedNotes(parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? chord.midiSequence?.map((note) => note.pitch) ?? chord.midiNotes ?? []);
       if (songSequencePlayedNotesTimerRef.current !== null) window.clearTimeout(songSequencePlayedNotesTimerRef.current);
       const durationTicks = section.chordTimings?.[index]?.durationTicks ?? SCORE_TICKS_PER_QUARTER * 4;
       const durationMs = durationTicks / SCORE_TICKS_PER_QUARTER * 60_000 / (song?.bpm ?? 100);

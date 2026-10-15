@@ -1328,7 +1328,7 @@ export const AddChordBelowLyrics: Story = {
 };
 
 export const SectionPlaybackPrimaryHighlight: Story = {
-  beforeEach: () => resetStoryData(song('C G Am F')),
+  beforeEach: () => resetStoryData(song('F#m D A E')),
   play: async ({ canvasElement }) => {
     await waitForLane(canvasElement);
     const speaker = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play Verse chords"]');
@@ -1337,11 +1337,15 @@ export const SectionPlaybackPrimaryHighlight: Story = {
     for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-section-playback="current"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 25));
     const current = canvasElement.querySelector<HTMLElement>('[data-section-playback="current"]');
     const following = canvasElement.querySelector<HTMLElement>('[data-section-playback="following"]');
+    await expect(current?.textContent).toBe('F#m');
     await expect(current?.className).toContain('bg-primary');
     await expect(current?.className).toContain('text-primary-foreground');
     await expect(following?.className).toContain('border-primary');
     const globalPiano = canvasElement.querySelector('[data-testid="global-piano-dock"]');
-    await expect(globalPiano?.querySelectorAll('[data-played="true"]').length, 'SONG-PLAY-026: The global piano highlights the sounding section chord in gray.').toBeGreaterThan(0);
+    const highlightedPitches = [...(globalPiano?.querySelectorAll<HTMLElement>('[data-played="true"]') ?? [])].map((key) => Number(key.dataset.midi));
+    for (const pitch of [66, 69, 73]) {
+      await expect(highlightedPitches, `SONG-PLAY-026: F-sharp minor chord tones appear gray on the global piano; highlighted pitches: ${highlightedPitches.join(', ')}.`).toContain(pitch);
+    }
   },
 };
 
