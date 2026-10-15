@@ -47,6 +47,10 @@ void test('AI-TRANSCRIBE-044/047: missing and malformed fixtures fail, pending r
     ...scenarios.find(({ id }) => id === 'short-speech'), mockTranscripts: ['Unrelated conversation'],
     expected: { clips: [{ startMs: 100, endMs: 500, toleranceMs: 100, reason: 'silence' }], actions: [], decision: 'discarded_noise' },
   }] }));
+  assert.doesNotThrow(() => validateVoiceManifest({ schemaVersion: 1, scenarios: [{
+    ...scenarios.find(({ id }) => id === 'short-speech'), mockTranscripts: [''],
+    expected: { clips: [{ startMs: 100, endMs: 500, toleranceMs: 100, reason: 'silence' }], actions: [] },
+  }] }));
   const pending = scenarios.filter((scenario) => scenario.status === 'awaiting_recording');
   assert.ok(pending.some((scenario) => scenario.id === 'speech-with-piano'));
   assert.ok(pending.every((scenario) => scenario.recordingInstructions && scenario.expected.clips.length >= 0));

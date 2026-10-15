@@ -434,8 +434,8 @@
       "recordingInstructions": "Record 10 seconds of unrelated nearby conversation after two seconds of room noise. Review the words privately.",
       "file": "nearby_conversation.wav",
       "localOnly": true,
-      "annotationStatus": "capture_observations_only",
-      "limitations": "Clip labels describe observed segmentation. Spoken boundaries and transcription accuracy remain unverified.",
+      "annotationStatus": "live_transcription_observations",
+      "limitations": "Live transcription was checked on full audio and uploaded clips. Human-reviewed word accuracy and live action routing remain unverified.",
       "mockTranscripts": [
         "Unrelated nearby conversation"
       ]
@@ -469,8 +469,8 @@
       "mockTranscripts": [
         "Close the chat window"
       ],
-      "annotationStatus": "capture_observations_only",
-      "limitations": "Clip labels describe observed segmentation. Spoken boundaries and transcription accuracy remain unverified."
+      "annotationStatus": "live_transcription_observations",
+      "limitations": "Live transcription was checked on full audio and uploaded clips. Human-reviewed word accuracy and live action routing remain unverified."
     },
     {
       "status": "awaiting_recording",
@@ -508,22 +508,18 @@
           {
             "type": "navigate",
             "view": "chord-explorer"
-          },
-          {
-            "type": "navigate",
-            "view": "songs"
           }
         ]
       },
       "recordingInstructions": "After one second of room noise, speak continuously for 18 seconds, then remain quiet for three seconds.",
       "file": "authentic_long_speech.wav",
       "localOnly": true,
-      "annotationStatus": "capture_observations_only",
-      "limitations": "Clip labels describe observed segmentation. Spoken boundaries and transcription accuracy remain unverified.",
+      "annotationStatus": "live_transcription_observations",
+      "limitations": "Three clips were observed, but live transcription returned no text for the final clip. This remains a noise-capture gap.",
       "mockTranscripts": [
         "Open my songs",
         "Open chord explorer",
-        "Open my songs"
+        ""
       ]
     }
   ]

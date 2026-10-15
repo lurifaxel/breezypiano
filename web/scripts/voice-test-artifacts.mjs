@@ -10,6 +10,8 @@ export async function saveVoiceUpload(outputDir, contentType, body) {
   }).formData();
   const clipId = form.get('clipId');
   assert.ok(typeof clipId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(clipId), 'Missing safe clip ID');
+  const language = form.get('language');
+  assert.ok(language === null || (typeof language === 'string' && /^[a-z]{2}$/i.test(language)), 'Invalid transcription language');
   const file = form.get('file');
   assert.ok(file instanceof File && file.type === 'audio/wav', 'Missing WAV upload');
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -17,7 +19,7 @@ export async function saveVoiceUpload(outputDir, contentType, body) {
     && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WAVE', 'Invalid WAV upload');
   const path = `upload-${clipId}.wav`;
   await writeFile(resolve(outputDir, path), bytes, { mode: 0o600 });
-  return { clipId, path, audioBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  return { clipId, path, language, audioBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
 export function assertVoiceCorrelation(timeline, expectedClips) {

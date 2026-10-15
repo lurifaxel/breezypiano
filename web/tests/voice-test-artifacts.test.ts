@@ -12,6 +12,7 @@ void test('AI-TRANSCRIBE-043: audio evidence contains only the uploaded WAV, nev
     const form = new FormData();
     form.set('apiKey', 'PRIVATE_CREDENTIAL');
     form.set('clipId', 'clip-1');
+    form.set('language', 'en');
     form.set('file', encodeMonoPcmWav(new Float32Array(320), 16000), 'dictation.wav');
     const request = new Request('http://localhost/api/ai/transcribe', { method: 'POST', body: form });
     const evidence = await saveVoiceUpload(root, request.headers.get('content-type'), Buffer.from(await request.arrayBuffer()));
@@ -19,9 +20,13 @@ void test('AI-TRANSCRIBE-043: audio evidence contains only the uploaded WAV, nev
     assert.equal(new TextDecoder().decode(audio.subarray(0, 4)), 'RIFF');
     assert.equal(audio.length, 684);
     assert.equal(evidence.clipId, 'clip-1');
+    assert.equal(evidence.language, 'en');
     assert.equal(evidence.sha256.length, 64);
     assert.doesNotMatch(audio.toString(), /PRIVATE_CREDENTIAL/);
     await assert.rejects(saveVoiceUpload(root, 'text/plain', Buffer.from('not audio')), /multipart/i);
+    form.set('language', 'PRIVATE_CREDENTIAL');
+    const invalid = new Request('http://localhost/api/ai/transcribe', { method: 'POST', body: form });
+    await assert.rejects(saveVoiceUpload(root, invalid.headers.get('content-type'), Buffer.from(await invalid.arrayBuffer())), /language/i);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

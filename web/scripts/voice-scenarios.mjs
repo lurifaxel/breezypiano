@@ -42,8 +42,8 @@ export function validateVoiceManifest(manifest) {
     }
     if (scenario.mockTranscripts !== undefined) {
       assert.ok(Array.isArray(scenario.mockTranscripts) && scenario.mockTranscripts.length === scenario.expected.clips.length
-        && scenario.mockTranscripts.every((text) => typeof text === 'string' && text.length > 0), `${scenario.id}: invalid mocked transcripts`);
-      assert.equal(scenario.expected.actions?.length, scenario.expected.decision === 'discarded_noise' ? 0 : scenario.mockTranscripts.length, `${scenario.id}: missing expected actions`);
+        && scenario.mockTranscripts.every((text) => typeof text === 'string'), `${scenario.id}: invalid mocked transcripts`);
+      assert.equal(scenario.expected.actions?.length, scenario.expected.decision === 'discarded_noise' ? 0 : scenario.mockTranscripts.filter((text) => text.trim()).length, `${scenario.id}: missing expected actions`);
     }
     if (scenario.status === 'awaiting_recording') assert.ok(scenario.recordingInstructions, `${scenario.id}: missing recording instructions`);
   }

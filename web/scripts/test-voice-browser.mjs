@@ -122,7 +122,10 @@ async function runScenario(scenario) {
     await writeFile(fixture, Buffer.from(await encodeMonoPcmWav(samples, audio.sampleRate).arrayBuffer()), { mode: 0o600 });
     stage = 'harness setup';
     harness = await startBrowser(name, { virtualMicrophonePath: fixture, outputDir,
-      expectedHttpErrors: scenario.id === 'transcription-failure' ? [{ path: '/api/ai/transcribe', status: 429 }] : [],
+      expectedHttpErrors: [
+        ...(scenario.id === 'transcription-failure' ? [{ path: '/api/ai/transcribe', status: 429 }] : []),
+        ...(transcripts.some((text) => !text.trim()) ? [{ path: '/api/ai/transcribe', status: 422 }] : []),
+      ],
     });
     const context = await harness.browser.newContext({ permissions: ['microphone'], viewport: { width: 1440, height: 1000 } });
     await context.addInitScript(() => {
@@ -156,9 +159,11 @@ async function runScenario(scenario) {
         const fulfill = async () => {
           const failed = scenario.id === 'transcription-failure' && index === 0;
           const empty = scenario.id === 'empty-transcript' && index === 0;
-          await route.fulfill({ status: failed ? 429 : 200, contentType: 'application/json',
+          const text = transcripts[index] ?? 'Unexpected extra utterance';
+          const noSpeech = !empty && !text.trim();
+          await route.fulfill({ status: failed ? 429 : noSpeech ? 422 : 200, contentType: 'application/json',
             body: JSON.stringify(failed ? { error: 'OpenAI transcription is unavailable. Check your quota or try again shortly.' }
-              : { text: empty ? '' : transcripts[index] ?? 'Unexpected extra utterance' }) });
+              : noSpeech ? { error: 'No speech was detected. Please try again.' } : { text: empty ? '' : text }) });
           completions.push(index);
         };
         if (index === 0 && ['out-of-order', 'chat-reset', 'chat-switch'].includes(scenario.id)) held.push(fulfill);
@@ -235,7 +240,7 @@ async function runScenario(scenario) {
       await page.getByRole('dialog', { name: 'Confirm AI action' }).getByRole('button', { name: 'Confirm', exact: true }).click();
     }
     let expectedClips = source.expected.clips.length;
-    let expectedTexts = transcripts.slice(0, expectedClips);
+    let expectedTexts = transcripts.slice(0, expectedClips).filter((text) => text.trim());
     if (['chat-reset', 'chat-switch', 'transcription-failure', 'empty-transcript'].includes(scenario.id)) expectedTexts = expectedTexts.slice(1);
     if (scenario.id === 'stop-restart') {
       await waitFor(async () => await countEvent('ai.voice.command.completed') === 1, 'first session action');
@@ -279,6 +284,11 @@ async function runScenario(scenario) {
       scenario.id === 'pending-confirmation' && index === 0 ? { type: 'pin_chord', chord: 'C' } : actions[transcripts.indexOf(text)]), 'AI-TRANSCRIBE-046: scenario actions match their labels');
     if (source.expected.decision) assert.equal(timeline.filter(({ event, context }) => event === 'ai.voice.routing.completed'
       && context.decision === source.expected.decision).length, expectedTexts.length, 'AI-TRANSCRIBE-046: expected routing decision');
+    if (transcripts.some((text) => !text.trim())) {
+      assert.equal(timeline.filter(({ event, context }) => event === 'ai.transcription.upload.failed' && context.status === 422).length,
+        transcripts.filter((text) => !text.trim()).length, 'AI-TRANSCRIBE-046: empty speech follows the real route failure response');
+      await page.getByRole('alert').filter({ hasText: "I didn't quite catch that. Please try again." }).waitFor();
+    }
     assert.equal(timeline.filter(({ event }) => event === 'ai.voice.turn.request_linked').length, expectedTexts.length);
     if (scenario.id === 'long-split') {
       const clips = timeline.filter(({ event }) => event === 'ai.transcription.clip.ready');

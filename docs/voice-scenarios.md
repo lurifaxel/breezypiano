@@ -82,11 +82,13 @@ Personal audio and inferred transcripts are never committed.
 | --- | --- | --- | --- |
 | Nearby conversation | 10.96 seconds | One clip, approximately 1.39–9.39 seconds | Handle a mocked background-noise decision without an app action |
 | Speech with piano | 6.83 seconds | One clip, approximately 1.25–6.03 seconds | Execute the filename's mocked “Close the chat window” command |
-| Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Preserve clip order and execute each mocked turn once |
+| Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Route two speech turns; expose the final empty clip as the existing transcription error |
 
 These are capture observations, not reviewed speech annotations.
 The original two-clip long-speech assumption failed. Its recording contains later detected activity, so the manifest records three observed clips.
-Whether every detected region contains intended speech remains unverified.
+Live OpenAI transcription recognized words in the first two browser clips and returned empty text for the third.
+The third clip must not produce an app action. The existing server route converts empty transcription to HTTP 422 and a retry alert.
+That extra capture and nuisance alert remain unresolved; the replay now records this behavior explicitly.
 Some raw recordings end before the detector's silence timeout; offline replay therefore records `manual_stop` at end-of-file.
 Browser replay adds a silent tail and keeps listening until finalized clips finish.
 
@@ -102,10 +104,18 @@ Public fixture validation still fails on missing files. Missing private fixtures
 
 `referenceTranscripts: null` remains deliberate until the words have been reviewed.
 Model-generated transcripts are candidates, rather than human reference labels.
-The recordings have not been sent to a transcription provider without explicit authorization.
+The user authorized OpenAI transcription for these three recordings.
+Live checks used the app's configured transcription model on the full recordings and exact browser-uploaded WAVs.
+Uploaded WAV hashes were checked before transcription.
 
-The local Whisper model download stalled, so local transcription could not be completed.
-Live provider evaluation remains a separate step requiring permission to send these personal recordings.
+Both the full piano recording and its uploaded clip produced the expected “Close the chat window” text.
+Nearby conversation and the first two long-speech clips produced Swedish text.
+Automatic language detection and the app's English language hint both preserved Swedish for these samples.
+The final short long-speech clip returned empty text in both checks.
+
+Private candidate transcripts remain under ignored `web/artifacts/voice-fixtures/`.
+These observations do not establish word error rates against human-reviewed reference transcripts.
+Live AI action classification remains untested; browser routing responses remain deterministic mocks.
 
 ## Browser background-audio gap
 
