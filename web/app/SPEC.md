@@ -433,7 +433,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-045: Offline scenarios cover silence, short speech, repeated commands, pauses, long speech, gaming, and laughter through the actual detector and segmenter.
 - AI-TRANSCRIBE-046: Browser scenarios cover queued turns, reordered transcription, pending confirmations, chat changes, transcription failures, long clips, silence, and capture cleanup.
 - AI-TRANSCRIBE-047: Missing authentic recordings remain explicitly pending with complete scenario expectations; composed substitutes never certify transcription accuracy or hardware behavior.
-- AI-TRANSCRIBE-048: Private recording fixtures load from ignored local artifacts; clean checkouts report their absence without committing personal audio or transcripts.
+- AI-TRANSCRIBE-048: Private recording fixtures load from ignored local artifacts; clean checkouts report missing audio, while explicitly supplied and reviewed transcript labels may be tracked.
 - AI-TRANSCRIBE-049: Uploaded audio evidence preserves the validated transcription language hint; empty fixture transcripts follow the existing HTTP 422 response without inventing app actions.
 - AI-TRANSCRIBE-050: Continuous dictation silently ignores HTTP 422 clips with no detected speech without interrupting listening or opening chat.
 - AI-TRANSCRIBE-052: A voice-routing reply consumes its dictated phrase once; a distinct preserved remainder enters the queued chat flow, while full unanswered speech retains the composer behavior.

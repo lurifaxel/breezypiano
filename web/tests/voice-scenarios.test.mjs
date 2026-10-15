@@ -19,6 +19,15 @@ void test('AI-TRANSCRIBE-047: private recordings become runnable locally without
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
+void test('AI-TRANSCRIBE-048: reviewed private transcript labels match browser transcript fixtures', async () => {
+  const scenarios = await loadVoiceScenarios();
+  for (const id of ['nearby-conversation', 'speech-with-piano']) {
+    const scenario = scenarios.find((entry) => entry.id === id);
+    assert.ok(Array.isArray(scenario.referenceTranscripts) && scenario.referenceTranscripts.length > 0, `${id}: missing reviewed transcript`);
+    assert.deepEqual(scenario.mockTranscripts, scenario.referenceTranscripts, `${id}: browser transcript differs from reviewed transcript`);
+  }
+});
+
 void test('AI-TRANSCRIBE-044/045: shared audio scenarios validate actual detector and segmenter boundaries', async () => {
   const scenarios = await loadVoiceScenarios();
   const ready = scenarios.filter((scenario) => scenario.status === 'ready');

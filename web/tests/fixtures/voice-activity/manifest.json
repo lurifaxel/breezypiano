@@ -417,7 +417,9 @@
       "sampleRate": 16000,
       "channels": 1,
       "bitsPerSample": 16,
-      "referenceTranscripts": null,
+      "referenceTranscripts": [
+        "Jag håller på och läser min frus arbete, inom fysioterapi. Eh, det håller på att bli riktigt bra, tycker ag."
+      ],
       "id": "nearby-conversation",
       "expected": {
         "clips": [
@@ -434,10 +436,10 @@
       "recordingInstructions": "Record 10 seconds of unrelated nearby conversation after two seconds of room noise. Review the words privately.",
       "file": "nearby_conversation.wav",
       "localOnly": true,
-      "annotationStatus": "live_transcription_observations",
-      "limitations": "Live transcription was checked on full audio and uploaded clips. Human-reviewed word accuracy and live action routing remain unverified.",
+      "annotationStatus": "reviewed_reference_transcript",
+      "limitations": "Live transcription was checked on full audio and uploaded clips. Live action routing remains unverified.",
       "mockTranscripts": [
-        "Unrelated nearby conversation"
+        "Jag håller på och läser min frus arbete, inom fysioterapi. Eh, det håller på att bli riktigt bra, tycker ag."
       ]
     },
     {
@@ -445,7 +447,9 @@
       "sampleRate": 16000,
       "channels": 1,
       "bitsPerSample": 16,
-      "referenceTranscripts": null,
+      "referenceTranscripts": [
+        "Close the chat window."
+      ],
       "id": "speech-with-piano",
       "expected": {
         "clips": [
@@ -467,10 +471,10 @@
       "file": "speech_with_piano.wav",
       "localOnly": true,
       "mockTranscripts": [
-        "Close the chat window"
+        "Close the chat window."
       ],
-      "annotationStatus": "live_transcription_observations",
-      "limitations": "Live transcription was checked on full audio and uploaded clips. Human-reviewed word accuracy and live action routing remain unverified."
+      "annotationStatus": "reviewed_reference_transcript",
+      "limitations": "Live transcription was checked on full audio and uploaded clips. Live action routing remains unverified."
     },
     {
       "status": "awaiting_recording",

@@ -70,12 +70,13 @@ Screenshots mask chat messages and editable values. Browser contexts contain onl
 Five runs per scenario are retained. Existing app diagnostics and verification reports keep their separate retention rules.
 
 New personal microphone recordings still require the existing local capture setting.
-Review recordings and transcripts before sharing; Git ignoring does not make their local content private from other computer users.
+Review recordings before sharing; Git ignoring does not make local content private from other computer users.
+User-provided reviewed transcript labels may be committed when explicitly requested for regression tests.
 
 ## Private authentic recordings
 
-Four user-supplied recordings are available locally under ignored `web/artifacts/voice-fixtures/`.
-The manifest marks them `localOnly`. The loader makes them runnable when their WAV exists and reports them pending elsewhere.
+Three user-supplied recordings are described as private scenarios in the manifest.
+Their WAVs belong under ignored `web/artifacts/voice-fixtures/`; missing recordings remain pending.
 Personal audio and inferred transcripts are never committed.
 
 | Scenario | Recording duration | Observed raw segmentation | Browser expectation |
@@ -85,7 +86,7 @@ Personal audio and inferred transcripts are never committed.
 | Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Route two speech turns; silently ignore the final no-speech result |
 | Background music | 19.53 seconds | Excluded from automated tests; browser capture produced false clips |
 
-These are capture observations, not reviewed speech annotations.
+These are capture observations, not reviewed speech annotations, except nearby conversation and speech with piano.
 The original two-clip long-speech assumption failed. Its recording contains later detected activity, so the manifest records three observed clips.
 Live OpenAI transcription recognized words in the first two browser clips and returned empty text for the third.
 The third clip must not produce an app action. The server route converts empty transcription to HTTP 422.
@@ -104,8 +105,9 @@ Place files under the following names to replay the private scenarios:
 Run individual cases with the existing `--scenario` option.
 Public fixture validation still fails on missing files. Missing private fixtures remain explicit pending cases.
 
-`referenceTranscripts: null` remains deliberate until the words have been reviewed.
-Model-generated transcripts are candidates, rather than human reference labels.
+Reviewed transcript labels are available for nearby conversation and speech with piano.
+The long-speech transcript was not used because it did not match the recording.
+Model-generated transcripts remain candidates, rather than human reference labels.
 The user authorized OpenAI transcription for these three recordings.
 Live checks used the app's configured transcription model on the full recordings and exact browser-uploaded WAVs.
 Uploaded WAV hashes were checked before transcription.
