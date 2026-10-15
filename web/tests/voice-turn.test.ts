@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
 
 void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
   assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
@@ -50,6 +50,14 @@ void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmati
   waiters.splice(0).forEach((resume) => resume());
   await waiting;
   assert.equal(completed, true);
+});
+
+void test('SONG-DELETE-003: transcription confirms only the same action that was pending at capture', () => {
+  const action = { type: 'delete_song', songId: 'song-1' };
+  const target = { songId: 'song-1' };
+  assert.equal(isVoiceConfirmationCurrent(action, action, target, target), true);
+  assert.equal(isVoiceConfirmationCurrent(null, action, null, target), false);
+  assert.equal(isVoiceConfirmationCurrent(action, action, target, { songId: 'song-2' }), false);
 });
 
 void test('SONG-DELETE-003: spoken confirmation accepts clear commands and isolates a pending deletion', () => {

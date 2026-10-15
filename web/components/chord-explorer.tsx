@@ -1620,6 +1620,7 @@ export function ChordExplorer({
   const [songTitle, setSongTitle] = useState('');
   const [songArtist, setSongArtist] = useState('');
   const [pendingSongDeletion, setPendingSongDeletion] = useState<{ songId: string; sectionId?: string } | null>(null);
+  const [aiActionConfirmationPending, setAiActionConfirmationPending] = useState(false);
   const [spotifyPromptSongId, setSpotifyPromptSongId] = useState<string | null>(null);
   const [spotifyUrlDraft, setSpotifyUrlDraft] = useState('');
   const [spotifyUrlError, setSpotifyUrlError] = useState<string | null>(null);
@@ -4617,7 +4618,7 @@ export function ChordExplorer({
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(pendingDeletionSong && (!pendingSongDeletion?.sectionId || pendingDeletionSection))} onOpenChange={(open) => { if (!open) cancelSongDeletion(); }}>
+      <Dialog open={Boolean(!aiActionConfirmationPending && pendingDeletionSong && (!pendingSongDeletion?.sectionId || pendingDeletionSection))} onOpenChange={(open) => { if (!open) cancelSongDeletion(); }}>
         <DialogContent data-testid="song-deletion-confirmation">
           <DialogHeader>
             <DialogTitle>{pendingDeletionSection ? `Delete “${pendingDeletionSection.name || 'Section'}”?` : `Delete “${pendingDeletionSong?.title || 'Untitled song'}”?`}</DialogTitle>
@@ -4648,6 +4649,8 @@ export function ChordExplorer({
         onMemoriesChange={updateAiMemories}
         onAction={applyAiAction}
         describeActionForConfirmation={describeActionForConfirmation}
+        onConfirmationPendingChange={setAiActionConfirmationPending}
+        voiceConfirmationToken={pendingSongDeletion}
         onVoiceConfirmation={(transcript) => handleSongDeletionVoiceConfirmation(pendingSongDeletion?.sectionId ? 'delete_section' : pendingSongDeletion ? 'delete_song' : undefined, transcript, confirmSongDeletion, cancelSongDeletion)}
         activityEnabled={typeof window === 'undefined' ? true : includeActivitySummary(window.localStorage, process.env.NODE_ENV)}
         activityUserId={activityUserId}
