@@ -1223,8 +1223,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         } catch (error) {
           logAppEvent('ai.transcription.upload.failed', { ...correlation, status: responseStatus, uploadDurationMs: Math.round(performance.now() - uploadStartedAt), stage: failureStage, errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
           completeVoiceTranscript(resultIndex, null, correlation, capturedConfirmation);
-          setError(isActionableTranscriptionFailure(responseStatus, responseError) ?? transcriptionRetryMessage);
-          setOpen(true);
+          if (responseStatus !== 422 || responseError !== 'No speech was detected. Please try again.') {
+            setError(isActionableTranscriptionFailure(responseStatus, responseError) ?? transcriptionRetryMessage);
+            setOpen(true);
+          }
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'failed', status: responseStatus ?? null, failureStage, transcript: '' });
           const context = transcriptionFailureLogContext({ stage: failureStage, status: responseStatus, audioBytes, audioType, durationMs, errorName: error instanceof Error ? error.name : 'unknown', responseError });
           logAppEvent('ai.transcription.failed', { ...correlation, ...context.standard }, 'warn');

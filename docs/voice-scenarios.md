@@ -82,13 +82,14 @@ Personal audio and inferred transcripts are never committed.
 | --- | --- | --- | --- |
 | Nearby conversation | 10.96 seconds | One clip, approximately 1.39–9.39 seconds | Handle a mocked background-noise decision without an app action |
 | Speech with piano | 6.83 seconds | One clip, approximately 1.25–6.03 seconds | Execute the filename's mocked “Close the chat window” command |
-| Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Route two speech turns; expose the final empty clip as the existing transcription error |
+| Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Route two speech turns; silently ignore the final no-speech result |
 
 These are capture observations, not reviewed speech annotations.
 The original two-clip long-speech assumption failed. Its recording contains later detected activity, so the manifest records three observed clips.
 Live OpenAI transcription recognized words in the first two browser clips and returned empty text for the third.
-The third clip must not produce an app action. The existing server route converts empty transcription to HTTP 422 and a retry alert.
-That extra capture and nuisance alert remain unresolved; the replay now records this behavior explicitly.
+The third clip must not produce an app action. The server route converts empty transcription to HTTP 422.
+Continuous dictation records the failure but does not interrupt listening with a retry alert.
+The extra 820 ms capture and upload still occur; this change only removes the nuisance alert.
 Some raw recordings end before the detector's silence timeout; offline replay therefore records `manual_stop` at end-of-file.
 Browser replay adds a silent tail and keeps listening until finalized clips finish.
 

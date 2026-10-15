@@ -287,7 +287,12 @@ async function runScenario(scenario) {
     if (transcripts.some((text) => !text.trim())) {
       assert.equal(timeline.filter(({ event, context }) => event === 'ai.transcription.upload.failed' && context.status === 422).length,
         transcripts.filter((text) => !text.trim()).length, 'AI-TRANSCRIBE-046: empty speech follows the real route failure response');
-      await page.getByRole('alert').filter({ hasText: "I didn't quite catch that. Please try again." }).waitFor();
+      if (scenario.id === 'authentic-long-speech') {
+        assert.equal(await page.getByRole('alert').filter({ hasText: "I didn't quite catch that. Please try again." }).count(), 0,
+          'AI-TRANSCRIBE-050: empty background clips do not interrupt continuous listening');
+      } else {
+        await page.getByRole('alert').filter({ hasText: "I didn't quite catch that. Please try again." }).waitFor();
+      }
     }
     assert.equal(timeline.filter(({ event }) => event === 'ai.voice.turn.request_linked').length, expectedTexts.length);
     if (scenario.id === 'long-split') {

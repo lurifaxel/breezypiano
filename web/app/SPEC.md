@@ -411,7 +411,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-164: While a voice-controllable dialog is open, its controls remain accessible to voice commands and actionable failures remain visible.
 - AI-CHAT-165: Failed text actions explain the failure and preserve the request in the draft; failed voice actions and their outcomes remain visible in chat history.
 - AI-CHAT-154: Text and voice commands can scroll the chat to its top or bottom, by one page up or down, or to a visible AI example.
-- AI-TRANSCRIBE-018: Empty or unrecognized speech shows one friendly retry prompt; actionable microphone and provider failures show safe recovery guidance.
+- AI-TRANSCRIBE-018: Other transcription failures show one friendly retry prompt; actionable microphone and provider failures show safe recovery guidance.
 - AI-CHAT-155: Continuous dictation does not show a redundant listening banner inside the open chat.
 - AI-CHAT-157: The chat follows new messages while the reader is near the bottom and preserves their position when they scroll up.
 - AI-CHAT-158: Yellow progress and dictation status text is not shown in the AI chat or voice dialog; actionable errors remain visible.
@@ -434,6 +434,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-047: Missing authentic recordings remain explicitly pending with complete scenario expectations; composed substitutes never certify transcription accuracy or hardware behavior.
 - AI-TRANSCRIBE-048: Private recording fixtures load from ignored local artifacts; clean checkouts report their absence without committing personal audio or transcripts.
 - AI-TRANSCRIBE-049: Uploaded audio evidence preserves the validated transcription language hint; empty fixture transcripts follow the existing HTTP 422 response without inventing app actions.
+- AI-TRANSCRIBE-050: Continuous dictation silently ignores HTTP 422 clips with no detected speech without interrupting listening or opening chat.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
