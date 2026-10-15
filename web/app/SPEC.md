@@ -445,6 +445,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-173: Queued typed turns wait until active dictation ends, preserving dictation-first turn order.
 - AI-CHAT-174: Failed queued typed turns remain in chat and preserve newer composer text and attachments; switching chats releases queued attachments.
 - AI-CHAT-175: Queued voice turns resume when a request ends even if continuous listening remains active.
+- AI-CHAT-176: Image-only drafts can be submitted and queued while the AI handles another request.
+- AI-CHAT-177: Draining queued text preserves the retry target and attachment cleanup state of a failed earlier turn.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.

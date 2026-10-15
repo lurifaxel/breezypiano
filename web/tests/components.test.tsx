@@ -308,6 +308,84 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
 
     await waitFor(() => expect(deleteAttachments).toHaveBeenCalledWith(expect.arrayContaining([storedAttachmentIds[0]])));
   });
+
+  it('AI-CHAT-177: draining a queued turn preserves the failed turn retry and attachment state', async () => {
+    const storedAttachmentIds: string[] = [];
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockImplementation(async (attachment) => { storedAttachmentIds.push(attachment.id); });
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
+    const deleteAttachments = vi.spyOn(chatAttachments, 'deleteChatAttachments').mockResolvedValue();
+    const createObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test-image' });
+    let failFirstRequest: ((response: Response) => void) | undefined;
+    const submittedTexts: string[] = [];
+    const stream = (id: string, text: string) => new Response([
+      { type: 'response.output_text.delta', delta: text },
+      { type: 'response.completed', response: { id, output: [{ content: [{ type: 'output_text', text }] }] } },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      if (!body.latestUserText) return Promise.resolve(Response.json({ text: 'Existing chat' }));
+      submittedTexts.push(body.latestUserText);
+      if (body.latestUserText === 'First request' && submittedTexts.filter((text) => text === 'First request').length === 1)
+        return new Promise<Response>((resolve) => { failFirstRequest = resolve; });
+      return Promise.resolve(stream(`response-${submittedTexts.length}`, body.latestUserText === 'Queued request' ? 'Queued complete' : 'Retry complete'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+      await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+      const fileInput = container.querySelector('input[type="file"]');
+      fireEvent.change(fileInput!, { target: { files: [new File(['original'], 'original.png', { type: 'image/png' })] } });
+      await screen.findByText('original.png');
+      const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+      fireEvent.change(composer, { target: { value: 'First request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByRole('button', { name: 'Stop AI request' });
+      await waitFor(() => expect(failFirstRequest).toBeTypeOf('function'));
+      fireEvent.change(composer, { target: { value: 'Queued request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      failFirstRequest?.(Response.json({ error: 'First request failed.' }, { status: 500 }));
+      await screen.findByText('Queued complete');
+      expect(storedAttachmentIds).toHaveLength(1);
+      expect((composer as HTMLTextAreaElement).value.trim()).toBe('First request');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove original.png' }));
+      expect(deleteAttachments).not.toHaveBeenCalledWith([storedAttachmentIds[0]]);
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByText('Retry complete');
+      expect(submittedTexts).toEqual(['First request', 'Queued request', 'First request']);
+      expect(screen.getAllByText('First request')).toHaveLength(1);
+      expect(deleteAttachments).toHaveBeenCalledWith([storedAttachmentIds[0]]);
+    } finally {
+      if (createObjectUrl) Object.defineProperty(URL, 'createObjectURL', createObjectUrl);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+  });
+
+  it('AI-CHAT-176: an image-only draft can be queued while the AI is busy', async () => {
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockResolvedValue();
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(null);
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      return body.latestUserText ? new Promise<Response>(() => {}) : Promise.resolve(Response.json({ text: 'Existing chat' }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+    const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+    fireEvent.change(composer, { target: { value: 'First request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByRole('button', { name: 'Stop AI request' });
+
+    const fileInput = container.querySelector('input[type="file"]');
+    fireEvent.change(fileInput!, { target: { files: [new File(['image'], 'only-image.png', { type: 'image/png' })] } });
+    await screen.findByText('only-image.png');
+    expect(screen.getByRole('button', { name: 'Send message' }).getAttribute('disabled')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText('Queued')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop AI request' })).toBeTruthy();
+  });
 });
 
 describe('SONG-DELETE-003: active voice input uses current confirmation callbacks', () => {

@@ -1462,7 +1462,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const voiceActive = listening;
   const voiceInputState = !listening ? 'inactive' : recordingSegment ? 'recording' : speechCandidate ? 'speech-detected' : 'listening';
-  const canStopRequestFromComposer = busy && !draft.trim();
+  const canStopRequestFromComposer = busy && !canSubmitChat(draft, draftAttachments);
 
   useEffect(() => () => stopTranscription('unmount'), []);
 
@@ -1621,7 +1621,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     autoSendSubmittingRef.current = false;
     if (!canSubmitChat(content, attachments) || (pendingAttachmentUploadsRef.current && !fromQueue) || (voiceActive && !autoSendSubmitting && !voiceRouting && !busyRef.current && !fromQueue && !voiceControlSubmission)) return;
     if (busyRef.current) {
-      if (voiceRouting || content) {
+      if (voiceRouting || canSubmitChat(content, attachments)) {
         const queued: QueuedChatTurn = { id: voiceMessageId ?? crypto.randomUUID(), transcript: content, generation: chatRequestGenerationRef.current, voiceRouting, ...(!voiceRouting && attachments.length ? { attachments: [...attachments] } : {}), ...(voiceRouting ? { correlation: voiceCorrelation ?? { voiceSessionId: voiceSessionIdRef.current ?? 'unknown' } } : {}) };
         if (voiceRouting) voiceTranscriptQueueRef.current.unshift(queued);
         else {
@@ -1662,9 +1662,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const editIndex = allMessages.findIndex((message) => message.id === editTarget);
       discardedEditAttachmentIdsRef.current = allMessages.slice(editIndex + 1).flatMap((message) => message.attachments?.map(({ id }) => id) ?? []);
     }
-    failedUserIdRef.current = null;
-    failedAttachmentIdsRef.current.clear();
-    failedRetryRemovedAttachmentIdsRef.current = [];
+    if (!fromQueue) {
+      failedUserIdRef.current = null;
+      failedAttachmentIdsRef.current.clear();
+      failedRetryRemovedAttachmentIdsRef.current = [];
+    }
     setMessages(nextMessages);
     if (replacedFailedAttachmentIds.length) void deleteChatAttachments(replacedFailedAttachmentIds);
     if (!voiceRouting && !fromQueue) {
@@ -2427,7 +2429,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           <VoiceInputButton state={voiceInputState} level={micInputLevel} transcribing={pendingTranscriptions > 0} onClick={transcribe} disabled={(busy && !listening) || Boolean(editingMessageId)} />
           {canStopRequestFromComposer
             ? <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={() => abortRef.current?.abort()} aria-label="Stop AI request" title="Stop AI request"><Square /></Button>
-            : <Button className="size-9 rounded-full" disabled={(busy && !draft.trim()) || (voiceActive && !busy) || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>}
+            : <Button className="size-9 rounded-full" disabled={(busy && !canSubmitChat(draft, draftAttachments)) || (voiceActive && !busy) || pendingAttachmentUploads > 0} type="submit" size="icon" aria-label="Send message" title="Send message"><Send /></Button>}
         </div>
       </div>
       {autoSendPending ? <p className="mt-2 text-right text-xs text-muted-foreground" aria-live="polite">Sending dictated message soon…</p> : null}
