@@ -64,7 +64,7 @@ export const voiceDialogContext = (document: Document) => {
   };
 };
 
-const matchesLabel = (element: HTMLElement, requested: string) => labelFor(element).toLocaleLowerCase() === requested.trim().toLocaleLowerCase();
+const matchesLabel = (element: HTMLElement, requested: string) => labelFor(element).toLowerCase() === requested.trim().toLowerCase();
 
 export const performVoiceDialogAction = (document: Document, action: Extract<AiAction, { type: 'interact_with_dialog' }>) => {
   const dialog = activeVoiceDialog(document);
@@ -83,7 +83,7 @@ export const performVoiceDialogAction = (document: Document, action: Extract<AiA
   if (action.operation === 'select') {
     const select = (Array.from(dialog.querySelectorAll('select')) as HTMLSelectElement[]).find((element) => matchesLabel(element as unknown as HTMLElement, action.label));
     if (!select || action.value === undefined) return false;
-    const option = [...select.options].find((candidate) => candidate.value === action.value || candidate.textContent?.trim().toLocaleLowerCase() === action.value!.trim().toLocaleLowerCase());
+    const option = [...select.options].find((candidate) => candidate.value === action.value || candidate.textContent?.trim().toLowerCase() === action.value!.trim().toLowerCase());
     const view = select.ownerDocument.defaultView;
     if (!option || !view) return false;
     Object.getOwnPropertyDescriptor(view.HTMLSelectElement.prototype, 'value')?.set?.call(select, option.value);

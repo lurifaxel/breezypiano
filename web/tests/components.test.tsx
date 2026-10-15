@@ -25,13 +25,14 @@ import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-pan
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
+import * as chatAttachments from '../lib/ai-attachments';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
 import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '../lib/global-keyboard-shortcuts';
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('SONG-PLAY-024: wait-for-notes setting', () => {
   it('exposes the current mode and keeps the toggle beside Play', () => {
@@ -191,11 +192,209 @@ describe('AI-CHAT-159: composer textarea surface', () => {
   });
 });
 
+describe('AI-CHAT-148: busy composer send and stop controls', () => {
+  it('queues a submitted draft without stopping the active request and shows Stop after the draft clears', async () => {
+    const activeSignals: AbortSignal[] = [];
+    let finishFirstRequest: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      if (!body.latestUserText) return Promise.resolve(Response.json({ text: 'Existing chat' }));
+      const signal = init?.signal as AbortSignal;
+      activeSignals.push(signal);
+      if (activeSignals.length === 1) return new Promise<Response>((resolve) => { finishFirstRequest = resolve; });
+      return new Promise<Response>((_resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message AI coach' }), { target: { value: 'First request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByRole('button', { name: 'Stop AI request' });
+    expect(screen.queryByText('Thinking')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start transcription' }).parentElement?.querySelector('output')).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message AI coach' }), { target: { value: 'Next request' } });
+    expect(screen.getByRole('button', { name: 'Send message' })).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText('Next request')).toBeTruthy();
+    expect(screen.getByText('Queued')).toBeTruthy();
+    expect(activeSignals[0]?.aborted).toBe(false);
+    expect(screen.getByRole('button', { name: 'Stop AI request' })).toBeTruthy();
+
+    const responseBody = [
+      { type: 'response.output_text.delta', delta: 'Done.' },
+      { type: 'response.completed', response: { id: 'response-1', output: [{ content: [{ type: 'output_text', text: 'Done.' }] }] } },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
+    finishFirstRequest?.(new Response(responseBody, { headers: { 'content-type': 'text/event-stream' } }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Queued')).toBeNull();
+    expect(activeSignals[0]?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop AI request' }));
+    await waitFor(() => expect(activeSignals[1]?.aborted).toBe(true));
+  });
+
+  it('AI-CHAT-174: a failed queued turn preserves a newer composer draft and its attachments', async () => {
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockResolvedValue();
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
+    const createObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test-image' });
+    let finishFirstRequest: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      if (!body.latestUserText) return Promise.resolve(Response.json({ text: 'Existing chat' }));
+      if (body.latestUserText === 'First request') return new Promise<Response>((resolve) => { finishFirstRequest = resolve; });
+      return Promise.resolve(Response.json({ error: 'Queued request failed.' }, { status: 500 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+      await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+      const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+      fireEvent.change(composer, { target: { value: 'First request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByRole('button', { name: 'Stop AI request' });
+
+      const fileInput = container.querySelector('input[type="file"]');
+      fireEvent.change(fileInput!, { target: { files: [new File(['queued'], 'queued.png', { type: 'image/png' })] } });
+      await screen.findByText('queued.png');
+      fireEvent.change(composer, { target: { value: 'Queued request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      fireEvent.change(composer, { target: { value: 'Newer draft' } });
+      fireEvent.change(fileInput!, { target: { files: [new File(['newer'], 'newer.png', { type: 'image/png' })] } });
+      await screen.findByText('newer.png');
+
+      const responseBody = [
+        { type: 'response.output_text.delta', delta: 'Done.' },
+        { type: 'response.completed', response: { id: 'response-1', output: [{ content: [{ type: 'output_text', text: 'Done.' }] }] } },
+      ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
+      finishFirstRequest?.(new Response(responseBody, { headers: { 'content-type': 'text/event-stream' } }));
+      await waitFor(() => expect(screen.getAllByText('Queued request failed.').length).toBeGreaterThan(0));
+
+      expect((composer as HTMLTextAreaElement).value).toBe('Newer draft');
+      expect(screen.getByRole('button', { name: 'Remove newer.png' })).toBeTruthy();
+    } finally {
+      vi.restoreAllMocks();
+      if (createObjectUrl) Object.defineProperty(URL, 'createObjectURL', createObjectUrl);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+  });
+
+  it('AI-CHAT-174: switching chats releases attachments held by queued messages', async () => {
+    const storedAttachmentIds: string[] = [];
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockImplementation(async (attachment) => { storedAttachmentIds.push(attachment.id); });
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(null);
+    const deleteAttachments = vi.spyOn(chatAttachments, 'deleteChatAttachments').mockResolvedValue();
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      return body.latestUserText ? new Promise<Response>(() => {}) : Promise.resolve(Response.json({ text: 'Existing chat' }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+    const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+    fireEvent.change(composer, { target: { value: 'First request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByRole('button', { name: 'Stop AI request' });
+    const fileInput = container.querySelector('input[type="file"]');
+    fireEvent.change(fileInput!, { target: { files: [new File(['queued'], 'queued.png', { type: 'image/png' })] } });
+    await screen.findByText('queued.png');
+    expect(storedAttachmentIds).toHaveLength(1);
+    fireEvent.change(composer, { target: { value: 'Queued request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByText('Queued');
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+
+    await waitFor(() => expect(deleteAttachments).toHaveBeenCalledWith(expect.arrayContaining([storedAttachmentIds[0]])));
+  });
+
+  it('AI-CHAT-177: draining a queued turn preserves the failed turn retry and attachment state', async () => {
+    const storedAttachmentIds: string[] = [];
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockImplementation(async (attachment) => { storedAttachmentIds.push(attachment.id); });
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
+    const deleteAttachments = vi.spyOn(chatAttachments, 'deleteChatAttachments').mockResolvedValue();
+    const createObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test-image' });
+    let failFirstRequest: ((response: Response) => void) | undefined;
+    const submittedTexts: string[] = [];
+    const stream = (id: string, text: string) => new Response([
+      { type: 'response.output_text.delta', delta: text },
+      { type: 'response.completed', response: { id, output: [{ content: [{ type: 'output_text', text }] }] } },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      if (!body.latestUserText) return Promise.resolve(Response.json({ text: 'Existing chat' }));
+      submittedTexts.push(body.latestUserText);
+      if (body.latestUserText === 'First request' && submittedTexts.filter((text) => text === 'First request').length === 1)
+        return new Promise<Response>((resolve) => { failFirstRequest = resolve; });
+      return Promise.resolve(stream(`response-${submittedTexts.length}`, body.latestUserText === 'Queued request' ? 'Queued complete' : 'Retry complete'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+      await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+      const fileInput = container.querySelector('input[type="file"]');
+      fireEvent.change(fileInput!, { target: { files: [new File(['original'], 'original.png', { type: 'image/png' })] } });
+      await screen.findByText('original.png');
+      const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+      fireEvent.change(composer, { target: { value: 'First request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByRole('button', { name: 'Stop AI request' });
+      await waitFor(() => expect(failFirstRequest).toBeTypeOf('function'));
+      fireEvent.change(composer, { target: { value: 'Queued request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      failFirstRequest?.(Response.json({ error: 'First request failed.' }, { status: 500 }));
+      await screen.findByText('Queued complete');
+      expect(storedAttachmentIds).toHaveLength(1);
+      expect((composer as HTMLTextAreaElement).value.trim()).toBe('First request');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove original.png' }));
+      expect(deleteAttachments).not.toHaveBeenCalledWith([storedAttachmentIds[0]]);
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByText('Retry complete');
+      expect(submittedTexts).toEqual(['First request', 'Queued request', 'First request']);
+      expect(screen.getAllByText('First request')).toHaveLength(1);
+      expect(deleteAttachments).toHaveBeenCalledWith([storedAttachmentIds[0]]);
+    } finally {
+      if (createObjectUrl) Object.defineProperty(URL, 'createObjectURL', createObjectUrl);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+  });
+
+  it('AI-CHAT-176: an image-only draft can be queued while the AI is busy', async () => {
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockResolvedValue();
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(null);
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      return body.latestUserText ? new Promise<Response>(() => {}) : Promise.resolve(Response.json({ text: 'Existing chat' }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+    const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+    fireEvent.change(composer, { target: { value: 'First request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByRole('button', { name: 'Stop AI request' });
+
+    const fileInput = container.querySelector('input[type="file"]');
+    fireEvent.change(fileInput!, { target: { files: [new File(['image'], 'only-image.png', { type: 'image/png' })] } });
+    await screen.findByText('only-image.png');
+    expect(screen.getByRole('button', { name: 'Send message' }).getAttribute('disabled')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText('Queued')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop AI request' })).toBeTruthy();
+  });
+});
+
 describe('SONG-DELETE-003: active voice input uses current confirmation callbacks', () => {
-  it('routes a transcript through the latest deletion callback after the dialog context changes', () => {
+  it('routes a transcript through the latest deletion callback after the dialog context changes', async () => {
     class FakeRecognition {
       static instance: FakeRecognition | undefined;
-      onresult: ((event: { resultIndex: number; results: Array<Array<{ transcript: string }>> }) => void) | null = null;
+      continuous = false;
+      interimResults = false;
+      onresult: ((event: { resultIndex: number; results: Array<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null = null;
       onend: (() => void) | null = null;
       start = vi.fn();
       stop = vi.fn();
@@ -209,13 +408,21 @@ describe('SONG-DELETE-003: active voice input uses current confirmation callback
     const staleCallback = vi.fn(() => false);
     const currentCallback = vi.fn(() => true);
     const { rerender } = render(<AiCoach {...props} onVoiceConfirmation={staleCallback} />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
     fireEvent.click(screen.getByRole('button', { name: 'Start transcription' }));
+    expect(FakeRecognition.instance?.interimResults).toBe(true);
     rerender(<AiCoach {...props} onVoiceConfirmation={currentCallback} />);
 
-    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'delete song' }]] }));
+    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: 'delete' } }] }));
+    expect(screen.getByRole('status', { name: 'Dictation in progress' })).toBeTruthy();
+    expect(screen.queryByText('delete')).toBeNull();
+
+    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'delete song' } }] }));
 
     expect(staleCallback).not.toHaveBeenCalled();
     expect(currentCallback).toHaveBeenCalledWith('delete song');
+    expect(screen.getByText('delete song')).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'Dictation in progress' })).toBeNull();
   });
 });
 

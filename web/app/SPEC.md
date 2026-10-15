@@ -292,7 +292,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
 - AI-CHAT-159: The composer places image attachment on the left and dictation and send controls on the right inside the same rounded input surface, with one shared background across the text area and controls while focused or unfocused.
 - AI-CHAT-160: The inactive dictation control shows a neutral crossed microphone; active capture shows an amber microphone outline and translucent fill proportional to raw microphone input level. Silence leaves the control active without fill, and stopping capture clears the fill.
-- AI-CHAT-161: While an AI request is pending, the composer shows a concise Thinking or Acting status beside the microphone and hides it when idle.
+- AI-CHAT-161: While an AI request is pending, the chat shows its thinking indicator; the composer never shows captions beside the microphone.
 - AI-CHAT-162: The microphone locally distinguishes listening below threshold, a brief above-threshold speech candidate, an active recording segment, and pending transcription; each state has an accessible label.
 - AI-CHAT-116: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
 - AI-CHAT-117: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
@@ -404,19 +404,20 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
 - AI-CHAT-147: The desktop chat pane stays within the viewport after restoring its saved width or resizing the viewport.
-- AI-CHAT-148: The composer remains editable during AI requests; Send is disabled and a separate Cancel control is available.
+- AI-CHAT-148: The composer remains editable during AI requests; an empty composer offers Stop, while submitted text is queued without cancelling the active request.
+- AI-CHAT-171: While dictation is active, exact spoken commands can stop the current AI request or submit the current composer draft.
 - AI-CHAT-149: Cancelling a text request restores its text to the draft, while continuous dictation remains active and its transcript stays in chat history.
 - AI-CHAT-150: Speech transcribed during another request waits, then routes as a voice turn without entering the draft.
 - AI-CHAT-163: Actionable failures remain visible; routine progress and voice-routing status are not shown as chat text.
 - AI-CHAT-164: While a voice-controllable dialog is open, its controls remain accessible to voice commands and actionable failures remain visible.
 - AI-CHAT-165: Failed text actions explain the failure and preserve the request in the draft; failed voice actions and their outcomes remain visible in chat history.
 - AI-CHAT-154: Text and voice commands can scroll the chat to its top or bottom, by one page up or down, or to a visible AI example.
-- AI-TRANSCRIBE-018: Empty or unrecognized speech shows one friendly retry prompt; actionable microphone and provider failures show safe recovery guidance.
+- AI-TRANSCRIBE-018: Other transcription failures show one friendly retry prompt; actionable microphone and provider failures show safe recovery guidance.
 - AI-CHAT-155: Continuous dictation does not show a redundant listening banner inside the open chat.
 - AI-CHAT-157: The chat follows new messages while the reader is near the bottom and preserves their position when they scroll up.
 - AI-CHAT-158: Yellow progress and dictation status text is not shown in the AI chat or voice dialog; actionable errors remain visible.
 - AI-CHAT-166: Voice navigation to chat content and voice action confirmations open a minimized chat before presenting the requested target or dialog.
-- AI-TRANSCRIBE-032: Preserved non-command speech enters the composer; failed app actions restore the full utterance once without duplicating preserved text.
+- AI-TRANSCRIBE-032: Unanswered ordinary speech enters the composer; mixed-phrase remainders are queued as chat turns, answered speech is not resubmitted, and failed app actions restore the full utterance once.
 - AI-TRANSCRIBE-033: Queued voice turns wait until active requests and action confirmations finish.
 - AI-TRANSCRIBE-034: Concurrent transcription results are routed in the order their clips were captured.
 - AI-TRANSCRIBE-035: A silent continuation after a 15-second speech clip is cleared without hanging or accumulating silence.
@@ -425,8 +426,27 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-038: Transcription failures open a minimized coach and show actionable recovery guidance. [manual]
 - AI-TRANSCRIBE-039: Transcription clips are bound to the chat generation active when upload began; late results cannot enter a newly selected chat.
 - AI-TRANSCRIBE-040: An opt-in headless Chromium voice test feeds a labeled PCM WAV fixture through microphone capture and verifies continuous segmentation, ordered routing actions, and silence rejection.
-- AI-TRANSCRIBE-041: Voice diagnostics link capture states, clips, transcription uploads, routing requests, and actions by session, clip, and request IDs; the opt-in browser run saves a sanitized timeline and report, captures a screenshot and failure trace, retains five runs, and excludes uploaded audio and transcript text.
+- AI-TRANSCRIBE-041: Voice diagnostics link capture states, clips, uploads, routing requests, and actions through session, clip, and request identifiers.
+- AI-TRANSCRIBE-042: Every opt-in browser scenario saves a sanitized timeline, stage timings, outcome report, masked screenshot, and correlated failure trace when needed.
+- AI-TRANSCRIBE-043: Browser test artifacts retain fixture-derived uploaded WAVs without multipart credentials; bounded, Git-ignored reports exclude transcript text and sensitive dialog arguments.
+- AI-TRANSCRIBE-044: A shared audio manifest labels sample format, expected boundaries, clip counts, reference transcript availability, and composed-audio limitations.
+- AI-TRANSCRIBE-045: Offline scenarios cover silence, short speech, repeated commands, pauses, long speech, gaming, and laughter through the actual detector and segmenter.
+- AI-TRANSCRIBE-046: Browser scenarios cover queued turns, reordered transcription, pending confirmations, chat changes, transcription failures, long clips, silence, and capture cleanup.
+- AI-TRANSCRIBE-047: Missing authentic recordings remain explicitly pending with complete scenario expectations; composed substitutes never certify transcription accuracy or hardware behavior.
+- AI-TRANSCRIBE-048: Private recording fixtures load from ignored local artifacts; clean checkouts report their absence without committing personal audio or transcripts.
+- AI-TRANSCRIBE-049: Uploaded audio evidence preserves the validated transcription language hint; empty fixture transcripts follow the existing HTTP 422 response without inventing app actions.
+- AI-TRANSCRIBE-050: Continuous dictation silently ignores HTTP 422 clips with no detected speech without interrupting listening or opening chat.
+- AI-TRANSCRIBE-052: A voice-routing reply consumes its dictated phrase once; a distinct preserved remainder enters the queued chat flow, while full unanswered speech retains the composer behavior.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
+- AI-CHAT-168: A completed voice transcript appears immediately as a user message, but remains outside AI context until its turn starts.
+- AI-CHAT-169: The active voice message appears before the AI thinking indicator; queued messages display “Queued” in conversation order.
+- AI-CHAT-170: Users can remove queued voice messages with an accessible button or by saying “cancel the latest queued message”; removed turns never reach AI.
+- AI-CHAT-172: Dictation shows a user message with a spinner during speech capture and transcription; the same message shows its transcript when transcription finishes.
+- AI-CHAT-173: Queued typed turns wait until active dictation ends, preserving dictation-first turn order.
+- AI-CHAT-174: Failed queued typed turns remain in chat and preserve newer composer text and attachments; switching chats releases queued attachments.
+- AI-CHAT-175: Queued voice turns resume when a request ends even if continuous listening remains active.
+- AI-CHAT-176: Image-only drafts can be submitted and queued while the AI handles another request.
+- AI-CHAT-177: Draining queued text preserves the retry target and attachment cleanup state of a failed earlier turn.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
@@ -644,5 +664,7 @@ capture and cleanup run through `npm run test:voice-browser`, which covers
 AI-TRANSCRIBE-040/041. Timeline sanitization is asserted by
 `tests/voice-test-artifacts.test.ts`.
 Real microphone hardware and live provider accuracy require manual verification.
+AI-CHAT-172 has queue-state assertions in `voice-turn.test.ts` and browser-recognition
+component coverage in `components.test.tsx`; live microphone timing remains manual.
 AI-VOICE-008/009 archive, production exclusion, and retention behavior is asserted in
 `tests/dev-voice-clip-archive.test.ts`; the browser microphone-to-archive flow is manual.

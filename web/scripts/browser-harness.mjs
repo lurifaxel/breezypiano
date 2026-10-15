@@ -163,7 +163,7 @@ export async function managedService(
   }
 }
 
-export async function startBrowser(scenario, { virtualMicrophonePath, outputDir: requestedOutputDir } = {}) {
+export async function startBrowser(scenario, { virtualMicrophonePath, outputDir: requestedOutputDir, expectedHttpErrors = [] } = {}) {
   const root = process.env.BREEZYPIANO_RUN_DIR || resolve(webRoot, 'artifacts');
   await mkdir(root, { recursive: true });
   const outputDir = requestedOutputDir ?? await mkdtemp(resolve(root, scenario + '-'));
@@ -238,6 +238,8 @@ export async function startBrowser(scenario, { virtualMicrophonePath, outputDir:
     const attach = (page) => {
       page.on('pageerror', (error) => browserErrors.push(error.message));
       page.on('console', (message) => {
+        if (expectedHttpErrors.some(({ path, status }) => message.location().url === baseUrl + path
+          && message.text().startsWith(`Failed to load resource: the server responded with a status of ${status} `))) return;
         if (message.type() === 'error') browserErrors.push(message.text());
       });
     };

@@ -2,6 +2,15 @@ export const AUTO_SEND_SILENCE_MS = 1200;
 
 export const canAutoSendDraft = (draft: string) => draft.trim().length >= 2;
 export const shouldAutoSendPreservedDictation = (enabled: boolean, text: string) => enabled && canAutoSendDraft(text);
+const normalizedVoiceText = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const shouldQueuePreservedDictation = (hasReply: boolean, original: string, preserved: string) =>
+  !hasReply && Boolean(normalizedVoiceText(preserved)) && normalizedVoiceText(original) !== normalizedVoiceText(preserved);
+export const completeVoiceDictation = <T extends { id: string; transcript: string; status?: 'dictating' }>(turns: T[], id: string, transcript: string) => turns.map((turn) =>
+  turn.id === id ? { ...turn, transcript, status: undefined } : turn,
+);
+export const isVoiceTurnReady = (status?: 'dictating') => status !== 'dictating';
+export const queuedTurnTarget = <T extends { id: string }>(turns: T[], selector: 'latest' | 'next', currentId?: string) =>
+  selector === 'latest' ? [...turns].reverse().find((turn) => turn.id !== currentId) : turns.find((turn) => turn.id !== currentId);
 
 export const appendVoiceDraftText = (draft: string, text: string) =>
   `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}${text.trim()}`;
@@ -19,7 +28,24 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
   return undefined;
 };
 
-export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+export const resolveQueuedVoiceCommand = (transcript: string): 'latest' | 'next' | null => {
+  const words = transcript.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/g, ' ');
+  if (/^(cancel|delete|remove) (?:(?:the|my) )?(?:latest|last|most recent) queued (?:voice )?(message|turn)$/.test(words)) return 'latest';
+  if (/^(cancel|delete|remove) (?:(?:the|my) )?(?:next|first) queued (?:voice )?(message|turn)$/.test(words)) return 'next';
+  if (/^(cancel|delete|remove) (?:(?:the|my) )?queued (?:voice )?(message|turn)$/.test(words)) return 'latest';
+  if (/^(ta bort|avbryt|radera) (?:det )?(?:senaste|sista) (?:köade|väntande) (?:röst )?(meddelande|meddelandet|tur|turen)$/.test(words)) return 'latest';
+  if (/^(ta bort|avbryt|radera) (?:det )?(?:nästa|första) (?:köade|väntande) (?:röst )?(meddelande|meddelandet|tur|turen)$/.test(words)) return 'next';
+  return null;
+};
+
+export const resolveComposerVoiceCommand = (transcript: string): 'stop' | 'send' | null => {
+  const words = transcript.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/g, ' ');
+  if (['stop ai', 'stop the ai', 'stop response', 'cancel ai request'].includes(words)) return 'stop';
+  if (['send message', 'send the message', 'send draft', 'submit message'].includes(words)) return 'send';
+  return null;
+};
+
+export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean, dictating = false) => busy || pendingAction || dictating;
 
 const normalizeConfirmationTranscript = (transcript: string) => transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');
 
