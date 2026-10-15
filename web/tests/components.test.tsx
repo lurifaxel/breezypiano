@@ -236,10 +236,12 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
 });
 
 describe('SONG-DELETE-003: active voice input uses current confirmation callbacks', () => {
-  it('routes a transcript through the latest deletion callback after the dialog context changes', () => {
+  it('routes a transcript through the latest deletion callback after the dialog context changes', async () => {
     class FakeRecognition {
       static instance: FakeRecognition | undefined;
-      onresult: ((event: { resultIndex: number; results: Array<Array<{ transcript: string }>> }) => void) | null = null;
+      continuous = false;
+      interimResults = false;
+      onresult: ((event: { resultIndex: number; results: Array<Array<{ transcript: string; isFinal?: boolean }>> }) => void) | null = null;
       onend: (() => void) | null = null;
       start = vi.fn();
       stop = vi.fn();
@@ -253,13 +255,21 @@ describe('SONG-DELETE-003: active voice input uses current confirmation callback
     const staleCallback = vi.fn(() => false);
     const currentCallback = vi.fn(() => true);
     const { rerender } = render(<AiCoach {...props} onVoiceConfirmation={staleCallback} />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
     fireEvent.click(screen.getByRole('button', { name: 'Start transcription' }));
+    expect(FakeRecognition.instance?.interimResults).toBe(true);
     rerender(<AiCoach {...props} onVoiceConfirmation={currentCallback} />);
+
+    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'delete', isFinal: false }]] }));
+    expect(screen.getByRole('status', { name: 'Dictation in progress' })).toBeTruthy();
+    expect(screen.queryByText('delete')).toBeNull();
 
     act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'delete song' }]] }));
 
     expect(staleCallback).not.toHaveBeenCalled();
     expect(currentCallback).toHaveBeenCalledWith('delete song');
+    expect(screen.getByText('delete song')).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'Dictation in progress' })).toBeNull();
   });
 });
 

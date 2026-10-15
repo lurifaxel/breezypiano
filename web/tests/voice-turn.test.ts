@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resolveComposerVoiceCommand, resolveQueuedVoiceCommand, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, shouldQueuePreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, completeVoiceDictation, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, isVoiceTurnReady, resolveComposerVoiceCommand, resolveQueuedVoiceCommand, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, shouldQueuePreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+
+void test('AI-CHAT-172: dictation keeps its chat row and becomes ready when transcription finishes', () => {
+  const turns = [
+    { id: 'voice-1', transcript: '', status: 'dictating' as const },
+    { id: 'voice-2', transcript: 'Later request', status: undefined },
+  ];
+  const completed = completeVoiceDictation(turns, 'voice-1', 'Recognized words');
+  assert.equal(completed[0]?.id, 'voice-1');
+  assert.equal(completed[0]?.transcript, 'Recognized words');
+  assert.equal(isVoiceTurnReady(completed[0]?.status), true);
+  assert.equal(completed[1]?.id, 'voice-2');
+  assert.equal(isVoiceTurnReady(turns[0]?.status), false);
+});
 
 void test('AI-TRANSCRIBE-052: answered speech is consumed and distinct remainders enter the queue', () => {
   assert.equal(shouldQueuePreservedDictation(true, 'same dictated request', 'same dictated request'), false);

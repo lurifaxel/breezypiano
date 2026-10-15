@@ -441,6 +441,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-168: A completed voice transcript appears immediately as a user message, but remains outside AI context until its turn starts.
 - AI-CHAT-169: The active voice message appears before the AI thinking indicator; queued messages display “Queued” in conversation order.
 - AI-CHAT-170: Users can remove queued voice messages with an accessible button or by saying “cancel the latest queued message”; removed turns never reach AI.
+- AI-CHAT-172: Dictation shows a user message with a spinner during speech capture and transcription; the same message shows its transcript when transcription finishes.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
@@ -658,5 +659,7 @@ capture and cleanup run through `npm run test:voice-browser`, which covers
 AI-TRANSCRIBE-040/041. Timeline sanitization is asserted by
 `tests/voice-test-artifacts.test.ts`.
 Real microphone hardware and live provider accuracy require manual verification.
+AI-CHAT-172 has queue-state assertions in `voice-turn.test.ts` and browser-recognition
+component coverage in `components.test.tsx`; live microphone timing remains manual.
 AI-VOICE-008/009 archive, production exclusion, and retention behavior is asserted in
 `tests/dev-voice-clip-archive.test.ts`; the browser microphone-to-archive flow is manual.

@@ -30,7 +30,7 @@ function QueuedTurn({ text, index, onDelete, showDeleteControl = false }: { text
   );
 }
 
-function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spokenCancellation = false, draftWhileWorking = false }: { confirmation?: boolean; showDeleteControl?: boolean; spokenCancellation?: boolean; draftWhileWorking?: boolean }) {
+function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spokenCancellation = false, draftWhileWorking = false, dictating = false, dictationText }: { confirmation?: boolean; showDeleteControl?: boolean; spokenCancellation?: boolean; draftWhileWorking?: boolean; dictating?: boolean; dictationText?: string }) {
   const [queuedTurns, setQueuedTurns] = useState(spokenCancellation ? initialQueuedTurns.slice(0, 1) : initialQueuedTurns);
   const [draft, setDraft] = useState(draftWhileWorking ? 'Add a slower practice tempo.' : '');
 
@@ -67,6 +67,7 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
             <span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span>
           </div>
           {queuedTurns.map((turn, index) => <QueuedTurn key={turn.id} text={turn.text} index={index} showDeleteControl={showDeleteControl} onDelete={() => setQueuedTurns((current) => current.filter(({ id }) => id !== turn.id))} />)}
+          {dictating || dictationText ? <div data-testid="dictating-message" className="ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-300">{dictating ? <output aria-label="Dictation in progress" className="ai-thinking-indicator"><span>•</span><span>•</span><span>•</span></output> : dictationText}</div> : null}
           {confirmation ? <dialog open aria-label="Confirm AI action" className="absolute left-1/2 top-1/2 m-0 w-[min(90%,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-4 text-sm text-zinc-100 shadow-2xl">
             <p className="font-medium">Confirm action</p>
             <p className="mt-2 text-amber-50">Pin C major to your practice list?</p>
@@ -158,5 +159,23 @@ export const AfterSpokenCancellation: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('Cancelled queued message.');
     await expect(canvas.getAllByTestId('queued-message')).toHaveLength(1);
     await expect(canvas.getByText('Open chord explorer and explain the C major shape.')).toBeInTheDocument();
+  },
+};
+
+export const DictationInProgress: Story = {
+  render: () => <QueuedChatFrame dictating />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status', { name: 'Dictation in progress' })).toBeInTheDocument();
+    await expect(canvas.getByTestId('dictating-message').textContent).toBe('•••');
+  },
+};
+
+export const DictationCompleted: Story = {
+  render: () => <QueuedChatFrame dictationText="Practice the D minor chord." />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('dictating-message')).toHaveTextContent('Practice the D minor chord.');
+    await expect(canvas.queryByRole('status', { name: 'Dictation in progress' })).toBeNull();
   },
 };

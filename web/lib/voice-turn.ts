@@ -5,6 +5,10 @@ export const shouldAutoSendPreservedDictation = (enabled: boolean, text: string)
 const normalizedVoiceText = (text: string) => text.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const shouldQueuePreservedDictation = (hasReply: boolean, original: string, preserved: string) =>
   !hasReply && Boolean(normalizedVoiceText(preserved)) && normalizedVoiceText(original) !== normalizedVoiceText(preserved);
+export const completeVoiceDictation = <T extends { id: string; transcript: string; status?: 'dictating' }>(turns: T[], id: string, transcript: string) => turns.map((turn) =>
+  turn.id === id ? { ...turn, transcript, status: undefined } : turn,
+);
+export const isVoiceTurnReady = (status?: 'dictating') => status !== 'dictating';
 
 export const appendVoiceDraftText = (draft: string, text: string) =>
   `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}${text.trim()}`;
