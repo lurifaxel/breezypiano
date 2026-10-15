@@ -42,6 +42,14 @@
     align-items: start;
   }
 
+  .song-chord-layout[data-overview-expanded='true'] .song-chord-overview-pane,
+  .song-chord-layout[data-overview-expanded='true'] .song-sections-pane {
+    max-height: calc(100dvh - var(--global-piano-dock-height) - 10rem);
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .song-chord-layout[data-overview-expanded='true'] .song-chord-overview-pane {
     grid-column: 3;
     grid-row: 1;

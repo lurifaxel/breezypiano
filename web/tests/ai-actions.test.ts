@@ -64,6 +64,16 @@ void test('SONG-PLAY-026: voice actions explicitly control playback and wait mod
   assert.equal(validateAiAction({ type: 'set_song_wait_for_notes', songId: 'song-1', waitForNotes: 'no' }), null);
 });
 
+void test('SONG-PLAY-033: voice can set the audible metronome without confirmation', () => {
+  for (const enabled of [true, false]) {
+    const action = { type: 'set_song_metronome', songId: 'song-1', enabled } as const;
+    assert.deepEqual(validateAiAction(action), action);
+    assert.equal(requiresAiConfirmation(action), false);
+    assert.match(describeAiAction(action), enabled ? /Turn metronome on/ : /Turn metronome off/);
+  }
+  assert.equal(validateAiAction({ type: 'set_song_metronome', songId: 'song-1', enabled: 'yes' }), null);
+});
+
 void test('SONG-LAYOUT-026/PIA-30-OVERVIEW-011: voice can expand or collapse a song chord overview without confirmation', () => {
   for (const expanded of [true, false]) {
     const action = { type: 'set_song_chord_overview', songId: 'song-1', expanded } as const;

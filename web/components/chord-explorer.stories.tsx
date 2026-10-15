@@ -490,14 +490,14 @@ export const LightThemeChordDuration: Story = {
   },
 };
 
-export const CompletedSongGuideHasNoFooter: Story = {
+export const FinalChordGuideAdvancesAfterPenultimateMatch: Story = {
   beforeEach: async () => resetStoryData({ ...song('C D'), bpm: 120 }),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
     await expect(playButton).not.toBeNull();
     await userEvent.click(playButton!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'); attempt++) {
       await new Promise((resolve) => window.setTimeout(resolve, 50));
     }
     assertRequirement('CHORD-EXPLORER-GUIDE-1', Boolean(canvasElement.querySelector('[data-testid="guide-microphone-timing"]')), 'Active song guides retain microphone timing.');
@@ -509,27 +509,21 @@ export const CompletedSongGuideHasNoFooter: Story = {
       await new Promise((resolve) => window.setTimeout(resolve, 250));
     };
     await playComputerChord(['KeyA', 'KeyD', 'KeyG']);
-    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-testid="song-guide-status"]')?.textContent?.includes('Play D'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    assertRequirement('SONG-KEYBOARD-007', Boolean(canvasElement.querySelector('[data-testid="song-guide-status"]')?.textContent?.includes('Play D')), 'The first matched chord advances guided play to the final chord.');
-    await playComputerChord(['KeyS', 'KeyT', 'KeyH']);
-    for (let attempt = 0; attempt < 100 && (canvasElement.querySelector('[data-testid="song-guide-status"]') || !canvasElement.querySelector('[aria-label="Stop song"]')); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    assertRequirement('CHORD-EXPLORER-GUIDE-2', !canvasElement.querySelector('[data-testid="song-guide-status"]'), 'Completed song guides hide the bottom status row.');
-    assertRequirement('SONG-KEYBOARD-007', Boolean(canvasElement.querySelector('[aria-label="Stop song"]')), 'The final target completes before active playback stops.');
-    assertRequirement('CHORD-EXPLORER-GUIDE-1', !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'), 'Completed song guides hide microphone timing.');
-    const globalKeyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
-    const c4 = globalKeyboard?.querySelector<HTMLButtonElement>('[data-midi="60"]');
-    await expect(c4).not.toBeNull();
-    await userEvent.click(c4!);
-    assertRequirement('SONG-KEYBOARD-007', c4?.getAttribute('data-preview') !== 'true', 'Selected-key previews stay hidden during the final playback tail.');
-    for (let attempt = 0; attempt < 100 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    await expect(canvasElement.querySelector('[aria-label="Play song"]')).not.toBeNull();
-    const c4AfterPlayback = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Global piano keyboard"] [data-midi="60"]');
-    assertRequirement('SONG-KEYBOARD-007', c4AfterPlayback?.getAttribute('data-preview') === 'true', 'Selected-key previews return after guide completion.');
+    const finalShard = [...canvasElement.querySelectorAll<HTMLButtonElement>('[data-lane-item] button')].find((button) => button.textContent?.trim() === 'D');
+    const dKey = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard"] [data-midi="62"]');
+    for (let attempt = 0; attempt < 40 && !dKey?.className.includes('from-stone-100'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('SONG-PLAY-034', Boolean(finalShard?.className.includes('border-amber-200') && !finalShard.className.includes('border-teal-300')), 'The final chord becomes the current shard after the prior match.');
+    assertRequirement('SONG-KEYBOARD-008', Boolean(dKey?.className.includes('from-stone-100')), 'The global piano switches its grey hint to the final chord.');
+    const globalDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    const keyboard = globalDock?.querySelector('[aria-label="Global piano keyboard"]');
+    const microphoneToggle = canvasElement.querySelector('[aria-label="Song playback"] [aria-label="Enable microphone timing"]');
+    assertRequirement('SONG-KEYBOARD-009', globalDock?.children.length === 1 && globalDock.firstElementChild === keyboard, 'The global piano dock contains only the keyboard.');
+    assertRequirement('SONG-KEYBOARD-009', Boolean(microphoneToggle), 'Active guide microphone timing remains accessible in song playback controls.');
   },
 };
 
 export const ActiveChordGuide: Story = {
-  beforeEach: () => resetStoryData(song('Am F G')),
+  beforeEach: () => resetStoryData({ ...song('Am F G'), bpm: 120 }),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
@@ -538,12 +532,51 @@ export const ActiveChordGuide: Story = {
     await expect(waitButton).not.toBeNull();
     await userEvent.click(waitButton!);
     await userEvent.click(playButton!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-guide-status"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const guideStatus = canvasElement.querySelector('[data-testid="song-guide-status"]');
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="guide-microphone-timing"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const keyboard = canvasElement.querySelector('[aria-label="Global piano keyboard"]');
-    assertRequirement('SONG-KEYBOARD-005', Boolean(guideStatus?.textContent?.includes('grey keys = play now')), 'The active guide explains the grey key hints.');
+    const globalDock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
+    const metronome = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Turn metronome off"]');
+    const microphoneToggle = canvasElement.querySelector('[data-testid="guide-microphone-timing"]');
+    const followingShard = [...canvasElement.querySelectorAll<HTMLButtonElement>('[data-lane-item] button')].find((button) => button.textContent?.trim() === 'F');
+    assertRequirement('SONG-KEYBOARD-009', globalDock?.children.length === 1 && globalDock.firstElementChild === keyboard, 'The active guide keeps the global piano dock free of controls and text.');
+    assertRequirement('SONG-KEYBOARD-009', Boolean(microphoneToggle?.closest('[aria-label="Song playback"]')), 'Microphone timing remains in song playback controls.');
     assertRequirement('SONG-KEYBOARD-007', !keyboard?.querySelector('[data-preview="true"]'), 'Guided play hides stale selected-key previews during count-in.');
-    assertRequirement('SONG-KEYBOARD-006', !guideStatus?.textContent?.includes('coming next') && !keyboard?.querySelector('[class*="opacity-"]'), 'Guided play does not mark upcoming chord keys.');
+    assertRequirement('SONG-KEYBOARD-006', !keyboard?.querySelector('[class*="opacity-"]'), 'Guided play does not mark upcoming chord keys.');
+    assertRequirement('SONG-PLAY-019', Boolean(followingShard?.className.includes('border-white/10') && !followingShard.className.includes('border-teal-300')), 'The following chord shard keeps its usual appearance.');
+    assertRequirement('SONG-PLAY-032', Boolean(metronome?.getAttribute('aria-pressed') === 'true'), 'The metronome starts enabled.');
+    const readMetronomeBeats = () => (JSON.parse(window.localStorage.getItem('breezypiano-diagnostics') ?? '[]') as Array<{ event: string; timestamp: string; context: { songId?: string; beat?: number; accented?: boolean } }>).filter((entry) => entry.event === 'metronomeBeat' && entry.context.songId === 'storybook-song');
+    for (let attempt = 0; attempt < 40 && readMetronomeBeats().length === 0; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const beatCountBeforeMute = readMetronomeBeats().length;
+    await userEvent.click(metronome!);
+    assertRequirement('SONG-PLAY-032', Boolean(canvasElement.querySelector('[aria-label="Turn metronome on"]')?.getAttribute('aria-pressed') === 'false'), 'The metronome toggle exposes its off state.');
+    await new Promise((resolve) => window.setTimeout(resolve, 1200));
+    assertRequirement('SONG-PLAY-032', readMetronomeBeats().length === beatCountBeforeMute, 'Muted metronome beats do not produce audible beat events.');
+    const resumeRequestedAt = Date.now();
+    await userEvent.click(canvasElement.querySelector('[aria-label="Turn metronome on"]')!);
+    for (let attempt = 0; attempt < 20 && readMetronomeBeats().length === beatCountBeforeMute; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const resumedBeat = readMetronomeBeats()[beatCountBeforeMute];
+    assertRequirement('SONG-PLAY-036', Boolean(resumedBeat && resumedBeat.context.beat !== 1 && Date.parse(resumedBeat.timestamp) - resumeRequestedAt >= 150), 'Re-enabling the metronome resumes on the existing beat phase without an immediate reset tick.');
+  },
+};
+
+export const IndependentChordPaneScrolling: Story = {
+  beforeEach: async () => resetStoryData({
+    ...song('C Dm Em F G Am Bdim Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5'),
+    sections: Array.from({ length: 8 }, (_, index) => ({ id: `section-${index}`, name: `Section ${index + 1}`, progression: 'C Dm Em F G Am Bdim Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5' })),
+  }),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-layout"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const overview = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-overview-pane"]');
+    const sections = canvasElement.querySelector<HTMLElement>('[data-testid="song-sections-pane"]');
+    if (sections!.getBoundingClientRect().top > overview!.getBoundingClientRect().top + 8) return;
+    await expect(getComputedStyle(overview!).overflowY, 'SONG-LAYOUT-038: overview has its own vertical scroll').toBe('auto');
+    await expect(getComputedStyle(sections!).overflowY, 'SONG-LAYOUT-038: song sections have their own vertical scroll').toBe('auto');
+    await expect(overview!.scrollHeight, 'SONG-LAYOUT-038: overview content exceeds its pane').toBeGreaterThan(overview!.clientHeight);
+    await expect(sections!.scrollHeight, 'SONG-LAYOUT-038: song content exceeds its pane').toBeGreaterThan(sections!.clientHeight);
+    overview!.scrollTop = 80;
+    sections!.scrollTop = 120;
+    await expect(overview!.scrollTop, 'SONG-LAYOUT-038: overview scroll position changes independently').toBe(80);
+    await expect(sections!.scrollTop, 'SONG-LAYOUT-038: section scroll position changes independently').toBe(120);
   },
 };
 

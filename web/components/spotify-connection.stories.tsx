@@ -152,10 +152,11 @@ function SpotifySongView({
   onConnect?: () => void;
 }) {
   const [visualMode, setVisualMode] = useState<'chords' | 'notes' | 'falling-notes'>('chords');
+  const [metronomeEnabled, setMetronomeEnabled] = useState(true);
   return (
     <AppStoryShell
       headerControls={<SongHeaderLayout
-            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} songKey="C" visualMode={visualMode} visualModes={['chords', 'notes', 'falling-notes']} onVisualModeChange={setVisualMode} />}
+            settings={<SongPlaybackSettings id="story-song-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={false} onTogglePlay={() => {}} waitForNotes onToggleWaitForNotes={() => {}} metronomeEnabled={metronomeEnabled} onToggleMetronome={() => setMetronomeEnabled((value) => !value)} transposeOffset={0} onTranspose={() => {}} songKey="C" visualMode={visualMode} visualModes={['chords', 'notes', 'falling-notes']} onVisualModeChange={setVisualMode} />}
             actions={
               <>
               <div aria-label="Spotify controls" className="flex items-center gap-1 rounded-lg border border-white/10 p-1">
@@ -251,7 +252,8 @@ type Story = StoryObj<typeof meta>;
 
 const PlaybackToggle = () => {
   const [playing, setPlaying] = useState(false);
-  return <SongPlaybackSettings id="playback-toggle-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes onToggleWaitForNotes={() => {}} transposeOffset={0} onTranspose={() => {}} />;
+  const [metronomeEnabled, setMetronomeEnabled] = useState(true);
+  return <SongPlaybackSettings id="playback-toggle-bpm" bpm={100} onBpmChange={() => {}} canPlay playing={playing} onTogglePlay={() => setPlaying((value) => !value)} waitForNotes onToggleWaitForNotes={() => {}} metronomeEnabled={metronomeEnabled} onToggleMetronome={() => setMetronomeEnabled((value) => !value)} transposeOffset={0} onTranspose={() => {}} />;
 };
 
 export const PlaybackToggleIcons: Story = {

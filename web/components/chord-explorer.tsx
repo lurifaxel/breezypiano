@@ -36,8 +36,6 @@ import {
   Trash2,
   Volume2,
   X,
-  Mic,
-  MicOff,
 } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -1640,6 +1638,7 @@ export function ChordExplorer({
   const [songPlaybackCursorMs, setSongPlaybackCursorMs] = useState<Record<string, number>>({});
   const [songGuideTargetIndexes, setSongGuideTargetIndexes] = useState<Record<string, number>>({});
   const [songWaitForNotes, setSongWaitForNotes] = useState<Record<string, boolean>>({});
+  const [songMetronomeEnabled, setSongMetronomeEnabled] = useState<Record<string, boolean>>({});
   const [songGuidePlaying, setSongGuidePlaying] = useState<Record<string, boolean>>({});
   const [songGuideCountingIn, setSongGuideCountingIn] = useState<Record<string, boolean>>({});
   const [songSectionPlayback, setSongSectionPlayback] = useState<Record<string, { currentIndex: number; followingIndex: number | null } | null>>({});
@@ -1671,6 +1670,7 @@ export function ChordExplorer({
   const metronomeTimerRef = useRef<number | null>(null);
   const songCountInTimersRef = useRef(new Map<string, number>());
   const metronomeBeatRef = useRef(0);
+  const selectedSongMetronomeEnabledRef = useRef(true);
   const fallingPlaybackElapsedRef = useRef<Record<string, number>>({});
   const fallingPlaybackBpmRef = useRef<Record<string, number>>({});
   const fallingPlaybackCursorRef = useRef<Record<string, number>>({});
@@ -1760,6 +1760,8 @@ export function ChordExplorer({
     (songWaitForNotes[selectedSongId ?? ''] ?? true) && (songVisualModes[selectedSongId ?? ''] ?? 'chords') === 'chords' ? songGuideTargetIndexes[selectedSongId ?? ''] : undefined,
   );
   const selectedSongUpcomingChord = selectedSongGuideChords[selectedSongGuideIndex] ?? null;
+  const selectedSongMetronomeEnabled = !selectedSongId || songMetronomeEnabled[selectedSongId] !== false;
+  const selectedSongBpm = normalizeSongBpm(selectedSong?.bpm);
   const selectedSongGuideIsPlaying = Boolean(selectedSongId && songGuidePlaying[selectedSongId])
     && ((songVisualModes[selectedSongId ?? ''] ?? 'chords') === 'falling-notes' && selectedSongNoteEvents.length > 0
       || selectedSongGuideIndex < selectedSongGuideChords.length
@@ -1889,18 +1891,23 @@ export function ChordExplorer({
   }, []);
 
   useEffect(() => {
+    selectedSongMetronomeEnabledRef.current = selectedSongMetronomeEnabled;
+  }, [selectedSongMetronomeEnabled]);
+
+  useEffect(() => {
     if (!selectedSongId || !selectedSongGuideIsPlaying) {
       if (metronomeTimerRef.current !== null) window.clearInterval(metronomeTimerRef.current);
       metronomeTimerRef.current = null;
       return;
     }
-    const song = songs.find((item) => item.id === selectedSongId);
-    const bpm = normalizeSongBpm(song?.bpm);
+    const bpm = selectedSongBpm;
     metronomeBeatRef.current = 0;
     const tick = () => {
       const beat = metronomeBeat(metronomeBeatRef.current);
-      logGuideEvent('metronomeBeat', { songId: selectedSongId, beat: beat.beat, accented: beat.accented });
-      playMetronomeTick(beat.accented);
+      if (selectedSongMetronomeEnabledRef.current) {
+        logGuideEvent('metronomeBeat', { songId: selectedSongId, beat: beat.beat, accented: beat.accented });
+        playMetronomeTick(beat.accented);
+      }
       metronomeBeatRef.current += 1;
     };
     tick();
@@ -1911,7 +1918,7 @@ export function ChordExplorer({
       metronomeTimerRef.current = null;
       logGuideEvent('metronomeCleanup', { songId: selectedSongId });
     };
-  }, [playMetronomeTick, selectedSongGuideIsPlaying, selectedSongId, songs]);
+  }, [playMetronomeTick, selectedSongBpm, selectedSongGuideIsPlaying, selectedSongId]);
 
   useEffect(() => {
     if (!selectedSongId || !selectedSong || !songGuidePlaying[selectedSongId] || !fallingPlaybackActiveRef.current[selectedSongId]) return;
@@ -2527,6 +2534,12 @@ export function ChordExplorer({
     logGuideEvent('guideWaitModeChanged', { songId: song.id, waitForNotes });
   };
 
+  const setSongMetronome = (songId: string, enabled: boolean) => {
+    if ((songMetronomeEnabled[songId] ?? true) === enabled) return;
+    setSongMetronomeEnabled((current) => ({ ...current, [songId]: enabled }));
+    logGuideEvent('metronomeToggle', { songId, enabled });
+  };
+
   const updateSongSection = (songId: string, sectionId: string, update: Partial<SongSection> | ((section: SongSection) => Partial<SongSection>)) => {
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
@@ -3027,7 +3040,6 @@ export function ChordExplorer({
     if (song.id !== selectedSongId || !songGuidePlaying[song.id]) return null;
     const matchesLocation = (guideChord: SongGuideChord | null) => guideChord?.sectionId === sectionId && guideChord.chordIndex === chordIndex;
     if (matchesLocation(selectedSongUpcomingChord)) return 'current';
-    if (matchesLocation(selectedSongFollowingChord)) return 'following';
     return null;
   };
 
@@ -3417,6 +3429,11 @@ export function ChordExplorer({
     if (action.type === 'set_song_wait_for_notes') {
       if (!song) return fail(`Song ${action.songId} was not found`);
       setSongWaitForNotesMode(song, action.waitForNotes);
+      return done();
+    }
+    if (action.type === 'set_song_metronome') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      setSongMetronome(song.id, action.enabled);
       return done();
     }
     if (action.type === 'set_midi_device') {
@@ -3849,7 +3866,7 @@ export function ChordExplorer({
       const durationMultiplier = durationBars > 1 ? durationBars : null;
       const durationDescription = `${durationBars} ${durationBars === 1 ? 'bar' : 'bars'} and ${durationBeats} ${durationBeats === 1 ? 'beat' : 'beats'}`;
       const editingName = inlineSongChordEdit?.songId === song.id && inlineSongChordEdit.sectionId === section.id && inlineSongChordEdit.chordIndex === index;
-      const durationColor = sectionPlaybackState === 'current' || isLastMatched ? 'text-amber-200' : sectionPlaybackState === 'following' || guideState === 'following' ? 'text-teal-300' : guideState === 'current' || midiChordMatches(chord.name) || isSelectedSongChord(song.id, section.id, index) ? 'text-amber-300' : selectedChord?.name === chord.name ? 'text-amber-300/45' : 'text-white/20';
+      const durationColor = sectionPlaybackState === 'current' || isLastMatched ? 'text-amber-200' : sectionPlaybackState === 'following' ? 'text-teal-300' : guideState === 'current' || midiChordMatches(chord.name) || isSelectedSongChord(song.id, section.id, index) ? 'text-amber-300' : selectedChord?.name === chord.name ? 'text-amber-300/45' : 'text-white/20';
       return <span key={`${chord.name}-${index}`} data-lane-item data-chord-index={index} draggable onDragStart={(event) => { if ((event.target as HTMLElement).closest('[data-duration-handle]')) { event.preventDefault(); event.stopPropagation(); return; } startChordDrag(event, chord.name); setDraggedChord({ songId: song.id, sectionId: section.id, index }); setDraggedGroupHand(null); setDragPreview(null); clearGroupPreviewTimer(); }} onDragEnd={clearDragPreview} onDragLeave={(event) => {
         if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node)) return;
         if (groupPreviewTimerRef.current?.targetKey === targetKey) clearGroupPreviewTimer();
@@ -3905,7 +3922,7 @@ export function ChordExplorer({
         clearDragPreview();
       }} data-drag-preview={preview ?? undefined} data-dragging={isDragged ? 'true' : undefined} className={`group/chord relative flex cursor-grab flex-col items-center gap-2 rounded-md ${previewClass} ${isDragged && dragPreview?.kind ? 'hidden' : ''}`}>
       <span className="relative inline-grid justify-items-center">
-      {editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} data-section-playback={sectionPlaybackState ?? undefined} className={`min-w-[4.25rem] rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-primary bg-primary text-primary-foreground' : sectionPlaybackState === 'following' ? 'border-primary bg-transparent text-primary' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : guideState === 'following' ? 'border-teal-300 bg-transparent text-teal-100 shadow-[0_0_16px_rgb(45_212_191/20%)]' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>}
+      {editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} data-section-playback={sectionPlaybackState ?? undefined} className={`min-w-[4.25rem] rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${sectionPlaybackState === 'current' ? 'border-primary bg-primary text-primary-foreground' : sectionPlaybackState === 'following' ? 'border-primary bg-transparent text-primary' : isLastMatched ? 'border-amber-200 bg-amber-300 text-zinc-950' : guideState === 'current' || (!guideState && !songGuidePlaying[song.id] && midiChordMatches(chord.name)) ? 'border-amber-200 bg-transparent text-amber-100' : isSelectedSongChord(song.id, section.id, index) ? 'border-amber-300 bg-amber-300/15 text-amber-100' : selectedChord?.name === chord.name ? 'border-amber-300/35 bg-white/5 text-amber-100' : 'border-white/10 bg-white/5 hover:border-amber-300/50'}`}>{chord.name}</button>}
       </span>
       <button type="button" draggable={false} data-duration-handle aria-label={`Duration for ${chord.name}, ${durationDescription}`} aria-keyshortcuts="ArrowLeft ArrowRight" data-duration-units={durationUnits} title={`Chord duration:\n${durationDescription}`} onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }} onPointerDown={(event) => {
         event.preventDefault();
@@ -4223,7 +4240,7 @@ export function ChordExplorer({
                   return <div data-testid="song-card" key={song.id} className={`${selectedSongId ? 'space-y-1' : 'space-y-3'} ${songChordOverviewExpanded[song.id] === false ? 'song-card-overview-minimized' : ''}`}>
                     <div>
                       <SongHeaderPortal targetId={selectedSongId === song.id ? 'song-header-controls' : null}><SongHeaderLayout
-                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} onEditSongKey={() => { setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' })); songKeyEditorCommandIdRef.current += 1; setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: 'open' }); }} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
+                        settings={<SongPlaybackSettings id={`song-bpm-${song.id}`} bpm={normalizeSongBpm(song.bpm)} onBpmChange={(bpm) => updateSong(song.id, { bpm: normalizeSongBpm(bpm) })} canPlay={Boolean(mode === 'falling-notes' ? selectedSongNoteEvents.length : selectedSongGuideChords.length)} playing={songGuidePlaying[song.id] ?? false} onTogglePlay={() => toggleSongGuidePlayback(song)} waitForNotes={songWaitForNotes[song.id] ?? true} onToggleWaitForNotes={() => setSongWaitForNotesMode(song, !(songWaitForNotes[song.id] ?? true))} metronomeEnabled={songMetronomeEnabled[song.id] ?? true} onToggleMetronome={() => setSongMetronome(song.id, !(songMetronomeEnabled[song.id] ?? true))} microphoneTiming={microphoneTiming} onToggleMicrophoneTiming={isGuideMode && !isSongGuideComplete ? () => void toggleMicrophoneTiming(song.id) : undefined} bpmDisabled={songGuideCountingIn[song.id] ?? false} transposeOffset={transposeOffset} onTranspose={(offset) => updateSong(song.id, { transposeOffset: offset })} songKey={songChordOverviewFor(song, transposeOffset).key} onEditSongKey={() => { setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' })); songKeyEditorCommandIdRef.current += 1; setSongKeyEditorCommand({ songId: song.id, id: songKeyEditorCommandIdRef.current, operation: 'open' }); }} visualMode={mode} visualModes={enabledSongViewModes(songViewFeatures)} onVisualModeChange={(next) => setSongVisualModes((current) => ({ ...current, [song.id]: next }))} />}
                         actions={
                           <>
                           <div data-testid="spotify-controls-box" aria-label="Spotify controls" className="flex items-center gap-1 rounded-lg border border-white/10 p-1">
@@ -4677,7 +4694,6 @@ export function ChordExplorer({
           showNoteNames={showNoteNames}
           className="h-24 rounded-lg sm:h-32 lg:h-36"
         />
-        {isGuideMode && !isSongGuideComplete ? <div data-testid="song-guide-status" className="mt-2 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-xs text-muted-foreground">Play {parseChord(selectedSongUpcomingChord?.name ?? '')?.name ?? 'the next chord'} · grey keys = play now · yellow keys = your keyboard</p><Button type="button" variant="outline" size="sm" data-testid="guide-microphone-timing" onClick={() => void toggleMicrophoneTiming(selectedSong!.id)} aria-label={microphoneTiming ? 'Stop microphone timing' : 'Enable microphone timing'}>{microphoneTiming ? <MicOff /> : <Mic />}<span className="hidden sm:inline">{microphoneTiming ? 'Mic on' : 'Use microphone'}</span></Button></div> : null}
       </div>
       {shouldShowNewSongShortcut(activeView) ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
         </div>

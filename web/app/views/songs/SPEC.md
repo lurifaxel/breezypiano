@@ -490,12 +490,15 @@ Song view is the editable, playable representation of a song. A section contains
 - `SONG-PLAY-016`: Completing the final repeated chord shows the song as complete and does not advance further.
 - `SONG-PLAY-017`: Completing the final repeated chord automatically deactivates the Play control and stops guided playback.
 - `SONG-PLAY-018`: During guided playback, only the current chord shard has a primary-color yellow outline.
-- `SONG-PLAY-019`: During guided playback, the following chord shard has a secondary-color teal outline, including when another section contains the same chord name.
-- `SONG-PLAY-020`: Guided playback uses outline styling for the current and following chord shards before the current chord matches.
-- `SONG-PLAY-021`: After the current chord matches successfully, its shard uses the primary golden fill while the following shard keeps its teal outline.
+- `SONG-PLAY-019`: During guided playback, following chord shards keep their usual appearance, including when another section contains the same chord name.
+- `SONG-PLAY-020`: Before the current chord matches, it has a primary outline while the following shard keeps its usual appearance.
+- `SONG-PLAY-021`: After the current chord matches successfully, its shard uses the primary golden fill while the following shard keeps its usual appearance.
 - `SONG-PLAY-022`: Releasing any note from the successfully matched chord removes its golden fill.
 - `SONG-PLAY-023`: Guided current and matched chord shards do not use a golden bloom or glow.
 - `SONG-PLAY-024`: When a repeated guide occurrence maps to the same physical shard as the current occurrence, current styling takes precedence over matched styling.
+- SONG-PLAY-032: The audible metronome starts enabled and can be toggled independently for each song beside the wait-for-notes control.
+- SONG-PLAY-033: Voice commands can turn the selected song's audible metronome on or off.
+- SONG-PLAY-034: Matching a guided chord immediately changes the global keyboard hint to the next chord; matching the penultimate chord advances to the final chord.
 
 ## Keyboard guidance
 
@@ -507,9 +510,15 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-KEYBOARD-005: During guided chord playback, current chord keys use the same grey fill as selected chord keys outside guided play, without outlines.
 - SONG-KEYBOARD-006: The global keyboard does not highlight upcoming chord notes during guided chord playback.
 - SONG-KEYBOARD-007: Guided chord hints suppress selected-key previews during count-in and all active playback, including the final chord tail, then restore them after playback stops.
+- SONG-KEYBOARD-008: After a guided chord matches, the grey global-keyboard hint shows the next chord while held notes retain their separate styling.
+- SONG-KEYBOARD-009: The global piano dock contains only the keyboard; active guide microphone timing appears in song playback controls as an accessible icon button.
 - During guided practice and song playback, every target key must belong to the named chord, including inversions and slash-chord bass notes.
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
-- Theme primary outlines identify the current chord shard; teal outlines identify the following chord shard; held keys use separate keyboard-state styling.
+- Theme primary outlines identify the current chord shard; following shards retain their usual appearance; held keys use separate keyboard-state styling.
+
+- SONG-LAYOUT-038: In the side-by-side Chords view, the chord overview and song sections scroll independently within their panes.
+- SONG-PLAY-035: Metronome on/off changes are recorded in guided-play diagnostics.
+- SONG-PLAY-036: Muting the audible metronome preserves the active guide's beat phase when sound is re-enabled.
 
 ## Guided diagnostics logging
 
