@@ -3,7 +3,17 @@ import test from 'node:test';
 import { mkdtemp, mkdir, readFile, readdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { sanitizeVoiceTimeline, writeVoiceRunArtifacts } from '../scripts/voice-test-artifacts.mjs';
+import { sanitizeVoiceTimeline, voiceFailureClipId, writeVoiceRunArtifacts } from '../scripts/voice-test-artifacts.mjs';
+
+void test('AI-TRANSCRIBE-041: failure artifacts associate the failed utterance with its clip', () => {
+  const timeline = [
+    { timestamp: 'now', event: 'ai.transcription.clip.ready', context: { clipId: 'clip-1' } },
+    { timestamp: 'later', event: 'ai.transcription.clip.ready', context: { clipId: 'clip-2' } },
+  ];
+  assert.equal(voiceFailureClipId(timeline, 'first utterance'), 'clip-1');
+  assert.equal(voiceFailureClipId(timeline, 'second utterance'), 'clip-2');
+  assert.equal(voiceFailureClipId(timeline, 'app startup'), null);
+});
 
 void test('AI-TRANSCRIBE-041: saved voice timelines retain correlation without user content', () => {
   const timeline = sanitizeVoiceTimeline([

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startBrowser, webRoot } from './browser-harness.mjs';
-import { sanitizeVoiceTimeline, writeVoiceRunArtifacts } from './voice-test-artifacts.mjs';
+import { sanitizeVoiceTimeline, voiceFailureClipId, writeVoiceRunArtifacts } from './voice-test-artifacts.mjs';
 
 const fixture = fileURLToPath(new URL('../tests/fixtures/voice-activity/continuous_two_utterances.wav', import.meta.url));
 const scenario = 'voice-two-utterances';
@@ -23,6 +23,7 @@ let stage = 'harness setup';
 let apiCall = null;
 let failure = null;
 let timeline = [];
+let closeError = null;
 let harness;
 let browser;
 let baseUrl;
@@ -145,7 +146,6 @@ try {
   assert.equal(timeline.filter(({ event }) => event === 'ai.voice.turn.request_linked').length, 2, 'AI-TRANSCRIBE-041: clips link to their routing requests');
   assert.ok(timeline.some(({ event }) => event === 'ai.transcription.capture_state'), 'AI-TRANSCRIBE-041: timeline records speech capture transitions');
   outcome = 'passed';
-  console.log(`PASS: captured ${uploads.length} WAV clips and ran both voice actions; screenshot: ${outputDir}`);
 } catch (error) {
   failure = { stage, apiCall, errorName: error instanceof Error ? error.name : 'unknown' };
   if (page) {
@@ -155,8 +155,14 @@ try {
   throw error;
 } finally {
   timeline = timeline.length ? timeline : await readTimeline();
-  const lastClip = timeline.findLast(({ event }) => event === 'ai.transcription.clip.ready');
-  if (failure) failure = { ...failure, clipId: lastClip?.context.clipId ?? null };
+  try {
+    await harness?.close();
+  } catch (error) {
+    closeError = error;
+    outcome = 'failed';
+    failure ??= { stage: 'harness shutdown', apiCall, errorName: error instanceof Error ? error.name : 'unknown' };
+  }
+  if (failure) failure = { ...failure, clipId: voiceFailureClipId(timeline, failure.stage) };
   await writeVoiceRunArtifacts({
     outputDir,
     scenario: 'voice-two-utterances',
@@ -165,8 +171,10 @@ try {
     failure,
     observations: { clipCount: uploads.length, actionCount: routedActions.length, routeErrorCount: routeErrors.length, browserErrorCount: browserErrors.length },
   });
-  await harness?.close();
 }
+
+if (closeError) throw closeError;
+console.log(`PASS: captured ${uploads.length} WAV clips and ran both voice actions; screenshot: ${outputDir}`);
 
 async function waitFor(predicate, label) {
   const deadline = Date.now() + 25_000;

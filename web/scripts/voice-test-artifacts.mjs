@@ -16,6 +16,12 @@ export const sanitizeVoiceTimeline = (entries) => entries.flatMap((entry) => {
     safeFields.has(key) && (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 128))));
   return [{ timestamp: entry.timestamp, event: entry.event, context }];
 });
+export const voiceFailureClipId = (timeline, stage) => {
+  const clipIndex = { 'first utterance': 0, 'between utterances': 0, 'second utterance': 1 }[stage];
+  return clipIndex === undefined
+    ? null
+    : timeline.filter(({ event }) => event === 'ai.transcription.clip.ready')[clipIndex]?.context.clipId ?? null;
+};
 export async function writeVoiceRunArtifacts({ outputDir, scenario, outcome, timeline, failure, observations }) {
   const safeTimeline = sanitizeVoiceTimeline(timeline);
   const safeFailure = failure ? Object.fromEntries(Object.entries(failure).filter(([key, value]) =>
