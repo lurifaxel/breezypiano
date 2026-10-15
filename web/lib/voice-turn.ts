@@ -42,6 +42,7 @@ export const resumeIdleWaiters = (busy: boolean, pendingAction: boolean, waiters
   if (!isVoiceTurnBlocked(busy, pendingAction)) waiters.splice(0).forEach((resume) => resume());
 };
 export const isVoiceTurnCurrent = (queuedGeneration: number, currentGeneration: number) => queuedGeneration === currentGeneration;
+export const shouldRestartVoiceRecognition = (shouldKeepListening: boolean, isCurrentRecognition: boolean) => shouldKeepListening && isCurrentRecognition;
 export const isVoiceConfirmationCurrent = (capturedAction: unknown, currentAction: unknown, capturedExternalToken: unknown, currentExternalToken: unknown) => capturedAction === currentAction && capturedExternalToken === currentExternalToken;
 export const voiceTranscriptForGeneration = (capturedGeneration: number, currentGeneration: number, transcript: string) =>
   capturedGeneration === currentGeneration ? transcript : null;

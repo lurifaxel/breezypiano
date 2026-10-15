@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
 
 void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
   assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
@@ -28,6 +28,12 @@ void test('AI-TRANSCRIBE-018: useful transcription recovery guidance survives cl
   assert.equal(isActionableTranscriptionFailure(undefined, undefined, 'NotAllowedError'), 'Allow microphone access in your browser settings, then try again.');
   assert.equal(isActionableTranscriptionFailure(undefined, undefined, 'NotFoundError'), 'No microphone was found. Connect a microphone, then try again.');
   assert.equal(isActionableTranscriptionFailure(502, 'provider internals'), undefined);
+});
+
+void test('AI-TRANSCRIBE-040: stopped or replaced browser recognition never restarts', () => {
+  assert.equal(shouldRestartVoiceRecognition(true, true), true);
+  assert.equal(shouldRestartVoiceRecognition(false, true), false);
+  assert.equal(shouldRestartVoiceRecognition(true, false), false);
 });
 
 void test('AI-TRANSCRIBE-034: transcription results drain in clip capture order', () => {
