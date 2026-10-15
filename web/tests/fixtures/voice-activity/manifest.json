@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "quiet-room",
+      "expected": {
+        "clips": []
+      },
+      "file": "quiet_room.wav"
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "short-speech",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 1290,
+            "endMs": 1790,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ]
+      },
+      "file": "speech_short_phrase.wav"
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "normal-speech",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 1330,
+            "endMs": 2670,
+            "reason": "silence",
+            "toleranceMs": 100
+          },
+          {
+            "startMs": 3570,
+            "endMs": 3970,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ]
+      },
+      "file": "speech_normal.wav"
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "background-gaming",
+      "expected": {
+        "clips": []
+      },
+      "file": "background_gaming.wav"
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "background-laughter",
+      "expected": {
+        "clips": []
+      },
+      "file": "background_laughter.wav"
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "silence",
+      "expected": {
+        "clips": []
+      },
+      "segments": [
+        {
+          "silenceMs": 6000
+        }
+      ]
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "two-utterances",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 850,
+            "endMs": 1490,
+            "reason": "silence",
+            "toleranceMs": 100
+          },
+          {
+            "startMs": 3190,
+            "endMs": 3830,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "navigate",
+            "view": "songs"
+          },
+          {
+            "type": "navigate",
+            "view": "chord-explorer"
+          }
+        ]
+      },
+      "limitations": "Amplified repeated speech excerpts test pipeline mechanics, not natural phrasing or ASR accuracy.",
+      "segments": [
+        {
+          "silenceMs": 1000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 2000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 6000
+        }
+      ],
+      "mockTranscripts": [
+        "Open my songs",
+        "Open chord explorer"
+      ]
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "three-utterances",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 850,
+            "endMs": 1490,
+            "reason": "silence",
+            "toleranceMs": 100
+          },
+          {
+            "startMs": 3190,
+            "endMs": 3830,
+            "reason": "silence",
+            "toleranceMs": 100
+          },
+          {
+            "startMs": 5530,
+            "endMs": 6170,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "navigate",
+            "view": "songs"
+          },
+          {
+            "type": "navigate",
+            "view": "chord-explorer"
+          },
+          {
+            "type": "navigate",
+            "view": "songs"
+          }
+        ]
+      },
+      "limitations": "Amplified repeated speech excerpts test pipeline mechanics, not natural phrasing or ASR accuracy.",
+      "segments": [
+        {
+          "silenceMs": 1000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 2000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 2000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 6000
+        }
+      ],
+      "mockTranscripts": [
+        "Open my songs",
+        "Open chord explorer",
+        "Open my songs"
+      ]
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "natural-pause",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 850,
+            "endMs": 2330,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "navigate",
+            "view": "songs"
+          }
+        ]
+      },
+      "limitations": "Amplified repeated speech excerpts test pipeline mechanics, not natural phrasing or ASR accuracy.",
+      "segments": [
+        {
+          "silenceMs": 1000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 500
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 6000
+        }
+      ],
+      "mockTranscripts": [
+        "Open my songs"
+      ]
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "long-speech",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 850,
+            "endMs": 15850,
+            "reason": "max_duration",
+            "toleranceMs": 100
+          },
+          {
+            "startMs": 15850,
+            "endMs": 19510,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "navigate",
+            "view": "songs"
+          },
+          {
+            "type": "navigate",
+            "view": "chord-explorer"
+          }
+        ]
+      },
+      "limitations": "Amplified repeated speech excerpts test pipeline mechanics, not natural phrasing or ASR accuracy.",
+      "segments": [
+        {
+          "silenceMs": 1000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100,
+          "repeat": 54
+        },
+        {
+          "silenceMs": 6000
+        }
+      ],
+      "mockTranscripts": [
+        "Open my songs",
+        "Open chord explorer"
+      ]
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "speech-then-long-silence",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 850,
+            "endMs": 1490,
+            "reason": "silence",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "navigate",
+            "view": "songs"
+          }
+        ]
+      },
+      "segments": [
+        {
+          "silenceMs": 1000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1740,
+          "gain": 100
+        },
+        {
+          "silenceMs": 20000
+        }
+      ],
+      "limitations": "Amplified repeated speech excerpts test pipeline mechanics, not natural phrasing or ASR accuracy.",
+      "mockTranscripts": [
+        "Open my songs"
+      ]
+    },
+    {
+      "status": "ready",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "brief-sound-candidate",
+      "expected": {
+        "clips": []
+      },
+      "segments": [
+        {
+          "silenceMs": 1000
+        },
+        {
+          "file": "speech_short_phrase.wav",
+          "startMs": 1400,
+          "endMs": 1460
+        },
+        {
+          "silenceMs": 6000
+        }
+      ]
+    },
+    {
+      "status": "awaiting_recording",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "nearby-conversation",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 1850,
+            "endMs": 12150,
+            "reason": "silence",
+            "toleranceMs": 500
+          }
+        ]
+      },
+      "recordingInstructions": "Record 10 seconds of unrelated nearby conversation after two seconds of room noise. Review the words privately.",
+      "file": "nearby_conversation.wav"
+    },
+    {
+      "status": "awaiting_recording",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "speech-with-piano",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 1850,
+            "endMs": 4150,
+            "reason": "silence",
+            "toleranceMs": 500
+          }
+        ]
+      },
+      "recordingInstructions": "Record two seconds of piano, say one short command while playing, then continue piano for three seconds.",
+      "file": "speech_with_piano.wav"
+    },
+    {
+      "status": "awaiting_recording",
+      "sampleRate": 16000,
+      "channels": 1,
+      "bitsPerSample": 16,
+      "referenceTranscripts": null,
+      "id": "authentic-long-speech",
+      "expected": {
+        "clips": [
+          {
+            "startMs": 850,
+            "endMs": 15850,
+            "reason": "max_duration",
+            "toleranceMs": 500
+          },
+          {
+            "startMs": 15850,
+            "endMs": 19150,
+            "reason": "silence",
+            "toleranceMs": 500
+          }
+        ]
+      },
+      "recordingInstructions": "After one second of room noise, speak continuously for 18 seconds, then remain quiet for three seconds.",
+      "file": "authentic_long_speech.wav"
+    }
+  ]
+}

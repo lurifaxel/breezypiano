@@ -76,12 +76,12 @@ Run the focused rendered UI suite with `npm run test:components`. Run
 ## Continuous voice browser test
 
 Install Chromium once with `npx --no-install playwright install chromium`, then run
-`npm run test:voice-browser`. It uses Chromium's virtual microphone with a checked-in
-PCM fixture and stubs transcription and AI responses. It needs no physical microphone
-or provider key and remains opt-in outside routine verification. Ignored
-`web/artifacts/voice-two-utterances-*` folders contain a sanitized timeline and report,
-plus screenshots and a focused trace on failure. Five runs are retained; uploaded audio
-and transcript text are excluded.
+`npm run test:voice-browser`. Use `-- --scenario out-of-order` to select one scenario.
+The suite exercises real microphone capture and segmentation with deterministic transcription and command responses.
+It needs no physical microphone or provider key and remains opt-in outside routine verification.
+Ignored `web/artifacts/voice-<scenario>-*` folders contain sanitized timelines, reports, masked screenshots, and fixture-derived uploaded WAVs.
+Five runs per scenario are retained. Credentials and transcript text stay out of reports.
+See [voice scenarios](../docs/voice-scenarios.md) for coverage, recording gaps, and evidence limits.
 
 ## Storybook and screenshots
 

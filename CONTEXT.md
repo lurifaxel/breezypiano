@@ -107,3 +107,20 @@ A readable measure-and-beat location for a chord span on the song timeline.
 
 **Section repeat**:
 A playback instruction that repeats a section without duplicating its written score notes.
+
+## Continuous voice
+
+**Voice session**:
+One uninterrupted period of microphone listening, from starting capture until stopping it.
+
+**Speech clip**:
+One bounded segment of captured audio submitted for transcription. One voice session can produce several clips.
+
+**Voice turn**:
+A transcribed utterance awaiting or receiving an app action, conversational reply, or discard decision.
+
+**Audio scenario**:
+A labeled recording or audio composition with expected speech boundaries and clip behavior.
+
+**Reference transcript**:
+Reviewed words actually spoken in an audio scenario. A mocked transcription response is not a reference transcript.

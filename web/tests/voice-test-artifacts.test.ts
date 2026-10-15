@@ -3,16 +3,68 @@ import test from 'node:test';
 import { mkdtemp, mkdir, readFile, readdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { sanitizeVoiceTimeline, voiceFailureClipId, writeVoiceRunArtifacts } from '../scripts/voice-test-artifacts.mjs';
+import { assertVoiceCorrelation, saveVoiceUpload, sanitizeVoiceTimeline, writeVoiceRunArtifacts } from '../scripts/voice-test-artifacts.mjs';
+import { encodeMonoPcmWav } from '../lib/voice-clip.ts';
 
-void test('AI-TRANSCRIBE-041: failure artifacts associate the failed utterance with its clip', () => {
+void test('AI-TRANSCRIBE-043: audio evidence contains only the uploaded WAV, never multipart credentials', async () => {
+  const root = await mkdtemp(resolve(tmpdir(), 'voice-wav-'));
+  try {
+    const form = new FormData();
+    form.set('apiKey', 'PRIVATE_CREDENTIAL');
+    form.set('clipId', 'clip-1');
+    form.set('file', encodeMonoPcmWav(new Float32Array(320), 16000), 'dictation.wav');
+    const request = new Request('http://localhost/api/ai/transcribe', { method: 'POST', body: form });
+    const evidence = await saveVoiceUpload(root, request.headers.get('content-type'), Buffer.from(await request.arrayBuffer()));
+    const audio = await readFile(resolve(root, evidence.path));
+    assert.equal(new TextDecoder().decode(audio.subarray(0, 4)), 'RIFF');
+    assert.equal(audio.length, 684);
+    assert.equal(evidence.clipId, 'clip-1');
+    assert.equal(evidence.sha256.length, 64);
+    assert.doesNotMatch(audio.toString(), /PRIVATE_CREDENTIAL/);
+    await assert.rejects(saveVoiceUpload(root, 'text/plain', Buffer.from('not audio')), /multipart/i);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+void test('AI-TRANSCRIBE-041: correlation assertions reject missing or mismatched session, clip, and request links', () => {
   const timeline = [
-    { timestamp: 'now', event: 'ai.transcription.clip.ready', context: { clipId: 'clip-1' } },
-    { timestamp: 'later', event: 'ai.transcription.clip.ready', context: { clipId: 'clip-2' } },
+    { event: 'ai.transcription.started', context: { voiceSessionId: 'session-1' } },
+    { event: 'ai.transcription.clip.ready', context: { voiceSessionId: 'session-1', clipId: 'clip-1' } },
+    { event: 'ai.transcription.upload.started', context: { voiceSessionId: 'session-1', clipId: 'clip-1' } },
+    { event: 'ai.voice.turn.request_linked', context: { voiceSessionId: 'wrong-session', clipId: 'clip-1', requestId: 'request-1' } },
+    { event: 'ai.voice.command.completed', context: { requestId: 'request-1' } },
   ];
-  assert.equal(voiceFailureClipId(timeline, 'first utterance'), 'clip-1');
-  assert.equal(voiceFailureClipId(timeline, 'second utterance'), 'clip-2');
-  assert.equal(voiceFailureClipId(timeline, 'app startup'), null);
+  assert.throws(() => assertVoiceCorrelation(timeline, 1), /session/i);
+  timeline[3].context.voiceSessionId = 'session-1';
+  assert.doesNotThrow(() => assertVoiceCorrelation(timeline, 1));
+  assert.throws(() => assertVoiceCorrelation(timeline.filter((entry) => entry.event !== 'ai.transcription.upload.started'), 1), /upload/i);
+  assert.throws(() => assertVoiceCorrelation([...timeline, timeline[3]], 1), /duplicate/i);
+});
+
+void test('AI-TRANSCRIBE-042: failure traces follow request correlation rather than recent unrelated clips', async () => {
+  const root = await mkdtemp(resolve(tmpdir(), 'voice-correlated-'));
+  try {
+    const timeline = [
+      { timestamp: '2026-10-15T00:00:00.000Z', event: 'ai.transcription.clip.ready', context: { voiceSessionId: 'session-1', clipId: 'clip-1' } },
+      { timestamp: '2026-10-15T00:00:00.010Z', event: 'ai.voice.turn.request_linked', context: { voiceSessionId: 'session-1', clipId: 'clip-1', requestId: 'request-1' } },
+      { timestamp: '2026-10-15T00:00:00.020Z', event: 'ai.transcription.clip.ready', context: { voiceSessionId: 'session-1', clipId: 'clip-2' } },
+      { timestamp: '2026-10-15T00:00:00.030Z', event: 'ai.voice.command.failed', context: { requestId: 'request-1' } },
+    ];
+    await writeVoiceRunArtifacts({ outputDir: root, scenario: 'voice-failure', outcome: 'failed', timeline,
+      failure: { stage: 'action', requestId: 'request-1', apiCall: 'POST /api/ai' }, observations: {} });
+    const trace: { clipId: string; requestId: string; voiceSessionId: string; events: { context: { clipId?: string; requestId?: string } }[] } = JSON.parse(await readFile(resolve(root, 'focused-failure-trace.json'), 'utf8'));
+    assert.equal(trace.clipId, 'clip-1');
+    assert.equal(trace.requestId, 'request-1');
+    assert.equal(trace.voiceSessionId, 'session-1');
+    assert.equal(trace.events.some((entry) => entry.context.clipId === 'clip-2'), false);
+    assert.ok(trace.events.some((entry) => entry.context.requestId === 'request-1'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+void test('AI-TRANSCRIBE-042: safe timelines include routing latency and reject text hidden in numeric fields', () => {
+  const timeline = sanitizeVoiceTimeline([{ timestamp: '2026-10-15T00:00:00.000Z', event: 'ai.voice.routing.completed',
+    context: { requestId: 'request-1', decisionLatencyMs: 25, providerLatencyMs: 10, durationMs: 'PRIVATE_TEXT', transcript: 'PRIVATE_TEXT' } }]);
+  assert.equal(timeline[0].context.decisionLatencyMs, 25);
+  assert.doesNotMatch(JSON.stringify(timeline), /PRIVATE_TEXT/);
 });
 
 void test('AI-TRANSCRIBE-041: saved voice timelines retain correlation without user content', () => {

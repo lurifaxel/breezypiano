@@ -425,7 +425,13 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-038: Transcription failures open a minimized coach and show actionable recovery guidance. [manual]
 - AI-TRANSCRIBE-039: Transcription clips are bound to the chat generation active when upload began; late results cannot enter a newly selected chat.
 - AI-TRANSCRIBE-040: An opt-in headless Chromium voice test feeds a labeled PCM WAV fixture through microphone capture and verifies continuous segmentation, ordered routing actions, and silence rejection.
-- AI-TRANSCRIBE-041: Voice diagnostics link capture states, clips, transcription uploads, routing requests, and actions by session, clip, and request IDs; the opt-in browser run saves a sanitized timeline and report, captures a screenshot and failure trace, retains five runs, and excludes uploaded audio and transcript text.
+- AI-TRANSCRIBE-041: Voice diagnostics link capture states, clips, uploads, routing requests, and actions through session, clip, and request identifiers.
+- AI-TRANSCRIBE-042: Every opt-in browser scenario saves a sanitized timeline, stage timings, outcome report, masked screenshot, and correlated failure trace when needed.
+- AI-TRANSCRIBE-043: Browser test artifacts retain fixture-derived uploaded WAVs without multipart credentials; bounded, Git-ignored reports exclude transcript text and sensitive dialog arguments.
+- AI-TRANSCRIBE-044: A shared audio manifest labels sample format, expected boundaries, clip counts, reference transcript availability, and composed-audio limitations.
+- AI-TRANSCRIBE-045: Offline scenarios cover silence, short speech, repeated commands, pauses, long speech, gaming, and laughter through the actual detector and segmenter.
+- AI-TRANSCRIBE-046: Browser scenarios cover queued turns, reordered transcription, pending confirmations, chat changes, transcription failures, long clips, silence, and capture cleanup.
+- AI-TRANSCRIBE-047: Missing authentic recordings remain explicitly pending with complete scenario expectations; composed substitutes never certify transcription accuracy or hardware behavior.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.

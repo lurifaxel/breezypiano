@@ -22,8 +22,14 @@ Settings → Diagnostics to save submitted WAV clips and their transcripts under
 and 100 MB. To add a regression fixture, review its audio and transcript, then copy the
 clip into this directory and add its expected VAD outcome to `voice-activity.test.ts`.
 
-`continuous_two_utterances.wav` repeats `speech_short_phrase.wav` with 1.5 seconds of
-PCM silence between copies and a long silent tail. The tail keeps Chromium's looping
-fake microphone silent until the test stops capture. The browser harness stubs the
-resulting transcripts as “Open my songs” and “Open settings”; the recording supplies
-real capture and VAD input.
+`continuous_two_utterances.wav` is the legacy fixture, retained from the original two-command browser test.
+The current harness generates its microphone input from the manifest's explicit compositions.
+A long silent tail prevents Chromium's looping fake microphone from repeating speech during an assertion.
+
+The shared `manifest.json` declares ready scenarios and explicit pending recordings.
+Offline tests consume its format, boundaries, and clip expectations through the app detector and segmenter.
+Browser tests consume the same compositions and retain generated audio under ignored artifacts.
+
+Composed scenarios amplify and repeat a short speech excerpt for deterministic pipeline tests.
+Their mocked command words are separate from reference transcripts, which remain unreviewed.
+See [the scenario matrix](../../../../docs/voice-scenarios.md) for pending recordings and privacy rules.

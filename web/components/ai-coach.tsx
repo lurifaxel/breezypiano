@@ -969,10 +969,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     if (confirmationIsCurrent && !pendingActionRef.current && voiceConfirmationRef.current?.(transcript)) return;
     if (confirmationIsCurrent && handleSongDeletionVoiceConfirmation(pendingActionRef.current?.type, transcript, pendingConfirmationCallbacksRef.current.accept, pendingConfirmationCallbacksRef.current.cancel)) return;
     voiceTranscriptQueueRef.current.push({ transcript, generation: chatRequestGenerationRef.current, correlation });
+    logAppEvent('ai.voice.turn.queued', correlation);
     void processVoiceTranscriptQueue();
   }
 
   function completeVoiceTranscript(index: number, transcript: string | null, correlation: VoiceCorrelation, capturedConfirmation: VoiceConfirmationSnapshot) {
+    logAppEvent('ai.transcription.result.ready', { ...correlation, resultIndex: index, decision: transcript === null ? 'discarded' : transcript ? 'accepted' : 'empty' });
     for (const readyTranscript of orderedVoiceResultsRef.current.complete(index, { transcript, correlation, capturedConfirmation })) {
       if (readyTranscript.transcript) appendTranscript(readyTranscript.transcript, readyTranscript.correlation, readyTranscript.capturedConfirmation);
     }
@@ -989,7 +991,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       while (voiceTranscriptQueueRef.current.length) {
         const queued = voiceTranscriptQueueRef.current.shift();
         if (queued) {
+          logAppEvent('ai.voice.turn.waiting', { ...queued.correlation, reason: pendingActionRef.current ? 'confirmation' : busyRef.current ? 'request' : 'idle' });
           await waitForRequestIdle(() => isVoiceTurnBlocked(busyRef.current, Boolean(pendingActionRef.current)), (resume) => requestIdleWaitersRef.current.push(resume));
+          logAppEvent('ai.voice.turn.resumed', { ...queued.correlation, decision: isVoiceTurnCurrent(queued.generation, chatRequestGenerationRef.current) ? 'accepted' : 'discarded' });
           if (isVoiceTurnCurrent(queued.generation, chatRequestGenerationRef.current)) await voiceSendRef.current(queued.transcript, queued.correlation);
         }
       }
@@ -1152,7 +1156,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     captureNode.connect(silenceGain).connect(audioContext.destination);
     voiceCaptureNodeRef.current = captureNode;
     captureNode.onprocessorerror = () => {
-      logAppEvent('ai.transcription.failed', { provider: 'openai', stage: 'capture_processor', errorName: 'AudioWorkletError' }, 'warn');
+      logAppEvent('ai.transcription.failed', { voiceSessionId, provider: 'openai', stage: 'capture_processor', errorName: 'AudioWorkletError' }, 'warn');
       stopTranscription('capture_failure');
       setError(transcriptionRetryMessage);
     };
@@ -1171,7 +1175,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       const clipId = crypto.randomUUID();
       const correlation = { voiceSessionId, clipId };
       setPendingTranscriptions((count) => count + 1);
-      logAppEvent('ai.transcription.clip.ready', { ...correlation, durationMs, audioBytes: audio.size, endReason: clip.reason });
+      logAppEvent('ai.transcription.clip.ready', { ...correlation, resultIndex, durationMs, audioBytes: audio.size, endReason: clip.reason });
       logLocalAppEvent('ai.transcription.clip_trace', { ...correlation, durationMs, audioBytes: audio.size, sampleRate: audioContext.sampleRate, endReason: clip.reason });
       const archiveClip = (metadata: { capturedAt: string; durationMs: number; sampleRate: number; endReason: string; outcome: 'transcribed' | 'failed'; status: number | null; failureStage: string | null; transcript: string }) => {
         if (!getVoiceClipCapture()) return;
@@ -1200,6 +1204,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const form = new FormData();
           form.set('apiKey', apiKey);
           form.set('file', audio);
+          form.set('clipId', clipId);
           const language = isSupportedTranscriptionLanguage(navigator.language);
           if (language) form.set('language', language);
           failureStage = 'request';
