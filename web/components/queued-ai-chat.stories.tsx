@@ -63,9 +63,9 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
           <div data-testid="active-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-300">
             <p className="whitespace-pre-wrap break-words pr-4">I’m ready. Help me make the next practice session more challenging.</p>
           </div>
-          <div className="mr-auto rounded-xl bg-white/5 px-3 py-2">
+          {!confirmation ? <div className="mr-auto rounded-xl bg-white/5 px-3 py-2">
             <span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span>
-          </div>
+          </div> : null}
           {queuedTurns.map((turn, index) => <QueuedTurn key={turn.id} text={turn.text} index={index} showDeleteControl={showDeleteControl} onDelete={() => setQueuedTurns((current) => current.filter(({ id }) => id !== turn.id))} />)}
           {dictating || dictationText ? <div data-testid="dictating-message" className="ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-300">{dictating ? <output aria-label="Dictation in progress" className="ai-thinking-indicator"><span>•</span><span>•</span><span>•</span></output> : dictationText}</div> : null}
           {confirmation ? <dialog open aria-label="Confirm AI action" className="absolute left-1/2 top-1/2 m-0 w-[min(90%,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-4 text-sm text-zinc-100 shadow-2xl">
@@ -136,6 +136,7 @@ export const WaitingForActionConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('dialog', { name: 'Confirm AI action' })).toBeInTheDocument();
+    await expect(canvas.queryByLabelText('AI response loading')).toBeNull();
     await expect(canvas.getAllByText('Queued')).toHaveLength(2);
   },
 };
