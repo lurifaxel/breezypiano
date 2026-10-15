@@ -631,6 +631,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   const resetTransientChatState = useCallback((chatId: string | null) => {
     chatRequestGenerationRef.current += 1;
+    const queuedAttachmentIds = voiceTranscriptQueueRef.current.flatMap(({ attachments }) => attachments?.map(({ id }) => id) ?? []);
     voiceTranscriptQueueRef.current = [];
     activeDictationMessageIdRef.current = null;
     browserDictationMessageIdsRef.current.clear();
@@ -647,6 +648,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     discardDraftAttachments([
       ...draftAttachmentIdsRef.current,
       ...draftNewAttachmentIdsRef.current,
+      ...queuedAttachmentIds,
       ...(editingDraftRef.current?.attachments.map(({ id }) => id) ?? []),
     ]);
     draftAttachmentIdsRef.current.clear();
@@ -1063,7 +1065,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   }
 
   function resumeQueuedVoiceTurns() {
-    resumeIdleWaiters(busyRef.current, Boolean(pendingActionRef.current) || shouldKeepListeningRef.current, requestIdleWaitersRef.current);
+    resumeIdleWaiters(busyRef.current, Boolean(pendingActionRef.current), requestIdleWaitersRef.current);
   }
 
   async function processVoiceTranscriptQueue() {
@@ -1686,21 +1688,21 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     } catch (requestError) {
       if (!isCurrentRequest()) return;
       const errorMessage = requestError instanceof Error ? requestError.message : 'An attached image is unavailable. Please remove it and try again.';
-      if (!voiceRouting) {
+      if (!voiceRouting && !fromQueue) {
         failedUserIdRef.current = userMessage.id;
         failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
       }
       if (!voiceRouting) {
         setMessages([...nextMessages.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message), { id: crypto.randomUUID(), role: 'assistant', content: errorMessage, isError: true }]);
-        restoreRequestToDraft(content);
+        if (!fromQueue) restoreRequestToDraft(content);
       }
-      if (!voiceRouting) {
+      if (!voiceRouting && !fromQueue) {
         draftAttachmentsRef.current = attachments;
         draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
         setDraftAttachments(attachments);
       }
       setError(errorMessage);
-      showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
+      showRequestStatus(fromQueue ? 'I couldn’t complete the queued request. It remains in chat.' : 'I couldn’t complete that request. It’s in your draft.', 5000);
       setBusy(false);
       busyRef.current = false;
       requestIdleWaitersRef.current.splice(0).forEach((resume) => resume());
@@ -2156,27 +2158,29 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (errorCode === 'content_filter') {
           if (!voiceRouting) {
             setMessages(appendErrorMessage);
-            failedUserIdRef.current = userMessage.id;
+            if (!fromQueue) failedUserIdRef.current = userMessage.id;
           } else {
             setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
             setOpen(true);
           }
           if (voiceRouting) setError(errorMessage);
-          else restoreRequestToDraft(content);
+          else if (!fromQueue) restoreRequestToDraft(content);
           logAppEvent('ai.response.completed', { requestId, textChars: errorMessage.length, contentFilter: true });
           requestCompleted = true;
         } else {
           if (!voiceRouting) setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
           else setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
-          if (!voiceRouting) failedUserIdRef.current = userMessage.id;
-          failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
+          if (!voiceRouting && !fromQueue) {
+            failedUserIdRef.current = userMessage.id;
+            failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
+          }
           setError(error.message || 'The AI request failed.');
           if (voiceRouting) {
             setOpen(true);
             showRequestStatus('I couldn’t complete that voice request. Its transcript is shown in chat.', 5000);
-          } else showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
-          if (!voiceRouting) restoreRequestToDraft(content);
-          if (!voiceRouting) {
+          } else showRequestStatus(fromQueue ? 'I couldn’t complete the queued request. It remains in chat.' : 'I couldn’t complete that request. It’s in your draft.', 5000);
+          if (!voiceRouting && !fromQueue) restoreRequestToDraft(content);
+          if (!voiceRouting && !fromQueue) {
             draftAttachmentsRef.current = attachments;
             draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
             setDraftAttachments(attachments);
@@ -2188,21 +2192,21 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
         if (voiceRouting) logLocalAppEvent('ai.voice.routing.cancelled_trace', { requestId, phase, transcript: content }, 'warn');
         if (!voiceRouting) {
-          failedUserIdRef.current = userMessage.id;
+          if (!fromQueue) failedUserIdRef.current = userMessage.id;
           setMessages((current) => current.map((message) => message.id === userMessage.id ? { ...message, failed: true } : message).filter((message) => message.id !== assistantId));
         }
-        if (!voiceRouting) restoreRequestToDraft(content);
-        else {
+        if (!voiceRouting && !fromQueue) restoreRequestToDraft(content);
+        else if (voiceRouting) {
           setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
           setOpen(true);
         }
-        if (attachments.length) {
+        if (attachments.length && !fromQueue) {
           draftAttachmentsRef.current = attachments;
           draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           setDraftAttachments(attachments);
           failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
         }
-        showRequestStatus(voiceRouting ? 'Voice request cancelled. Its transcript is shown in chat.' : 'Request cancelled. Your text is back in the draft.', 5000);
+        showRequestStatus(voiceRouting ? 'Voice request cancelled. Its transcript is shown in chat.' : fromQueue ? 'Queued request cancelled. It remains in chat.' : 'Request cancelled. Your text is back in the draft.', 5000);
       }
       if (error.name !== 'AbortError' && voiceRouting) logVoiceDecision('failed');
     } finally {

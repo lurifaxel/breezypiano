@@ -25,13 +25,14 @@ import { DiagnosticsSettingsPanel } from '../components/diagnostics-settings-pan
 import { parseNavigationState, serializeNavigationState, shouldShowAccountSettingsPanel, shouldShowNewSongShortcut, shouldCloseSettingsOnEscape } from '../lib/navigation-state';
 import { clearBrowserPersistence, readBrowserData, writeBrowserCredentials, writePendingAccountSnapshot, readPendingAccountSnapshot, clearPendingAccountSnapshot } from '../lib/browser-persistence';
 import { chatVisualKey, chatVisualState } from '../lib/ai-chat';
+import * as chatAttachments from '../lib/ai-attachments';
 import { songPlaybackFrameAt } from '../lib/song-playback';
 import { buildSongNoteTimeline } from '../lib/song-note-timeline';
 import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
 import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '../lib/global-keyboard-shortcuts';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('SONG-PLAY-024: wait-for-notes setting', () => {
   it('exposes the current mode and keeps the toggle beside Play', () => {
@@ -232,6 +233,80 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
     expect(activeSignals[0]?.aborted).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Stop AI request' }));
     await waitFor(() => expect(activeSignals[1]?.aborted).toBe(true));
+  });
+
+  it('AI-CHAT-174: a failed queued turn preserves a newer composer draft and its attachments', async () => {
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockResolvedValue();
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
+    const createObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test-image' });
+    let finishFirstRequest: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      if (!body.latestUserText) return Promise.resolve(Response.json({ text: 'Existing chat' }));
+      if (body.latestUserText === 'First request') return new Promise<Response>((resolve) => { finishFirstRequest = resolve; });
+      return Promise.resolve(Response.json({ error: 'Queued request failed.' }, { status: 500 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+      await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+      const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+      fireEvent.change(composer, { target: { value: 'First request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByRole('button', { name: 'Stop AI request' });
+
+      const fileInput = container.querySelector('input[type="file"]');
+      fireEvent.change(fileInput!, { target: { files: [new File(['queued'], 'queued.png', { type: 'image/png' })] } });
+      await screen.findByText('queued.png');
+      fireEvent.change(composer, { target: { value: 'Queued request' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      fireEvent.change(composer, { target: { value: 'Newer draft' } });
+      fireEvent.change(fileInput!, { target: { files: [new File(['newer'], 'newer.png', { type: 'image/png' })] } });
+      await screen.findByText('newer.png');
+
+      const responseBody = [
+        { type: 'response.output_text.delta', delta: 'Done.' },
+        { type: 'response.completed', response: { id: 'response-1', output: [{ content: [{ type: 'output_text', text: 'Done.' }] }] } },
+      ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
+      finishFirstRequest?.(new Response(responseBody, { headers: { 'content-type': 'text/event-stream' } }));
+      await waitFor(() => expect(screen.getAllByText('Queued request failed.').length).toBeGreaterThan(0));
+
+      expect((composer as HTMLTextAreaElement).value).toBe('Newer draft');
+      expect(screen.getByRole('button', { name: 'Remove newer.png' })).toBeTruthy();
+    } finally {
+      vi.restoreAllMocks();
+      if (createObjectUrl) Object.defineProperty(URL, 'createObjectURL', createObjectUrl);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+  });
+
+  it('AI-CHAT-174: switching chats releases attachments held by queued messages', async () => {
+    const storedAttachmentIds: string[] = [];
+    vi.spyOn(chatAttachments, 'storeChatAttachment').mockImplementation(async (attachment) => { storedAttachmentIds.push(attachment.id); });
+    vi.spyOn(chatAttachments, 'readChatAttachment').mockResolvedValue(null);
+    const deleteAttachments = vi.spyOn(chatAttachments, 'deleteChatAttachments').mockResolvedValue();
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      return body.latestUserText ? new Promise<Response>(() => {}) : Promise.resolve(Response.json({ text: 'Existing chat' }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+    const composer = screen.getByRole('textbox', { name: 'Message AI coach' });
+    fireEvent.change(composer, { target: { value: 'First request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByRole('button', { name: 'Stop AI request' });
+    const fileInput = container.querySelector('input[type="file"]');
+    fireEvent.change(fileInput!, { target: { files: [new File(['queued'], 'queued.png', { type: 'image/png' })] } });
+    await screen.findByText('queued.png');
+    expect(storedAttachmentIds).toHaveLength(1);
+    fireEvent.change(composer, { target: { value: 'Queued request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByText('Queued');
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+
+    await waitFor(() => expect(deleteAttachments).toHaveBeenCalledWith(expect.arrayContaining([storedAttachmentIds[0]])));
   });
 });
 

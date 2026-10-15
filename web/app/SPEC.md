@@ -443,6 +443,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-170: Users can remove queued voice messages with an accessible button or by saying “cancel the latest queued message”; removed turns never reach AI.
 - AI-CHAT-172: Dictation shows a user message with a spinner during speech capture and transcription; the same message shows its transcript when transcription finishes.
 - AI-CHAT-173: Queued typed turns wait until active dictation ends, preserving dictation-first turn order.
+- AI-CHAT-174: Failed queued typed turns remain in chat and preserve newer composer text and attachments; switching chats releases queued attachments.
+- AI-CHAT-175: Queued voice turns resume when a request ends even if continuous listening remains active.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.

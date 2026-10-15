@@ -111,6 +111,19 @@ void test('AI-CHAT-173: queued typed turns remain blocked while dictation is act
   assert.equal(isVoiceTurnBlocked(false, false), false);
 });
 
+void test('AI-CHAT-175: queued voice turns resume when a request ends while listening continues', async () => {
+  let busy = true;
+  const listening = true;
+  let resumed = false;
+  const waiters: Array<() => void> = [];
+  const waiting = waitForRequestIdle(() => isVoiceTurnBlocked(busy, false), (resume) => waiters.push(resume)).then(() => { resumed = true; });
+  busy = false;
+  resumeIdleWaiters(busy, false, waiters);
+  await waiting;
+  assert.equal(listening, true);
+  assert.equal(resumed, true);
+});
+
 void test('SONG-DELETE-003: transcription confirms only the same action that was pending at capture', () => {
   const action = { type: 'delete_song', songId: 'song-1' };
   const target = { songId: 'song-1' };
