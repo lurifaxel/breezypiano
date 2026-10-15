@@ -51,7 +51,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-DELETE-001: Deleting a song or section from its controls opens a confirmation dialog; cancel preserves it, confirm deletes it, and a prompt closes if its target disappears.
 - SONG-DELETE-002: Confirmation copy identifies targeted songs, sections, groups, and practice results, and describes field changes, chord counts, and measure ranges accurately.
-- SONG-DELETE-003: With voice input active before a deletion prompt opens, spoken “confirm” or the matching delete button label applies the current deletion; mismatched labels do not delete, spoken “cancel” preserves it, unrelated speech cannot start another action, and clips captured before the prompt cannot confirm it.
+- SONG-DELETE-003: With voice input active before a deletion prompt opens, spoken “confirm” or the matching delete button label applies the current deletion; mismatched labels do not delete, spoken “cancel” preserves it, unrelated speech cannot start another action, and browser speech results and clips captured before the prompt cannot confirm it, and ordered clips retain their own capture state.
 
 ## Creation
 
