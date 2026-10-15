@@ -432,6 +432,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-045: Offline scenarios cover silence, short speech, repeated commands, pauses, long speech, gaming, and laughter through the actual detector and segmenter.
 - AI-TRANSCRIBE-046: Browser scenarios cover queued turns, reordered transcription, pending confirmations, chat changes, transcription failures, long clips, silence, and capture cleanup.
 - AI-TRANSCRIBE-047: Missing authentic recordings remain explicitly pending with complete scenario expectations; composed substitutes never certify transcription accuracy or hardware behavior.
+- AI-TRANSCRIBE-048: Private recording fixtures load from ignored local artifacts; clean checkouts report their absence without committing personal audio or transcripts.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.

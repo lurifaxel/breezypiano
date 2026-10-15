@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mkdtemp, copyFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 import { loadVoiceScenarios, materializeVoiceScenario, inspectVoiceScenario, validateVoiceManifest } from '../scripts/voice-scenarios.mjs';
+
+void test('AI-TRANSCRIBE-047: private recordings become runnable locally without entering Git or breaking clean checkouts', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'voice-private-'));
+  try {
+    const missing = await loadVoiceScenarios({ recordingDirectory: directory });
+    assert.equal(missing.find(({ id }) => id === 'speech-with-piano').status, 'awaiting_recording');
+    await copyFile(new URL('./fixtures/voice-activity/speech_short_phrase.wav', import.meta.url), resolve(directory, 'speech_with_piano.wav'));
+    const available = await loadVoiceScenarios({ recordingDirectory: directory });
+    const piano = available.find(({ id }) => id === 'speech-with-piano');
+    assert.equal(piano.status, 'ready');
+    assert.equal(piano.localOnly, true);
+    assert.ok((await materializeVoiceScenario(piano)).samples.length > 0);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
 
 void test('AI-TRANSCRIBE-044/045: shared audio scenarios validate actual detector and segmenter boundaries', async () => {
   const scenarios = await loadVoiceScenarios();
@@ -20,12 +37,16 @@ void test('AI-TRANSCRIBE-044/045: shared audio scenarios validate actual detecto
 });
 
 void test('AI-TRANSCRIBE-044/047: missing and malformed fixtures fail, pending recordings remain explicit', async () => {
-  const scenarios = await loadVoiceScenarios();
+  const scenarios = await loadVoiceScenarios({ recordingDirectory: '/missing-private-voice-fixtures' });
   const ready = scenarios.find((scenario) => scenario.status === 'ready');
   await assert.rejects(materializeVoiceScenario({ ...ready, file: 'missing.wav', segments: undefined }), /ENOENT/);
   assert.throws(() => validateVoiceManifest({ schemaVersion: 1, scenarios: [{ ...ready, expected: { clips: [] }, sampleRate: 0 }] }), /sample/i);
   assert.throws(() => validateVoiceManifest({ schemaVersion: 1, scenarios: [{ ...ready, file: '../private.wav' }] }), /path/i);
   assert.throws(() => validateVoiceManifest({ schemaVersion: 1, scenarios: [{ ...ready, expected: { clips: [{ startMs: 100, endMs: 0 }] } }] }), /clip/i);
+  assert.doesNotThrow(() => validateVoiceManifest({ schemaVersion: 1, scenarios: [{
+    ...scenarios.find(({ id }) => id === 'short-speech'), mockTranscripts: ['Unrelated conversation'],
+    expected: { clips: [{ startMs: 100, endMs: 500, toleranceMs: 100, reason: 'silence' }], actions: [], decision: 'discarded_noise' },
+  }] }));
   const pending = scenarios.filter((scenario) => scenario.status === 'awaiting_recording');
   assert.ok(pending.some((scenario) => scenario.id === 'speech-with-piano'));
   assert.ok(pending.every((scenario) => scenario.recordingInstructions && scenario.expected.clips.length >= 0));

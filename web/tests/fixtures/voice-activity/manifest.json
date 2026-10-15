@@ -422,15 +422,23 @@
       "expected": {
         "clips": [
           {
-            "startMs": 1850,
-            "endMs": 12150,
+            "startMs": 1390,
+            "endMs": 9390,
             "reason": "silence",
-            "toleranceMs": 500
+            "toleranceMs": 100
           }
-        ]
+        ],
+        "actions": [],
+        "decision": "discarded_noise"
       },
       "recordingInstructions": "Record 10 seconds of unrelated nearby conversation after two seconds of room noise. Review the words privately.",
-      "file": "nearby_conversation.wav"
+      "file": "nearby_conversation.wav",
+      "localOnly": true,
+      "annotationStatus": "capture_observations_only",
+      "limitations": "Clip labels describe observed segmentation. Spoken boundaries and transcription accuracy remain unverified.",
+      "mockTranscripts": [
+        "Unrelated nearby conversation"
+      ]
     },
     {
       "status": "awaiting_recording",
@@ -442,15 +450,27 @@
       "expected": {
         "clips": [
           {
-            "startMs": 1850,
-            "endMs": 4150,
-            "reason": "silence",
-            "toleranceMs": 500
+            "startMs": 1250,
+            "endMs": 6030,
+            "reason": "manual_stop",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "manage_chat",
+            "command": "close"
           }
         ]
       },
       "recordingInstructions": "Record two seconds of piano, say one short command while playing, then continue piano for three seconds.",
-      "file": "speech_with_piano.wav"
+      "file": "speech_with_piano.wav",
+      "localOnly": true,
+      "mockTranscripts": [
+        "Close the chat window"
+      ],
+      "annotationStatus": "capture_observations_only",
+      "limitations": "Clip labels describe observed segmentation. Spoken boundaries and transcription accuracy remain unverified."
     },
     {
       "status": "awaiting_recording",
@@ -462,21 +482,49 @@
       "expected": {
         "clips": [
           {
-            "startMs": 850,
-            "endMs": 15850,
+            "startMs": 1530,
+            "endMs": 16530,
             "reason": "max_duration",
-            "toleranceMs": 500
+            "toleranceMs": 100
           },
           {
-            "startMs": 15850,
-            "endMs": 19150,
+            "startMs": 17370,
+            "endMs": 18830,
             "reason": "silence",
-            "toleranceMs": 500
+            "toleranceMs": 100
+          },
+          {
+            "startMs": 21310,
+            "endMs": 22410,
+            "reason": "manual_stop",
+            "toleranceMs": 100
+          }
+        ],
+        "actions": [
+          {
+            "type": "navigate",
+            "view": "songs"
+          },
+          {
+            "type": "navigate",
+            "view": "chord-explorer"
+          },
+          {
+            "type": "navigate",
+            "view": "songs"
           }
         ]
       },
       "recordingInstructions": "After one second of room noise, speak continuously for 18 seconds, then remain quiet for three seconds.",
-      "file": "authentic_long_speech.wav"
+      "file": "authentic_long_speech.wav",
+      "localOnly": true,
+      "annotationStatus": "capture_observations_only",
+      "limitations": "Clip labels describe observed segmentation. Spoken boundaries and transcription accuracy remain unverified.",
+      "mockTranscripts": [
+        "Open my songs",
+        "Open chord explorer",
+        "Open my songs"
+      ]
     }
   ]
 }

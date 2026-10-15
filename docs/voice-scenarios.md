@@ -72,22 +72,40 @@ Five runs per scenario are retained. Existing app diagnostics and verification r
 New personal microphone recordings still require the existing local capture setting.
 Review recordings and transcripts before sharing; Git ignoring does not make their local content private from other computer users.
 
-## Pending authentic recordings
+## Private authentic recordings
 
-Every pending entry already declares its expected clip boundaries and recording instructions.
-Pending entries are reported separately; they never count as passing recording checks.
-Missing files for ready entries fail validation.
+Three user-supplied recordings are available locally under ignored `web/artifacts/voice-fixtures/`.
+The manifest marks them `localOnly`. The loader makes them runnable when their WAV exists and reports them pending elsewhere.
+Personal audio and inferred transcripts are never committed.
 
-| Scenario | Recording needed | Expected behavior |
-| --- | --- | --- |
-| Nearby conversation | Two seconds of room noise, then ten seconds of unrelated conversation | Capture one speech clip; semantic background rejection needs separate routing evaluation |
-| Speech with piano | Two seconds of piano, one short spoken command while playing, then three seconds of piano | Capture the command without extra piano-only clips |
-| Authentic long speech | One second quiet, eighteen seconds speaking, then three seconds quiet | Split at fifteen seconds without losing the continuation |
+| Scenario | Recording duration | Observed raw segmentation | Browser expectation |
+| --- | --- | --- | --- |
+| Nearby conversation | 10.96 seconds | One clip, approximately 1.39–9.39 seconds | Handle a mocked background-noise decision without an app action |
+| Speech with piano | 6.83 seconds | One clip, approximately 1.25–6.03 seconds | Execute the filename's mocked “Close the chat window” command |
+| Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Preserve clip order and execute each mocked turn once |
 
-Keep new recordings local until reviewed. Include the exact spoken words when supplying audio for transcription evaluation.
-Convert approved audio to mono, 16 kHz, signed 16-bit PCM WAV.
-Update measured boundaries and reviewed reference transcripts before marking its manifest entry ready.
-Composed long speech proves splitting mechanics while authentic sustained speech remains pending.
+These are capture observations, not reviewed speech annotations.
+The original two-clip long-speech assumption failed. Its recording contains later detected activity, so the manifest records three observed clips.
+Whether every detected region contains intended speech remains unverified.
+Some raw recordings end before the detector's silence timeout; offline replay therefore records `manual_stop` at end-of-file.
+Browser replay adds a silent tail and keeps listening until finalized clips finish.
+
+Local conversion uses mono, 16 kHz, signed 16-bit PCM WAV.
+Place files under the following names to replay the private scenarios:
+
+- `nearby_conversation.wav`
+- `speech_with_piano.wav`
+- `authentic_long_speech.wav`
+
+Run individual cases with the existing `--scenario` option.
+Public fixture validation still fails on missing files. Missing private fixtures remain explicit pending cases.
+
+`referenceTranscripts: null` remains deliberate until the words have been reviewed.
+Model-generated transcripts are candidates, rather than human reference labels.
+The recordings have not been sent to a transcription provider without explicit authorization.
+
+The local Whisper model download stalled, so local transcription could not be completed.
+Live provider evaluation remains a separate step requiring permission to send these personal recordings.
 
 ## Browser background-audio gap
 

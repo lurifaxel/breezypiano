@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createVoiceActivityDetector } from '../lib/voice-activity.ts';
 import { createVoiceClipSegmenter } from '../lib/voice-clip.ts';
 
@@ -13,6 +15,7 @@ export function validateVoiceManifest(manifest) {
   for (const scenario of manifest.scenarios) {
     assert.ok(/^[a-z0-9-]+$/.test(scenario.id) && !ids.has(scenario.id), 'Invalid or duplicate scenario ID');
     ids.add(scenario.id);
+    assert.ok(scenario.localOnly === undefined || (scenario.localOnly === true && safePath(scenario.file)), `${scenario.id}: invalid private recording`);
     assert.ok(['ready', 'awaiting_recording'].includes(scenario.status), `${scenario.id}: invalid status`);
     assert.ok(scenario.sampleRate === 16000 && scenario.channels === 1 && scenario.bitsPerSample === 16, `${scenario.id}: invalid sample format`);
     assert.ok(scenario.referenceTranscripts === null || (Array.isArray(scenario.referenceTranscripts)
@@ -40,20 +43,30 @@ export function validateVoiceManifest(manifest) {
     if (scenario.mockTranscripts !== undefined) {
       assert.ok(Array.isArray(scenario.mockTranscripts) && scenario.mockTranscripts.length === scenario.expected.clips.length
         && scenario.mockTranscripts.every((text) => typeof text === 'string' && text.length > 0), `${scenario.id}: invalid mocked transcripts`);
-      assert.equal(scenario.expected.actions?.length, scenario.mockTranscripts.length, `${scenario.id}: missing expected actions`);
+      assert.equal(scenario.expected.actions?.length, scenario.expected.decision === 'discarded_noise' ? 0 : scenario.mockTranscripts.length, `${scenario.id}: missing expected actions`);
     }
     if (scenario.status === 'awaiting_recording') assert.ok(scenario.recordingInstructions, `${scenario.id}: missing recording instructions`);
   }
   return manifest.scenarios;
 }
 
-export async function loadVoiceScenarios() {
-  return validateVoiceManifest(JSON.parse(await readFile(new URL('manifest.json', fixtureRoot), 'utf8')));
+export async function loadVoiceScenarios({ recordingDirectory = fileURLToPath(new URL('../artifacts/voice-fixtures/', import.meta.url)) } = {}) {
+  const scenarios = validateVoiceManifest(JSON.parse(await readFile(new URL('manifest.json', fixtureRoot), 'utf8')));
+  return Promise.all(scenarios.map(async (scenario) => {
+    if (!scenario.localOnly) return scenario;
+    try {
+      await access(resolve(recordingDirectory, scenario.file));
+      return { ...scenario, status: 'ready', recordingDirectory };
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return { ...scenario, status: 'awaiting_recording' };
+    }
+  }));
 }
 
 async function readWav(file, scenario) {
   assert.ok(safePath(file), 'Invalid fixture path');
-  const bytes = await readFile(new URL(file, fixtureRoot));
+  const bytes = await readFile(scenario.localOnly ? resolve(scenario.recordingDirectory, file) : new URL(file, fixtureRoot));
   assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', file);
   assert.equal(bytes.toString('ascii', 8, 12), 'WAVE', file);
   let format;

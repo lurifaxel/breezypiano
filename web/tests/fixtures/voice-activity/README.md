@@ -33,3 +33,8 @@ Browser tests consume the same compositions and retain generated audio under ign
 Composed scenarios amplify and repeat a short speech excerpt for deterministic pipeline tests.
 Their mocked command words are separate from reference transcripts, which remain unreviewed.
 See [the scenario matrix](../../../../docs/voice-scenarios.md) for pending recordings and privacy rules.
+
+Private supplied recordings live under ignored `web/artifacts/voice-fixtures/` using the filenames declared in the manifest.
+Entries marked `localOnly` become runnable when present and remain pending on other checkouts.
+Their clip labels describe observed capture behavior; speech boundaries and transcription accuracy still require review.
+Do not copy these personal recordings into this committed fixture directory.

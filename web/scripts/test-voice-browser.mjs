@@ -174,8 +174,14 @@ async function runScenario(scenario) {
         }
         const index = routed.length;
         const transcriptIndex = transcripts.indexOf(request.latestUserText);
-        const type = scenario.id === 'pending-confirmation' && index === 0 ? 'pin_chord' : 'navigate';
-        const args = type === 'pin_chord' ? { chord: 'C' } : { view: actions[transcriptIndex]?.view ?? 'songs' };
+        if (source.expected.decision === 'discarded_noise') {
+          routed.push({ text: request.latestUserText, decision: 'discarded_noise' });
+          await route.fulfill({ contentType: 'application/json', headers: { 'x-voice-routing-outcome': 'discarded_noise' }, body: '{}' });
+          return;
+        }
+        const action = scenario.id === 'pending-confirmation' && index === 0
+          ? { type: 'pin_chord', chord: 'C' } : actions[transcriptIndex] ?? { type: 'navigate', view: 'songs' };
+        const { type, ...args } = action;
         routed.push({ text: request.latestUserText, type, args });
         const fulfill = () => {
           const id = `voice-action-${index}`;
@@ -249,11 +255,17 @@ async function runScenario(scenario) {
       expectedClips = 1;
       expectedTexts = transcripts.slice(0, 1);
     } else {
-      await waitFor(async () => await countEvent('ai.voice.command.completed') === expectedTexts.length, 'expected actions completed');
+      await waitFor(async () => await countEvent('ai.voice.command.completed') === (source.expected.decision === 'discarded_noise' ? 0 : expectedTexts.length)
+        && await countEvent('ai.voice.routing.completed') === expectedTexts.length, 'expected outcomes completed');
       const observeUntil = source.expected.clips.length
         ? source.expected.clips.at(-1).endMs / 1000 + (scenario.id === 'long-silence' ? 10 : 2.5)
         : audio.samples.length / audio.sampleRate + 0.5;
       await page.waitForFunction((seconds) => window.__voiceProbe.contexts.some((context) => context.state === 'running' && context.currentTime >= seconds), observeUntil, { timeout: 35000 });
+      if (actions.some(({ type, command }) => type === 'manage_chat' && command === 'close')) {
+        await page.getByRole('button', { name: 'Open AI coach. Dictation is active.', exact: true }).waitFor();
+        await capture('chat-closed-by-voice.png');
+        await page.getByRole('button', { name: 'Open AI coach. Dictation is active.', exact: true }).click();
+      }
       assert.equal(await page.locator('button[aria-label^="Stop transcription"]').getAttribute('aria-pressed'), 'true', 'AI-TRANSCRIBE-040: listening remains active');
       await capture('listening.png');
       await stop();
@@ -263,6 +275,10 @@ async function runScenario(scenario) {
     assertVoiceCorrelation(timeline, expectedClips);
     assert.equal(uploads.length, expectedClips, 'AI-TRANSCRIBE-040: no phantom uploads');
     assert.deepEqual(routed.map(({ text }) => text), expectedTexts, 'AI-TRANSCRIBE-034: exact routing order');
+    assert.deepEqual(routed.filter(({ type }) => type).map(({ type, args }) => ({ type, ...args })), source.expected.decision === 'discarded_noise' ? [] : expectedTexts.map((text, index) =>
+      scenario.id === 'pending-confirmation' && index === 0 ? { type: 'pin_chord', chord: 'C' } : actions[transcripts.indexOf(text)]), 'AI-TRANSCRIBE-046: scenario actions match their labels');
+    if (source.expected.decision) assert.equal(timeline.filter(({ event, context }) => event === 'ai.voice.routing.completed'
+      && context.decision === source.expected.decision).length, expectedTexts.length, 'AI-TRANSCRIBE-046: expected routing decision');
     assert.equal(timeline.filter(({ event }) => event === 'ai.voice.turn.request_linked').length, expectedTexts.length);
     if (scenario.id === 'long-split') {
       const clips = timeline.filter(({ event }) => event === 'ai.transcription.clip.ready');
@@ -291,7 +307,7 @@ async function runScenario(scenario) {
     catch (error) { shutdownError = error; outcome = 'failed'; failure ??= { stage: 'harness shutdown', errorName: error.name }; }
     await writeFile(resolve(outputDir, 'audio-evidence.json'), JSON.stringify({ sourceScenario: scenario.audio, evidence: uploads }, null, 2) + '\n');
     await writeVoiceRunArtifacts({ outputDir, scenario: name, outcome, timeline, failure,
-      observations: { clipCount: uploads.length, actionCount: routed.length, routeErrorCount: errors.length } });
+      observations: { clipCount: uploads.length, actionCount: timeline.filter(({ event }) => event === 'ai.voice.command.completed').length, routeErrorCount: errors.length } });
     const report = await readFile(resolve(outputDir, 'outcome-report.json'), 'utf8');
     assert.doesNotMatch(report, /playwright-voice-harness|Open my songs|Open chord explorer/, 'AI-TRANSCRIBE-043: reports omit credentials and words');
     console.log(`${outcome.toUpperCase()}: ${scenario.id}: ${outputDir}`);
