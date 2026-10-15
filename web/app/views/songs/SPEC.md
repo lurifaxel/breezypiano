@@ -499,6 +499,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-PLAY-032: The audible metronome starts enabled and can be toggled independently for each song beside the wait-for-notes control.
 - SONG-PLAY-033: Voice commands can turn the selected song's audible metronome on or off.
 - SONG-PLAY-034: Matching a guided chord immediately changes the global keyboard hint to the next chord; matching the penultimate chord advances to the final chord.
+- SONG-PLAY-037: After all notes from a matched press are released, subsequent presses can match targets sharing those pitches.
 
 ## Keyboard guidance
 
