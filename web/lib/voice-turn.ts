@@ -20,10 +20,29 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
 };
 
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
+
+const normalizeConfirmationTranscript = (transcript: string) => transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');
+
+export const voiceConfirmationIntent = (transcript: string): 'confirm' | 'cancel' | null => {
+  const words = normalizeConfirmationTranscript(transcript);
+  if (['yes', 'yes please', 'confirm', 'confirm it', 'do it', 'go ahead', 'proceed', 'delete song', 'delete section'].includes(words)) return 'confirm';
+  if (['no', 'no thanks', 'cancel', 'cancel it', 'keep it', 'do not delete'].includes(words)) return 'cancel';
+  return null;
+};
+export const handleSongDeletionVoiceConfirmation = (actionType: string | undefined, transcript: string, confirm: () => void, cancel: () => void) => {
+  if (actionType !== 'delete_song' && actionType !== 'delete_section') return false;
+  const words = normalizeConfirmationTranscript(transcript);
+  if ((words === 'delete song' && actionType !== 'delete_song') || (words === 'delete section' && actionType !== 'delete_section')) return true;
+  const intent = voiceConfirmationIntent(transcript);
+  if (!intent) return true;
+  (intent === 'confirm' ? confirm : cancel)();
+  return true;
+};
 export const resumeIdleWaiters = (busy: boolean, pendingAction: boolean, waiters: Array<() => void>) => {
   if (!isVoiceTurnBlocked(busy, pendingAction)) waiters.splice(0).forEach((resume) => resume());
 };
 export const isVoiceTurnCurrent = (queuedGeneration: number, currentGeneration: number) => queuedGeneration === currentGeneration;
+export const isVoiceConfirmationCurrent = (capturedAction: unknown, currentAction: unknown, capturedExternalToken: unknown, currentExternalToken: unknown) => capturedAction === currentAction && capturedExternalToken === currentExternalToken;
 export const voiceTranscriptForGeneration = (capturedGeneration: number, currentGeneration: number, transcript: string) =>
   capturedGeneration === currentGeneration ? transcript : null;
 export const editTargetForSubmission = (editingMessageId: string | null, voiceRouting: boolean) => voiceRouting ? null : editingMessageId;

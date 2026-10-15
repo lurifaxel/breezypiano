@@ -107,6 +107,7 @@ import { createEmptyScoreGraph, normalizeScoreDraft, SCORE_TICKS_PER_QUARTER, ty
 import { prepareSongsForStorage, projectScoreToSongSections } from '@/lib/score-song-storage';
 import { buildSongChordOverview, parseSongKey, songKeyForEdit, songKeyFromSignature, transposeSongKey } from '@/lib/song-chord-overview';
 import { describeAiAction, type AiAction } from '@/lib/ai-actions';
+import { handleSongDeletionVoiceConfirmation } from '@/lib/voice-turn';
 import { normalizeSpotifyTrackUrl, spotifyTrackUri } from '@/lib/spotify';
 import { applyScoreCommand } from '@/lib/score-commands';
 import { AccountSettings } from '@/app/components/account-settings';
@@ -1618,6 +1619,8 @@ export function ChordExplorer({
   const groupLongPressTimerRef = useRef<number | null>(null);
   const [songTitle, setSongTitle] = useState('');
   const [songArtist, setSongArtist] = useState('');
+  const [pendingSongDeletion, setPendingSongDeletion] = useState<{ songId: string; sectionId?: string } | null>(null);
+  const [aiActionConfirmationPending, setAiActionConfirmationPending] = useState(false);
   const [spotifyPromptSongId, setSpotifyPromptSongId] = useState<string | null>(null);
   const [spotifyUrlDraft, setSpotifyUrlDraft] = useState('');
   const [spotifyUrlError, setSpotifyUrlError] = useState<string | null>(null);
@@ -3120,6 +3123,52 @@ export function ChordExplorer({
     setSongMenuOpen(false);
   };
 
+  const requestSongDeletion = (songId: string) => {
+    setPendingSongDeletion({ songId });
+    setSongMenuOpen(false);
+    logAppEvent('song.delete.confirmation_requested', { songId });
+  };
+
+  const requestSectionDeletion = (songId: string, sectionId: string) => {
+    setPendingSongDeletion({ songId, sectionId });
+    logAppEvent('song.section.delete.confirmation_requested', { songId, sectionId });
+  };
+
+  const cancelSongDeletion = () => {
+    if (pendingSongDeletion) logAppEvent(pendingSongDeletion.sectionId ? 'song.section.delete.cancelled' : 'song.delete.cancelled', { songId: pendingSongDeletion.songId, sectionId: pendingSongDeletion.sectionId });
+    setPendingSongDeletion(null);
+  };
+
+  const confirmSongDeletion = () => {
+    if (!pendingSongDeletion) return;
+    const { songId, sectionId } = pendingSongDeletion;
+    if (sectionId) removeSongSection(songId, sectionId);
+    else deleteSong(songId);
+    logAppEvent(sectionId ? 'song.section.delete.confirmed' : 'song.delete.confirmed', { songId, sectionId });
+    setPendingSongDeletion(null);
+  };
+
+  const describeActionForConfirmation = (action: AiAction) => describeAiAction(action, (id, songId) => {
+    const song = songs.find((item) => item.id === id);
+    if (song) return song.title || 'Untitled song';
+    const targetSong = songs.find((item) => item.id === songId);
+    const section = songId
+      ? targetSong?.sections.find((item) => item.id === id)
+      : songs.flatMap((item) => item.sections).find((item) => item.id === id);
+    if (section) return section.name || 'Section';
+    const midiDevice = [...midiInputs, ...midiOutputs].find((device) => device.id === id);
+    if (midiDevice) return midiDevice.name || id;
+    const measure = targetSong?.score?.measures.find((item) => item.id === id);
+    if (measure) return `${targetSong?.sections.find((item) => item.id === measure.sectionId)?.name || 'Section'}, measure ${measure.index + 1}`;
+    const result = guidedResults.find((item) => item.id === id);
+    if (result) {
+      const resultSong = songs.find((item) => item.id === result.songId);
+      const resultSection = resultSong?.sections.find((item) => item.id === result.sectionId);
+      return `${resultSong?.title ?? 'Song'}, ${resultSection?.name || 'Section'}, ${result.targetChord}, ${new Date(result.timestamp).toLocaleString()}`;
+    }
+    return songGroups.find((group) => group.id === id)?.name;
+  });
+
   const applyAiAction = (action: AiAction, diagnosticContext: { requestId?: string; responseId?: string } = {}) => {
     const done = () => ({ ok: true as const, summary: describeAiAction(action) });
     const fail = (error: string, details: Record<string, string | number | boolean | null> = {}) => {
@@ -3565,7 +3614,7 @@ export function ChordExplorer({
   const displayedView = activeView === 'settings' ? settingsReturnView : activeView;
   const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song flex w-full items-center rounded-lg ${displayedView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
     <button type="button" aria-current={displayedView === 'songs' && selectedSongId === song.id ? 'page' : undefined} onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className={`min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-xs ${displayedView === 'songs' && selectedSongId === song.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
-    <button type="button" aria-label={`Delete ${song.title}`} onClick={() => deleteSong(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
+    <button type="button" aria-label={`Delete ${song.title}`} onClick={() => requestSongDeletion(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
   </div>;
 
   const renderSongGroup = (group: SongGroup) => {
@@ -3968,7 +4017,7 @@ export function ChordExplorer({
           <div data-testid="section-header-actions" className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100">
             <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button>
             <button type="button" aria-label={`Play ${section.name || 'section'} chords`} title="Play section chords" onClick={() => { void playSongSection(section); }} disabled={!chords.length} className="rounded p-1 text-muted-foreground transition-colors hover:text-primary focus-visible:text-primary disabled:cursor-not-allowed disabled:opacity-30"><Volume2 className="size-4" /></button>
-            <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => removeSongSection(song.id, section.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3.5" /></button>
+            <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => requestSectionDeletion(song.id, section.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3.5" /></button>
           </div>
         </div>
       </div>
@@ -4110,6 +4159,9 @@ export function ChordExplorer({
     ...(displayedView === 'songs' ? songSequencePlayedNotes : []),
     ...midiHeldNotes,
   ])];
+  const pendingDeletionSong = pendingSongDeletion ? songs.find((song) => song.id === pendingSongDeletion.songId) : undefined;
+  const pendingDeletionSection = pendingSongDeletion?.sectionId ? pendingDeletionSong?.sections.find((section) => section.id === pendingSongDeletion.sectionId) : undefined;
+  if (pendingSongDeletion && (!pendingDeletionSong || (pendingSongDeletion.sectionId && !pendingDeletionSection))) setPendingSongDeletion(null);
 
   return (
     <main data-app-shell className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -4133,7 +4185,7 @@ export function ChordExplorer({
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
               <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">{selectedSongForHeader ? <><div className="min-w-36"><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></div></> : <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>}</div>
               {selectedSongForHeader ? <div id="song-header-controls" data-testid="song-header-controls" className="basis-full min-w-0 lg:ml-auto lg:basis-auto lg:flex-1" /> : null}
-              {displayedView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => deleteSong(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
+              {displayedView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => requestSongDeletion(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>
           </header>
 
@@ -4566,6 +4618,18 @@ export function ChordExplorer({
           </form>
         </DialogContent>
       </Dialog>
+      <Dialog open={Boolean(!aiActionConfirmationPending && pendingDeletionSong && (!pendingSongDeletion?.sectionId || pendingDeletionSection))} onOpenChange={(open) => { if (!open) cancelSongDeletion(); }}>
+        <DialogContent data-testid="song-deletion-confirmation">
+          <DialogHeader>
+            <DialogTitle>{pendingDeletionSection ? `Delete “${pendingDeletionSection.name || 'Section'}”?` : `Delete “${pendingDeletionSong?.title || 'Untitled song'}”?`}</DialogTitle>
+            <DialogDescription>{pendingDeletionSection ? `This will remove the section from “${pendingDeletionSong?.title || 'Untitled song'}”.` : 'This will remove the song and all of its sections.'}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={cancelSongDeletion}>Cancel</Button>
+            <Button type="button" variant="destructive" onClick={confirmSongDeletion}>{pendingDeletionSection ? 'Delete section' : 'Delete song'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AiCoach
         apiKey={openAiKey}
         aiVoiceEnabled={aiVoiceEnabled}
@@ -4584,6 +4648,10 @@ export function ChordExplorer({
         memories={aiMemories}
         onMemoriesChange={updateAiMemories}
         onAction={applyAiAction}
+        describeActionForConfirmation={describeActionForConfirmation}
+        onConfirmationPendingChange={setAiActionConfirmationPending}
+        voiceConfirmationToken={pendingSongDeletion}
+        onVoiceConfirmation={(transcript) => handleSongDeletionVoiceConfirmation(pendingSongDeletion?.sectionId ? 'delete_section' : pendingSongDeletion ? 'delete_song' : undefined, transcript, confirmSongDeletion, cancelSongDeletion)}
         activityEnabled={typeof window === 'undefined' ? true : includeActivitySummary(window.localStorage, process.env.NODE_ENV)}
         activityUserId={activityUserId}
         onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined))}

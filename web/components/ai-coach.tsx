@@ -20,7 +20,7 @@ import { readAllPracticeActivity } from '@/lib/practice-activity-store';
 import { aiActionSpeech, shouldSpeakAiResponse, speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
 import { createVoiceClipSegmenter, encodeMonoPcmWav, type VoiceAudioClip } from '@/lib/voice-clip';
-import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, preservedDictationFromCalls, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceTranscriptForGeneration, waitForRequestIdle } from '@/lib/voice-turn';
+import { actionFailureMessage, appendVoiceDraftText, AUTO_SEND_SILENCE_MS, canAutoSendDraft, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, hasVoiceReplyOutput, isActionableTranscriptionFailure, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, isVoiceConfirmationCurrent, preservedDictationFromCalls, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceTranscriptForGeneration, waitForRequestIdle } from '@/lib/voice-turn';
 import { addFunctionCallAlias, canonicalFunctionCallId } from '@/lib/ai-stream';
 import type { AiActionResult, AiReadRequest } from '@/lib/ai-capabilities';
 import { addMemory, recallMemories, type AiMemory, type AiMemoryCategory } from '@/lib/ai-memory';
@@ -36,6 +36,9 @@ import { getVoiceTraceVisibility, subscribeVoiceTraceVisibility } from '@/lib/vo
 import { getVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
 
 type Citation = { url: string; title?: string };
+const confirmationPrompt = (action: AiAction) => action.type === 'delete_song' || action.type === 'delete_section'
+  ? `Say “confirm” or “${action.type === 'delete_song' ? 'delete song' : 'delete section'}”, or “cancel”.`
+  : 'Please confirm the action in the dialog.';
 
 type AiCoachProps = {
   context: unknown;
@@ -47,6 +50,10 @@ type AiCoachProps = {
   midiActive: boolean;
   inputNotes: number[];
   onAction: (action: AiAction, diagnosticContext?: { requestId?: string; responseId?: string }) => AiActionResult;
+  describeActionForConfirmation?: (action: AiAction) => string;
+  onVoiceConfirmation?: (transcript: string) => boolean;
+  onConfirmationPendingChange?: (pending: boolean) => void;
+  voiceConfirmationToken?: unknown;
   onReadCapability: (request: AiReadRequest) => Record<string, unknown> | Promise<Record<string, unknown>>;
   activityEnabled?: boolean;
   activityUserId?: string | null;
@@ -350,7 +357,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, onReadCapability, activityEnabled = true, activityUserId, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, describeActionForConfirmation, onVoiceConfirmation, onConfirmationPendingChange, voiceConfirmationToken, onReadCapability, activityEnabled = true, activityUserId, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -413,6 +420,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const draftAttachmentsRef = useRef<ChatAttachment[]>([]);
   const pendingAttachmentUploadsRef = useRef(0);
   const pendingActionRef = useRef<AiAction | null>(null);
+  const voiceConfirmationRef = useRef(onVoiceConfirmation);
+  const voiceConfirmationTokenRef = useRef(voiceConfirmationToken);
+  const pendingConfirmationCallbacksRef = useRef({ accept: () => {}, cancel: () => {} });
   const chatRequestGenerationRef = useRef(0);
   const failedUserIdRef = useRef<string | null>(null);
   const failedAttachmentIdsRef = useRef(new Set<string>());
@@ -617,6 +627,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     busyRef.current = false;
     setPendingAction(null);
     pendingActionRef.current = null;
+    onConfirmationPendingChange?.(false);
     setPendingActionContext({});
     showRequestStatus('');
     discardDraftAttachments([
@@ -644,7 +655,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     setAttachmentError(null);
     setError(null);
     resumeIdleWaiters(false, false, requestIdleWaitersRef.current);
-  }, [discardDraftAttachments, showRequestStatus]);
+  }, [discardDraftAttachments, onConfirmationPendingChange, showRequestStatus]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -942,17 +953,20 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     else if (editOriginalAttachmentIdsRef.current.includes(id) && !removedAttachmentIdsRef.current.includes(id)) removedAttachmentIdsRef.current.push(id);
   };
 
-  function appendTranscript(transcript: string) {
+  function appendTranscript(transcript: string, capturedConfirmation?: { action: AiAction | null; externalToken: unknown }) {
     if (!transcript) return;
     logAppEvent('ai.transcription.completed', { transcriptLength: transcript.length });
     logLocalAppEvent('ai.transcription.result_trace', { transcript });
+    const confirmationIsCurrent = !capturedConfirmation || isVoiceConfirmationCurrent(capturedConfirmation.action, pendingActionRef.current, capturedConfirmation.externalToken, voiceConfirmationTokenRef.current);
+    if (confirmationIsCurrent && !pendingActionRef.current && voiceConfirmationRef.current?.(transcript)) return;
+    if (confirmationIsCurrent && handleSongDeletionVoiceConfirmation(pendingActionRef.current?.type, transcript, pendingConfirmationCallbacksRef.current.accept, pendingConfirmationCallbacksRef.current.cancel)) return;
     voiceTranscriptQueueRef.current.push({ transcript, generation: chatRequestGenerationRef.current });
     void processVoiceTranscriptQueue();
   }
 
-  function completeVoiceTranscript(index: number, transcript: string | null) {
+  function completeVoiceTranscript(index: number, transcript: string | null, capturedConfirmation: { action: AiAction | null; externalToken: unknown }) {
     for (const readyTranscript of orderedVoiceResultsRef.current.complete(index, transcript)) {
-      if (readyTranscript) appendTranscript(readyTranscript);
+      if (readyTranscript) appendTranscript(readyTranscript, capturedConfirmation);
     }
   }
 
@@ -1131,6 +1145,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
     const submitClip = (clip: VoiceAudioClip) => {
       const chatGeneration = chatRequestGenerationRef.current;
+      const capturedConfirmation = { action: pendingActionRef.current, externalToken: voiceConfirmationTokenRef.current };
       const resultIndex = nextVoiceResultIndexRef.current++;
       const wav = encodeMonoPcmWav(clip.samples, audioContext.sampleRate);
       const durationMs = Math.round(clip.samples.length / audioContext.sampleRate * 1_000);
@@ -1177,9 +1192,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
           const transcript = payload.text?.trim() ?? '';
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'transcribed', status: responseStatus ?? 200, failureStage: null, transcript });
-          completeVoiceTranscript(resultIndex, voiceTranscriptForGeneration(chatGeneration, chatRequestGenerationRef.current, transcript));
+          completeVoiceTranscript(resultIndex, voiceTranscriptForGeneration(chatGeneration, chatRequestGenerationRef.current, transcript), capturedConfirmation);
         } catch (error) {
-          completeVoiceTranscript(resultIndex, null);
+          completeVoiceTranscript(resultIndex, null, capturedConfirmation);
           setError(isActionableTranscriptionFailure(responseStatus, responseError) ?? transcriptionRetryMessage);
           setOpen(true);
           archiveClip({ capturedAt: new Date().toISOString(), durationMs, sampleRate: audioContext.sampleRate, endReason: clip.reason, outcome: 'failed', status: responseStatus ?? null, failureStage, transcript: '' });
@@ -1608,7 +1623,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : emptyResponseMessage), citations: payload.citations, visuals } : message));
         if (action) {
-          if (requiresAiConfirmation(action)) { logVoiceConfirmationRequested(action, requestId, voiceRouting); pendingActionRef.current = action; setPendingAction(action); setOpen(true); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting }); queueSpeech('Please confirm the action in the dialog.', true); showRequestStatus('Please confirm the action in the dialog.'); }
+          if (requiresAiConfirmation(action)) { logVoiceConfirmationRequested(action, requestId, voiceRouting); pendingActionRef.current = action; onConfirmationPendingChange?.(true); setPendingAction(action); setOpen(true); setPendingActionContext({ requestId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting }); queueSpeech(confirmationPrompt(action), true); showRequestStatus('Please confirm the action in the dialog.'); }
           else {
             dispatchAction(action, requestId, undefined, voiceRouting, content, userMessage.id, answer);
           }
@@ -1890,10 +1905,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           setMessages((current) => showVoiceMessageInChat(current, userMessage.id));
           logVoiceConfirmationRequested(action, requestId, true);
           pendingActionRef.current = action;
+          onConfirmationPendingChange?.(true);
           setPendingAction(action);
           setOpen(true);
           setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id, voiceRouting: true, preservedDictation });
-          queueSpeech('Please confirm the action in the dialog.', true);
+          queueSpeech(confirmationPrompt(action), true);
           showRequestStatus('Please confirm the action in the dialog.');
         } else if (action) voiceActionResult = dispatchAction(action, requestId, streamStats.responseId, true, content, userMessage.id, finalAnswer);
         if (hasReply) {
@@ -1914,7 +1930,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         logVoiceDecision(action ? 'action' : hasReply ? 'reply' : 'no_response', action ?? undefined);
       } else if (action) {
         if (action) {
-          if (requiresAiConfirmation(action)) { pendingActionRef.current = action; setPendingAction(action); setOpen(true); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id }); queueSpeech('Please confirm the action in the dialog.', true); showRequestStatus('Please confirm the action in the dialog.'); }
+          if (requiresAiConfirmation(action)) { pendingActionRef.current = action; onConfirmationPendingChange?.(true); setPendingAction(action); setOpen(true); setPendingActionContext({ requestId, responseId: streamStats.responseId, apiKey: currentApiKey, messages: requestMessages, latestUserText: content, userMessageId: userMessage.id }); queueSpeech(confirmationPrompt(action), true); showRequestStatus('Please confirm the action in the dialog.'); }
           else {
             dispatchAction(action, requestId, streamStats.responseId, false, content, userMessage.id, finalAnswer);
           }
@@ -2038,6 +2054,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const action = pendingAction;
     const actionContext = pendingActionContext;
     pendingActionRef.current = null;
+    onConfirmationPendingChange?.(false);
     setPendingAction(null);
     setPendingActionContext({});
     resumeQueuedVoiceTurns();
@@ -2075,6 +2092,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       logLocalAppEvent('ai.voice.command.result_trace', { requestId: pendingActionContext.requestId, action: voiceActionForLocalTrace(pendingAction), cancelled: true });
     }
     pendingActionRef.current = null;
+    onConfirmationPendingChange?.(false);
     if (pendingActionContext.voiceRouting) preserveVoiceDraft(pendingActionContext.preservedDictation ?? '');
     setPendingAction(null);
     setPendingActionContext({});
@@ -2082,6 +2100,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     queueSpeech('Action cancelled.', true);
     showRequestStatus('Action cancelled.', 5000);
   };
+
+  useLayoutEffect(() => {
+    voiceConfirmationRef.current = onVoiceConfirmation;
+    voiceConfirmationTokenRef.current = voiceConfirmationToken;
+    pendingConfirmationCallbacksRef.current = { accept: acceptAction, cancel: cancelPendingAction };
+  });
 
   const startEdit = (message: ChatMessage) => {
     editingDraftRef.current = { content: draft, attachments: draftAttachmentsRef.current };
@@ -2175,7 +2199,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {imagePreview ? <ImagePreviewDialog preview={imagePreview} onClose={closeImagePreview} onNavigate={(index) => setImagePreview((current) => current ? { ...current, index } : current)} /> : null}
-      {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={cancelPendingAction}>Cancel</Button></div></dialog> : null}
+      {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeActionForConfirmation?.(pendingAction) ?? describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={cancelPendingAction}>Cancel</Button></div></dialog> : null}
       {pendingChatDeleteId ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-red-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm chat deletion"><p className="font-medium">Delete this chat?</p><p className="mt-1 text-muted-foreground">Its messages will be removed from this browser.</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="destructive" onClick={confirmChatDelete}>Delete</Button><Button type="button" size="sm" variant="outline" onClick={() => setPendingChatDeleteId(null)}>Cancel</Button></div></dialog> : null}
     </div>
     <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get('message'); void send(typeof value === 'string' ? value : ''); }}>

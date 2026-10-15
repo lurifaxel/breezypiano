@@ -1,5 +1,6 @@
 import { normalizeSpotifyTrackUrl } from './spotify.ts';
 import { parseSongKey } from './song-chord-overview.ts';
+import { progressionChordCount } from './song-edit.ts';
 
 export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
 
@@ -77,51 +78,74 @@ const isValidSequenceNotes = (value: unknown): value is Array<{ pitch: number; s
 
 export const isDestructiveAiAction = (action: AiAction) => destructiveActions.has(action.type);
 export const requiresAiConfirmation = (action: AiAction) => !immediatelySafeActions.has(action.type);
+const chordCountCopy = (count: number) => `${count} ${count === 1 ? 'chord' : 'chords'}`;
 
-export const describeAiAction = (action: AiAction) => {
+export const describeAiAction = (action: AiAction, nameForId: (id: string, songId?: string) => string | undefined = () => undefined) => {
+  const named = (id: string, kind: string, songId?: string) => {
+    const name = nameForId(id, songId);
+    return name ? `${kind} “${name}”` : kind;
+  };
   switch (action.type) {
-    case 'navigate': return `Open ${action.view}${action.songId ? ` for song ${action.songId}` : ''}`;
+    case 'navigate': return `Open ${action.view}${action.songId ? ` for ${named(action.songId, 'song')}` : ''}`;
     case 'manage_chat': return `Chat ${action.command}`;
     case 'interact_with_dialog': return `${action.operation} ${action.label} in the open dialog`;
-    case 'create_song': return `Create song “${action.title}” by ${action.artist}`;
-    case 'set_song_spotify': return `Set Spotify track for song ${action.songId}`;
-    case 'rename_song': return `Update song ${action.songId}`;
-    case 'add_section': return `Add section “${action.name}” to song ${action.songId}`;
-    case 'set_section_lyrics': return `Set lyrics for section ${action.sectionId}`;
-    case 'set_chord_groups': return `Set left and right chord groups in section ${action.sectionId}`;
-    case 'clone_section': return `Clone section ${action.sectionId}`;
-    case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.chord}`;
-    case 'add_chord': return `Add ${action.chord} to section ${action.sectionId}`;
-    case 'add_sequence': return `Add a ${action.notes.length}-note sequence to section ${action.sectionId}`;
+    case 'create_song': {
+      const chordCount = action.sections?.reduce((count, section) => count + progressionChordCount(section.progression), 0) ?? 0;
+      return `Create song “${action.title}” by ${action.artist}${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''}`;
+    }
+    case 'set_song_spotify': return `Set Spotify track for ${named(action.songId, 'song')}`;
+    case 'rename_song': {
+      const song = named(action.songId, 'song');
+      const changes = [
+        ...(action.title === undefined ? [] : [action.title ? `set title to “${action.title}”` : 'clear the title']),
+        ...(action.artist === undefined ? [] : [action.artist ? `set artist to “${action.artist}”` : 'clear the artist']),
+      ];
+      return `Update ${song}: ${changes.join(' and ')}`;
+    }
+    case 'add_section': {
+      const chordCount = progressionChordCount(action.progression);
+      return `Add section “${action.name}”${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''} to ${named(action.songId, 'song')}`;
+    }
+    case 'set_section_lyrics': return `Set lyrics for ${named(action.sectionId, 'section', action.songId)}`;
+    case 'set_chord_groups': return `Set chord groups in ${named(action.sectionId, 'section', action.songId)}`;
+    case 'clone_section': return `Copy ${named(action.sectionId, 'section', action.songId)}`;
+    case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.chord}`;
+    case 'add_chord': return `Add ${action.chord} to ${named(action.sectionId, 'section', action.songId)}`;
+    case 'add_sequence': return `Add a ${action.notes.length}-note sequence to ${named(action.sectionId, 'section', action.songId)}`;
     case 'pin_chord': return `Pin chord ${action.chord}`;
-    case 'transpose_song': return `Transpose song ${action.songId} by ${action.semitones} semitones`;
-    case 'set_section_repeats': return `Set section ${action.sectionId} to repeat ${action.repeats} times`;
-    case 'set_repeat_region': return `Repeat measures ${action.startMeasureId} through ${action.endMeasureId} ${action.times} times`;
-    case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in section ${action.sectionId} to ${action.mode} mode`;
-    case 'rename_section': return `Rename section ${action.sectionId} to “${action.name}”`;
-    case 'rename_song_group': return `Rename song group ${action.groupId} to “${action.name}”`;
-    case 'reorder_chords': return `Move chord ${action.sourceIndex + 1} in section ${action.sectionId}`;
-    case 'group_chords': return `Group chords ${action.firstIndex + 1} and ${action.secondIndex + 1}`;
+    case 'transpose_song': return `Transpose ${named(action.songId, 'song')} by ${action.semitones} semitones`;
+    case 'set_section_repeats': return `Set ${named(action.sectionId, 'section', action.songId)} to repeat ${action.repeats} times`;
+    case 'set_repeat_region': {
+      const startMeasure = nameForId(action.startMeasureId, action.songId);
+      const endMeasure = nameForId(action.endMeasureId, action.songId);
+      const range = startMeasure && endMeasure ? `${startMeasure} through ${endMeasure}` : 'the specified measure range';
+      return `Repeat ${range} in ${named(action.songId, 'song')} ${action.times} times`;
+    }
+    case 'set_chord_mode': return `Set chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.mode} mode`;
+    case 'rename_section': return `Rename ${named(action.sectionId, 'section', action.songId)} to “${action.name}”`;
+    case 'rename_song_group': return `Rename ${named(action.groupId, 'song group')} to “${action.name}”`;
+    case 'reorder_chords': return `Move chord ${action.sourceIndex + 1} in ${named(action.sectionId, 'section', action.songId)}`;
+    case 'group_chords': return `Group chords ${action.firstIndex + 1} and ${action.secondIndex + 1} in ${named(action.sectionId, 'section', action.songId)}`;
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
     case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
-    case 'set_song_bpm': return `Set song ${action.songId} to ${action.bpm} BPM`;
-    case 'set_song_playback': return `${action.playing ? 'Start' : 'Stop'} playback for song ${action.songId}`;
-    case 'set_song_playing': return `${action.playing ? 'Start' : 'Stop'} song ${action.songId}`;
-    case 'set_song_wait_for_notes': return `Set wait-for-notes mode ${action.waitForNotes ? 'on' : 'off'} for song ${action.songId}`;
-    case 'set_midi_device': return `Select MIDI ${action.kind} ${action.deviceId || 'automatically'}`;
+    case 'set_song_bpm': return `Set ${named(action.songId, 'song')} tempo to ${action.bpm} BPM`;
+    case 'set_song_playback': return `${action.playing ? 'Start' : 'Stop'} song playback`;
+    case 'set_song_playing': return `${action.playing ? 'Start' : 'Stop'} song playback`;
+    case 'set_song_wait_for_notes': return `Turn wait-for-notes mode ${action.waitForNotes ? 'on' : 'off'}`;
+    case 'set_midi_device': return `Select MIDI ${action.kind} ${action.deviceId ? named(action.deviceId, 'device') : 'automatically'}`;
     case 'refresh_midi': return 'Refresh MIDI devices';
-    case 'set_song_visual_mode': return `Show song ${action.songId} in ${action.mode} mode`;
-    case 'set_song_chord_overview': return `${action.expanded ? 'Expand' : 'Collapse'} chord overview for song ${action.songId}`;
-    case 'set_song_chord_pane_split': return `Set song overview width to ${action.overviewPercent}% for song ${action.songId}`;
-    case 'set_song_key_editor': return `${action.operation} song key editor for song ${action.songId}`;
-    case 'move_song_to_group': return `Move song ${action.songId} to group ${action.groupId}`;
-    case 'group_songs': return `Group songs ${action.firstSongId} and ${action.secondSongId}`;
-    case 'delete_song': return `Delete song ${action.songId}`;
-    case 'delete_section': return `Delete section ${action.sectionId} from song ${action.songId}`;
-    case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from section ${action.sectionId}`;
-    case 'delete_song_group': return `Delete song group ${action.groupId}`;
-    case 'delete_guided_result': return `Delete guided result ${action.resultId}`;
+    case 'set_song_visual_mode': return `Show ${named(action.songId, 'song')} in ${action.mode} mode`;
+    case 'set_song_chord_overview': return `${action.expanded ? 'Expand' : 'Collapse'} chord overview`;
+    case 'set_song_chord_pane_split': return `Set song overview width to ${action.overviewPercent}%`;
+    case 'set_song_key_editor': return `${action.operation} song key editor`;
+    case 'move_song_to_group': return `Move ${named(action.songId, 'song')} to ${named(action.groupId, 'song group')}`;
+    case 'group_songs': return `Group ${named(action.firstSongId, 'song')} and ${named(action.secondSongId, 'song')}`;
+    case 'delete_song': return `Delete ${named(action.songId, 'song')}`;
+    case 'delete_section': return `Delete ${named(action.sectionId, 'section', action.songId)} from ${named(action.songId, 'song')}`;
+    case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from ${named(action.sectionId, 'section', action.songId)}`;
+    case 'delete_song_group': return `Delete ${named(action.groupId, 'song group')}`;
+    case 'delete_guided_result': return `Delete ${named(action.resultId, 'practice result')}`;
   }
 };
 

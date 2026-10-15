@@ -70,6 +70,8 @@ const parseProgression = (progression: string): ProgressionChord[] => {
   return chords;
 };
 
+export const progressionChordCount = (progression?: string) => progression ? parseProgression(progression).length : 0;
+
 const serializeProgression = (chords: ProgressionChord[]) =>
   chords.map((chord) => `${chord.name}${chord.repeats ? ` ×${chord.repeats}` : ''}`).join(' ');
 

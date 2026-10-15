@@ -10,14 +10,40 @@ void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   assert.equal(requiresAiConfirmation(edit), true);
   assert.equal(requiresAiConfirmation({ type: 'play_chord', chord: 'C' }), false);
   assert.equal(isDestructiveAiAction(deletion), true);
-  assert.match(describeAiAction(deletion), /Delete song song-1/);
+  assert.equal(describeAiAction(deletion), 'Delete song');
+  assert.equal(describeAiAction(deletion, () => 'Autumn Leaves'), 'Delete song “Autumn Leaves”');
   assert.deepEqual(validateAiAction(edit), edit);
+});
+
+void test('SONG-DELETE-002: confirmation copy uses names and summarizes sequences by count', () => {
+  const sequence = { type: 'add_sequence', songId: 'song-1', sectionId: 'section-1', notes: Array.from({ length: 10 }, (_, index) => ({ pitch: 60 + index, start: index, duration: 1 })) } as const;
+  const name = (id: string) => ({ 'song-1': 'Autumn Leaves', 'section-1': 'Verse' })[id];
+  assert.equal(describeAiAction(sequence, name), 'Add a 10-note sequence to section “Verse”');
+  assert.equal(describeAiAction({ type: 'delete_section', songId: 'song-1', sectionId: 'section-1' }, name), 'Delete section “Verse” from song “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C G Am F Dm Em F G' }, name), 'Add section “Bridge” with 8 chords to song “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C ×4' }, name), 'Add section “Bridge” with 1 chord to song “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'add_section', songId: 'song-1', name: 'Bridge', progression: 'C nonsense' }, name), 'Add section “Bridge” with 1 chord to song “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', artist: 'Billie Holiday' }, name), 'Update song “Autumn Leaves”: set artist to “Billie Holiday”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: 'Autumn Leaves' }, name), 'Update song “Autumn Leaves”: set title to “Autumn Leaves”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: 'Autumn Leaves', artist: 'Billie Holiday' }, name), 'Update song “Autumn Leaves”: set title to “Autumn Leaves” and set artist to “Billie Holiday”');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: '' }, name), 'Update song “Autumn Leaves”: clear the title');
+  assert.equal(describeAiAction({ type: 'rename_song', songId: 'song-1', title: '', artist: 'New Artist' }, name), 'Update song “Autumn Leaves”: clear the title and set artist to “New Artist”');
+  const scopedName = (id: string, songId?: string) => id === 'song-2' ? 'Second Song' : id === 'section-1' && songId === 'song-2' ? 'Second Verse' : name(id);
+  assert.equal(describeAiAction({ type: 'delete_section', songId: 'song-2', sectionId: 'section-1' }, scopedName), 'Delete section “Second Verse” from song “Second Song”');
+  assert.equal(describeAiAction({ type: 'add_chord', songId: 'song-2', sectionId: 'section-1', chord: 'Am' }, scopedName), 'Add Am to section “Second Verse”');
+  assert.equal(describeAiAction({ type: 'set_repeat_region', songId: 'song-2', repeatId: 'repeat-1', startMeasureId: 'start-id', endMeasureId: 'end-id', times: 4 }, (id) => ({ 'song-2': 'Second Song', 'start-id': 'Verse, measure 2', 'end-id': 'Chorus, measure 4' })[id]), 'Repeat Verse, measure 2 through Chorus, measure 4 in song “Second Song” 4 times');
+  assert.equal(describeAiAction({ type: 'delete_guided_result', resultId: 'result-1' }, (id) => id === 'result-1' ? 'Autumn Leaves, Verse, Am, Oct 14 at 8 PM' : undefined), 'Delete practice result “Autumn Leaves, Verse, Am, Oct 14 at 8 PM”');
+  assert.equal(describeAiAction({ type: 'set_song_bpm', songId: 'song-2', bpm: 100 }, scopedName), 'Set song “Second Song” tempo to 100 BPM');
+  assert.equal(describeAiAction({ type: 'set_song_visual_mode', songId: 'song-2', mode: 'notes' }, scopedName), 'Show song “Second Song” in notes mode');
+  assert.equal(describeAiAction({ type: 'set_midi_device', kind: 'input', deviceId: 'piano-in' }, (id) => id === 'piano-in' ? 'Studio Piano' : undefined), 'Select MIDI input device “Studio Piano”');
+  assert.equal(describeAiAction({ type: 'rename_song_group', groupId: 'group-2', name: 'Practice' }, (id) => id === 'group-2' ? 'Warmups' : undefined), 'Rename song group “Warmups” to “Practice”');
+  assert.equal(describeAiAction({ type: 'group_chords', songId: 'song-2', sectionId: 'section-1', firstIndex: 0, secondIndex: 3 }, scopedName), 'Group chords 1 and 4 in section “Second Verse”');
 });
 
 void test('SONG-VIEW-022: voice can start or stop song playback without confirmation', () => {
   const action = { type: 'set_song_playback', songId: 'song-1', playing: true } as const;
   assert.equal(requiresAiConfirmation(action), false);
-  assert.equal(describeAiAction(action), 'Start playback for song song-1');
+  assert.equal(describeAiAction(action), 'Start song playback');
   assert.deepEqual(validateAiAction(action), action);
 });
 
@@ -97,7 +123,8 @@ void test('SONG-AI-SEQ-001: appends an ordered AI sequence as one timed shard', 
   const action = { type: 'add_sequence', songId: 'imagine', sectionId: 'intro', notes: sequence } as const;
   assert.deepEqual(validateAiAction(action), action);
   assert.equal(requiresAiConfirmation(action), true);
-  assert.match(describeAiAction(action), /4-note sequence.*intro/i);
+  assert.match(describeAiAction(action), /4-note sequence/);
+  assert.doesNotMatch(describeAiAction(action), /intro|song-1/i);
   assert.equal(validateAiAction({ ...action, notes: [{ ...sequence[0], pitch: 10 }] }), null);
   assert.equal(validateAiAction({ ...action, notes: [{ ...sequence[0], duration: 0 }] }), null);
   assert.equal(validateAiAction({ ...action, notes: [sequence[1], sequence[0]] }), null);
