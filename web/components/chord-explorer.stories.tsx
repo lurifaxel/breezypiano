@@ -1340,6 +1340,8 @@ export const SectionPlaybackPrimaryHighlight: Story = {
     await expect(current?.className).toContain('bg-primary');
     await expect(current?.className).toContain('text-primary-foreground');
     await expect(following?.className).toContain('border-primary');
+    const globalPiano = canvasElement.querySelector('[data-testid="global-piano-dock"]');
+    await expect(globalPiano?.querySelectorAll('[data-played="true"]').length, 'SONG-PLAY-026: The global piano highlights the sounding section chord in gray.').toBeGreaterThan(0);
   },
 };
 
