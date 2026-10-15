@@ -1670,6 +1670,7 @@ export function ChordExplorer({
   const metronomeTimerRef = useRef<number | null>(null);
   const songCountInTimersRef = useRef(new Map<string, number>());
   const metronomeBeatRef = useRef(0);
+  const selectedSongMetronomeEnabledRef = useRef(true);
   const fallingPlaybackElapsedRef = useRef<Record<string, number>>({});
   const fallingPlaybackBpmRef = useRef<Record<string, number>>({});
   const fallingPlaybackCursorRef = useRef<Record<string, number>>({});
@@ -1760,6 +1761,7 @@ export function ChordExplorer({
   );
   const selectedSongUpcomingChord = selectedSongGuideChords[selectedSongGuideIndex] ?? null;
   const selectedSongMetronomeEnabled = !selectedSongId || songMetronomeEnabled[selectedSongId] !== false;
+  const selectedSongBpm = normalizeSongBpm(selectedSong?.bpm);
   const selectedSongGuideIsPlaying = Boolean(selectedSongId && songGuidePlaying[selectedSongId])
     && ((songVisualModes[selectedSongId ?? ''] ?? 'chords') === 'falling-notes' && selectedSongNoteEvents.length > 0
       || selectedSongGuideIndex < selectedSongGuideChords.length
@@ -1889,18 +1891,23 @@ export function ChordExplorer({
   }, []);
 
   useEffect(() => {
-    if (!selectedSongId || !selectedSongGuideIsPlaying || !selectedSongMetronomeEnabled) {
+    selectedSongMetronomeEnabledRef.current = selectedSongMetronomeEnabled;
+  }, [selectedSongMetronomeEnabled]);
+
+  useEffect(() => {
+    if (!selectedSongId || !selectedSongGuideIsPlaying) {
       if (metronomeTimerRef.current !== null) window.clearInterval(metronomeTimerRef.current);
       metronomeTimerRef.current = null;
       return;
     }
-    const song = songs.find((item) => item.id === selectedSongId);
-    const bpm = normalizeSongBpm(song?.bpm);
+    const bpm = selectedSongBpm;
     metronomeBeatRef.current = 0;
     const tick = () => {
       const beat = metronomeBeat(metronomeBeatRef.current);
-      logGuideEvent('metronomeBeat', { songId: selectedSongId, beat: beat.beat, accented: beat.accented });
-      playMetronomeTick(beat.accented);
+      if (selectedSongMetronomeEnabledRef.current) {
+        logGuideEvent('metronomeBeat', { songId: selectedSongId, beat: beat.beat, accented: beat.accented });
+        playMetronomeTick(beat.accented);
+      }
       metronomeBeatRef.current += 1;
     };
     tick();
@@ -1911,7 +1918,7 @@ export function ChordExplorer({
       metronomeTimerRef.current = null;
       logGuideEvent('metronomeCleanup', { songId: selectedSongId });
     };
-  }, [playMetronomeTick, selectedSongGuideIsPlaying, selectedSongId, selectedSongMetronomeEnabled, songs]);
+  }, [playMetronomeTick, selectedSongBpm, selectedSongGuideIsPlaying, selectedSongId]);
 
   useEffect(() => {
     if (!selectedSongId || !selectedSong || !songGuidePlaying[selectedSongId] || !fallingPlaybackActiveRef.current[selectedSongId]) return;

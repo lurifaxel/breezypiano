@@ -518,6 +518,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 - SONG-LAYOUT-038: In the side-by-side Chords view, the chord overview and song sections scroll independently within their panes.
 - SONG-PLAY-035: Metronome on/off changes are recorded in guided-play diagnostics.
+- SONG-PLAY-036: Muting the audible metronome preserves the active guide's beat phase when sound is re-enabled.
 
 ## Guided diagnostics logging
 

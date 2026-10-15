@@ -523,7 +523,7 @@ export const FinalChordGuideAdvancesAfterPenultimateMatch: Story = {
 };
 
 export const ActiveChordGuide: Story = {
-  beforeEach: () => resetStoryData(song('Am F G')),
+  beforeEach: () => resetStoryData({ ...song('Am F G'), bpm: 120 }),
   play: async ({ canvasElement }) => {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Play song"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const playButton = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play song"]');
@@ -544,9 +544,18 @@ export const ActiveChordGuide: Story = {
     assertRequirement('SONG-KEYBOARD-006', !keyboard?.querySelector('[class*="opacity-"]'), 'Guided play does not mark upcoming chord keys.');
     assertRequirement('SONG-PLAY-019', Boolean(followingShard?.className.includes('border-white/10') && !followingShard.className.includes('border-teal-300')), 'The following chord shard keeps its usual appearance.');
     assertRequirement('SONG-PLAY-032', Boolean(metronome?.getAttribute('aria-pressed') === 'true'), 'The metronome starts enabled.');
+    const readMetronomeBeats = () => (JSON.parse(window.localStorage.getItem('breezypiano-diagnostics') ?? '[]') as Array<{ event: string; timestamp: string; context: { songId?: string; beat?: number; accented?: boolean } }>).filter((entry) => entry.event === 'metronomeBeat' && entry.context.songId === 'storybook-song');
+    for (let attempt = 0; attempt < 40 && readMetronomeBeats().length === 0; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const beatCountBeforeMute = readMetronomeBeats().length;
     await userEvent.click(metronome!);
     assertRequirement('SONG-PLAY-032', Boolean(canvasElement.querySelector('[aria-label="Turn metronome on"]')?.getAttribute('aria-pressed') === 'false'), 'The metronome toggle exposes its off state.');
+    await new Promise((resolve) => window.setTimeout(resolve, 1200));
+    assertRequirement('SONG-PLAY-032', readMetronomeBeats().length === beatCountBeforeMute, 'Muted metronome beats do not produce audible beat events.');
+    const resumeRequestedAt = Date.now();
     await userEvent.click(canvasElement.querySelector('[aria-label="Turn metronome on"]')!);
+    for (let attempt = 0; attempt < 20 && readMetronomeBeats().length === beatCountBeforeMute; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const resumedBeat = readMetronomeBeats()[beatCountBeforeMute];
+    assertRequirement('SONG-PLAY-036', Boolean(resumedBeat && resumedBeat.context.beat !== 1 && Date.parse(resumedBeat.timestamp) - resumeRequestedAt >= 150), 'Re-enabling the metronome resumes on the existing beat phase without an immediate reset tick.');
   },
 };
 
