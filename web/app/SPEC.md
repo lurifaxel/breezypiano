@@ -327,6 +327,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-006: OpenAI transcription uses local voice activity detection to upload speech segments while listening remains enabled.
 - AI-TRANSCRIBE-007: Local voice activity detection can capture persistent speech while MIDI notes are held, so users can talk while playing.
 - AI-TRANSCRIBE-008: The dictation control toggles continuous listening on and off.
+- AI-TRANSCRIBE-040: Stopping browser speech recognition prevents a queued automatic restart from reopening the microphone.
 - AI-TRANSCRIBE-009: Settings provides an opt-in dictated-text auto-send toggle, off by default; preserved dictation enters the composer and, when enabled, sends after 1.2 seconds of speech silence unless manually edited.
 - AI-TRANSCRIBE-010: While continuous dictation is active, finalized speech is routed for app commands or replies and never enters the composer draft.
 - AI-TRANSCRIBE-022: Every finalized continuous voice transcript is saved as a user chat message, including app commands; Jev-classified noise stays out of later AI context.
