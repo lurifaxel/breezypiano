@@ -21,3 +21,9 @@ Settings → Diagnostics to save submitted WAV clips and their transcripts under
 `web/artifacts/voice-clips/<clip-id>/`. The archive is Git-ignored and pruned to 30 days
 and 100 MB. To add a regression fixture, review its audio and transcript, then copy the
 clip into this directory and add its expected VAD outcome to `voice-activity.test.ts`.
+
+`continuous_two_utterances.wav` repeats `speech_short_phrase.wav` with 1.5 seconds of
+PCM silence between copies and a long silent tail. The tail keeps Chromium's looping
+fake microphone silent until the test stops capture. The browser harness stubs the
+resulting transcripts as “Open my songs” and “Open settings”; the recording supplies
+real capture and VAD input.

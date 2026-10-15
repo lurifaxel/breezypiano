@@ -163,10 +163,11 @@ export async function managedService(
   }
 }
 
-export async function startBrowser(scenario) {
+export async function startBrowser(scenario, { virtualMicrophonePath, outputDir: requestedOutputDir } = {}) {
   const root = process.env.BREEZYPIANO_RUN_DIR || resolve(webRoot, 'artifacts');
   await mkdir(root, { recursive: true });
-  const outputDir = await mkdtemp(resolve(root, scenario + '-'));
+  const outputDir = requestedOutputDir ?? await mkdtemp(resolve(root, scenario + '-'));
+  await mkdir(outputDir, { recursive: true });
   const sharedBaseUrl = process.env.BREEZYPIANO_SHARED_SERVER_URL;
   const baseUrl =
     sharedBaseUrl || 'http://127.0.0.1:' + (await availablePort());
@@ -224,6 +225,15 @@ export async function startBrowser(scenario) {
       ...(process.env.BREEZYPIANO_CHROME_PATH
         ? { executablePath: process.env.BREEZYPIANO_CHROME_PATH }
         : {}),
+      ...(virtualMicrophonePath
+        ? {
+            args: [
+              '--use-fake-device-for-media-stream',
+              '--use-fake-ui-for-media-stream',
+              `--use-file-for-fake-audio-capture=${virtualMicrophonePath}`,
+            ],
+          }
+        : {}),
     });
     const attach = (page) => {
       page.on('pageerror', (error) => browserErrors.push(error.message));
@@ -236,6 +246,8 @@ export async function startBrowser(scenario) {
     const newContext = browser.newContext.bind(browser);
     browser.newContext = async (...args) => {
       const context = await newContext(...args);
+      if (virtualMicrophonePath)
+        await context.grantPermissions(['microphone'], { origin: baseUrl });
       context.on('page', attach);
       return context;
     };
