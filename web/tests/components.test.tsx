@@ -31,7 +31,7 @@ import * as songNoteTimelineModule from '../lib/song-note-timeline';
 import { normalizeScoreDraft, type ScoreGraphDraft } from '../lib/score-graph';
 import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '../lib/global-keyboard-shortcuts';
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('SONG-PLAY-024: wait-for-notes setting', () => {
   it('exposes the current mode and keeps the toggle beside Play', () => {
@@ -188,6 +188,50 @@ describe('AI-CHAT-159: composer textarea surface', () => {
     expect(textarea.className).toContain('!bg-transparent');
     expect(textarea.className).toContain('focus-visible:!bg-transparent');
     expect(textarea.className).toContain('dark:!bg-transparent');
+  });
+});
+
+describe('AI-CHAT-148: busy composer send and stop controls', () => {
+  it('queues a submitted draft without stopping the active request and shows Stop after the draft clears', async () => {
+    const activeSignals: AbortSignal[] = [];
+    let finishFirstRequest: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { latestUserText?: string } : {};
+      if (!body.latestUserText) return Promise.resolve(Response.json({ text: 'Existing chat' }));
+      const signal = init?.signal as AbortSignal;
+      activeSignals.push(signal);
+      if (activeSignals.length === 1) return new Promise<Response>((resolve) => { finishFirstRequest = resolve; });
+      return new Promise<Response>((_resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message AI coach' }), { target: { value: 'First request' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByRole('button', { name: 'Stop AI request' });
+    expect(screen.queryByText('Thinking')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start transcription' }).parentElement?.querySelector('output')).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message AI coach' }), { target: { value: 'Next request' } });
+    expect(screen.getByRole('button', { name: 'Send message' })).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText('Next request')).toBeTruthy();
+    expect(screen.getByText('Queued')).toBeTruthy();
+    expect(activeSignals[0]?.aborted).toBe(false);
+    expect(screen.getByRole('button', { name: 'Stop AI request' })).toBeTruthy();
+
+    const responseBody = [
+      { type: 'response.output_text.delta', delta: 'Done.' },
+      { type: 'response.completed', response: { id: 'response-1', output: [{ content: [{ type: 'output_text', text: 'Done.' }] }] } },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
+    finishFirstRequest?.(new Response(responseBody, { headers: { 'content-type': 'text/event-stream' } }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Queued')).toBeNull();
+    expect(activeSignals[0]?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop AI request' }));
+    await waitFor(() => expect(activeSignals[1]?.aborted).toBe(true));
   });
 });
 

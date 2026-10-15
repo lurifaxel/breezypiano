@@ -22,16 +22,17 @@ const initialQueuedTurns = [
 
 function QueuedTurn({ text, index, onDelete, showDeleteControl = false }: { text: string; index: number; onDelete: () => void; showDeleteControl?: boolean }) {
   return (
-    <div data-testid="queued-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-9 text-zinc-300">
+    <div data-testid="queued-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-9 text-zinc-300">
       <p className="whitespace-pre-wrap break-words">{text}</p>
       <span className="mt-1 block text-[11px] text-zinc-500">Queued</span>
-      <Button type="button" variant="ghost" size="icon-sm" className={`absolute right-1 top-1 ${showDeleteControl ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100'}`} onClick={onDelete} aria-label={`Delete queued voice message ${index + 1}`} title="Delete queued voice message"><X className="size-3.5" /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" className={`absolute right-1 top-1 ${showDeleteControl ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100'}`} onClick={onDelete} aria-label={`Delete queued message ${index + 1}`} title="Delete queued message"><X className="size-3.5" /></Button>
     </div>
   );
 }
 
-function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spokenCancellation = false }: { confirmation?: boolean; showDeleteControl?: boolean; spokenCancellation?: boolean }) {
+function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spokenCancellation = false, draftWhileWorking = false }: { confirmation?: boolean; showDeleteControl?: boolean; spokenCancellation?: boolean; draftWhileWorking?: boolean }) {
   const [queuedTurns, setQueuedTurns] = useState(spokenCancellation ? initialQueuedTurns.slice(0, 1) : initialQueuedTurns);
+  const [draft, setDraft] = useState(draftWhileWorking ? 'Add a slower practice tempo.' : '');
 
   return (
     <main className="flex h-screen min-h-[720px] min-w-0 overflow-hidden bg-background font-sans text-foreground">
@@ -73,16 +74,17 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
           </dialog> : null}
         </section>
 
-        <form className="shrink-0 border-t border-white/10 p-3" onSubmit={(event) => event.preventDefault()}>
+        <form className="shrink-0 border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); if (!draft.trim()) return; setQueuedTurns((current) => [...current, { id: `queued-${current.length + 1}`, text: draft.trim() }]); setDraft(''); }}>
           <div className="app-input-surface rounded-xl border border-white/15 px-2.5">
-            <Textarea aria-label="Message AI coach" placeholder="Ask your coach…" className="max-h-40 min-h-16 min-w-0 resize-none border-0 !bg-transparent px-0 py-2 text-sm shadow-none focus-visible:border-transparent focus-visible:!bg-transparent focus-visible:ring-0 focus-visible:outline-none dark:!bg-transparent" />
+            <Textarea aria-label="Message AI coach" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask your coach…" className="max-h-40 min-h-16 min-w-0 resize-none border-0 !bg-transparent px-0 py-2 text-sm shadow-none focus-visible:border-transparent focus-visible:!bg-transparent focus-visible:ring-0 focus-visible:outline-none dark:!bg-transparent" />
             <div className="flex items-center gap-1 pb-1">
               <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label="Attach images"><ImagePlus /></Button>
               <span className="flex-1" />
-              <output className="max-w-48 truncate px-1 text-[11px] text-muted-foreground" aria-live="polite">{spokenCancellation ? 'Cancelled queued voice message.' : 'Thinking'}</output>
+              {spokenCancellation ? <output className="max-w-48 truncate px-1 text-[11px] text-muted-foreground" aria-live="polite">Cancelled queued message.</output> : null}
               <VoiceInputButton state="listening" level={0.25} onClick={() => {}} />
-              <Button type="submit" size="icon" className="size-9 rounded-full" aria-label="Send message"><Send /></Button>
-              <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label="Cancel AI request"><Square /></Button>
+              {draft.trim()
+                ? <Button type="submit" size="icon" className="size-9 rounded-full" aria-label="Send message"><Send /></Button>
+                : <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label="Stop AI request"><Square /></Button>}
             </div>
           </div>
         </form>
@@ -102,7 +104,29 @@ export const ActiveTurnWithQueuedMessages: Story = {
     await expect(canvas.getByText('I’m ready. Help me make the next practice session more challenging.')).toBeInTheDocument();
     await expect(canvas.queryByText('Working on this request…')).toBeNull();
     await expect(canvas.getByLabelText('AI response loading')).toBeInTheDocument();
-    await expect(canvas.getAllByTestId('queued-voice-message')).toHaveLength(2);
+    await expect(canvas.getAllByTestId('queued-message')).toHaveLength(2);
+    await expect(canvas.getByRole('button', { name: 'Stop AI request' })).toBeInTheDocument();
+    await expect(canvas.queryByText('Thinking')).toBeNull();
+  },
+};
+
+export const DraftWhileTurnIsActive: Story = {
+  render: () => <QueuedChatFrame draftWhileWorking />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Send message' })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: 'Stop AI request' })).toBeNull();
+  },
+};
+
+export const SendWhileTurnIsActive: Story = {
+  render: () => <QueuedChatFrame draftWhileWorking />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Send message' }));
+    await expect(canvas.getByText('Add a slower practice tempo.')).toBeInTheDocument();
+    await expect(canvas.getAllByText('Queued')).toHaveLength(3);
+    await expect(canvas.getByRole('button', { name: 'Stop AI request' })).toBeInTheDocument();
   },
 };
 
@@ -119,10 +143,10 @@ export const DeleteQueuedTurn: Story = {
   render: () => <QueuedChatFrame showDeleteControl />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const removeButton = canvas.getByRole('button', { name: 'Delete queued voice message 2' });
+    const removeButton = canvas.getByRole('button', { name: 'Delete queued message 2' });
     await expect(removeButton).toBeVisible();
     await userEvent.click(removeButton);
-    await expect(canvas.getAllByTestId('queued-voice-message')).toHaveLength(1);
+    await expect(canvas.getAllByTestId('queued-message')).toHaveLength(1);
     await expect(canvas.getByText('Open chord explorer and explain the C major shape.')).toBeInTheDocument();
   },
 };
@@ -131,8 +155,8 @@ export const AfterSpokenCancellation: Story = {
   render: () => <QueuedChatFrame spokenCancellation />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Cancelled queued voice message.');
-    await expect(canvas.getAllByTestId('queued-voice-message')).toHaveLength(1);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Cancelled queued message.');
+    await expect(canvas.getAllByTestId('queued-message')).toHaveLength(1);
     await expect(canvas.getByText('Open chord explorer and explain the C major shape.')).toBeInTheDocument();
   },
 };

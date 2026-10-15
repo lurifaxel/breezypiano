@@ -29,6 +29,13 @@ export const resolveQueuedVoiceCommand = (transcript: string): 'latest' | 'next'
   return null;
 };
 
+export const resolveComposerVoiceCommand = (transcript: string): 'stop' | 'send' | null => {
+  const words = transcript.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/g, ' ');
+  if (['stop ai', 'stop the ai', 'stop response', 'cancel ai request'].includes(words)) return 'stop';
+  if (['send message', 'send the message', 'send draft', 'submit message'].includes(words)) return 'send';
+  return null;
+};
+
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
 
 const normalizeConfirmationTranscript = (transcript: string) => transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');

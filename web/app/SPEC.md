@@ -292,7 +292,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-007: The user can submit text and can request transcription through a microphone control.
 - AI-CHAT-159: The composer places image attachment on the left and dictation and send controls on the right inside the same rounded input surface, with one shared background across the text area and controls while focused or unfocused.
 - AI-CHAT-160: The inactive dictation control shows a neutral crossed microphone; active capture shows an amber microphone outline and translucent fill proportional to raw microphone input level. Silence leaves the control active without fill, and stopping capture clears the fill.
-- AI-CHAT-161: While an AI request is pending, the composer shows a concise Thinking or Acting status beside the microphone and hides it when idle.
+- AI-CHAT-161: While an AI request is pending, the chat shows its thinking indicator; the composer never shows captions beside the microphone.
 - AI-CHAT-162: The microphone locally distinguishes listening below threshold, a brief above-threshold speech candidate, an active recording segment, and pending transcription; each state has an accessible label.
 - AI-CHAT-116: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
 - AI-CHAT-117: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
@@ -404,7 +404,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-045: Activating the floating AI coach button opens the chat pane.
 - AI-CHAT-046: The floating AI coach button has an accessible label and does not obscure essential controls.
 - AI-CHAT-147: The desktop chat pane stays within the viewport after restoring its saved width or resizing the viewport.
-- AI-CHAT-148: The composer remains editable during AI requests; Send is disabled and a separate Cancel control is available.
+- AI-CHAT-148: The composer remains editable during AI requests; an empty composer offers Stop, while submitted text is queued without cancelling the active request.
+- AI-CHAT-171: While dictation is active, exact spoken commands can stop the current AI request or submit the current composer draft.
 - AI-CHAT-149: Cancelling a text request restores its text to the draft, while continuous dictation remains active and its transcript stays in chat history.
 - AI-CHAT-150: Speech transcribed during another request waits, then routes as a voice turn without entering the draft.
 - AI-CHAT-163: Actionable failures remain visible; routine progress and voice-routing status are not shown as chat text.

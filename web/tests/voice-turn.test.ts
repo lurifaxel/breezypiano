@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resolveQueuedVoiceCommand, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, resolveComposerVoiceCommand, resolveQueuedVoiceCommand, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
 
 void test('AI-TRANSCRIBE-009/032: preserved speech appends to the composer without losing existing text', () => {
   assert.equal(appendVoiceDraftText('existing draft', 'preserved words'), 'existing draft preserved words');
@@ -56,6 +56,13 @@ void test('AI-CHAT-170: queued voice cancellation understands explicit English a
   assert.equal(resolveQueuedVoiceCommand('Ta bort senaste köade meddelandet.'), 'latest');
   assert.equal(resolveQueuedVoiceCommand('Avbryt nästa väntande meddelande'), 'next');
   assert.equal(resolveQueuedVoiceCommand('Cancel my last message'), null);
+});
+
+void test('AI-CHAT-171: exact spoken composer commands stop or submit without matching ordinary dictation', () => {
+  assert.equal(resolveComposerVoiceCommand('Stop AI.'), 'stop');
+  assert.equal(resolveComposerVoiceCommand('Send the message!'), 'send');
+  assert.equal(resolveComposerVoiceCommand('stop singing'), null);
+  assert.equal(resolveComposerVoiceCommand('send me a message'), null);
 });
 
 void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmation is pending', async () => {
