@@ -799,6 +799,8 @@ export function ChordExplorer({
   const midiHighlightTimerRef = useRef<number | null>(null);
   const midiCaptureFinalizeTimerRef = useRef<number | null>(null);
   const midiHeldNotesRef = useRef<number[]>([]);
+  const songGuideReleaseGateRef = useRef<{ songId: string | null; notes: number[] }>({ songId: null, notes: [] });
+  const clearSongGuideReleaseNotesRef = useRef<(activeNotes: number[]) => void>(() => {});
   const pendingMidiCaptureRef = useRef<{ notes: number[]; key: string } | null>(null);
   const [midiMatchedChord, setMidiMatchedChord] = useState<string | null>(null);
   // Matched chips stay visible while the MIDI highlight is active.
@@ -1068,6 +1070,7 @@ export function ChordExplorer({
     setMidiHeldNotes([...new Set([...nextHeldNotes, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
     if (message.type === 'noteoff') {
       setMidiActiveNotes(nextHeldNotes);
+      clearSongGuideReleaseNotesRef.current([...new Set([...nextHeldNotes, ...computerHeldNotesRef.current.values()])]);
       focusedMidiChordKeyRef.current = null;
       // A repeated target can have the same MIDI signature as the previous
       // target. Allow its next press to advance the guide again.
@@ -1294,6 +1297,7 @@ export function ChordExplorer({
       computerActivityNotesRef.current.delete(event.code);
       const remainingNotes = [...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b);
       setMidiActiveNotes(remainingNotes);
+      clearSongGuideReleaseNotesRef.current(remainingNotes);
       if (!remainingNotes.length) finishKeyboardNotes();
     };
     window.addEventListener('keydown', handleShortcut);
@@ -1645,6 +1649,15 @@ export function ChordExplorer({
   const [songGuideLastMatched, setSongGuideLastMatched] = useState<Record<string, { guideIndex: number; sectionId: string; chordIndex: number; notes: number[] } | null>>({});
   const [microphoneTiming, setMicrophoneTiming] = useState(false);
   const [songGuideReleaseNotes, setSongGuideReleaseNotes] = useState<Record<string, number[]>>({});
+  useEffect(() => {
+    songGuideReleaseGateRef.current = { songId: selectedSongId, notes: songGuideReleaseNotes[selectedSongId ?? ''] ?? [] };
+    clearSongGuideReleaseNotesRef.current = (activeNotes) => {
+      const gate = songGuideReleaseGateRef.current;
+      if (!gate.songId || !gate.notes.length || !songGuideHasReleasedNotes(gate.notes, activeNotes)) return;
+      gate.notes = [];
+      setSongGuideReleaseNotes((current) => ({ ...current, [gate.songId!]: [] }));
+    };
+  }, [selectedSongId, songGuideReleaseNotes]);
   const [guidedResults, setGuidedResults] = useState<GuidedResult[]>([]);
   const [timingEvents, setTimingEvents] = useState<Record<string, TimingEvent[]>>({});
   const [guideStartedAt, setGuideStartedAt] = useState<Record<string, number>>({});
@@ -1783,7 +1796,6 @@ export function ChordExplorer({
     && songGuideHasReleasedNotes(songGuideReleaseNotes[selectedSongId ?? ''] ?? [], midiActiveNotes)
     && matchesSongGuideChord(selectedSongUpcomingChord.name, midiActiveNotes, lenientMidiMatching, selectedSongUpcomingChord.midiNotes),
   );
-
   useEffect(() => {
     if (!selectedSongId || !selectedSong || !songGuidePlaying[selectedSongId] || songGuideCountingIn[selectedSongId] || (songWaitForNotes[selectedSongId] !== false && !songGuideTailPlaying[selectedSongId])) return;
     let lastTime = performance.now();
