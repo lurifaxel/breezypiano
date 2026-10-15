@@ -24,7 +24,7 @@ function QueuedTurn({ text, index, onDelete, showDeleteControl = false }: { text
   return (
     <div data-testid="queued-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-9 text-zinc-300">
       <p className="whitespace-pre-wrap break-words">{text}</p>
-      <span className="mt-1 block text-[11px] text-zinc-500">Waiting</span>
+      <span className="mt-1 block text-[11px] text-zinc-500">Queued</span>
       <Button type="button" variant="ghost" size="icon-sm" className={`absolute right-1 top-1 ${showDeleteControl ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100'}`} onClick={onDelete} aria-label={`Delete queued voice message ${index + 1}`} title="Delete queued voice message"><X className="size-3.5" /></Button>
     </div>
   );
@@ -61,7 +61,6 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
           </article>
           <div data-testid="active-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-300">
             <p className="whitespace-pre-wrap break-words pr-4">I’m ready. Help me make the next practice session more challenging.</p>
-            <span className="mt-1 block text-[11px] text-zinc-500" aria-live="polite">Working on this request…</span>
           </div>
           <div className="mr-auto rounded-xl bg-white/5 px-3 py-2">
             <span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span>
@@ -100,7 +99,8 @@ export const ActiveTurnWithQueuedMessages: Story = {
     if (window.innerWidth >= 640) await expect(navigation).toBeInTheDocument();
     else await expect(navigation).toBeNull();
     await expect(canvas.getByRole('heading', { name: 'Practice planning' })).toBeInTheDocument();
-    await expect(canvas.getByTestId('active-voice-message')).toHaveTextContent('Working on this request');
+    await expect(canvas.getByText('I’m ready. Help me make the next practice session more challenging.')).toBeInTheDocument();
+    await expect(canvas.queryByText('Working on this request…')).toBeNull();
     await expect(canvas.getByLabelText('AI response loading')).toBeInTheDocument();
     await expect(canvas.getAllByTestId('queued-voice-message')).toHaveLength(2);
   },
@@ -111,7 +111,7 @@ export const WaitingForActionConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('dialog', { name: 'Confirm AI action' })).toBeInTheDocument();
-    await expect(canvas.getAllByText('Waiting')).toHaveLength(2);
+    await expect(canvas.getAllByText('Queued')).toHaveLength(2);
   },
 };
 

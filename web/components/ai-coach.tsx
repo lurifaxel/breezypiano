@@ -385,7 +385,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [pendingAttachmentUploads, setPendingAttachmentUploads] = useState(0);
   const [imagePreview, setImagePreview] = useState<ImagePreview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [activeVoiceMessageId, setActiveVoiceMessageId] = useState<string | null>(null);
   const [queuedVoiceTurns, setQueuedVoiceTurns] = useState<Array<{ id: string; transcript: string; generation: number; correlation: VoiceCorrelation }>>([]);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
@@ -630,7 +629,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     chatRequestGenerationRef.current += 1;
     voiceTranscriptQueueRef.current = [];
     setQueuedVoiceTurns([]);
-    setActiveVoiceMessageId(null);
     abortRef.current?.abort();
     abortRef.current = null;
     setBusy(false);
@@ -1515,7 +1513,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         const queued = { id: voiceMessageId ?? crypto.randomUUID(), transcript: content, generation: chatRequestGenerationRef.current, correlation: voiceCorrelation ?? { voiceSessionId: voiceSessionIdRef.current ?? 'unknown' } };
         voiceTranscriptQueueRef.current.unshift(queued);
         setQueuedVoiceTurns([...voiceTranscriptQueueRef.current]);
-        setActiveVoiceMessageId(null);
       }
       logAppEvent('ai.request.ignored_busy', { messageLength: content.length, voiceRouting }, 'debug');
       return;
@@ -1534,7 +1531,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const userMessage: ChatMessage = voiceRouting
       ? { ...createVoiceTranscript(content, voiceMessageId ?? crypto.randomUUID()), showInChat: true }
       : { id: editTarget ?? retryId ?? crypto.randomUUID(), role: 'user', content, ...(activityWindow ? { activityFrom: activityWindow.from, activityThrough: activityWindow.through } : {}), ...(attachments.length ? { attachments } : {}) };
-    if (voiceRouting) setActiveVoiceMessageId(userMessage.id);
     const nextMessages = editTarget
       ? editChatFromMessage(allMessages, editTarget, content, attachments)
       : retryId
@@ -1588,7 +1584,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       showRequestStatus('I couldn’t complete that request. It’s in your draft.', 5000);
       setBusy(false);
       busyRef.current = false;
-      if (voiceRouting) setActiveVoiceMessageId((current) => current === userMessage.id ? null : current);
       requestIdleWaitersRef.current.splice(0).forEach((resume) => resume());
       abortRef.current = null;
       return;
@@ -2121,7 +2116,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         abortRef.current = null;
         setBusy(false);
         busyRef.current = false;
-        if (voiceRouting) setActiveVoiceMessageId((current) => current === userMessage.id ? null : current);
         resumeQueuedVoiceTurns();
       }
     }
@@ -2280,13 +2274,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           : message.parts?.length ? <AiChatParts messageId={message.id} parts={message.parts} practiceActiveNotes={currentPracticeActiveNotes} practiceFeedbacks={practiceFeedbacks} heldNotes={inputNotes} />
             : message.content || message.attachments?.length ? <>{message.attachments?.length ? <AttachmentStrip attachments={message.attachments} /> : null}{message.content ? message.role === 'assistant' ? <div className="[&_a]:text-teal-200 [&_a]:underline [&_code]:rounded [&_code]:bg-black/30 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol>li]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold"><Streamdown>{message.content}</Streamdown></div> : <p className="whitespace-pre-wrap break-words pr-7">{message.content}</p> : null}{message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={(chatVisualState(currentPracticeActiveNotes, message.id, index) ?? []).filter((note) => inputNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}</> : message.visuals?.length ? <div className="mt-3 space-y-3" aria-label="AI playing examples">{message.visuals.map((visual, index) => <AiVisualCard key={`${visual.type}-${index}`} visual={visual} userActiveNotes={(chatVisualState(currentPracticeActiveNotes, message.id, index) ?? []).filter((note) => inputNotes.includes(note))} feedback={chatVisualState(practiceFeedbacks, message.id, index)} />)}</div> : null}
         {message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}
-        {activeVoiceMessageId === message.id ? <span data-testid="active-voice-message" className="mt-1 block text-[11px] text-muted-foreground" aria-live="polite">Working on this request…</span> : null}
         {message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}
       </div>)}
       {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
       {queuedVoiceTurns.map((turn, index) => <div key={turn.id} data-testid="queued-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-8 text-zinc-400">
         <p className="whitespace-pre-wrap break-words">{turn.transcript}</p>
-        <span className="mt-1 block text-[11px] text-muted-foreground">Waiting</span>
+        <span className="mt-1 block text-[11px] text-muted-foreground">Queued</span>
         <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" onClick={() => removeQueuedVoiceTurn(turn.id, 'button')} aria-label={`Delete queued voice message ${index + 1}`} title="Delete queued voice message"><X className="size-3.5" /></Button>
       </div>)}
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}

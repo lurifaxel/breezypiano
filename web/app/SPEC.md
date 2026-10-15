@@ -437,7 +437,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-050: Continuous dictation silently ignores HTTP 422 clips with no detected speech without interrupting listening or opening chat.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-168: A completed voice transcript appears immediately as a user message, but remains outside AI context until its turn starts.
-- AI-CHAT-169: The active voice message and each queued message show their separate working or waiting state in conversation order.
+- AI-CHAT-169: The active voice message appears before the AI thinking indicator; queued messages display “Queued” in conversation order.
 - AI-CHAT-170: Users can remove queued voice messages with an accessible button or by saying “cancel the latest queued message”; removed turns never reach AI.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.

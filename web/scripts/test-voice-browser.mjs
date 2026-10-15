@@ -231,8 +231,10 @@ async function runScenario(scenario) {
     if (scenario.id === 'queued-cancel') {
       await waitFor(async () => uploads.length === 2 && await countEvent('ai.transcription.completed') === 2 && held.length === 1, 'queued transcription before spoken cancellation');
       assert.equal(routed.length, 1, 'AI-TRANSCRIBE-033: queued turns must wait for active request');
-      assert.equal(await page.getByTestId('active-voice-message').count(), 1, 'AI-CHAT-168: active voice transcript is immediately visible');
-      assert.equal(await page.getByTestId('queued-voice-message').count(), 1, 'AI-CHAT-169: waiting transcript is visible before cancellation');
+      assert.equal(await page.getByTestId('user-message').count(), 1, 'AI-CHAT-168: active voice transcript is immediately visible');
+      assert.equal(await page.getByTestId('queued-voice-message').count(), 1, 'AI-CHAT-169: queued transcript is visible before cancellation');
+      assert.equal(await page.getByText('Working on this request…').count(), 0, 'AI-CHAT-169: active voice status copy is omitted');
+      assert.equal(await page.getByTestId('queued-voice-message').getByText('Queued').count(), 1, 'AI-CHAT-169: queued turn uses the requested label');
       await capture('queue-pending.png');
       await waitFor(async () => uploads.length === 3 && await countEvent('ai.transcription.completed') === 3 && await countEvent('ai.voice.queue.message_removed') === 1, 'spoken queue cancellation');
       assert.equal(await page.getByTestId('queued-voice-message').count(), 0, 'AI-CHAT-170: spoken cancellation removes the latest queued item');
@@ -243,8 +245,10 @@ async function runScenario(scenario) {
       await waitFor(async () => uploads.length === count && await countEvent('ai.transcription.completed') === count && held.length === 1, 'queued transcription');
       assert.equal(routed.length, 1, 'AI-TRANSCRIBE-033: queued turns must wait for active request');
       if (scenario.id === 'queued-delete') {
-        assert.equal(await page.getByTestId('active-voice-message').count(), 1, 'AI-CHAT-168: active voice transcript is immediately visible');
-        assert.equal(await page.getByTestId('queued-voice-message').count(), 2, 'AI-CHAT-169: later transcripts are visible while waiting');
+        assert.equal(await page.getByTestId('user-message').count(), 1, 'AI-CHAT-168: active voice transcript is immediately visible');
+        assert.equal(await page.getByTestId('queued-voice-message').count(), 2, 'AI-CHAT-169: later transcripts are visible while queued');
+        assert.equal(await page.getByText('Working on this request…').count(), 0, 'AI-CHAT-169: active voice status copy is omitted');
+        assert.equal(await page.getByText('Queued').count(), 2, 'AI-CHAT-169: queued turns use the requested label');
         await capture('queue-pending.png');
         await page.getByRole('button', { name: 'Delete queued voice message 2' }).click();
         await page.getByTestId('queued-voice-message').waitFor({ state: 'visible' });
