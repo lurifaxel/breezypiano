@@ -2,6 +2,9 @@ export const AUTO_SEND_SILENCE_MS = 1200;
 
 export const canAutoSendDraft = (draft: string) => draft.trim().length >= 2;
 export const shouldAutoSendPreservedDictation = (enabled: boolean, text: string) => enabled && canAutoSendDraft(text);
+const normalizedVoiceText = (text: string) => text.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const shouldQueuePreservedDictation = (hasReply: boolean, original: string, preserved: string) =>
+  !hasReply && Boolean(normalizedVoiceText(preserved)) && normalizedVoiceText(original) !== normalizedVoiceText(preserved);
 
 export const appendVoiceDraftText = (draft: string, text: string) =>
   `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}${text.trim()}`;

@@ -417,7 +417,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-157: The chat follows new messages while the reader is near the bottom and preserves their position when they scroll up.
 - AI-CHAT-158: Yellow progress and dictation status text is not shown in the AI chat or voice dialog; actionable errors remain visible.
 - AI-CHAT-166: Voice navigation to chat content and voice action confirmations open a minimized chat before presenting the requested target or dialog.
-- AI-TRANSCRIBE-032: Preserved non-command speech enters the composer; failed app actions restore the full utterance once without duplicating preserved text.
+- AI-TRANSCRIBE-032: Unanswered ordinary speech enters the composer; mixed-phrase remainders are queued as chat turns, answered speech is not resubmitted, and failed app actions restore the full utterance once.
 - AI-TRANSCRIBE-033: Queued voice turns wait until active requests and action confirmations finish.
 - AI-TRANSCRIBE-034: Concurrent transcription results are routed in the order their clips were captured.
 - AI-TRANSCRIBE-035: A silent continuation after a 15-second speech clip is cleared without hanging or accumulating silence.
@@ -436,6 +436,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-048: Private recording fixtures load from ignored local artifacts; clean checkouts report their absence without committing personal audio or transcripts.
 - AI-TRANSCRIBE-049: Uploaded audio evidence preserves the validated transcription language hint; empty fixture transcripts follow the existing HTTP 422 response without inventing app actions.
 - AI-TRANSCRIBE-050: Continuous dictation silently ignores HTTP 422 clips with no detected speech without interrupting listening or opening chat.
+- AI-TRANSCRIBE-052: A voice-routing reply consumes its dictated phrase once; a distinct preserved remainder enters the queued chat flow, while full unanswered speech retains the composer behavior.
 - AI-CHAT-167: Continuous voice turns append independently and preserve any in-progress message edit and its attachments.
 - AI-CHAT-168: A completed voice transcript appears immediately as a user message, but remains outside AI context until its turn starts.
 - AI-CHAT-169: The active voice message appears before the AI thinking indicator; queued messages display “Queued” in conversation order.
