@@ -799,7 +799,7 @@ export function ChordExplorer({
   const midiHighlightTimerRef = useRef<number | null>(null);
   const midiCaptureFinalizeTimerRef = useRef<number | null>(null);
   const midiHeldNotesRef = useRef<number[]>([]);
-  const songGuideReleaseGateRef = useRef<{ songId: string | null; notes: number[] }>({ songId: null, notes: [] });
+  const songGuideReleaseGateRef = useRef<Record<string, number[]>>({});
   const clearSongGuideReleaseNotesRef = useRef<(activeNotes: number[]) => void>(() => {});
   const pendingMidiCaptureRef = useRef<{ notes: number[]; key: string } | null>(null);
   const [midiMatchedChord, setMidiMatchedChord] = useState<string | null>(null);
@@ -1650,14 +1650,17 @@ export function ChordExplorer({
   const [microphoneTiming, setMicrophoneTiming] = useState(false);
   const [songGuideReleaseNotes, setSongGuideReleaseNotes] = useState<Record<string, number[]>>({});
   useEffect(() => {
-    songGuideReleaseGateRef.current = { songId: selectedSongId, notes: songGuideReleaseNotes[selectedSongId ?? ''] ?? [] };
+    songGuideReleaseGateRef.current = songGuideReleaseNotes;
     clearSongGuideReleaseNotesRef.current = (activeNotes) => {
-      const gate = songGuideReleaseGateRef.current;
-      if (!gate.songId || !gate.notes.length || !songGuideHasReleasedNotes(gate.notes, activeNotes)) return;
-      gate.notes = [];
-      setSongGuideReleaseNotes((current) => ({ ...current, [gate.songId!]: [] }));
+      const releasedSongIds = Object.entries(songGuideReleaseGateRef.current)
+        .filter(([, notes]) => notes.length && songGuideHasReleasedNotes(notes, activeNotes))
+        .map(([songId]) => songId);
+      if (!releasedSongIds.length) return;
+      const released = Object.fromEntries(releasedSongIds.map((songId) => [songId, []]));
+      songGuideReleaseGateRef.current = { ...songGuideReleaseGateRef.current, ...released };
+      setSongGuideReleaseNotes((current) => ({ ...current, ...released }));
     };
-  }, [selectedSongId, songGuideReleaseNotes]);
+  }, [songGuideReleaseNotes]);
   const [guidedResults, setGuidedResults] = useState<GuidedResult[]>([]);
   const [timingEvents, setTimingEvents] = useState<Record<string, TimingEvent[]>>({});
   const [guideStartedAt, setGuideStartedAt] = useState<Record<string, number>>({});

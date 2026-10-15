@@ -105,3 +105,85 @@ it.each(['C D G', 'C Em G'])(
     ).toBe('G');
   },
 );
+
+it('SONG-PLAY-037: clears a matched song release gate after switching songs', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  window.localStorage.setItem(
+    'breezypiano-songs',
+    JSON.stringify([
+      {
+        id: 'regression-song',
+        title: 'Guide regression',
+        artist: '',
+        bpm: 120,
+        sections: [{ id: 'verse', name: 'Verse', progression: 'C Em G' }],
+      },
+      {
+        id: 'other-song',
+        title: 'Other song',
+        artist: '',
+        bpm: 120,
+        sections: [{ id: 'verse', name: 'Verse', progression: 'F G' }],
+      },
+    ]),
+  );
+  window.sessionStorage.setItem(
+    'breezypiano-navigation',
+    JSON.stringify({
+      activeView: 'songs',
+      selectedSongId: 'regression-song',
+      settingsReturnView: 'songs',
+    }),
+  );
+  const { container } = render(<ChordExplorer />);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Play song' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(4100);
+  });
+
+  act(() => {
+    for (const code of ['KeyA', 'KeyD', 'KeyG'])
+      fireEvent.keyDown(window, { code, altKey: true });
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Other song' }));
+  act(() => {
+    for (const code of ['KeyA', 'KeyD', 'KeyG'])
+      fireEvent.keyUp(window, { code, altKey: true });
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guide regression' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+
+  act(() => {
+    for (const code of ['KeyD', 'KeyG', 'KeyJ'])
+      fireEvent.keyDown(window, { code, altKey: true });
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  const finalChord = [
+    ...container.querySelectorAll<HTMLButtonElement>('[data-lane-item] button'),
+  ].find((button) => button.textContent?.trim() === 'G');
+  expect(finalChord?.className).toContain('border-amber-200');
+});
