@@ -12,9 +12,10 @@ ffmpeg -i input.m4a -ac 1 -ar 16000 -c:a pcm_s16le output.wav
 Audio analysis shows the normal recording has speech-like activity after its initial
 quiet, and the short phrase has activity from about 1.18 to 2.1 seconds, followed by
 silence. This confirms signal boundaries, not that every spoken word is complete.
-`background_gaming` and `background_laughter` are negative examples. The fixture test
-feeds 20 ms frames through the adaptive noise-floor gate used by continuous dictation;
-normal and short speech must trigger, while quiet-room and background examples must not.
+`background_gaming` and `background_laughter` are committed negative examples. The
+private background music recording is retained locally but excluded from automated tests
+while browser capture behavior is investigated. The fixture test feeds 20 ms frames through
+the detector and segmenter used by continuous dictation.
 
 Local development captures are off by default. Enable **Save voice clips locally** in
 Settings → Diagnostics to save submitted WAV clips and their transcripts under

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendVoiceDraftText, completeVoiceDictation, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, isVoiceTurnReady, resolveComposerVoiceCommand, resolveQueuedVoiceCommand, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, shouldQueuePreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
+import { appendVoiceDraftText, completeVoiceDictation, createOrderedVoiceResults, draftAfterMessageEdit, editTargetForSubmission, handleSongDeletionVoiceConfirmation, isActionableTranscriptionFailure, isVoiceConfirmationCurrent, isSupportedTranscriptionLanguage, isVoiceTurnBlocked, isVoiceTurnCurrent, isVoiceTurnReady, queuedTurnTarget, resolveComposerVoiceCommand, resolveQueuedVoiceCommand, shouldRestartVoiceRecognition, resumeIdleWaiters, shouldAutoSendPreservedDictation, shouldQueuePreservedDictation, voiceConfirmationIntent, voiceTranscriptForGeneration, waitForRequestIdle } from '../lib/voice-turn.ts';
 
 void test('AI-CHAT-172: dictation keeps its chat row and becomes ready when transcription finishes', () => {
   const turns = [
@@ -78,6 +78,13 @@ void test('AI-CHAT-170: queued voice cancellation understands explicit English a
   assert.equal(resolveQueuedVoiceCommand('Cancel my last message'), null);
 });
 
+void test('AI-CHAT-170: spoken cancellation cannot select its own dictation placeholder', () => {
+  const queue = [{ id: 'earlier' }, { id: 'command', status: 'dictating' as const }];
+  assert.equal(queuedTurnTarget(queue, 'latest', 'command')?.id, 'earlier');
+  assert.equal(queuedTurnTarget(queue, 'next', 'command')?.id, 'earlier');
+  assert.equal(queuedTurnTarget([{ id: 'command' }], 'latest', 'command'), undefined);
+});
+
 void test('AI-CHAT-171: exact spoken composer commands stop or submit without matching ordinary dictation', () => {
   assert.equal(resolveComposerVoiceCommand('Stop AI.'), 'stop');
   assert.equal(resolveComposerVoiceCommand('Send the message!'), 'send');
@@ -97,6 +104,11 @@ void test('AI-TRANSCRIBE-033: queued voice turns wait while an action confirmati
   waiters.splice(0).forEach((resume) => resume());
   await waiting;
   assert.equal(completed, true);
+});
+
+void test('AI-CHAT-173: queued typed turns remain blocked while dictation is active', () => {
+  assert.equal(isVoiceTurnBlocked(false, false, true), true);
+  assert.equal(isVoiceTurnBlocked(false, false), false);
 });
 
 void test('SONG-DELETE-003: transcription confirms only the same action that was pending at capture', () => {

@@ -241,7 +241,7 @@ describe('SONG-DELETE-003: active voice input uses current confirmation callback
       static instance: FakeRecognition | undefined;
       continuous = false;
       interimResults = false;
-      onresult: ((event: { resultIndex: number; results: Array<Array<{ transcript: string; isFinal?: boolean }>> }) => void) | null = null;
+      onresult: ((event: { resultIndex: number; results: Array<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null = null;
       onend: (() => void) | null = null;
       start = vi.fn();
       stop = vi.fn();
@@ -260,11 +260,11 @@ describe('SONG-DELETE-003: active voice input uses current confirmation callback
     expect(FakeRecognition.instance?.interimResults).toBe(true);
     rerender(<AiCoach {...props} onVoiceConfirmation={currentCallback} />);
 
-    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'delete', isFinal: false }]] }));
+    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: 'delete' } }] }));
     expect(screen.getByRole('status', { name: 'Dictation in progress' })).toBeTruthy();
     expect(screen.queryByText('delete')).toBeNull();
 
-    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [[{ transcript: 'delete song' }]] }));
+    act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'delete song' } }] }));
 
     expect(staleCallback).not.toHaveBeenCalled();
     expect(currentCallback).toHaveBeenCalledWith('delete song');

@@ -3087,7 +3087,7 @@ export function ChordExplorer({
         ...current,
         [section.id]: { currentIndex: index, followingIndex: index + 1 < chords.length ? index + 1 : null },
       }));
-      setSongSequencePlayedNotes(parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? chord.midiSequence?.map((note) => note.pitch) ?? chord.midiNotes ?? []);
+      setSongSequencePlayedNotes(chord.midiSequence?.length ? [...new Set(chord.midiSequence.map((note) => note.pitch))] : parseChord(chord.name.replace(/\*$/, ''))?.midiNotes ?? chord.midiNotes ?? []);
       if (songSequencePlayedNotesTimerRef.current !== null) window.clearTimeout(songSequencePlayedNotesTimerRef.current);
       const durationTicks = section.chordTimings?.[index]?.durationTicks ?? SCORE_TICKS_PER_QUARTER * 4;
       const durationMs = durationTicks / SCORE_TICKS_PER_QUARTER * 60_000 / (song?.bpm ?? 100);

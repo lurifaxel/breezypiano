@@ -81,7 +81,7 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
             <div className="flex items-center gap-1 pb-1">
               <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label="Attach images"><ImagePlus /></Button>
               <span className="flex-1" />
-              {spokenCancellation ? <output className="max-w-48 truncate px-1 text-[11px] text-muted-foreground" aria-live="polite">Cancelled queued message.</output> : null}
+              {spokenCancellation ? <output className="sr-only" aria-live="polite">Cancelled queued message.</output> : null}
               <VoiceInputButton state="listening" level={0.25} onClick={() => {}} />
               {draft.trim()
                 ? <Button type="submit" size="icon" className="size-9 rounded-full" aria-label="Send message"><Send /></Button>
@@ -156,7 +156,9 @@ export const AfterSpokenCancellation: Story = {
   render: () => <QueuedChatFrame spokenCancellation />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Cancelled queued message.');
+    const status = canvas.getByRole('status');
+    await expect(status).toHaveTextContent('Cancelled queued message.');
+    await expect(status).toHaveClass('sr-only');
     await expect(canvas.getAllByTestId('queued-message')).toHaveLength(1);
     await expect(canvas.getByText('Open chord explorer and explain the C major shape.')).toBeInTheDocument();
   },

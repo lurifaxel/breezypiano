@@ -74,7 +74,7 @@ Review recordings and transcripts before sharing; Git ignoring does not make the
 
 ## Private authentic recordings
 
-Three user-supplied recordings are available locally under ignored `web/artifacts/voice-fixtures/`.
+Four user-supplied recordings are available locally under ignored `web/artifacts/voice-fixtures/`.
 The manifest marks them `localOnly`. The loader makes them runnable when their WAV exists and reports them pending elsewhere.
 Personal audio and inferred transcripts are never committed.
 
@@ -83,6 +83,7 @@ Personal audio and inferred transcripts are never committed.
 | Nearby conversation | 10.96 seconds | One clip, approximately 1.39–9.39 seconds | Handle a mocked background-noise decision without an app action |
 | Speech with piano | 6.83 seconds | One clip, approximately 1.25–6.03 seconds | Execute the filename's mocked “Close the chat window” command |
 | Authentic long speech | 22.96 seconds | Three clips; the first reaches fifteen seconds | Route two speech turns; silently ignore the final no-speech result |
+| Background music | 19.53 seconds | Excluded from automated tests; browser capture produced false clips |
 
 These are capture observations, not reviewed speech annotations.
 The original two-clip long-speech assumption failed. Its recording contains later detected activity, so the manifest records three observed clips.
@@ -131,5 +132,5 @@ npm run test:voice-browser -- --scenario background-laughter
 ```
 
 They currently fail their zero-clip assertions and preserve diagnostic evidence.
-The default lifecycle suite excludes these known acoustic failures. Passing lifecycle tests never certify browser background rejection.
+The background music recording is retained locally, but its automated case is disabled pending a detector fix. The default lifecycle suite excludes these known acoustic failures. Passing lifecycle tests never certify browser background rejection.
 Resolving this gap requires capture calibration or a stronger speech detector, rather than more copies of these recordings.

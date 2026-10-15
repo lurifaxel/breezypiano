@@ -91,7 +91,7 @@ export async function writeVoiceRunArtifacts({ outputDir, scenario, outcome, tim
   await Promise.all([
     writeFile(resolve(outputDir, 'timeline.json'), `${JSON.stringify({ schemaVersion: 1, events: safeTimeline }, null, 2)}\n`),
     writeFile(resolve(outputDir, 'outcome-report.json'), `${JSON.stringify(report, null, 2)}\n`),
-    ...(safeFailure ? [writeFile(resolve(outputDir, 'focused-failure-trace.json'), `${JSON.stringify({ ...safeFailure, events: safeTimeline.filter(({ context }) =>
+    ...(safeFailure && (safeFailure.clipId || safeFailure.requestId || safeFailure.voiceSessionId) ? [writeFile(resolve(outputDir, 'focused-failure-trace.json'), `${JSON.stringify({ ...safeFailure, events: safeTimeline.filter(({ context }) =>
       safeFailure.clipId || safeFailure.requestId
         ? (Boolean(safeFailure.clipId) && context.clipId === safeFailure.clipId) || (Boolean(safeFailure.requestId) && context.requestId === safeFailure.requestId)
         : !safeFailure.voiceSessionId || context.voiceSessionId === safeFailure.voiceSessionId).slice(-100) }, null, 2)}\n`)] : []),

@@ -113,7 +113,7 @@ async function runScenario(scenario) {
       && window.__voiceProbe.nodes.every((node) => node.port.onmessage === null));
   };
   const capture = async (file) => page.screenshot({ path: resolve(outputDir, file), fullPage: true,
-    mask: [page.getByTestId('user-message'), page.getByTestId('assistant-message'), page.locator('input,textarea,[contenteditable="true"]')],
+    mask: [page.getByTestId('user-message'), page.getByTestId('assistant-message'), page.getByTestId('queued-message'), page.locator('input,textarea,[contenteditable="true"]')],
   });
   try {
     const audio = await materializeVoiceScenario(source);
@@ -290,7 +290,7 @@ async function runScenario(scenario) {
         && await countEvent('ai.voice.routing.completed') === expectedTexts.length, 'expected outcomes completed');
       const observeUntil = source.expected.clips.length
         ? source.expected.clips.at(-1).endMs / 1000 + (scenario.id === 'long-silence' ? 10 : 2.5)
-        : audio.samples.length / audio.sampleRate + 0.5;
+        : audio.samples.length / audio.sampleRate + 2;
       await page.waitForFunction((seconds) => window.__voiceProbe.contexts.some((context) => context.state === 'running' && context.currentTime >= seconds), observeUntil, { timeout: 35000 });
       if (actions.some(({ type, command }) => type === 'manage_chat' && command === 'close')) {
         await page.getByRole('button', { name: 'Open AI coach. Dictation is active.', exact: true }).waitFor();
@@ -337,11 +337,7 @@ async function runScenario(scenario) {
       timeline = await eventList().catch(() => []);
       await capture('failure.png').catch(() => {});
     }
-    const failed = timeline.findLast(({ event }) => event.endsWith('.failed'))
-      ?? timeline.findLast(({ event }) => event === 'ai.voice.turn.request_linked')
-      ?? timeline.findLast(({ event }) => event === 'ai.transcription.clip.ready');
-    failure = { ...failed?.context, stage, errorName: error.name,
-      apiCall: failed ? (failed.event.startsWith('ai.transcription') ? 'POST /api/ai/transcribe' : 'POST /api/ai') : null };
+    failure = { stage, errorName: error.name };
     runError = error;
   } finally {
     try { await harness?.close(); }

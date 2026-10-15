@@ -65,6 +65,18 @@ void test('AI-TRANSCRIBE-042: failure traces follow request correlation rather t
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+void test('AI-TRANSCRIBE-042: an unrelated failure keeps its stage without a fabricated focused trace', async () => {
+  const root = await mkdtemp(resolve(tmpdir(), 'voice-unlinked-'));
+  try {
+    const timeline = [{ timestamp: '2026-10-15T00:00:00.000Z', event: 'ai.transcription.clip.ready', context: { voiceSessionId: 'session-1', clipId: 'clip-1' } }];
+    await writeVoiceRunArtifacts({ outputDir: root, scenario: 'voice-failure', outcome: 'failed', timeline,
+      failure: { stage: 'assertion', errorName: 'AssertionError' }, observations: {} });
+    const report = JSON.parse(await readFile(resolve(root, 'outcome-report.json'), 'utf8'));
+    assert.deepEqual(report.failure, { stage: 'assertion', errorName: 'AssertionError' });
+    assert.equal((await readdir(root)).includes('focused-failure-trace.json'), false);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 void test('AI-TRANSCRIBE-042: safe timelines include routing latency and reject text hidden in numeric fields', () => {
   const timeline = sanitizeVoiceTimeline([{ timestamp: '2026-10-15T00:00:00.000Z', event: 'ai.voice.routing.completed',
     context: { requestId: 'request-1', decisionLatencyMs: 25, providerLatencyMs: 10, durationMs: 'PRIVATE_TEXT', transcript: 'PRIVATE_TEXT' } }]);
@@ -100,7 +112,7 @@ void test('AI-TRANSCRIBE-041: every run writes safe reports and retains only fiv
       scenario: 'voice-two-utterances',
       outcome: 'failed',
       timeline: [{ timestamp: 'now', event: 'ai.transcription.completed', context: { clipId: 'clip-1', transcript: 'TRANSCRIPT_LEAK' } }],
-      failure: { stage: 'upload', errorName: 'Error', message: 'TRANSCRIPT_LEAK' },
+      failure: { stage: 'upload', clipId: 'clip-1', errorName: 'Error', message: 'TRANSCRIPT_LEAK' },
       observations: { clipCount: 1, transcript: 'TRANSCRIPT_LEAK' },
     });
     const report = await readFile(resolve(outputDir, 'outcome-report.json'), 'utf8');

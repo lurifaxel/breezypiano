@@ -13,6 +13,7 @@ type SongFixture = {
     id: string;
     name: string;
     progression: string;
+    midiSequences?: Array<Array<{ pitch: number; start: number; duration: number }>>;
     lyrics?: string;
     chordRowBreaks?: number[];
     chordGroups?: { left: number[]; right: number[] };
@@ -23,7 +24,7 @@ type SongFixture = {
 
 type SongSectionOptions = Pick<
   SongFixture['sections'][number],
-  'chordRowBreaks' | 'chordGroups' | 'chordTimings' | 'repeatRegions' | 'lyrics'
+  'chordRowBreaks' | 'chordGroups' | 'chordTimings' | 'repeatRegions' | 'lyrics' | 'midiSequences'
 >;
 
 const song = (
@@ -1346,6 +1347,21 @@ export const SectionPlaybackPrimaryHighlight: Story = {
     for (const pitch of [66, 69, 73]) {
       await expect(highlightedPitches, `SONG-PLAY-026: F-sharp minor chord tones appear gray on the global piano; highlighted pitches: ${highlightedPitches.join(', ')}.`).toContain(pitch);
     }
+  },
+};
+
+export const SectionSequenceHighlightsPlayedNotes: Story = {
+  beforeEach: () => resetStoryData(song('C*', { midiSequences: [[{ pitch: 66, start: 0, duration: 400 }, { pitch: 69, start: 400, duration: 400 }, { pitch: 73, start: 800, duration: 400 }]] })),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const speaker = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Play Verse chords"]');
+    if (!speaker) throw new Error('SONG-PLAY-034: Section speaker is available.');
+    await userEvent.click(speaker);
+    for (let attempt = 0; attempt < 40 && !canvasElement.querySelector('[data-section-playback="current"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 25));
+    const globalPiano = canvasElement.querySelector('[data-testid="global-piano-dock"]');
+    const highlightedPitches = [...(globalPiano?.querySelectorAll<HTMLElement>('[data-played="true"]') ?? [])].map((key) => Number(key.dataset.midi));
+    for (const pitch of [66, 69, 73]) await expect(highlightedPitches, `SONG-PLAY-034: global piano highlights sequence pitch ${pitch}.`).toContain(pitch);
+    await expect(highlightedPitches, 'SONG-PLAY-034: sequence notes take precedence over the C-major label.').not.toContain(60);
   },
 };
 
