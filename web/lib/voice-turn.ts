@@ -19,6 +19,16 @@ export const isActionableTranscriptionFailure = (status: number | undefined, mes
   return undefined;
 };
 
+export const resolveQueuedVoiceCommand = (transcript: string): 'latest' | 'next' | null => {
+  const words = transcript.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/g, ' ');
+  if (/^(cancel|delete|remove) (?:(?:the|my) )?(?:latest|last|most recent) queued (?:voice )?(message|turn)$/.test(words)) return 'latest';
+  if (/^(cancel|delete|remove) (?:(?:the|my) )?(?:next|first) queued (?:voice )?(message|turn)$/.test(words)) return 'next';
+  if (/^(cancel|delete|remove) (?:(?:the|my) )?queued (?:voice )?(message|turn)$/.test(words)) return 'latest';
+  if (/^(ta bort|avbryt|radera) (?:det )?(?:senaste|sista) (?:köade|väntande) (?:röst )?(meddelande|meddelandet|tur|turen)$/.test(words)) return 'latest';
+  if (/^(ta bort|avbryt|radera) (?:det )?(?:nästa|första) (?:köade|väntande) (?:röst )?(meddelande|meddelandet|tur|turen)$/.test(words)) return 'next';
+  return null;
+};
+
 export const isVoiceTurnBlocked = (busy: boolean, pendingAction: boolean) => busy || pendingAction;
 
 const normalizeConfirmationTranscript = (transcript: string) => transcript.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, ' ').trim().replace(/\s+/g, ' ');

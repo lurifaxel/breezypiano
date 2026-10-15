@@ -13,6 +13,8 @@ const scenarios = [
   { id: 'pending-request', audio: 'two-utterances' },
   { id: 'pending-confirmation', audio: 'two-utterances' },
   { id: 'three-queued', audio: 'three-utterances' },
+  { id: 'queued-delete', audio: 'three-utterances', transcripts: ['Open my songs', 'Open chord explorer', 'Open my songs'] },
+  { id: 'queued-cancel', audio: 'three-utterances', transcripts: ['Open my songs', 'Open chord explorer', 'Cancel the latest queued message'] },
   { id: 'chat-reset', audio: 'two-utterances' },
   { id: 'chat-switch', audio: 'two-utterances' },
   { id: 'stop-restart', audio: 'two-utterances' },
@@ -85,7 +87,7 @@ async function runScenario(scenario) {
   const errors = [];
   const held = [];
   const completions = [];
-  const transcripts = source.mockTranscripts ?? source.expected.clips.map((_, index) => index === 1 ? 'Open chord explorer' : 'Open my songs');
+  const transcripts = scenario.transcripts ?? source.mockTranscripts ?? source.expected.clips.map((_, index) => index === 1 ? 'Open chord explorer' : 'Open my songs');
   const actions = source.expected.actions ?? source.expected.clips.map((_, index) => ({ type: 'navigate', view: index === 1 ? 'chord-explorer' : 'songs' }));
   const eventList = async () => sanitizeVoiceTimeline(await page.evaluate(() =>
     JSON.parse(localStorage.getItem('breezypiano-diagnostics') ?? '[]')));
@@ -197,7 +199,7 @@ async function runScenario(scenario) {
           ];
           return route.fulfill({ contentType: 'text/event-stream; charset=utf-8', body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') });
         };
-        if (index === 0 && ['pending-request', 'three-queued'].includes(scenario.id)) held.push(fulfill);
+        if (index === 0 && ['pending-request', 'three-queued', 'queued-delete', 'queued-cancel'].includes(scenario.id)) held.push(fulfill);
         else await fulfill();
       } catch (error) { errors.push(error); await route.abort().catch(() => {}); }
     });
@@ -226,10 +228,28 @@ async function runScenario(scenario) {
       await held.shift()();
       assert.deepEqual(completions, [1, 0]);
     }
-    if (['pending-request', 'three-queued'].includes(scenario.id)) {
-      const count = scenario.id === 'three-queued' ? 3 : 2;
+    if (scenario.id === 'queued-cancel') {
+      await waitFor(async () => uploads.length === 2 && await countEvent('ai.transcription.completed') === 2 && held.length === 1, 'queued transcription before spoken cancellation');
+      assert.equal(routed.length, 1, 'AI-TRANSCRIBE-033: queued turns must wait for active request');
+      assert.equal(await page.getByTestId('active-voice-message').count(), 1, 'AI-CHAT-168: active voice transcript is immediately visible');
+      assert.equal(await page.getByTestId('queued-voice-message').count(), 1, 'AI-CHAT-169: waiting transcript is visible before cancellation');
+      await capture('queue-pending.png');
+      await waitFor(async () => uploads.length === 3 && await countEvent('ai.transcription.completed') === 3 && await countEvent('ai.voice.queue.message_removed') === 1, 'spoken queue cancellation');
+      assert.equal(await page.getByTestId('queued-voice-message').count(), 0, 'AI-CHAT-170: spoken cancellation removes the latest queued item');
+      await held.shift()();
+    }
+    if (['pending-request', 'three-queued', 'queued-delete'].includes(scenario.id)) {
+      const count = scenario.id === 'pending-request' ? 2 : 3;
       await waitFor(async () => uploads.length === count && await countEvent('ai.transcription.completed') === count && held.length === 1, 'queued transcription');
       assert.equal(routed.length, 1, 'AI-TRANSCRIBE-033: queued turns must wait for active request');
+      if (scenario.id === 'queued-delete') {
+        assert.equal(await page.getByTestId('active-voice-message').count(), 1, 'AI-CHAT-168: active voice transcript is immediately visible');
+        assert.equal(await page.getByTestId('queued-voice-message').count(), 2, 'AI-CHAT-169: later transcripts are visible while waiting');
+        await capture('queue-pending.png');
+        await page.getByRole('button', { name: 'Delete queued voice message 2' }).click();
+        await page.getByTestId('queued-voice-message').waitFor({ state: 'visible' });
+        assert.equal(await page.getByTestId('queued-voice-message').count(), 1, 'AI-CHAT-170: deleting one queue item preserves the earlier item');
+      }
       await held.shift()();
     }
     if (scenario.id === 'pending-confirmation') {
@@ -241,6 +261,8 @@ async function runScenario(scenario) {
     }
     let expectedClips = source.expected.clips.length;
     let expectedTexts = transcripts.slice(0, expectedClips).filter((text) => text.trim());
+    if (scenario.id === 'queued-delete') expectedTexts = transcripts.slice(0, 2);
+    if (scenario.id === 'queued-cancel') expectedTexts = transcripts.slice(0, 1);
     if (['chat-reset', 'chat-switch', 'transcription-failure', 'empty-transcript'].includes(scenario.id)) expectedTexts = expectedTexts.slice(1);
     if (scenario.id === 'stop-restart') {
       await waitFor(async () => await countEvent('ai.voice.command.completed') === 1, 'first session action');
