@@ -649,6 +649,28 @@ export const PinnedFirstChordSelectedOnStartup: Story = {
   },
 };
 
+export const PinnedInversionRestoresVoicing: Story = {
+  args: { initialChord: 'Am' },
+  beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
+  play: async ({ canvasElement }) => {
+    const inversion = canvasElement.querySelector<HTMLButtonElement>('[data-testid="chord-details"] [aria-label="1st inversion"]');
+    await expect(inversion).not.toBeNull();
+    await userEvent.click(inversion!);
+    const expectedKeys = ['72', '76', '81'];
+    const previewKeys = () => [...canvasElement.querySelectorAll('[data-testid="global-piano-dock"] [data-preview="true"]')].map((key) => key.getAttribute('data-midi')).sort((a, b) => Number(a) - Number(b));
+    assertRequirement('PINNED-VOICING-1', JSON.stringify(previewKeys()) === JSON.stringify(expectedKeys), `The selected first inversion uses its ascending MIDI voicing (got ${JSON.stringify(previewKeys())}).`);
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[data-testid="chord-details"] [aria-label="Pin Am/C"]')!);
+    const pinnedNav = [...canvasElement.querySelectorAll('nav button')].find((button) => button.textContent?.includes('Pinned chords'));
+    await expect(pinnedNav).not.toBeNull();
+    await userEvent.click(pinnedNav!);
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="pinned-content"] button'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const pinnedAmC = [...canvasElement.querySelectorAll('[data-testid="pinned-content"] button')].find((button) => button.textContent?.trim() === 'Am/C');
+    await expect(pinnedAmC).not.toBeNull();
+    if (pinnedAmC?.getAttribute('aria-pressed') !== 'true') await userEvent.click(pinnedAmC!);
+    assertRequirement('PINNED-VOICING-1', JSON.stringify(previewKeys()) === JSON.stringify(expectedKeys), `Selecting a pinned inversion restores the exact MIDI keys that were pinned (got ${JSON.stringify(previewKeys())}).`);
+  },
+};
+
 export const ChordExplorerWithoutPanels: Story = {
   beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
   play: async ({ canvasElement }) => {

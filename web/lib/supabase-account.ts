@@ -69,7 +69,7 @@ export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData
   const conversations = groupBy(rows.messages, 'conversation_id');
   const chats = rows.conversations.map((conversation) => ({ id: conversation.id, name: conversation.name, createdAt: timestamp(conversation.created_at), updatedAt: timestamp(conversation.updated_at), messages: (conversations[String(conversation.id)] ?? []).sort((a, b) => Number(a.sequence_number) - Number(b.sequence_number)).map((message) => message.payload) }));
   const settings = rows.userSettings[0] ?? {};
-  const settingNames: Record<string, string> = { show_note_names: 'showNoteNames', play_midi_sounds: 'playMidiSounds', play_speaker_through_midi: 'playSpeakerThroughMidi', lenient_midi_matching: 'lenientMidiMatching', verbose_guide_logging: 'verboseGuideLogging', ai_voice_enabled: 'aiVoiceEnabled', ai_transcription_enabled: 'aiTranscriptionEnabled', ai_realtime_enabled: 'aiRealtimeEnabled', ai_auto_send_enabled: 'aiAutoSendEnabled' };
+  const settingNames: Record<string, string> = { show_note_names: 'showNoteNames', play_midi_sounds: 'playMidiSounds', play_speaker_through_midi: 'playSpeakerThroughMidi', lenient_midi_matching: 'lenientMidiMatching', verbose_guide_logging: 'verboseGuideLogging', ai_voice_enabled: 'aiVoiceEnabled', ai_transcription_enabled: 'aiTranscriptionEnabled', ai_realtime_enabled: 'aiRealtimeEnabled', ai_auto_send_enabled: 'aiAutoSendEnabled', pinned_chord_voicings: 'pinnedChordVoicings' };
   const cleanSettings: Record<string, unknown> = {};
   for (const [source, target] of Object.entries(settingNames)) if (source in settings) cleanSettings[target] = settings[source];
   return {

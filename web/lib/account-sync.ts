@@ -48,6 +48,7 @@ const safeSettings = (settings: Row) => {
     aiTranscriptionEnabled: 'ai_transcription_enabled',
     aiRealtimeEnabled: 'ai_realtime_enabled',
     aiAutoSendEnabled: 'ai_auto_send_enabled',
+    pinnedChordVoicings: 'pinned_chord_voicings',
   };
   for (const [source, target] of Object.entries(mapping)) if (source in settings) values[target] = settings[source];
   return values;

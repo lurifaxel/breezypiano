@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
 const songKeyMigration = await readFile(new URL('../../supabase/migrations/20261006000000_song_key.sql', import.meta.url), 'utf8').catch(() => '');
+const pinnedVoicingMigration = await readFile(new URL('../../supabase/migrations/20261015000000_pinned_chord_voicings.sql', import.meta.url), 'utf8');
 
 const tables = [
   'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'pinned_chords',
@@ -82,6 +83,12 @@ void test('PIA-30-OVERVIEW-013: the song key persists as scalar song metadata th
   assert.match(songKeyMigration, /alter table public\.songs\s+add column song_key text/);
   assert.match(songKeyMigration, /insert into public\.songs \([^)]*song_key[^)]*\)/);
   assert.match(songKeyMigration, /select [^;]*song_key[^;]*from jsonb_populate_recordset/);
+});
+
+void test('PINNED-VOICING-1: account snapshots preserve pinned chord voicings', () => {
+  assert.match(pinnedVoicingMigration, /pinned_chord_voicings jsonb not null default '\{\}'::jsonb/);
+  assert.match(pinnedVoicingMigration, /insert into public\.user_settings \([^)]*pinned_chord_voicings[^)]*\)/);
+  assert.match(pinnedVoicingMigration, /coalesce\(pinned_chord_voicings, '\{\}'::jsonb\)/);
 });
 
 void test('NAV-11 / ADR-0008: device-local sidebar and undefined practice runs are not persisted', () => {

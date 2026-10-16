@@ -107,6 +107,7 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 ## Persistence and boundaries
 
 - Pinned chords persist in local storage and are available from `Pinned chords`.
+- PINNED-VOICING-1: A pinned inversion restores the selected MIDI keys when reopened; existing pins without saved keys fall back to their chord name.
 - PINNED-6: When the app starts in `Pinned chords` with pinned chords available, the first chord is selected after storage and navigation restore.
 - PINNED-7: A user's pinned chord selection remains selected for the app session when navigating away and returning.
 - Settings persist through the settings mechanism.

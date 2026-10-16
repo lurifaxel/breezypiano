@@ -29,10 +29,11 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
       messages: [{ id: 'message-1', role: 'user', content: 'Help', createdAt: 2 }],
     }],
     memories: [{ id: 'memory-1', category: 'goal', content: 'Learn jazz', createdAt: 1, updatedAt: 2 }],
-    settings: { showNoteNames: true, openAiKey: 'browser-secret' },
+    settings: { showNoteNames: true, pinnedChordVoicings: { 'Am/C': [72, 76, 81] }, openAiKey: 'browser-secret' },
   });
 
   assert.equal(rows.userSettings[0]?.show_note_names, true);
+  assert.deepEqual(rows.userSettings[0]?.pinned_chord_voicings, { 'Am/C': [72, 76, 81] });
   assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 0, song_key: null, score: scoreResult.value, spotify_track_url: null }]);
   assert.deepEqual(rows.songGroups, [{ user_id: 'user-1', id: 'group-1', name: 'Favorites' }]);
   assert.deepEqual(rows.songGroupMembers, [{ user_id: 'user-1', group_id: 'group-1', song_id: 'song-1', position: 0 }]);
@@ -45,6 +46,7 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
   const restored = denormalizeAccountRows(databaseRows);
   assert.deepEqual((restored.songs[0] as { sections: unknown[] }).sections, []);
   assert.equal((restored.chats[0] as { messages: Array<{ content: string }> }).messages[0]?.content, 'Help');
+  assert.deepEqual(restored.settings.pinnedChordVoicings, { 'Am/C': [72, 76, 81] });
 });
 
 void test('ACCOUNT-037: MIDI device selections remain device-local', () => {

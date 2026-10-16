@@ -491,7 +491,7 @@ const subscribeToSidebarCollapsed = (onChange: () => void) => {
   };
 };
 
-const saveSettings = (update: Record<string, boolean | string>) => {
+const saveSettings = (update: Record<string, unknown>) => {
   accountSettings = { ...accountSettings, ...update };
   try {
     const current = readStored<Record<string, unknown>>(settingsKey, {});
@@ -1514,6 +1514,7 @@ export function ChordExplorer({
     }
   }, []);
   const [settingsRevision, setSettingsRevision] = useState(0);
+  const [persistedSettings, setPersistedSettings] = useState<Record<string, unknown>>(() => readStored(settingsKey, {}));
   const setPersistenceMode = useCallback((mode: 'browser' | 'account') => {
     if (mode === 'account' && browserPersistTimerRef.current !== null) {
       window.clearTimeout(browserPersistTimerRef.current);
@@ -1547,11 +1548,15 @@ export function ChordExplorer({
     return () => window.removeEventListener('keydown', handleEscape);
   }, [activeView, authDialogOpen, closeSettings]);
   useEffect(() => {
-    const refresh = () => setSettingsRevision((revision) => revision + 1);
+    const refresh = () => {
+      setSettingsRevision((revision) => revision + 1);
+      setPersistedSettings(readStored(settingsKey, {}));
+    };
     window.addEventListener('breezypiano-settings-change', refresh);
     return () => window.removeEventListener('breezypiano-settings-change', refresh);
   }, []);
   const [pinnedChords, setPinnedChords] = useState<string[]>([]);
+  const [pinnedChordVoicings, setPinnedChordVoicings] = useState<Record<string, unknown>>({});
   const [selectedPinnedChord, setSelectedPinnedChord] = useState<string | null>(null);
   const pinnedSelectionInitializedRef = useRef(false);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -2064,6 +2069,9 @@ export function ChordExplorer({
     void readBrowserData().then((stored) => {
       if (!active) return;
       setPinnedChords(stored.pinnedChords as string[]);
+      const voicings = stored.settings.pinnedChordVoicings;
+      setPinnedChordVoicings(voicings && typeof voicings === 'object' && !Array.isArray(voicings) ? voicings as Record<string, unknown> : {});
+      setPersistedSettings(stored.settings);
       const storedSongs = stored.songs as Array<Omit<Song, 'sections'> & { sections?: SongSection[] }>;
 
       setSongs(storedSongs.map((song) => {
@@ -2307,8 +2315,21 @@ export function ChordExplorer({
       return;
     }
     setSelectedPinnedChord(chord);
+    const parsed = parseChord(chord);
+    const notes = pinnedChordVoicings[chord];
+    if (parsed && Array.isArray(notes) && notes.every((note) => Number.isInteger(note) && Number(note) >= 21 && Number(note) <= 108) && chordVoicingMatches(parsed, notes as number[])) {
+      const voicing = notes as number[];
+      const analysis = analyzeChord(voicing);
+      selectedKeysRef.current = voicing;
+      setSelectedKeys(voicing);
+      setChordQuery(chord);
+      setMidiAnalysis(analysis);
+      setSelectedInversion(analysis?.inversion ?? 0);
+      rememberRecognizedChord(voicing, chord, analysis?.inversion ?? 0);
+      return;
+    }
     handleChordNameChange(chord);
-  }, [selectedPinnedChord, clearChord, handleChordNameChange]);
+  }, [selectedPinnedChord, clearChord, handleChordNameChange, pinnedChordVoicings, rememberRecognizedChord]);
 
   useEffect(() => {
     if (!storageHydratedRef.current || pinnedSelectionInitializedRef.current || activeView !== 'pinned' || !pinnedChords.length) return;
@@ -2317,7 +2338,19 @@ export function ChordExplorer({
   }, [activeView, pinnedChords, selectPinnedChord]);
 
   const togglePinnedChord = (chord: string) => {
-    setPinnedChords((current) => current.includes(chord) ? current.filter((item) => item !== chord) : [...current, chord]);
+    const unpin = pinnedChords.includes(chord);
+    setPinnedChords((current) => unpin ? current.filter((item) => item !== chord) : [...current, chord]);
+    const savedVoicings = { ...pinnedChordVoicings };
+    if (unpin) delete savedVoicings[chord];
+    else {
+      const parsed = parseChord(chord);
+      const notes = selectedChord?.name === chord && parsed && chordVoicingMatches(parsed, selectedKeys)
+        ? selectedKeys
+        : parsed?.midiNotes;
+      if (notes?.length && parsed && chordVoicingMatches(parsed, notes)) savedVoicings[chord] = [...notes];
+    }
+    setPinnedChordVoicings(savedVoicings);
+    saveSettings({ pinnedChordVoicings: savedVoicings });
     if (selectedPinnedChord === chord) setSelectedPinnedChord(null);
   };
 
@@ -4103,9 +4136,9 @@ export function ChordExplorer({
     guidedResults,
     chats: [],
     memories: aiMemories,
-    settings: { ...readStored<Record<string, unknown>>(settingsKey, {}), showNoteNames, playMidiSounds, playSpeakerThroughMidi, lenientMidiMatching, verboseGuideLogging, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, aiAutoSendEnabled, selectedMidiInputId, selectedMidiOutputId, openAiKey },
+    settings: { ...persistedSettings, pinnedChordVoicings, showNoteNames, playMidiSounds, playSpeakerThroughMidi, lenientMidiMatching, verboseGuideLogging, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, aiAutoSendEnabled, selectedMidiInputId, selectedMidiOutputId, openAiKey },
     activityEventCount,
-  }), [activityEventCount, aiMemories, aiAutoSendEnabled, aiRealtimeEnabled, aiTranscriptionEnabled, aiVoiceEnabled, guidedResults, lenientMidiMatching, openAiKey, pinnedChords, playMidiSounds, playSpeakerThroughMidi, selectedMidiInputId, selectedMidiOutputId, showNoteNames, songs, songGroups, verboseGuideLogging]);
+  }), [activityEventCount, aiMemories, aiAutoSendEnabled, aiRealtimeEnabled, aiTranscriptionEnabled, aiVoiceEnabled, guidedResults, lenientMidiMatching, openAiKey, persistedSettings, pinnedChordVoicings, pinnedChords, playMidiSounds, playSpeakerThroughMidi, selectedMidiInputId, selectedMidiOutputId, showNoteNames, songs, songGroups, verboseGuideLogging]);
   const applyAccountData = (remote: Partial<AccountData>) => {
     if (Array.isArray(remote.pinnedChords)) setPinnedChords(remote.pinnedChords as string[]);
     if (Array.isArray(remote.songs)) {
@@ -4118,15 +4151,18 @@ export function ChordExplorer({
     if (Array.isArray(remote.memories)) setAiMemories(remote.memories as AiMemory[]);
     if (remote.settings && typeof remote.settings === 'object') {
       const settings = remote.settings as Record<string, unknown>;
+      const voicings = settings.pinnedChordVoicings;
+      setPinnedChordVoicings(voicings && typeof voicings === 'object' && !Array.isArray(voicings) ? voicings as Record<string, unknown> : {});
       if (typeof settings.aiVoiceEnabled === 'boolean') setAiVoiceEnabled(settings.aiVoiceEnabled);
       if (typeof settings.aiTranscriptionEnabled === 'boolean') setAiTranscriptionEnabled(settings.aiTranscriptionEnabled);
       if (typeof settings.aiRealtimeEnabled === 'boolean') setAiRealtimeEnabled(settings.aiRealtimeEnabled);
       if (typeof settings.aiAutoSendEnabled === 'boolean') setAiAutoSendEnabled(settings.aiAutoSendEnabled);
-      saveSettings(settings as Record<string, boolean | string>);
+      saveSettings(settings);
     }
   };
   const resetAccountData = useCallback(() => {
     setPinnedChords([]);
+    setPinnedChordVoicings({});
     setSongs([]);
     setSongGroups([]);
     setGuidedResults([]);
