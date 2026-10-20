@@ -207,6 +207,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-069: Paid accounts persist one browser-data carryover decision per account; existing account data is treated as already decided after deployment.
 - ACCOUNT-070: First sign-in asks whether to carry over persisted anonymous browser data only when such data exists; account records win ID conflicts, and accepted carryover stays pending until account sync and browser cleanup succeed.
+- ACCOUNT-077: Account synchronization preserves every chat and message when stored chat identifiers collide, assigning unique identifiers to conflicting records.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
@@ -649,7 +650,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-021: Browser and server Sentry events identify preview and production deployments as separate environments, including browser bundles built with production-mode settings.
 - LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
-- LOG-024: Account sync failures retain safe structured errors, codes, statuses, hints, and causes; PostgreSQL errors retain only code and status to avoid reporting echoed user data.
+- LOG-024: Account sync failures retain safe structured errors, codes, statuses, hints, and causes; PostgreSQL errors retain code, status, and validated constraint names without reporting echoed user data.
 - LOG-029: Account import-choice diagnostics report per-domain counts without logging user data or credentials.
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
 - LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.

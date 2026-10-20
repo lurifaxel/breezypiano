@@ -90,6 +90,23 @@ void test('LOG-024: omits PostgreSQL row details from plain Supabase errors', ()
   assert.doesNotMatch(JSON.stringify(reported), /Moonlight|private score|Axel/);
 });
 
+void test('LOG-024: reports a safe PostgreSQL constraint name without row details', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+
+  report({
+    code: '23505', status: 409,
+    message: 'duplicate key value violates unique constraint "chat_messages_pkey"',
+    details: 'Key (user_id, id)=(private-user, private-message) already exists.',
+  }, { feature: 'account', operation: 'sync', stage: 'save' });
+
+  assert.deepEqual(reported, {
+    feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
+    errorCode: '23505', errorStatus: 409, errorConstraint: 'chat_messages_pkey',
+  });
+  assert.doesNotMatch(JSON.stringify(reported), /private-user|private-message/);
+});
+
 void test('LOG-024: omits PostgreSQL messages that can echo rejected user values', () => {
   let reported: Record<string, unknown> | undefined;
   const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
