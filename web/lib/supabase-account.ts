@@ -136,7 +136,9 @@ export const loadAccountChats = async (client: SupabaseClient, userId: string) =
 };
 
 export const saveAccountData = async (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
-  return replace(client, userId, normalizeAccountData(userId, data), preserveExistingChats);
+  const normalized = normalizeAccountData(userId, data);
+  await replace(client, userId, normalized, preserveExistingChats);
+  return normalized;
 };
 
 export const saveAccountChats = async (client: SupabaseClient, userId: string, chats: unknown[]) => {
@@ -158,7 +160,7 @@ const accountSaveQueue = (userId: string) => {
 };
 
 export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) =>
-  accountSaveQueue(userId)('data', () => saveAccountData(client, userId, data, preserveExistingChats));
+  accountSaveQueue(userId)('data', () => saveAccountData(client, userId, data, preserveExistingChats).then(() => undefined));
 
 export const enqueueAccountChatSave = (client: SupabaseClient, userId: string, chats: unknown[]) =>
   accountSaveQueue(userId)('chats', () => saveAccountChats(client, userId, chats));

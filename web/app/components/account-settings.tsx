@@ -136,12 +136,17 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account, completeCarryover = false, clearBrowserData = false) => {
     if (!supabase) return;
     try {
-      await saveAccountData(supabase, id, buildSyncSnapshot(account));
+      const normalized = await saveAccountData(supabase, id, buildSyncSnapshot(account));
+      const activatedAccount = normalized?.memories
+        ? { ...account, memories: account.memories.map((memory, index) => memory && typeof memory === 'object'
+          ? { ...memory, id: normalized.memories[index]?.id ?? (memory as { id?: unknown }).id }
+          : memory) }
+        : account;
       failedSnapshot.current = null;
       setHasFailedSnapshot(false);
       await clearPendingAccountSnapshot(id);
       await activateAccount(
-        account, discardLocalActivity, browserBackup, clearBrowserData,
+        activatedAccount, discardLocalActivity, browserBackup, clearBrowserData,
         completeCarryover ? () => completeAccountCarryover(supabase, id) : undefined,
       );
       setAccountSyncFailed(false);
