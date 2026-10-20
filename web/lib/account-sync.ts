@@ -22,6 +22,15 @@ const array = (value: unknown) => Array.isArray(value) ? value : [];
 const string = (value: unknown, fallback = '') => typeof value === 'string' ? value : fallback;
 const number = (value: unknown, fallback = 0) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const id = (value: unknown, fallback: string) => string(object(value).id, fallback);
+const uniqueId = (used: Set<string>, candidate: string, fallback: string) => {
+  let value = candidate;
+  if (used.has(value)) {
+    value = fallback;
+    for (let suffix = 2; used.has(value); suffix += 1) value = `${fallback}-${suffix}`;
+  }
+  used.add(value);
+  return value;
+};
 const iso = (value: unknown, fallback = new Date(0).toISOString()) => new Date(number(value, Date.parse(string(value, fallback)))).toISOString();
 
 export const requireValidScoreGraph = (value: unknown): ScoreGraph => {
@@ -86,14 +95,16 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
     const resultId = id(result, `practice-result-${index}`);
     rows.practiceResults.push({ user_id: userId, id: resultId, song_id: string(result.songId) || null, section_id: string(result.sectionId) || null, target_chord: string(result.targetChord), played_notes: array(result.playedNotes).map((note) => number(note)), matched: result.matched === true, recorded_at: iso(result.timestamp), timing_offset_ms: result.timingOffsetMs === undefined ? null : number(result.timingOffsetMs), timing_source: result.timingSource === 'midi' || result.timingSource === 'microphone' ? result.timingSource : null });
   });
+  const conversationIds = new Set<string>();
+  const messageIds = new Set<string>();
   array(data.chats).forEach((chatValue, chatIndex) => {
     const chat = object(chatValue);
-    const chatId = id(chat, `chat-${chatIndex}`);
+    const chatId = uniqueId(conversationIds, id(chat, `chat-${chatIndex}`), `chat-${chatIndex}`);
     rows.conversations.push({ user_id: userId, id: chatId, name: string(chat.name, 'New AI chat'), created_at: iso(chat.createdAt), updated_at: iso(chat.updatedAt) });
     array(chat.messages).forEach((messageValue, messageIndex) => {
       const message = object(messageValue);
-      const messageId = id(message, `${chatId}-message-${messageIndex}`);
-      rows.messages.push({ user_id: userId, id: messageId, conversation_id: chatId, sequence_number: messageIndex, role: ['user', 'assistant', 'tool', 'system'].includes(string(message.role)) ? string(message.role) : 'user', payload: message, created_at: iso(message.createdAt), updated_at: iso(message.updatedAt ?? message.createdAt) });
+      const messageId = uniqueId(messageIds, id(message, `${chatId}-message-${messageIndex}`), `${chatId}-message-${messageIndex}`);
+      rows.messages.push({ user_id: userId, id: messageId, conversation_id: chatId, sequence_number: messageIndex, role: ['user', 'assistant', 'tool', 'system'].includes(string(message.role)) ? string(message.role) : 'user', payload: { ...message, id: messageId }, created_at: iso(message.createdAt), updated_at: iso(message.updatedAt ?? message.createdAt) });
     });
   });
   array(data.memories).forEach((memoryValue, index) => {
