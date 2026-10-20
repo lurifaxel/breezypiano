@@ -513,6 +513,19 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(onLoad.mock.calls.at(-1)?.[0].memories.map((memory: { id: string }) => memory.id)).toEqual(['memory-1', 'memory-1-1']);
   });
 
+  it('ACCOUNT-078: activates interrupted snapshots with unique memory IDs before autosave', async () => {
+    const onLoad = vi.fn();
+    const memories = [
+      { id: 'collision', category: 'goal', content: 'Learn jazz', createdAt: 1 },
+      { id: 'collision', category: 'preference', content: 'Play quietly', createdAt: 2 },
+    ];
+    mocks.readPendingAccountSnapshot.mockResolvedValue({ ...emptyData(), memories });
+    render(<AccountSettings data={emptyData()} onLoad={onLoad} onSignOut={async () => {}} />);
+
+    await waitFor(() => expect(onLoad).toHaveBeenCalled());
+    expect(onLoad.mock.calls.at(-1)?.[0].memories.map((memory: { id: string }) => memory.id)).toEqual(['collision', 'memory-1']);
+  });
+
   it('ACCOUNT-070: resumes an accepted carryover without prompting again', async () => {
     mocks.loadAccountCarryoverDecision.mockResolvedValue({ decision: 'carry', completed: false });
     mocks.readBrowserData.mockResolvedValue({ ...emptyData(), songs: [song] });

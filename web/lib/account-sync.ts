@@ -31,6 +31,13 @@ const uniqueId = (used: Set<string>, candidate: string, fallback: string) => {
   used.add(value);
   return value;
 };
+export const normalizeAccountMemoryIds = (memories: unknown[]) => {
+  const used = new Set<string>();
+  return memories.map((memory, index) => {
+    const fallback = `memory-${index}`;
+    return uniqueId(used, id(memory, fallback), fallback);
+  });
+};
 const iso = (value: unknown, fallback = new Date(0).toISOString()) => new Date(number(value, Date.parse(string(value, fallback)))).toISOString();
 
 export const requireValidScoreGraph = (value: unknown): ScoreGraph => {
@@ -97,7 +104,7 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
   });
   const conversationIds = new Set<string>();
   const messageIds = new Set<string>();
-  const memoryIds = new Set<string>();
+  const normalizedMemoryIds = normalizeAccountMemoryIds(array(data.memories));
   array(data.chats).forEach((chatValue, chatIndex) => {
     const chat = object(chatValue);
     const chatId = uniqueId(conversationIds, id(chat, `chat-${chatIndex}`), `chat-${chatIndex}`);
@@ -110,7 +117,7 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
   });
   array(data.memories).forEach((memoryValue, index) => {
     const memory = object(memoryValue);
-    rows.memories.push({ user_id: userId, id: uniqueId(memoryIds, id(memory, `memory-${index}`), `memory-${index}`), category: ['preference', 'ability', 'goal'].includes(string(memory.category)) ? string(memory.category) : 'preference', content: string(memory.content), created_at: iso(memory.createdAt), updated_at: iso(memory.updatedAt ?? memory.createdAt) });
+    rows.memories.push({ user_id: userId, id: normalizedMemoryIds[index], category: ['preference', 'ability', 'goal'].includes(string(memory.category)) ? string(memory.category) : 'preference', content: string(memory.content), created_at: iso(memory.createdAt), updated_at: iso(memory.updatedAt ?? memory.createdAt) });
   });
   return rows;
 };

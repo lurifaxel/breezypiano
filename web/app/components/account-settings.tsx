@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { TriangleAlert } from 'lucide-react';
 import { browserBackupWarning } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, importableDataCounts, isPaidEntitlement, mergeAccountData, type AccountData } from '@/lib/account-persistence';
+import { normalizeAccountMemoryIds } from '@/lib/account-sync';
 import { browserImportableChats } from '@/lib/ai-chat';
 import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, restoreBrowserData, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
@@ -259,7 +260,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         const [account, browser, carryover] = await Promise.all([
           loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
         ]);
-        const recovered = { ...interrupted, chats: account?.chats ?? browser.chats };
+        const memoryIds = normalizeAccountMemoryIds(interrupted.memories);
+        const recovered = {
+          ...interrupted,
+          chats: account?.chats ?? browser.chats,
+          memories: interrupted.memories.map((memory, index) => memory && typeof memory === 'object' && !Array.isArray(memory)
+            ? { ...memory, id: memoryIds[index] }
+            : memory),
+        };
         failedSnapshot.current = { userId: id, data: recovered };
         setHasFailedSnapshot(true);
         setPaidAccount(true);
