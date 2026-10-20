@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { TriangleAlert } from 'lucide-react';
 import { browserBackupWarning } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, importableDataCounts, isPaidEntitlement, mergeAccountData, type AccountData } from '@/lib/account-persistence';
+import { normalizeAccountChats, normalizeAccountMemoryIds } from '@/lib/account-sync';
 import { browserImportableChats } from '@/lib/ai-chat';
 import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, restoreBrowserData, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
@@ -127,8 +128,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     }
     setAccountSyncFailed(false);
     setStatus('');
-    latest.current.onLoad(account);
-    latest.current.onLoadChats?.(account.chats);
+    const activatedAccount = { ...account, chats: normalizeAccountChats(account.chats) };
+    latest.current.onLoad(activatedAccount);
+    latest.current.onLoadChats?.(activatedAccount.chats);
     setAccountReady(true);
     latest.current.onAccountReadyChange?.(true);
   }, []);
@@ -136,12 +138,17 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account, completeCarryover = false, clearBrowserData = false) => {
     if (!supabase) return;
     try {
-      await saveAccountData(supabase, id, buildSyncSnapshot(account));
+      const normalized = await saveAccountData(supabase, id, buildSyncSnapshot(account));
+      const activatedAccount = normalized?.memories
+        ? { ...account, memories: account.memories.map((memory, index) => memory && typeof memory === 'object'
+          ? { ...memory, id: normalized.memories[index]?.id ?? (memory as { id?: unknown }).id }
+          : memory) }
+        : account;
       failedSnapshot.current = null;
       setHasFailedSnapshot(false);
       await clearPendingAccountSnapshot(id);
       await activateAccount(
-        account, discardLocalActivity, browserBackup, clearBrowserData,
+        activatedAccount, discardLocalActivity, browserBackup, clearBrowserData,
         completeCarryover ? () => completeAccountCarryover(supabase, id) : undefined,
       );
       setAccountSyncFailed(false);
@@ -254,7 +261,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         const [account, browser, carryover] = await Promise.all([
           loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
         ]);
-        const recovered = { ...interrupted, chats: account?.chats ?? browser.chats };
+        const memoryIds = normalizeAccountMemoryIds(interrupted.memories);
+        const recovered = {
+          ...interrupted,
+          chats: account?.chats ?? browser.chats,
+          memories: interrupted.memories.map((memory, index) => memory && typeof memory === 'object' && !Array.isArray(memory)
+            ? { ...memory, id: memoryIds[index] }
+            : memory),
+        };
         failedSnapshot.current = { userId: id, data: recovered };
         setHasFailedSnapshot(true);
         setPaidAccount(true);

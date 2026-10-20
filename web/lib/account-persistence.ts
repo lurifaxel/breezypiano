@@ -39,15 +39,25 @@ const recordId = (value: unknown) => value && typeof value === 'object' && typeo
   ? (value as { id: string }).id
   : null;
 
-const mergeRecords = (browser: unknown[], account: unknown[], preference: MergePreference) => {
-  const merged = new Map<string, unknown>();
-  const add = (items: unknown[]) => items.forEach((item) => {
-    const id = recordId(item);
-    if (id) merged.set(id, item);
-  });
-  add(preference === 'account' ? browser : account);
-  add(preference === 'account' ? account : browser);
-  return [...merged.values()];
+const mergeRecords = (browser: unknown[], account: unknown[], preference: MergePreference, preserveDuplicates = false) => {
+  const preferred = preference === 'account' ? account : browser;
+  const secondary = preference === 'account' ? browser : account;
+  if (!preserveDuplicates) {
+    const merged = new Map<string, unknown>();
+    for (const item of [...secondary, ...preferred]) {
+      const id = recordId(item);
+      if (id) merged.set(id, item);
+    }
+    return [...merged.values()];
+  }
+  const preferredIds = new Set(preferred.map(recordId).filter((id): id is string => id !== null));
+  return [
+    ...preferred.filter((item) => recordId(item) !== null),
+    ...secondary.filter((item) => {
+      const id = recordId(item);
+      return id !== null && !preferredIds.has(id);
+    }),
+  ];
 };
 
 export const mergeAccountData = (browser: AccountData, account: AccountData, preference: MergePreference): SyncSnapshot => ({
@@ -55,8 +65,8 @@ export const mergeAccountData = (browser: AccountData, account: AccountData, pre
   songs: mergeRecords(browser.songs, account.songs, preference),
   songGroups: mergeRecords(browser.songGroups, account.songGroups, preference),
   guidedResults: mergeRecords(browser.guidedResults, account.guidedResults, preference),
-  chats: mergeRecords(browser.chats, account.chats, preference),
-  memories: mergeRecords(browser.memories, account.memories, preference),
+  chats: mergeRecords(browser.chats, account.chats, preference, true),
+  memories: mergeRecords(browser.memories, account.memories, preference, true),
   settings: { ...(preference === 'account' ? browser.settings : account.settings), ...(preference === 'account' ? account.settings : browser.settings) },
 });
 

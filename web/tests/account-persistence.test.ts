@@ -62,6 +62,36 @@ void test('ACCOUNT-017/018: sign-in offers both sources and respects the chosen 
   assert.equal((mergeAccountData(browser, account, 'browser').songs[0] as { title: string }).title, 'Browser');
 });
 
+void test('ACCOUNT-078: carryover keeps same-source duplicate memories and applies preference across sources', () => {
+  const browser = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Browser first' }, { id: 'song-1', title: 'Browser second' }], songGroups: [{ id: 'group-1', name: 'Browser first' }, { id: 'group-1', name: 'Browser second' }], guidedResults: [{ id: 'result-1', targetChord: 'C' }, { id: 'result-1', targetChord: 'G' }], chats: [], settings: {}, memories: [
+    { id: 'shared', content: 'Browser first' }, { id: 'shared', content: 'Browser second' }, { id: 'browser-only', content: 'Browser only' },
+  ] };
+  const account = { pinnedChords: [], songs: [{ id: 'song-1', title: 'Account first' }, { id: 'song-1', title: 'Account second' }], songGroups: [{ id: 'group-1', name: 'Account first' }, { id: 'group-1', name: 'Account second' }], guidedResults: [{ id: 'result-1', targetChord: 'Am' }, { id: 'result-1', targetChord: 'Dm' }], chats: [], settings: {}, memories: [
+    { id: 'shared', content: 'Account first' }, { id: 'shared', content: 'Account second' }, { id: 'account-only', content: 'Account only' },
+  ] };
+
+  const accountPreferred = mergeAccountData(browser, account, 'account');
+  assert.equal(accountPreferred.songs.length, 1);
+  assert.equal((accountPreferred.songs[0] as { title: string }).title, 'Account second');
+  assert.equal(accountPreferred.songGroups.length, 1);
+  assert.equal((accountPreferred.songGroups[0] as { name: string }).name, 'Account second');
+  assert.equal(accountPreferred.guidedResults.length, 1);
+  assert.equal((accountPreferred.guidedResults[0] as { targetChord: string }).targetChord, 'Dm');
+  const browserPreferred = mergeAccountData(browser, account, 'browser');
+  assert.equal(browserPreferred.songs.length, 1);
+  assert.equal((browserPreferred.songs[0] as { title: string }).title, 'Browser second');
+  assert.equal(browserPreferred.songGroups.length, 1);
+  assert.equal((browserPreferred.songGroups[0] as { name: string }).name, 'Browser second');
+  assert.equal(browserPreferred.guidedResults.length, 1);
+  assert.equal((browserPreferred.guidedResults[0] as { targetChord: string }).targetChord, 'G');
+  assert.deepEqual(mergeAccountData(browser, account, 'account').memories, [
+    ...account.memories, browser.memories[2],
+  ]);
+  assert.deepEqual(mergeAccountData(browser, account, 'browser').memories, [
+    ...browser.memories, account.memories[2],
+  ]);
+});
+
 void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cleanup decisions', () => {
   assert.deepEqual(importChoices(false, true), ['account']);
   assert.deepEqual(importChoices(true, false), ['browser']);
