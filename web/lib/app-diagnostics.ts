@@ -9,7 +9,7 @@ const sentryContextKeys = new Set([
   'feature', 'operation', 'stage', 'provider', 'phase', 'status', 'statusCode', 'errorName',
   'errorCode', 'reason', 'requestId', 'count', 'length', 'durationMs', 'decisionLatencyMs', 'providerLatencyMs', 'inputTokens', 'outputTokens', 'method', 'route',
   'issueKind', 'area',
-  'errorStatus', 'errorMessage', 'errorDetails', 'errorHint', 'errorCause',
+  'errorStatus', 'errorConstraint', 'errorMessage', 'errorDetails', 'errorHint', 'errorCause',
 ]);
 const errorTextKeys = new Set(['errorMessage', 'errorDetails', 'errorHint', 'errorCause']);
 
@@ -204,12 +204,16 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
     const hasSqlState = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code);
     const status = original ? field(original, 'status') ?? field(original, 'statusCode') : undefined;
     const includeDetails = context.feature === 'account' && context.operation === 'sync';
+    const constraint = code === '23505' && original
+      ? field(original, 'message')?.toString().match(/violates unique constraint "([A-Za-z_][A-Za-z0-9_]{0,62})"/)?.[1]
+      : undefined;
     const safeContext = sanitizeSentryContext({
       feature: 'app', operation: 'operation', stage: 'handled',
       ...context,
       errorName: name,
       errorCode: typeof code === 'string' ? code : undefined,
       errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
+      errorConstraint: includeDetails ? constraint : undefined,
       errorMessage: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'message')) : undefined,
       errorDetails: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'details')) : undefined,
       errorHint: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'hint')) : undefined,
