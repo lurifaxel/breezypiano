@@ -200,7 +200,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
 
-    expect(onSignOut).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onSignOut).toHaveBeenCalledOnce());
     expect((await screen.findByRole('status')).textContent).toMatch(/could not log out/i);
   });
 
@@ -596,6 +596,54 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.clearBrowserPersistence).not.toHaveBeenCalled();
     expect(mocks.clearPendingAccountSnapshot).toHaveBeenCalledWith('user-1');
     expect(mocks.clearAccountPracticeActivity).toHaveBeenCalledWith('user-1');
+  });
+
+  it('ACCOUNT-081: flushes pending activity before ending the auth session', async () => {
+    const order: string[] = [];
+    mocks.loadAccountCarryoverDecision.mockResolvedValue({ decision: 'skip', completed: true });
+    mocks.syncPracticeActivity.mockImplementation(async () => {
+      order.push('flush');
+      return { importedCount: 0, syncedCount: 1 };
+    });
+    const onSignOut = vi.fn(async () => { order.push('sign-out'); });
+    render(<Harness onSignOut={onSignOut} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(onSignOut).toHaveBeenCalledOnce());
+
+    expect(order).toEqual(['flush', 'sign-out']);
+  });
+
+  it('ACCOUNT-081: keeps the auth session when pending activity cannot flush', async () => {
+    const onSignOut = vi.fn(async () => {});
+    mocks.loadAccountCarryoverDecision.mockResolvedValue({ decision: 'skip', completed: true });
+    mocks.syncPracticeActivity.mockRejectedValueOnce(new Error('offline'));
+    render(<Harness onSignOut={onSignOut} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByText(/could not log out/i)).toBeTruthy();
+    expect(onSignOut).not.toHaveBeenCalled();
+    expect(mocks.clearAccountPracticeActivity).not.toHaveBeenCalled();
+  });
+
+  it('ACCOUNT-082: does not restore a pending snapshot after sign-out wins an autosave race', async () => {
+    let rejectSave!: (error: Error) => void;
+    let notifyAuthState: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    mocks.loadAccountCarryoverDecision.mockResolvedValue({ decision: 'skip', completed: true });
+    mocks.enqueueAccountDataSave.mockImplementation(() => new Promise((_resolve, reject) => { rejectSave = reject; }));
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    render(<Harness />);
+    await screen.findByRole('button', { name: 'Sign out' });
+    await waitFor(() => expect(mocks.enqueueAccountDataSave).toHaveBeenCalled());
+
+    await act(async () => notifyAuthState?.('SIGNED_OUT', null));
+    await act(async () => { rejectSave(new Error('offline')); });
+
+    expect(mocks.writePendingAccountSnapshot).not.toHaveBeenCalled();
   });
 
   it('SETTINGS-62: skipping carryover preserves browser data and anonymous activity', async () => {

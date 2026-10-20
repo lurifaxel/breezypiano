@@ -99,6 +99,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const signOut = async () => {
     setSignOutError('');
     try {
+      const signedOutUserId = currentUserId.current;
+      if (signedOutUserId && supabase) await syncPracticeActivity(supabase, signedOutUserId);
       await onSignOut();
     } catch {
       setSignOutError('Could not log out. Please try again.');
@@ -444,6 +446,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         failedSnapshot.current = null;
         setHasFailedSnapshot(false);
       }).catch((error: unknown) => {
+        if (currentUserId.current !== userId) return;
         const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'autosave' });
         failedSnapshot.current = { userId, data };
         setHasFailedSnapshot(true);
