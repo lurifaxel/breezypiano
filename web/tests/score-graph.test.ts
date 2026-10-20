@@ -172,6 +172,39 @@ void test('SONG-SCORE-009: canonical songs persist the score, not duplicate lega
   assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.repeatRegions, []);
 });
 
+void test('SONG-SCORE-018: reload projection does not turn note hands into chord groups', () => {
+  const normalized = normalizeScoreDraft({
+    title: 'Separate chords',
+    sections: [{ id: 'new-section', name: 'New section', notes: [
+      { id: 'am-left', pitch: 57, startTick: 0, durationTicks: 3840, hand: 'left' },
+      { id: 'am-right', pitch: 60, startTick: 0, durationTicks: 3840, hand: 'right' },
+      { id: 'f-left', pitch: 53, startTick: 3840, durationTicks: 3840, hand: 'left' },
+      { id: 'f-right', pitch: 60, startTick: 3840, durationTicks: 3840, hand: 'right' },
+    ] }],
+    chordAnnotations: [
+      { id: 'am', label: 'Am', noteIds: ['am-left', 'am-right'], startTick: 0, durationTicks: 3840, provenance: 'authored' },
+      { id: 'f', label: 'F', noteIds: ['f-left', 'f-right'], startTick: 3840, durationTicks: 3840, provenance: 'authored' },
+    ],
+  });
+  assert.equal(normalized.ok, true);
+  if (!normalized.ok) return;
+  assert.deepEqual(projectScoreToSongSections(normalized.value)[0]?.chordGroups, { left: [], right: [] }, 'SONG-SCORE-018: only explicit chord groups create merged shards');
+
+  const grouped = normalizeScoreDraft({
+    title: 'Grouped chords',
+    sections: [{ id: 'grouped-section', name: 'Grouped section', chordGroups: { left: [0, 1], right: [] }, notes: [
+      { id: 'g1', pitch: 55, startTick: 0, durationTicks: 3840, hand: 'left' },
+      { id: 'g2', pitch: 59, startTick: 3840, durationTicks: 3840, hand: 'left' },
+    ] }],
+    chordAnnotations: [
+      { id: 'g-chord-1', label: 'G', noteIds: ['g1'], startTick: 0, durationTicks: 3840, provenance: 'authored' },
+      { id: 'g-chord-2', label: 'B', noteIds: ['g2'], startTick: 3840, durationTicks: 3840, provenance: 'authored' },
+    ],
+  });
+  assert.equal(grouped.ok, true);
+  if (grouped.ok) assert.deepEqual(projectScoreToSongSections(grouped.value)[0]?.chordGroups, { left: [0, 1], right: [] });
+});
+
 void test('SONG-SCORE-003/005: rejects duplicate IDs and unknown references', () => {
   const draft: ScoreGraphDraft = {
     title: 'Broken',
