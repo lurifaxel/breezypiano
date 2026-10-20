@@ -65,7 +65,7 @@ void test('LOG-024: reports structured error details and nested causes with sens
     errorMessage: 'request failed for [email]; token=[redacted]',
     errorDetails: 'JWT [redacted] rejected for [id]',
     errorHint: 'Check account_entitlements at [url]',
-    errorCause: 'Error: permission denied for user [email] (42501, 403)',
+    errorCause: 'Error (42501, 403)',
   });
 
   report(new Error('private diagnostic text'), { feature: 'app', operation: 'client', stage: 'uncaught' });
@@ -106,6 +106,19 @@ void test('LOG-024: omits PostgreSQL messages that can echo rejected user values
     feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
     errorCode: '22P02', errorStatus: 400,
   });
+  assert.doesNotMatch(JSON.stringify(reported), /private setting value/);
+});
+
+void test('LOG-024: omits PostgreSQL messages nested under account sync wrappers', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+
+  report({
+    code: 'PGRST500', status: 500, message: 'database request failed',
+    cause: { code: '22P02', status: 400, message: 'invalid boolean: "private setting value"' },
+  }, { feature: 'account', operation: 'sync', stage: 'save' });
+
+  assert.equal(reported?.errorCause, 'Error (22P02, 400)');
   assert.doesNotMatch(JSON.stringify(reported), /private setting value/);
 });
 

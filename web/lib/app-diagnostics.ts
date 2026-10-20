@@ -184,8 +184,8 @@ const errorCauseSummary = (error: unknown) => {
   let cause = root ? field(root, 'cause') : undefined;
   for (let depth = 0; depth < 3 && cause && typeof cause === 'object'; depth += 1) {
     const name = field(cause, 'name');
-    const message = safeErrorText(field(cause, 'message'));
     const code = field(cause, 'code');
+    const message = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? undefined : safeErrorText(field(cause, 'message'));
     const status = field(cause, 'status') ?? field(cause, 'statusCode');
     const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
     const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
