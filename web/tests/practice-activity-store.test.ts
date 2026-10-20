@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { appendPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, syncPracticeActivity } from '../lib/practice-activity-store.ts';
+import { appendPracticeActivity, clearAccountPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, syncPracticeActivity } from '../lib/practice-activity-store.ts';
 
 const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => ({
   open: () => {
@@ -227,6 +227,23 @@ void test('ACTIVITY-006/010: importing deletes only copied local events', async 
     assert.deepEqual(await readAllPracticeActivity(), [lateEvent]);
   } finally {
     clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+  }
+});
+
+void test('ACCOUNT-079: sign-out clears only the signed-in user activity', async () => {
+  const userId = 'sign-out-activity-test-user';
+  records.clear();
+  records.set(`account:${userId}:account-event`, { key: `account:${userId}:account-event`, scope: `account:${userId}`, id: 'account-event' });
+  records.set('local:local-event', { key: 'local:local-event', scope: 'local', id: 'local-event' });
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+
+  try {
+    await clearAccountPracticeActivity(userId);
+    assert.deepEqual([...records.values()].map((record) => record.scope), ['local']);
+  } finally {
     if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
     else Reflect.deleteProperty(globalThis, 'indexedDB');
   }

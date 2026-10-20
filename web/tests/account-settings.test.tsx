@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   countPracticeActivity: vi.fn(),
   syncPracticeActivity: vi.fn(),
   clearLocalPracticeActivity: vi.fn(),
+  clearAccountPracticeActivity: vi.fn(),
   reportAppError: vi.fn(),
   logAppEvent: vi.fn(),
 }));
@@ -53,6 +54,7 @@ vi.mock('@/lib/practice-activity-store', () => ({
   countPracticeActivity: mocks.countPracticeActivity,
   syncPracticeActivity: mocks.syncPracticeActivity,
   clearLocalPracticeActivity: mocks.clearLocalPracticeActivity,
+  clearAccountPracticeActivity: mocks.clearAccountPracticeActivity,
 }));
 vi.mock('@/components/spotify-connection', () => ({ SpotifyConnection: () => null }));
 
@@ -592,6 +594,8 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     expect(onChats).toHaveBeenCalledWith([]);
     expect(mocks.clearBrowserPersistence).not.toHaveBeenCalled();
+    expect(mocks.clearPendingAccountSnapshot).toHaveBeenCalledWith('user-1');
+    expect(mocks.clearAccountPracticeActivity).toHaveBeenCalledWith('user-1');
   });
 
   it('SETTINGS-62: skipping carryover preserves browser data and anonymous activity', async () => {
