@@ -427,6 +427,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-SCORE-015: Existing stored songs migrate forward to canonical chord spans; invalid songs report their ID and validation paths without silent omission.
 - SONG-SCORE-016: Legacy chord progressions migrate to one measure per chord using the measure time signature at each chord start.
 - SONG-SCORE-017: Chord span edits preserve linked sequence-note offsets and durations, while unlinked melody timing remains unchanged.
+- SONG-SCORE-018: Reload projection preserves explicit chord groups and never infers visual grouping from note hand assignments.
 - PIA-28-001: Chord duration markers are the only visible timing controls; dragging their right edge adjusts duration in denominator-unit increments, with a one-unit minimum.
 - PIA-28-002: Duration edits shift following chords to remain contiguous; shortening removes empty trailing measures.
 - PIA-28-003: Chord timing edits keep the progression contiguous; the Chords view does not expose controls for creating gaps or moving chord starts independently.

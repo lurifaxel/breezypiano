@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent } from 'storybook/test';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
+import { normalizeScoreDraft, SCORE_TICKS_PER_QUARTER } from '../lib/score-graph';
 import { enabledSongViewModes, songViewFeatures } from '../lib/song-view-features';
 import { ChordExplorer } from './chord-explorer';
 
@@ -255,6 +256,58 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('NAV-14', mainPaneWidth >= 320, `Opening the AI coach preserves a 320px main pane (found ${mainPaneWidth}px).`);
     assertRequirement('NAV-13', window.localStorage.getItem('breezypiano-sidebar-width') === '460', 'Clamping around the AI coach preserves the preferred sidebar width.');
     await userEvent.click(canvasElement.querySelector('[aria-label="Close AI coach"]')!);
+  },
+};
+
+export const ReloadedSeparateChordShards: Story = {
+  beforeEach: async () => {
+    await resetStoryData();
+    const names = ['Am', 'F', 'G', 'C'];
+    const pitches = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [60, 64, 67]];
+    const chordTicks = 4 * SCORE_TICKS_PER_QUARTER;
+    const normalized = normalizeScoreDraft({
+      title: 'Reloaded shards',
+      artist: 'Story fixture',
+      sections: [{
+        id: 'new-section',
+        name: 'New section',
+        notes: names.flatMap((_, chordIndex) => pitches[chordIndex]!.map((pitch, noteIndex) => ({
+          id: `note-${chordIndex}-${noteIndex}`,
+          pitch,
+          startTick: chordIndex * chordTicks,
+          durationTicks: chordTicks,
+          hand: pitch < 60 ? 'left' as const : 'right' as const,
+        }))),
+      }],
+      chordAnnotations: names.map((label, chordIndex) => ({
+        id: `chord-${chordIndex}`,
+        label,
+        noteIds: pitches[chordIndex]!.map((_, noteIndex) => `note-${chordIndex}-${noteIndex}`),
+        startTick: chordIndex * chordTicks,
+        durationTicks: chordTicks,
+        provenance: 'authored' as const,
+      })),
+    });
+    if (!normalized.ok) throw new Error('Could not create canonical reload fixture.');
+    window.localStorage.setItem('breezypiano-songs', JSON.stringify([{
+      id: 'reloaded-song',
+      title: 'Reloaded shards',
+      artist: 'Story fixture',
+      bpm: 100,
+      score: normalized.value,
+    }]));
+    window.sessionStorage.setItem('breezypiano-navigation', JSON.stringify({
+      activeView: 'songs',
+      selectedSongId: 'reloaded-song',
+      settingsReturnView: 'songs',
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 120 && !canvasElement.querySelector('[data-chord-lane]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const lane = canvasElement.querySelector('[data-chord-lane]');
+    const items = lane?.querySelectorAll('[data-lane-item]:not([data-lane-item] [data-lane-item])');
+    assertRequirement('SONG-SCORE-018', items?.length === 4, 'Reloading a canonical song with no explicit groups keeps all four chords in separate shards.');
+    assertRequirement('SONG-SCORE-018', !lane?.querySelector('[data-testid="left-hand-group"], [data-testid="right-hand-group"]'), 'Note hand assignments do not create visual chord groups.');
   },
 };
 

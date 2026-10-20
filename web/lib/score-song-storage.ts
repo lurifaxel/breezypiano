@@ -25,12 +25,6 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
   const noteEvents = score.notes.filter((note) => note.sectionId === section.id).map((note) => ({ id: note.id, pitch: note.pitch.midi, start: ticksToBeats(score, note.startTick), duration: ticksToBeats(score, note.durationTicks), hand: note.hand ?? 'right' as const, velocity: note.velocity }));
   const chordVoicings = annotations.map((annotation) => annotation.noteIds.map((id) => score.notes.find((note) => note.id === id)?.pitch.midi).filter((pitch): pitch is number => pitch !== undefined));
   const midiSequences = annotations.map((annotation) => annotation.noteIds.map((id) => score.notes.find((note) => note.id === id)).filter((note): note is NonNullable<typeof note> => Boolean(note)).sort((a, b) => a.startTick - b.startTick).map((note) => ({ pitch: note.pitch.midi, start: ticksToBeats(score, note.startTick - annotation.startTick) * 600, duration: ticksToBeats(score, note.durationTicks) * 600 })));
-  const chordGroups = annotations.reduce((groups, annotation, index) => {
-    const hands = new Set(annotation.noteIds.map((id) => score.notes.find((note) => note.id === id)?.hand));
-    if (hands.has('left')) groups.left.push(index);
-    if (hands.has('right')) groups.right.push(index);
-    return groups;
-  }, { left: [] as number[], right: [] as number[] });
   const repeatRegions = score.repeats.filter((repeat) => {
     const start = score.measures.find((measure) => measure.id === repeat.startMeasureId);
     const end = score.measures.find((measure) => measure.id === repeat.endMeasureId);
@@ -51,7 +45,7 @@ export const projectScoreToSongSections = (score: ScoreGraph): ScoreSongSectionP
     chordVoicings,
     midiSequences,
     chordModes: midiSequences.map((sequence) => sequence.length > 1 && new Set(sequence.map((note) => note.start)).size > 1 ? 'sequence' : 'chord'),
-    chordGroups: normalizeChordHandGroups(section.chordGroups ?? chordGroups, annotations.length),
+    chordGroups: normalizeChordHandGroups(section.chordGroups ?? { left: [], right: [] }, annotations.length),
     chordRowBreaks: section.chordRowBreaks ?? [],
     chordTimings: annotations.map(({ startTick, durationTicks, noteIds }) => ({ startTick, durationTicks, noteIds })),
     noteEvents,
