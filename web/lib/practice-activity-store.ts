@@ -125,6 +125,14 @@ export const clearAccountPracticeActivityCache = (userId: string) => {
   return accountActivity.delete(userId);
 };
 
+export const clearAccountPracticeActivity = async (userId: string) => {
+  try {
+    if (typeof indexedDB !== 'undefined') await deleteStoredEvents(accountScope(userId));
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+  }
+};
+
 const copyLocalEventsToAccount = async (userId: string) => {
   const scope = accountScope(userId);
   const localEvents = await allStoredEvents(localScope);

@@ -51,6 +51,12 @@ describe('ACCOUNT-060: shared account sign-in dialog', () => {
     expect(accountAuthRedirectUrl(new URL('https://app.breezypiano.com/'))).toBe('https://app.breezypiano.com/');
   });
 
+  it('ACCOUNT-080: strips stale authentication callback data from the next redirect', async () => {
+    const { accountAuthRedirectUrl } = await import('../lib/account-auth-redirect');
+    expect(accountAuthRedirectUrl(new URL('http://localhost:3000/app?view=songs&code=old-code#access_token=old-token&refresh_token=old-refresh')))
+      .toBe('http://localhost:3000/app?view=songs');
+  });
+
   it('opens the email entry view from the email action', () => {
     render(<AccountAuthDialog open onOpenChange={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /continue with email/i }));

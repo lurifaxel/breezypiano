@@ -11,7 +11,7 @@ import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, 
 import { getSupabase } from '@/lib/supabase';
 import { chooseAccountCarryover, completeAccountCarryover, enqueueAccountDataSave, loadAccountCarryoverDecision, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 import { SpotifyConnection } from '@/components/spotify-connection';
-import { clearLocalPracticeActivity, countPracticeActivity, syncPracticeActivity } from '@/lib/practice-activity-store';
+import { clearAccountPracticeActivity, clearLocalPracticeActivity, countPracticeActivity, syncPracticeActivity } from '@/lib/practice-activity-store';
 import { logAppEvent } from '@/lib/app-logger';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { clearOAuthAttempt, consumeOAuthCallbackError, oauthAttemptMaxAgeMs, readOAuthAttempt, type OAuthAttempt, type OAuthProvider } from '@/lib/oauth-diagnostics';
@@ -99,6 +99,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const signOut = async () => {
     setSignOutError('');
     try {
+      const signedOutUserId = currentUserId.current;
+      if (signedOutUserId && supabase) await syncPracticeActivity(supabase, signedOutUserId);
       await onSignOut();
     } catch {
       setSignOutError('Could not log out. Please try again.');
@@ -383,6 +385,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      const signedOutUserId = event === 'SIGNED_OUT' ? currentUserId.current : null;
       currentUserId.current = session?.user.id ?? null;
       setUserId(session?.user.id ?? null);
       setAccountEmail(session?.user.email ?? '');
@@ -404,7 +407,20 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       if (event === 'SIGNED_OUT') {
         setPending(null);
         setAccountReady(false);
+        failedSnapshot.current = null;
+        setHasFailedSnapshot(false);
+        setAccountSyncFailed(false);
+        setStatus('');
         latest.current.onAccountReadyChange?.(false);
+        if (signedOutUserId) {
+          void Promise.all([
+            clearPendingAccountSnapshot(signedOutUserId),
+            clearAccountPracticeActivity(signedOutUserId),
+          ]).catch((error: unknown) => {
+            reportAppError(error, { feature: 'account', operation: 'sign-out', stage: 'browser-cleanup' });
+            logAppEvent('account.sign_out.cleanup_failed', { feature: 'account', operation: 'sign-out', stage: 'browser-cleanup' }, 'error');
+          });
+        }
         void readBrowserData().then((browser) => {
           if (!active || currentUserId.current !== null) return;
           latest.current.onAccountModeChange?.('browser');
@@ -430,6 +446,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         failedSnapshot.current = null;
         setHasFailedSnapshot(false);
       }).catch((error: unknown) => {
+        if (currentUserId.current !== userId) return;
         const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'autosave' });
         failedSnapshot.current = { userId, data };
         setHasFailedSnapshot(true);
