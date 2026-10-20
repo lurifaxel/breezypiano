@@ -97,6 +97,7 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
   });
   const conversationIds = new Set<string>();
   const messageIds = new Set<string>();
+  const memoryIds = new Set<string>();
   array(data.chats).forEach((chatValue, chatIndex) => {
     const chat = object(chatValue);
     const chatId = uniqueId(conversationIds, id(chat, `chat-${chatIndex}`), `chat-${chatIndex}`);
@@ -109,7 +110,7 @@ export const normalizeAccountData = (userId: string, data: AccountData): Normali
   });
   array(data.memories).forEach((memoryValue, index) => {
     const memory = object(memoryValue);
-    rows.memories.push({ user_id: userId, id: id(memory, `memory-${index}`), category: ['preference', 'ability', 'goal'].includes(string(memory.category)) ? string(memory.category) : 'preference', content: string(memory.content), created_at: iso(memory.createdAt), updated_at: iso(memory.updatedAt ?? memory.createdAt) });
+    rows.memories.push({ user_id: userId, id: uniqueId(memoryIds, id(memory, `memory-${index}`), `memory-${index}`), category: ['preference', 'ability', 'goal'].includes(string(memory.category)) ? string(memory.category) : 'preference', content: string(memory.content), created_at: iso(memory.createdAt), updated_at: iso(memory.updatedAt ?? memory.createdAt) });
   });
   return rows;
 };

@@ -74,6 +74,24 @@ void test('ACCOUNT-077: account sync preserves chat records when stored identifi
   assert.deepEqual(normalizeAccountData('user-1', data).messages.map((message) => message.id), rows.messages.map((message) => message.id));
 });
 
+void test('ACCOUNT-078: account sync preserves memory records when stored identifiers collide', () => {
+  const data = {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], settings: {},
+    memories: [
+      { id: 'memory-1', category: 'goal', content: 'Learn jazz', createdAt: 1 },
+      { id: 'memory-1', category: 'preference', content: 'Play quietly', createdAt: 2 },
+    ],
+  };
+
+  const rows = normalizeAccountData('user-1', data);
+  const restored = denormalizeAccountRows(JSON.parse(JSON.stringify(rows)) as typeof rows);
+  const memories = restored.memories as Array<{ content: string }>;
+
+  assert.equal(new Set(rows.memories.map((memory) => memory.id)).size, 2);
+  assert.deepEqual(memories.map((memory) => memory.content), ['Learn jazz', 'Play quietly']);
+  assert.deepEqual(normalizeAccountData('user-1', data).memories.map((memory) => memory.id), rows.memories.map((memory) => memory.id));
+});
+
 void test('ACCOUNT-037: MIDI device selections remain device-local', () => {
   const rows = normalizeAccountData('user-1', {
     pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [],
