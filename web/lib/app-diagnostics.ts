@@ -210,10 +210,10 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
       errorName: name,
       errorCode: typeof code === 'string' ? code : undefined,
       errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
-      errorMessage: includeDetails && original ? safeErrorText(field(original, 'message')) : undefined,
+      errorMessage: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'message')) : undefined,
       errorDetails: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'details')) : undefined,
-      errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
-      errorCause: includeDetails ? errorCauseSummary(error) : undefined,
+      errorHint: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'hint')) : undefined,
+      errorCause: includeDetails && !hasSqlState ? errorCauseSummary(error) : undefined,
     });
     return capture(sanitizedError(error, safeContext), safeContext);
   };

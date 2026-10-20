@@ -86,10 +86,27 @@ void test('LOG-024: omits PostgreSQL row details from plain Supabase errors', ()
   assert.deepEqual(reported, {
     feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
     errorCode: '23514', errorStatus: 400,
-    errorMessage: 'new row violates check constraint for [email]; token=[redacted]',
-    errorHint: 'See [url]',
   });
   assert.doesNotMatch(JSON.stringify(reported), /Moonlight|private score|Axel/);
+});
+
+void test('LOG-024: omits PostgreSQL messages that can echo rejected user values', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+
+  report({
+    code: '22P02', status: 400,
+    message: 'invalid input syntax for type boolean: "private setting value"',
+    details: 'Rejected value: private setting value',
+    hint: 'Check private setting value before retrying',
+    cause: { message: 'Rejected private setting value' },
+  }, { feature: 'account', operation: 'sync', stage: 'save' });
+
+  assert.deepEqual(reported, {
+    feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
+    errorCode: '22P02', errorStatus: 400,
+  });
+  assert.doesNotMatch(JSON.stringify(reported), /private setting value/);
 });
 
 void test('LOG-020: normalizes every Sentry exception and preserves safe stack frames', () => {
