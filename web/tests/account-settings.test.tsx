@@ -513,6 +513,27 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(onLoad.mock.calls.at(-1)?.[0].memories.map((memory: { id: string }) => memory.id)).toEqual(['memory-1', 'memory-1-1']);
   });
 
+  it('ACCOUNT-077: carryover activates duplicate chats and messages with normalized IDs', async () => {
+    const onLoad = vi.fn();
+    const onChats = vi.fn();
+    const chats = [
+      { id: 'chat-duplicate', name: 'First chat', messages: [{ id: 'message-duplicate', role: 'user', content: 'First message' }] },
+      { id: 'chat-duplicate', name: 'Second chat', messages: [{ id: 'message-duplicate', role: 'user', content: 'Second message' }] },
+    ];
+    mocks.readBrowserData.mockResolvedValue({ ...emptyData(), chats });
+    render(<AccountSettings data={{ ...emptyData(), chats }} onLoad={onLoad} onLoadChats={onChats} onSignOut={async () => {}} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Carry over data' }));
+
+    await waitFor(() => expect(onChats).toHaveBeenCalled());
+    const activeChats = onChats.mock.calls.at(-1)?.[0] as Array<{ id: string; name: string; messages: Array<{ id: string }> }>;
+    expect(new Set(activeChats.map((chat) => chat.id)).size).toBe(3);
+    expect(new Set(activeChats.flatMap((chat) => chat.messages.map((message) => message.id))).size).toBe(3);
+    expect(activeChats.map((chat) => chat.name)).toContain('First chat');
+    expect(activeChats.map((chat) => chat.name)).toContain('Second chat');
+    expect(onLoad.mock.calls.at(-1)?.[0].chats).toEqual(activeChats);
+  });
+
   it('ACCOUNT-078: activates interrupted snapshots with unique memory IDs before autosave', async () => {
     const onLoad = vi.fn();
     const memories = [

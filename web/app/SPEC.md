@@ -207,7 +207,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-058: Account reloads do not offer browser import for live account state or default settings; account activation switches shared persistence before applying remote settings and leaves no persisted account-data copy in browser storage.
 - ACCOUNT-069: Paid accounts persist one browser-data carryover decision per account; existing account data is treated as already decided after deployment.
 - ACCOUNT-070: First sign-in asks whether to carry over persisted anonymous browser data only when such data exists; account records win ID conflicts, and accepted carryover stays pending until account sync and browser cleanup succeed.
-- ACCOUNT-077: Account synchronization preserves every chat and message when stored chat identifiers collide, assigning unique identifiers to conflicting records.
+- ACCOUNT-077: Account synchronization preserves every chat and message when stored chat identifiers collide, assigning unique identifiers to conflicting records; activation uses those normalized identifiers.
 - ACCOUNT-078: Account synchronization preserves every saved memory when stored identifiers collide, assigning unique identifiers; carryover preserves same-source duplicates and applies account-wins behavior only across sources. Interrupted recovery activates memories with unique IDs before autosave.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.

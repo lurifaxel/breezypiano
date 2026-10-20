@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { TriangleAlert } from 'lucide-react';
 import { browserBackupWarning } from '@/lib/account-auth-copy';
 import { buildSyncSnapshot, hasImportableData, importableDataCounts, isPaidEntitlement, mergeAccountData, type AccountData } from '@/lib/account-persistence';
-import { normalizeAccountMemoryIds } from '@/lib/account-sync';
+import { normalizeAccountChats, normalizeAccountMemoryIds } from '@/lib/account-sync';
 import { browserImportableChats } from '@/lib/ai-chat';
 import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, restoreBrowserData, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
@@ -128,8 +128,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     }
     setAccountSyncFailed(false);
     setStatus('');
-    latest.current.onLoad(account);
-    latest.current.onLoadChats?.(account.chats);
+    const activatedAccount = { ...account, chats: normalizeAccountChats(account.chats) };
+    latest.current.onLoad(activatedAccount);
+    latest.current.onLoadChats?.(activatedAccount.chats);
     setAccountReady(true);
     latest.current.onAccountReadyChange?.(true);
   }, []);
