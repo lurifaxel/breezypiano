@@ -208,7 +208,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-069: Paid accounts persist one browser-data carryover decision per account; existing account data is treated as already decided after deployment.
 - ACCOUNT-070: First sign-in asks whether to carry over persisted anonymous browser data only when such data exists; account records win ID conflicts, and accepted carryover stays pending until account sync and browser cleanup succeed.
 - ACCOUNT-077: Account synchronization preserves every chat and message when stored chat identifiers collide, assigning unique identifiers to conflicting records.
-- ACCOUNT-078: Account synchronization preserves every saved memory when stored memory identifiers collide, assigning unique identifiers to conflicting records.
+- ACCOUNT-078: Account synchronization preserves every saved memory when stored identifiers collide, assigning unique identifiers; carryover preserves same-source duplicates and applies account-wins behavior only across sources.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.

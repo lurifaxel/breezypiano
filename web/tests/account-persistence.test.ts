@@ -62,6 +62,22 @@ void test('ACCOUNT-017/018: sign-in offers both sources and respects the chosen 
   assert.equal((mergeAccountData(browser, account, 'browser').songs[0] as { title: string }).title, 'Browser');
 });
 
+void test('ACCOUNT-078: carryover keeps same-source duplicate memories and applies preference across sources', () => {
+  const browser = { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], settings: {}, memories: [
+    { id: 'shared', content: 'Browser first' }, { id: 'shared', content: 'Browser second' }, { id: 'browser-only', content: 'Browser only' },
+  ] };
+  const account = { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], settings: {}, memories: [
+    { id: 'shared', content: 'Account first' }, { id: 'shared', content: 'Account second' }, { id: 'account-only', content: 'Account only' },
+  ] };
+
+  assert.deepEqual(mergeAccountData(browser, account, 'account').memories, [
+    ...account.memories, browser.memories[2],
+  ]);
+  assert.deepEqual(mergeAccountData(browser, account, 'browser').memories, [
+    ...browser.memories, account.memories[2],
+  ]);
+});
+
 void test('ACCOUNT-019/020: one-sided sign-in choices avoid destructive local cleanup decisions', () => {
   assert.deepEqual(importChoices(false, true), ['account']);
   assert.deepEqual(importChoices(true, false), ['browser']);

@@ -40,14 +40,16 @@ const recordId = (value: unknown) => value && typeof value === 'object' && typeo
   : null;
 
 const mergeRecords = (browser: unknown[], account: unknown[], preference: MergePreference) => {
-  const merged = new Map<string, unknown>();
-  const add = (items: unknown[]) => items.forEach((item) => {
-    const id = recordId(item);
-    if (id) merged.set(id, item);
-  });
-  add(preference === 'account' ? browser : account);
-  add(preference === 'account' ? account : browser);
-  return [...merged.values()];
+  const preferred = preference === 'account' ? account : browser;
+  const secondary = preference === 'account' ? browser : account;
+  const preferredIds = new Set(preferred.map(recordId).filter((id): id is string => id !== null));
+  return [
+    ...preferred.filter((item) => recordId(item) !== null),
+    ...secondary.filter((item) => {
+      const id = recordId(item);
+      return id !== null && !preferredIds.has(id);
+    }),
+  ];
 };
 
 export const mergeAccountData = (browser: AccountData, account: AccountData, preference: MergePreference): SyncSnapshot => ({
