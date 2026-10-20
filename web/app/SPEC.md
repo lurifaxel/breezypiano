@@ -649,7 +649,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-021: Browser and server Sentry events identify preview and production deployments as separate environments, including browser bundles built with production-mode settings.
 - LOG-022: Vercel server errors retain source-mapped frames from the deployed Nitro function bundles.
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
-- LOG-024: Account sync failures retain structured error messages, details, hints, codes, statuses, and nested causes in Sentry after redacting emails, account identifiers, URLs, and credential values.
+- LOG-024: Account sync failures retain safe structured errors, codes, statuses, hints, and causes; PostgreSQL errors retain only code and status to avoid reporting echoed user data.
 - LOG-029: Account import-choice diagnostics report per-domain counts without logging user data or credentials.
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
 - LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.

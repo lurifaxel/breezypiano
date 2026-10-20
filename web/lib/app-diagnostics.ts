@@ -176,13 +176,16 @@ const field = (error: object, key: string) => {
   try { return Reflect.get(error, key) as unknown; } catch { return undefined; }
 };
 
+const errorObject = (error: unknown): object | null => error !== null && typeof error === 'object' ? error : null;
+
 const errorCauseSummary = (error: unknown) => {
   const causes: string[] = [];
-  let cause = error instanceof Error ? field(error, 'cause') : undefined;
+  const root = errorObject(error);
+  let cause = root ? field(root, 'cause') : undefined;
   for (let depth = 0; depth < 3 && cause && typeof cause === 'object'; depth += 1) {
     const name = field(cause, 'name');
-    const message = safeErrorText(field(cause, 'message'));
     const code = field(cause, 'code');
+    const message = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? undefined : safeErrorText(field(cause, 'message'));
     const status = field(cause, 'status') ?? field(cause, 'statusCode');
     const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
     const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
@@ -194,20 +197,23 @@ const errorCauseSummary = (error: unknown) => {
 
 export const createAppErrorReporter = (capture: (error: Error, context: Record<string, unknown>) => string | undefined) =>
   (error: unknown, context: Record<string, unknown>) => {
-    const original = error instanceof Error ? error : null;
+    const original = errorObject(error);
+    const rawName = original ? field(original, 'name') : undefined;
+    const name = typeof rawName === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(rawName) ? rawName : 'Error';
     const code = original ? field(original, 'code') : undefined;
+    const hasSqlState = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code);
     const status = original ? field(original, 'status') ?? field(original, 'statusCode') : undefined;
     const includeDetails = context.feature === 'account' && context.operation === 'sync';
     const safeContext = sanitizeSentryContext({
       feature: 'app', operation: 'operation', stage: 'handled',
       ...context,
-      errorName: original?.name,
+      errorName: name,
       errorCode: typeof code === 'string' ? code : undefined,
       errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
-      errorMessage: includeDetails ? safeErrorText(original?.message) : undefined,
-      errorDetails: includeDetails && original ? safeErrorText(field(original, 'details')) : undefined,
-      errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
-      errorCause: includeDetails ? errorCauseSummary(error) : undefined,
+      errorMessage: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'message')) : undefined,
+      errorDetails: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'details')) : undefined,
+      errorHint: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'hint')) : undefined,
+      errorCause: includeDetails && !hasSqlState ? errorCauseSummary(error) : undefined,
     });
     return capture(sanitizedError(error, safeContext), safeContext);
   };

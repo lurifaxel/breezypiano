@@ -65,11 +65,61 @@ void test('LOG-024: reports structured error details and nested causes with sens
     errorMessage: 'request failed for [email]; token=[redacted]',
     errorDetails: 'JWT [redacted] rejected for [id]',
     errorHint: 'Check account_entitlements at [url]',
-    errorCause: 'Error: permission denied for user [email] (42501, 403)',
+    errorCause: 'Error (42501, 403)',
   });
 
   report(new Error('private diagnostic text'), { feature: 'app', operation: 'client', stage: 'uncaught' });
   assert.equal('errorMessage' in (captured[1]?.context ?? {}), false);
+});
+
+void test('LOG-024: omits PostgreSQL row details from plain Supabase errors', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+
+  report({
+    code: '23514', status: 400,
+    message: 'new row violates check constraint for axel@example.com; token=private-token',
+    details: 'Failing row contains (550e8400-e29b-41d4-a716-446655440000, Moonlight, Axel, {"score":"private score"})',
+    hint: 'See https://db.example.test/constraint?key=private',
+  }, { feature: 'account', operation: 'sync', stage: 'save' });
+
+  assert.deepEqual(reported, {
+    feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
+    errorCode: '23514', errorStatus: 400,
+  });
+  assert.doesNotMatch(JSON.stringify(reported), /Moonlight|private score|Axel/);
+});
+
+void test('LOG-024: omits PostgreSQL messages that can echo rejected user values', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+
+  report({
+    code: '22P02', status: 400,
+    message: 'invalid input syntax for type boolean: "private setting value"',
+    details: 'Rejected value: private setting value',
+    hint: 'Check private setting value before retrying',
+    cause: { message: 'Rejected private setting value' },
+  }, { feature: 'account', operation: 'sync', stage: 'save' });
+
+  assert.deepEqual(reported, {
+    feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
+    errorCode: '22P02', errorStatus: 400,
+  });
+  assert.doesNotMatch(JSON.stringify(reported), /private setting value/);
+});
+
+void test('LOG-024: omits PostgreSQL messages nested under account sync wrappers', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+
+  report({
+    code: 'PGRST500', status: 500, message: 'database request failed',
+    cause: { code: '22P02', status: 400, message: 'invalid boolean: "private setting value"' },
+  }, { feature: 'account', operation: 'sync', stage: 'save' });
+
+  assert.equal(reported?.errorCause, 'Error (22P02, 400)');
+  assert.doesNotMatch(JSON.stringify(reported), /private setting value/);
 });
 
 void test('LOG-020: normalizes every Sentry exception and preserves safe stack frames', () => {
