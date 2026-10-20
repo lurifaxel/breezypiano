@@ -72,14 +72,14 @@ void test('LOG-024: reports structured error details and nested causes with sens
   assert.equal('errorMessage' in (captured[1]?.context ?? {}), false);
 });
 
-void test('LOG-024: reports plain Supabase error objects with sensitive values redacted', () => {
+void test('LOG-024: omits PostgreSQL row details from plain Supabase errors', () => {
   let reported: Record<string, unknown> | undefined;
   const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
 
   report({
     code: '23514', status: 400,
     message: 'new row violates check constraint for axel@example.com; token=private-token',
-    details: 'Row rejected for user 550e8400-e29b-41d4-a716-446655440000',
+    details: 'Failing row contains (550e8400-e29b-41d4-a716-446655440000, Moonlight, Axel, {"score":"private score"})',
     hint: 'See https://db.example.test/constraint?key=private',
   }, { feature: 'account', operation: 'sync', stage: 'save' });
 
@@ -87,9 +87,9 @@ void test('LOG-024: reports plain Supabase error objects with sensitive values r
     feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
     errorCode: '23514', errorStatus: 400,
     errorMessage: 'new row violates check constraint for [email]; token=[redacted]',
-    errorDetails: 'Row rejected for user [id]',
     errorHint: 'See [url]',
   });
+  assert.doesNotMatch(JSON.stringify(reported), /Moonlight|private score|Axel/);
 });
 
 void test('LOG-020: normalizes every Sentry exception and preserves safe stack frames', () => {

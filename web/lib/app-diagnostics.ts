@@ -201,6 +201,7 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
     const rawName = original ? field(original, 'name') : undefined;
     const name = typeof rawName === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(rawName) ? rawName : 'Error';
     const code = original ? field(original, 'code') : undefined;
+    const hasSqlState = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code);
     const status = original ? field(original, 'status') ?? field(original, 'statusCode') : undefined;
     const includeDetails = context.feature === 'account' && context.operation === 'sync';
     const safeContext = sanitizeSentryContext({
@@ -210,7 +211,7 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
       errorCode: typeof code === 'string' ? code : undefined,
       errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
       errorMessage: includeDetails && original ? safeErrorText(field(original, 'message')) : undefined,
-      errorDetails: includeDetails && original ? safeErrorText(field(original, 'details')) : undefined,
+      errorDetails: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'details')) : undefined,
       errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
       errorCause: includeDetails ? errorCauseSummary(error) : undefined,
     });
