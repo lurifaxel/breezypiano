@@ -232,7 +232,7 @@ const SongSectionNameInput = ({ ariaLabel, value, onChange }: SongSectionNameInp
     }}
     onChange={(event) => onChange(event.target.value)}
     style={{ width: `${Math.max(6, value.length + 1)}ch` }}
-    className="h-7 w-auto min-w-0 flex-none border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:px-2"
+    className="h-7 w-auto min-w-0 flex-none border-transparent bg-transparent px-0 text-xs font-medium uppercase tracking-[0.14em] text-amber-200/80 focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none"
   />;
 };
 
@@ -3748,7 +3748,7 @@ export function ChordExplorer({
     const renderChordInput = (rowStartIndex: number, rowIndex: number, openOnFocus = false) => {
       const inputValue = newChordBySection[`${section.id}:${rowStartIndex}`] ?? '';
       const inputCompletion = getChordCompletion(inputValue);
-      return <div data-chord-input className={`relative w-24 ${chords.length ? 'opacity-0 group-hover/chord-row:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}>
+      return <div data-chord-input className={`relative w-24 shrink-0 ${chords.length ? 'opacity-0 group-hover/chord-row:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{inputValue}{inputCompletion?.slice(inputValue.trim().length)}</span>
         <Input data-chord-row-start={rowStartIndex} aria-label={`Add chord to ${section.name || 'section'} line ${rowIndex + 1}`} placeholder="Add chord" value={inputValue} onChange={(event) => setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: event.target.value }))} onFocus={() => { focusChordInput(song.id, section.id, rowStartIndex); if (openOnFocus) openNextChordRow(song.id, section, rowStartIndex); }} onBlur={() => blurChordInput(song.id, section, rowStartIndex)} onKeyDown={(event) => handleSongChordInputKeyDown(event, song.id, section, rowStartIndex)} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${inputCompletion ? 'text-transparent caret-foreground' : ''}`} />
       </div>;
@@ -3776,7 +3776,7 @@ export function ChordExplorer({
             return { lyrics: nextLyrics.join('\n'), lyricsByRow: nextLyrics };
           });
         }}
-        className="min-h-8 whitespace-pre-wrap bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] empty:before:transition-opacity empty:before:duration-150 empty:before:opacity-0 hover:empty:before:opacity-100 focus-visible:ring-2 focus-visible:ring-amber-300/20"
+        className="min-h-8 whitespace-pre-wrap rounded-lg bg-transparent p-1 font-mono text-base leading-8 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground/50 empty:before:content-[attr(data-placeholder)] empty:before:transition-opacity empty:before:duration-150 empty:before:opacity-0 hover:empty:before:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/20"
         data-placeholder="Lyrics"
       >{lineText}</div>;
     };
@@ -4068,7 +4068,7 @@ export function ChordExplorer({
       if (isSource && isGroupTarget) return renderGroupSourcePlaceholder();
       return isGroupTarget ? renderChordGroupTargetPreview(chord, index) : renderChordChip(chord, index);
     };
-    return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section relative py-4 first:pt-1">
+    return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section relative py-1 first:pt-1">
       <div className="flex items-center gap-0.5">
         <button type="button" aria-label={`Reorder ${section.name || 'section'}`} data-testid="section-drag-handle" className="absolute -left-5 top-4 cursor-grab rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/section:opacity-100 focus-visible:opacity-100" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
         <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -4101,7 +4101,7 @@ export function ChordExplorer({
           const rowItems = rowIndex < rowStarts.length ? orderedItems.filter((item) => item.index >= rowStartIndex && item.index < rowEndIndex) : [];
           return <div key={`chord-row-${rowIndex}`} data-chord-row className="group/chord-row space-y-1">
             {rowIndex > 0 ? <span data-chord-row-break="true" className="block h-0" aria-hidden="true" /> : null}
-            <div className="flex min-h-10 flex-wrap items-start gap-4">
+            <div className="flex min-h-10 flex-nowrap items-start gap-4">
               {rowItems.map((item) => {
                 const repeat = compactRepeatByStart.get(item.index);
                 const hiddenByRepeat = compactRepeatRanges.some((candidate) => item.index > candidate.startMeasureIndex && item.index <= candidate.endMeasureIndex);
@@ -4116,10 +4116,10 @@ export function ChordExplorer({
               {renderChordInput(rowStartIndex, rowIndex)}
               {rowIndex === rowStarts.length - 1 && songViewFeatures.sectionRepeatControls ? repeatEditor : null}
             </div>
-            {renderLyricsEditor(rowIndex)}
+            {rowIndex < rowStarts.length ? renderLyricsEditor(rowIndex) : null}
           </div>;
         })}
-        {chords.length > 0 && (pendingRowStart === null || pendingRowStart === undefined) ? <div data-testid="add-chord-below-lyrics" className="w-24 opacity-0 transition-opacity group-hover/chord-lane:opacity-100 focus-within:opacity-100">{renderChordInput(chords.length, rowStarts.length, true)}</div> : null}
+        {chords.length > 0 && (pendingRowStart === null || pendingRowStart === undefined) ? <div data-testid="add-chord-below-lyrics" className="group/chord-row w-24 opacity-0 transition-opacity group-hover/chord-lane:opacity-100 focus-within:opacity-100">{renderChordInput(chords.length, rowStarts.length, true)}</div> : null}
       </div>}
       </>}
     </div>;
@@ -4248,7 +4248,7 @@ export function ChordExplorer({
           <header data-testid="app-page-header" className="app-input-surface border-b border-white/8 backdrop-blur-xl">
             <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">{selectedSongForHeader ? <><div className="min-w-36"><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10 focus-visible:px-2" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10 focus-visible:px-2" /></div></div></> : <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>}</div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">{selectedSongForHeader ? <><div className="min-w-36"><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10" /></div></div></> : <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>}</div>
               {selectedSongForHeader ? <div id="song-header-controls" data-testid="song-header-controls" className="basis-full min-w-0 lg:ml-auto lg:basis-auto lg:flex-1" /> : null}
               {displayedView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => requestSongDeletion(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>

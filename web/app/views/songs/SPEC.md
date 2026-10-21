@@ -33,6 +33,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-MUSIC-005: A chord label may describe note events without replacing them or discarding their timing.
 
 - The section name input expands to fit its current text.
+- SONG-LAYOUT-039: Focusing the song title, artist, or section name input does not change its position or surrounding layout.
 
 ## Lyrics
 
@@ -41,6 +42,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-9-LYRICS-007: Lyrics fields contain lyrics text only; clicking or dragging a chord never inserts chord labels into lyrics.
 - PIA-9-LYRICS-008: Each lyrics field defaults to one line and expands naturally when its lyrics wrap.
 - PIA-9-LYRICS-009: The lyrics editor has no separate helper row and shows `Lyrics` as its empty-state placeholder.
+- PIA-9-LYRICS-015: Lyrics editors use the theme's standard rounded corners.
 - PIA-9-LYRICS-014: [manual] The empty `Lyrics` placeholder is visible only while its lyrics editor is hovered.
 - PIA-9-LYRICS-010: Sequential typing in the lyrics editor preserves the typed character order.
 - PIA-9-LYRICS-011: Pressing Enter in a lyrics field preserves the newline in the saved lyrics text.
@@ -69,6 +71,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering preserves every chord's row except the chord explicitly moved across rows.
 - SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
 - SONG-CHORD-ROW-008: An Add chord input is visible only while hovering its chord line; inputs for other lines remain hidden.
+- SONG-CHORD-ROW-012: Resizing the song pane narrower does not wrap an Add chord input onto a new line; the chord shards retain their existing minimum width, and the input may extend slightly beyond the pane.
 - SONG-CHORD-ROW-010: Adding a chord clears the Add chord input used for that insertion.
 - SONG-CHORD-ROW-011: Removing the first chord of a lower line keeps that line break when the line still has chords.
 - SONG-CHORD-ROW-005: Pressing Backspace in an empty Add chord input removes the previous chord in that line without removing the line break.
@@ -121,6 +124,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-032: Section repeat multiplier controls are hidden by default; `NEXT_PUBLIC_ENABLE_SECTION_REPEAT_CONTROLS=1` restores them without changing repeat behavior.
 - SONG-LAYOUT-033: Disabling classic notes and falling notes leaves Chords as the only visible song view; the other implementations remain available when enabled.
 - SONG-LAYOUT-034: Section headers omit the clone icon and place collapse, speaker, and remove controls close to the section name; controls appear on hover or keyboard focus.
+- SONG-LAYOUT-038: The vertical gap between a section's lyrics and the next section uses the standard compact section padding.
 - SONG-LAYOUT-035: Section drag handles appear on hover or focus and float just left of the section name without entering the sidebar; the name begins at the former handle's left edge.
 - SONG-CHORD-REMOVE-001: Chord shard delete controls use the theme primary color on hover, which is blue in the light theme.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
@@ -458,7 +462,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-028: Lyrics render below their chord row and its duration markers.
 - PIA-28-029: Chord duration markers sit half as far below their shards as before the spacing adjustment.
 - PIA-28-030: The visible Add chord input aligns with the chord chip top.
-- PIA-28-034: Hovering below the final lyrics row reveals an Add chord input; focusing it opens a new chord row like Enter on the prior row, and entered chords are added there.
+- PIA-28-034: Hovering below the final lyrics row reveals an Add chord input; focusing it opens a pending chord row without a lyrics editor, and entered chords are added there with a lyrics editor appearing only after a chord is added.
 - SONG-SPOTIFY-025: Spotify controls do not show an idle message when no track is playing.
 - PIA-28-031: Sequence-backed section playback keeps every tone audible through its configured chord span, preserves overlapping tones, and advances at that span's end.
 - PIA-28-032: App-audio chord playback keeps the rendered level within 3 dB through the chord body and across the next chord attack.
