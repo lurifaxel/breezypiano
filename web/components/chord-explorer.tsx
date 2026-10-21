@@ -81,12 +81,12 @@ import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
 import { buildSongNoteTimeline, noteTimelineClusters, projectNoteEventsToChordLabels } from '@/lib/song-note-timeline';
-import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@/lib/ai-capabilities';
+import { buildAiContextPulse, readAiCapability, type AiCapabilityState, type AiReadRequest } from '@/lib/ai-capabilities';
 import { createAiActionRejection } from '@/lib/ai-diagnostics';
 import { appendSequenceShardData } from '@/lib/ai-song-sequence';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
-import { appendPracticeActivity, readAllPracticeActivity, syncPracticeActivity, flushPracticeActivity, countPracticeActivity, clearAccountPracticeActivityCache } from '@/lib/practice-activity-store';
+import { appendPracticeActivity, readPracticeActivity, readPracticeActivitySummary, syncPracticeActivity, flushPracticeActivity, countPracticeActivity, clearAccountPracticeActivityCache } from '@/lib/practice-activity-store';
 import type { PracticeActivityEvent } from '@/lib/practice-activity';
 import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SETTING_KEY } from '@/lib/practice-activity-settings';
 import { getSupabase } from '@/lib/supabase';
@@ -1470,9 +1470,19 @@ export function ChordExplorer({
   const midiActivityNotesRef = useRef(new Map<number, string>());
   const computerActivityNotesRef = useRef(new Map<string, { id: string; pitch: number; velocity: number }>());
   const activityAttemptsRef = useRef(new Map<string, string>());
+  const readCapability = async (request: AiReadRequest) => {
+    const client = getSupabase() ?? undefined;
+    if (request.query === 'activity_summary') return { activitySummary: await readPracticeActivitySummary(request.since, request.through, activityUserId, client) };
+    if (request.query === 'activity_events') return { activityEvents: await readPracticeActivity({ from: request.from ?? undefined, to: request.to ?? undefined, songId: request.songId ?? undefined, attemptId: request.attemptId ?? undefined, limit: request.limit ?? undefined }, activityUserId, client) };
+    if (request.query === 'compare_attempts') {
+      const groups = await Promise.all([request.firstAttemptId, request.secondAttemptId].map((attemptId) => readPracticeActivity({ attemptId, limit: 200 }, activityUserId, client)));
+      const events = [...new Map(groups.flat().map((event) => [event.id, event])).values()];
+      return readAiCapability(aiCapabilityState, request, events);
+    }
+    return readAiCapability(aiCapabilityState, request);
+  };
   const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
-  const [aiPaneWidth, setAiPaneWidth] = useState(410);
   const preferredSidebarWidth = useSyncExternalStore(subscribeSidebarWidth, readSidebarWidthPreference, () => 256);
   const viewportWidth = useSyncExternalStore(subscribeViewportWidth, () => window.innerWidth, () => 0);
   const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth) : 256;
@@ -4748,7 +4758,6 @@ export function ChordExplorer({
         leftBoundary={sidebarCollapsed ? 80 : sidebarWidth}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
-        onPaneWidthChange={setAiPaneWidth}
         context={aiContextPulse}
         persistenceMode={accountMode}
         accountReady={accountReady}
@@ -4761,7 +4770,7 @@ export function ChordExplorer({
         onVoiceConfirmation={(transcript) => handleSongDeletionVoiceConfirmation(pendingSongDeletion?.sectionId ? 'delete_section' : pendingSongDeletion ? 'delete_song' : undefined, transcript, confirmSongDeletion, cancelSongDeletion)}
         activityEnabled={typeof window === 'undefined' ? true : includeActivitySummary(window.localStorage, process.env.NODE_ENV)}
         activityUserId={activityUserId}
-        onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined))}
+        onReadCapability={readCapability}
       />
       <div data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-1 pb-0 backdrop-blur-xl sm:px-3 sm:pt-1 sm:pb-0">
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}

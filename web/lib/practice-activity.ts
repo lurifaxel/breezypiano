@@ -79,7 +79,7 @@ export type PracticeActivitySummary = {
 
 export const buildActivitySummary = (
   events: readonly PracticeActivityEvent[],
-  { since, through, recentWindowMs = 30 * 60 * 1000 }: { since: number | null; through: number; recentWindowMs?: number },
+  { since, through, recentWindowMs = 30 * 60 * 1000, allTime }: { since: number | null; through: number; recentWindowMs?: number; allTime?: NonNullable<PracticeActivitySummary['allTime']> },
 ): PracticeActivitySummary => {
   const from = since ?? Math.max(0, through - recentWindowMs);
   const intervalEvents = events.filter((event) => event.occurredAt >= from && event.occurredAt <= through);
@@ -109,6 +109,10 @@ export const buildActivitySummary = (
     },
   };
   if (since === null) {
+    if (allTime) {
+      summary.allTime = allTime;
+      return summary;
+    }
     const songs = new Map<string, string>();
     for (const event of events) if (event.songId) songs.set(event.songId, event.songTitle ?? event.songId);
     summary.allTime = {
