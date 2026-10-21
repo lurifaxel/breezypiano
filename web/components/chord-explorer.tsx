@@ -4211,6 +4211,9 @@ export function ChordExplorer({
     return () => window.clearTimeout(timer);
   }, [isSongGuideComplete, microphoneTiming]);
   const isNoteGuideMode = displayedView === 'songs' && selectedSongMode !== 'chords' && Boolean(selectedSongId && songGuidePlaying[selectedSongId]);
+  const globalKeyboardCenterNotes = fallingKeyboardCenterNotes.length
+    ? fallingKeyboardCenterNotes
+    : displayedView === 'songs' && selectedSongChordLocation && !isGuideMode && !isNoteGuideMode ? selectedKeys : [];
   const globalKeyboardHints = isGuideMode ? guideNotes : isNoteGuideMode ? noteGuideNotes : [];
   const globalKeyboardActiveNotes = isGuideMode
     ? notesInExpectedChord(midiHeldNotes, guideNotes, lenientMidiMatching)
@@ -4725,7 +4728,7 @@ export function ChordExplorer({
           previewNotes={isGuideMode && Boolean(selectedSongId && songGuidePlaying[selectedSongId]) ? [] : selectedKeys}
           centerPreviewNotesWithActive
           initialCenterNote={60}
-          centerNotes={fallingKeyboardCenterNotes}
+          centerNotes={globalKeyboardCenterNotes}
           playedNotes={globalKeyboardPlayedNotes}
           playedNotesStrong={Boolean(midiMatchedChord)}
           hintNotes={globalKeyboardHints}
