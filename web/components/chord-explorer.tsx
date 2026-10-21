@@ -2374,14 +2374,14 @@ export function ChordExplorer({
   };
 
   const songOverviewShareBounds = (layout: HTMLElement) => {
-    const availableWidth = Math.max(1, layout.getBoundingClientRect().width - 24);
+    const availableWidth = Math.max(1, layout.getBoundingClientRect().width - 16);
     const minShare = Math.max(0.3, Math.min(0.5, 320 / availableWidth));
     return { min: minShare, max: Math.min(0.7, 1 - minShare) };
   };
   const songOverviewShareFromPointer = (layout: HTMLElement, clientX: number) => {
     const bounds = songOverviewShareBounds(layout);
-    const availableWidth = Math.max(1, layout.getBoundingClientRect().width - 24);
-    const requestedShare = 1 - (clientX - layout.getBoundingClientRect().left - 12) / availableWidth;
+    const availableWidth = Math.max(1, layout.getBoundingClientRect().width - 16);
+    const requestedShare = 1 - (clientX - layout.getBoundingClientRect().left - 8) / availableWidth;
     return Math.max(bounds.min, Math.min(bounds.max, requestedShare));
   };
   const setSongOverviewShareFromKeyboard = (songId: string, layout: HTMLElement, share: number) => {
@@ -2968,16 +2968,33 @@ export function ChordExplorer({
     setDraggedSection(null);
   };
 
-  const addExistingSongSection = (songId: string) => {
-    setSongs((current) => current.map((song) => song.id === songId ? {
-      ...song,
-      sections: [...song.sections, { id: `section-${Date.now()}`, name: 'New section', progression: '', repeats: 1 }],
-    } : song).map((song) => {
+  const addExistingSongSection = (songId: string, insertAtIndex?: number) => {
+    setSongs((current) => current.map((song) => {
+      if (song.id !== songId) return song;
+      const sections = [...song.sections];
+      sections.splice(insertAtIndex ?? sections.length, 0, { id: `section-${crypto.randomUUID()}`, name: 'New section', progression: '', repeats: 1 });
+      return { ...song, sections };
+    }).map((song) => {
       if (song.id !== songId || !song.score) return song;
       const scoreResult = buildScoreForSections(song.title, song.artist, song.sections);
       return scoreResult.ok ? { ...song, score: scoreResult.value } : song;
     }));
   };
+
+  const renderSongSectionInsert = (song: Song, section: SongSection, sectionIndex: number) => (
+    <div className="group/section-insert relative flex h-8 items-center" data-testid="song-section-insert">
+      <div aria-hidden="true" className="h-px w-full bg-border opacity-0 transition-opacity group-hover/section-insert:opacity-100 group-focus-within/section-insert:opacity-100" />
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        aria-label={`Insert section after ${section.name || 'section'}`}
+        title="Insert section"
+        onClick={() => addExistingSongSection(song.id, sectionIndex + 1)}
+        className="absolute left-0 z-10 rounded-full border-border bg-background text-muted-foreground opacity-0 transition-opacity group-hover/section-insert:opacity-100 group-focus-within/section-insert:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100"
+      ><Plus /></Button>
+    </div>
+  );
 
   const removeSongSection = (songId: string, sectionId: string) => {
     setSongs((current) => current.map((song) => {
@@ -4000,7 +4017,7 @@ export function ChordExplorer({
         <span aria-hidden="true" data-duration-resize-edge onPointerEnter={() => setHoveredDurationHandle(targetKey)} onPointerLeave={() => setHoveredDurationHandle((current) => current === targetKey ? null : current)} className="absolute -right-3 top-0 h-5 w-3 cursor-ew-resize border-r transition-colors" style={{ borderRightColor: hoveredDurationHandle === targetKey ? 'currentColor' : 'transparent' }} />
         {isEditingDuration ? <output aria-live="polite" className="absolute left-1/2 top-full z-10 -translate-x-1/2 whitespace-nowrap text-center text-[9px] leading-tight text-amber-100"><span className="block">Chord duration:</span><span className="block">{durationDescription}</span></output> : null}
       </button>
-      <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-white/10 bg-zinc-900 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-primary focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
+      <button type="button" aria-label={`Remove ${chord.name}`} onClick={() => removeChordFromSection(song.id, section, index)} className="absolute -top-0.5 -right-0.5 rounded-full border border-border bg-card p-0.5 text-muted-foreground opacity-0 transition-colors hover:border-destructive/25 hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 group-hover/chord:opacity-100"><X className="size-3" /></button>
       </span>;
     };
     const renderChordGroupTargetPreview = (chord: ProgressionChord, index: number) => <span data-lane-item data-chord-index={index} data-testid="group-target-preview" data-drag-preview="group" onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); if (preserveStationaryUngroupPreview(event)) return; updateDragPreview({ songId: song.id, sectionId: section.id, index, hand: null, kind: 'group', position: 'over' }); }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); groupDraggedChordWith(song.id, section, index); clearDragPreview(); }} className="relative inline-flex items-center gap-2 rounded-md border border-teal-300/25 bg-teal-300/5 px-4 py-4"><span className="flex items-center gap-1.5">{draggedChord && draggedChord.index < index ? <span data-drag-group-placeholder data-drag-placeholder aria-hidden="true" className="shrink-0 rounded-md border border-teal-300/20 bg-teal-300/10" style={dragPlaceholderStyle} /> : null}{renderChordChip(chord, index, undefined, true)}{draggedChord && draggedChord.index > index ? <span data-drag-group-placeholder data-drag-placeholder aria-hidden="true" className="shrink-0 rounded-md border border-teal-300/20 bg-teal-300/10" style={dragPlaceholderStyle} /> : null}</span></span>;
@@ -4244,12 +4261,12 @@ export function ChordExplorer({
       <div className="relative flex min-h-screen">
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
-        <div data-testid="main-scroll-region" className={'min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:mr-[var(--ai-pane-space)] ' + (isFallingNotesView ? 'pb-[calc(100dvh_-_247px)] sm:pb-[calc(100dvh_-_191px)] lg:pb-[calc(100dvh_-_175px)]' : 'pb-52 sm:pb-60')} style={{ '--ai-pane-space': aiCoachOpen ? `${aiPaneWidth}px` : '0px' } as CSSProperties}>
+        <div data-testid="main-scroll-region" className={'min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto ' + (isFallingNotesView ? 'pb-[calc(100dvh_-_247px)] sm:pb-[calc(100dvh_-_191px)] lg:pb-[calc(100dvh_-_175px)]' : 'pb-52 sm:pb-60')}>
           <header data-testid="app-page-header" className="app-input-surface border-b border-white/8 backdrop-blur-xl">
             <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
               <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">{selectedSongForHeader ? <><div className="min-w-36"><Input aria-label={`${selectedSongForHeader.title} song name`} value={selectedSongForHeader.title} onChange={(event) => updateSong(selectedSongForHeader.id, { title: event.target.value })} className="h-7 border-transparent bg-transparent px-0 font-heading text-lg font-semibold tracking-tight focus-visible:border-white/10" /><div className="flex items-center text-xs text-muted-foreground"><span>By </span><Input aria-label={`${selectedSongForHeader.title} artist name`} value={selectedSongForHeader.artist} onChange={(event) => updateSong(selectedSongForHeader.id, { artist: event.target.value })} className="h-6 flex-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground focus-visible:border-white/10" /></div></div></> : <div><p className="font-heading text-lg font-semibold tracking-tight">{pageHeading}</p><p className="text-xs text-muted-foreground">{pageSubheading}</p></div>}</div>
-              {selectedSongForHeader ? <div id="song-header-controls" data-testid="song-header-controls" className="basis-full min-w-0 lg:ml-auto lg:basis-auto lg:flex-1" /> : null}
+              {selectedSongForHeader ? <div id="song-header-controls" data-testid="song-header-controls" className="basis-full min-w-0 overflow-visible lg:basis-auto lg:flex-1" /> : null}
               {displayedView === 'songs' && selectedSongId ? <div className="relative ml-auto lg:hidden"><Button type="button" variant="ghost" size="icon-sm" aria-label="Song menu" onClick={() => setSongMenuOpen((current) => !current)}><MoreHorizontal /></Button>{songMenuOpen ? <div className="absolute right-0 top-full z-40 mt-2 w-36 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10" onClick={() => requestSongDeletion(selectedSongId)}><Trash2 className="size-4" /> Delete song</button></div> : null}</div> : null}
             </div>
           </header>
@@ -4372,12 +4389,10 @@ export function ChordExplorer({
                       />
                       {/* oxlint-enable jsx-a11y/prefer-tag-over-role */}
                       <div data-testid="song-sections-pane" className="song-sections-pane space-y-1">
-                        {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
-                        <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
+                        {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
                       </div>
                     </div> : <div data-testid="song-sections-pane" className="song-sections-pane space-y-1">
-                      {song.sections.map((section, sectionIndex) => renderSongSection(song, section, sectionIndex))}
-                      <Button type="button" variant="outline" onClick={() => addExistingSongSection(song.id)}><Plus /> Add section</Button>
+                      {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
                     </div> : null}
                   </div>;
                 }) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}

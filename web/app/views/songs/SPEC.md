@@ -33,6 +33,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-MUSIC-005: A chord label may describe note events without replacing them or discarding their timing.
 
 - The section name input expands to fit its current text.
+- SONG-SECTION-001: Song sections have a subtle insert divider after each section; its themed plus button appears on hover or keyboard focus and inserts a new section at that position.
 - SONG-LAYOUT-039: Focusing the song title, artist, or section name input does not change its position or surrounding layout.
 
 ## Lyrics
@@ -126,7 +127,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-034: Section headers omit the clone icon and place collapse, speaker, and remove controls close to the section name; controls appear on hover or keyboard focus.
 - SONG-LAYOUT-038: The vertical gap between a section's lyrics and the next section uses the standard compact section padding.
 - SONG-LAYOUT-035: Section drag handles appear on hover or focus and float just left of the section name without entering the sidebar; the name begins at the former handle's left edge.
-- SONG-CHORD-REMOVE-001: Chord shard delete controls use the theme primary color on hover, which is blue in the light theme.
+- SONG-CHORD-REMOVE-001: Chord shard delete controls remain fully opaque on hover and use a subtle theme destructive color for the icon, border, and surface.
 - SONG-LAYOUT-004: The selected song title and artist use the same header typography and spacing as other middle-pane page headers.
 - SONG-LAYOUT-018: The selected song header contains BPM, playback, transpose, Spotify, and display controls.
 - SONG-LAYOUT-036: Song key and transpose controls are inside the same playback control group as BPM and playback.
@@ -143,6 +144,9 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-017: The Chords overview heading uses neutral uppercase tracked subsection styling, with its collapse chevron on the same baseline.
 - SONG-LAYOUT-026: In Chords mode, song chords and lyrics occupy the left desktop pane, and the expanded overview occupies the right pane. The default split is equal, with a vertical divider when the song pane is at least 820px wide; narrower panes stack the overview before the sections. Voice commands collapse or expand the overview.
 - SONG-LAYOUT-029: On wide screens, users resize the expanded overview and song panes by dragging their divider, using its arrow-key controls, or asking the voice coach. The default split is equal, each pane retains at least 320px, and voice resize requests set the overview share between 30% and 70%.
+- SONG-LAYOUT-040: The expanded chord pane divider remains operable by pointer and keyboard with a compact gutter and a muted theme-colored hover or focus indicator.
+- SONG-LAYOUT-041: Active wait-for-notes, metronome, and microphone timing toggles use a subtle theme-colored tint instead of a solid primary fill.
+- SONG-LAYOUT-042: Song playback, transpose, and Spotify controls stay in one row with compact spacing; as the middle pane narrows, the AI chat pane covers controls that extend beneath it.
 - SONG-LAYOUT-030: Section repeat multipliers align directly after section content instead of at the far right.
 - SONG-LAYOUT-031: With the overview minimized, the song content forms a horizontally centered, content-width column capped by the available pane width.
 - SONG-LAYOUT-027: Main page content uses the shared 12–16px responsive page gutter; selected song content fills the available pane width so the overview and sections are not narrowed by a centered max-width cap.

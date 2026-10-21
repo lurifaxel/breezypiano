@@ -37,7 +37,7 @@
 
 @container (min-width: 820px) {
 .song-chord-layout[data-overview-expanded='true'] {
-    grid-template-columns: minmax(320px, var(--song-sections-pane-fr, 1fr)) 24px minmax(320px, var(--song-overview-pane-fr, 1fr));
+    grid-template-columns: minmax(320px, var(--song-sections-pane-fr, 1fr)) 16px minmax(320px, var(--song-overview-pane-fr, 1fr));
     gap: 0;
     align-items: start;
   }
@@ -53,13 +53,13 @@
   .song-chord-layout[data-overview-expanded='true'] .song-chord-overview-pane {
     grid-column: 3;
     grid-row: 1;
-    padding-left: 0.75rem;
+    padding-left: 0.25rem;
   }
 
   .song-chord-layout[data-overview-expanded='true'] .song-sections-pane {
     grid-column: 1;
     grid-row: 1;
-    padding-right: 0.75rem;
+    padding-right: 0;
   }
 
   .song-chord-layout[data-overview-expanded='true'] .song-chord-pane-resizer {
@@ -80,8 +80,7 @@
 
   .song-chord-pane-resizer:hover::before,
   .song-chord-pane-resizer:focus-visible::before {
-    background-color: var(--primary);
-    box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
+    background-color: color-mix(in oklab, var(--primary) 60%, var(--border));
   }
 }
 

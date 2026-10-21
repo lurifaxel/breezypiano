@@ -235,7 +235,7 @@ export const SelectedSongHeaderControls: Story = {
     assertRequirement('SONG-LAYOUT-034/037', Boolean(section && sectionActions && !section.querySelector('[aria-label^="Clone "]') && actionButtons[0]?.getAttribute('aria-label')?.startsWith('Collapse ') && actionButtons[1]?.getAttribute('aria-label')?.startsWith('Play ') && actionButtons[2]?.getAttribute('aria-label')?.startsWith('Remove ') && actionGap <= 8 && getComputedStyle(sectionActions).opacity === '0' && sectionActions.className.includes('group-hover/section:opacity-100') && sectionActions.className.includes('group-focus-within/section:opacity-100')), 'Collapse, speaker, and remove sit close to the section name and reveal on hover or focus.');
     assertRequirement('SONG-LAYOUT-035', Boolean(dragHandle && getComputedStyle(dragHandle).position === 'absolute' && getComputedStyle(dragHandle).opacity === '0' && dragHandle.className.includes('group-hover/section:opacity-100') && dragHandle.className.includes('focus-visible:opacity-100')), 'Section drag handles float outside the name row and reveal on hover or focus.');
     const chordDelete = songContent!.querySelector<HTMLButtonElement>('[aria-label="Remove C"]');
-    assertRequirement('SONG-CHORD-REMOVE-001', Boolean(chordDelete?.className.includes('hover:text-primary')), 'Chord shard deletion uses the theme primary hover color.');
+    assertRequirement('SONG-CHORD-REMOVE-001', Boolean(chordDelete?.className.includes('hover:text-destructive') && chordDelete.className.includes('hover:bg-destructive/10') && chordDelete.className.includes('hover:opacity-100')), 'Chord shard deletion shows a fully opaque, subtle red control on hover.');
     await userEvent.click(overview!.querySelector('[data-testid="song-chord-overview-toggle"]')!);
     const classicalNotesToggle = canvasElement.querySelector<HTMLElement>('[aria-label="Show classical notes"]');
     if (classicalNotesToggle) {
@@ -647,7 +647,7 @@ export const NewSongOverviewStartsCollapsed: Story = {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-overview-toggle"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const toggle = canvasElement.querySelector<HTMLButtonElement>('[data-testid="song-chord-overview-toggle"]');
     assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Newly created songs start with their chords overview collapsed.');
-    const addSection = [...canvasElement.querySelectorAll('button')].find((button) => button.textContent?.includes('Add section'));
+    const addSection = canvasElement.querySelector<HTMLButtonElement>('[aria-label^="Insert section after"]');
     await expect(addSection).not.toBeNull();
     await userEvent.click(addSection!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Add chord to New section line 1"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
