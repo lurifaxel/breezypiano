@@ -401,7 +401,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-037: Chat naming excludes API keys, prompts, and private settings.
 - AI-CHAT-038: Desktop users can resize the chat pane horizontally.
 - AI-CHAT-112: The AI chat pane width persists across page reloads.
-- AI-CHAT-039: The chat pane can expand until its left edge reaches the left navigation boundary.
+- AI-CHAT-039: The chat pane can expand until its left edge reaches the current left navigation edge, independent of the menu width.
 - AI-CHAT-040: The chat pane cannot overlap or obscure the left navigation menu.
 - AI-CHAT-041: The chat pane maintains a usable minimum width and prevents content overflow.
 - AI-CHAT-042: Mobile chat remains full-screen and does not expose desktop resizing.

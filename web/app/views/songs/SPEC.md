@@ -33,7 +33,7 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-MUSIC-005: A chord label may describe note events without replacing them or discarding their timing.
 
 - The section name input expands to fit its current text.
-- SONG-SECTION-001: Song sections have a subtle insert divider after each section; its themed plus button appears on hover or keyboard focus and inserts a new section at that position.
+- SONG-SECTION-001: Song sections have a compact insert divider after each section; its subtle themed plus button appears on hover or keyboard focus and inserts a new section at that position without adding excess vertical spacing.
 - SONG-LAYOUT-039: Focusing the song title, artist, or section name input does not change its position or surrounding layout.
 
 ## Lyrics
@@ -147,6 +147,8 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-LAYOUT-040: The expanded chord pane divider remains operable by pointer and keyboard with a compact gutter and a muted theme-colored hover or focus indicator.
 - SONG-LAYOUT-041: Active wait-for-notes, metronome, and microphone timing toggles use a subtle theme-colored tint instead of a solid primary fill.
 - SONG-LAYOUT-042: Song playback, transpose, and Spotify controls stay in one row with compact spacing; as the middle pane narrows, the AI chat pane covers controls that extend beneath it.
+- SONG-LAYOUT-043: The final song section can scroll fully into view in the independently scrolling sections pane.
+- SONG-LAYOUT-044: Focusing a lyrics line does not scroll the outer song pane; the sections pane handles its own focus scrolling.
 - SONG-LAYOUT-030: Section repeat multipliers align directly after section content instead of at the far right.
 - SONG-LAYOUT-031: With the overview minimized, the song content forms a horizontally centered, content-width column capped by the available pane width.
 - SONG-LAYOUT-027: Main page content uses the shared 12–16px responsive page gutter; selected song content fills the available pane width so the overview and sections are not narrowed by a centered max-width cap.

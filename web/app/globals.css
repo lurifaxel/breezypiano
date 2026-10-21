@@ -60,6 +60,7 @@
     grid-column: 1;
     grid-row: 1;
     padding-right: 0;
+    padding-bottom: 1rem;
   }
 
   .song-chord-layout[data-overview-expanded='true'] .song-chord-pane-resizer {

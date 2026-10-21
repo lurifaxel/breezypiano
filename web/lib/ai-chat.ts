@@ -182,7 +182,7 @@ export const renameChat = (chats: ChatConversation[], chatId: string, name: stri
 };
 
 export const resizeChatPane = (viewportWidth: number, leftBoundary: number, requestedWidth: number, minimumWidth = 360) => {
-  const maximumWidth = Math.max(0, viewportWidth - leftBoundary - 16);
+  const maximumWidth = Math.max(0, viewportWidth - leftBoundary);
   const minimumAvailableWidth = Math.min(minimumWidth, maximumWidth);
   return Math.min(Math.max(requestedWidth, minimumAvailableWidth), maximumWidth);
 };

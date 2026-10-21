@@ -164,8 +164,8 @@ const subscribeViewportWidth = (callback: () => void) => {
   window.addEventListener('resize', callback);
   return () => window.removeEventListener('resize', callback);
 };
-const constrainSidebarWidth = (preferred: number, viewportWidth: number, aiOpen: boolean, aiWidth: number) => {
-  const maximum = Math.max(minSidebarWidth, Math.min(maxSidebarWidth, viewportWidth - (aiOpen ? aiWidth + minMainPaneWidth + 16 : minMainPaneWidth + 32)));
+const constrainSidebarWidth = (preferred: number, viewportWidth: number) => {
+  const maximum = Math.max(minSidebarWidth, Math.min(maxSidebarWidth, viewportWidth - minMainPaneWidth - 32));
   return Math.max(minSidebarWidth, Math.min(preferred, maximum));
 };
 const songsKey = 'breezypiano-songs';
@@ -793,6 +793,7 @@ export function ChordExplorer({
   const editingSongChordLocationRef = useRef<SelectedSongChord | null>(null);
   const persistSongChordEditRef = useRef<(location: SelectedSongChord, name: string, voicing?: number[]) => void>(() => {});
   const focusedMidiChordKeyRef = useRef<string | null>(null);
+  const lyricsFocusScrollRef = useRef<{ region: HTMLElement; top: number } | null>(null);
   const songChordEditMidiKeyRef = useRef<string | null>(null);
   const addChordNameToSectionRef = useRef<(songId: string, sectionId: string, chordNames: string, capturedSequence?: MidiSequenceNote[], mode?: ChordShardMode, rowBreakAfter?: boolean, insertAtIndex?: number) => void>(() => {});
   const midiAnalysisTimerRef = useRef<number | null>(null);
@@ -1474,7 +1475,7 @@ export function ChordExplorer({
   const [aiPaneWidth, setAiPaneWidth] = useState(410);
   const preferredSidebarWidth = useSyncExternalStore(subscribeSidebarWidth, readSidebarWidthPreference, () => 256);
   const viewportWidth = useSyncExternalStore(subscribeViewportWidth, () => window.innerWidth, () => 0);
-  const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth, aiCoachOpen, aiPaneWidth) : 256;
+  const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth) : 256;
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
   const [appearanceTheme, setAppearanceTheme] = useState(() =>
@@ -2982,16 +2983,19 @@ export function ChordExplorer({
   };
 
   const renderSongSectionInsert = (song: Song, section: SongSection, sectionIndex: number) => (
-    <div className="group/section-insert relative flex h-8 items-center" data-testid="song-section-insert">
+    <div className="group/section-insert relative flex h-3 items-center" data-testid="song-section-insert">
       <div aria-hidden="true" className="h-px w-full bg-border opacity-0 transition-opacity group-hover/section-insert:opacity-100 group-focus-within/section-insert:opacity-100" />
       <Button
         type="button"
         variant="outline"
-        size="icon-sm"
+        size="icon-xs"
         aria-label={`Insert section after ${section.name || 'section'}`}
         title="Insert section"
-        onClick={() => addExistingSongSection(song.id, sectionIndex + 1)}
-        className="absolute left-0 z-10 rounded-full border-border bg-background text-muted-foreground opacity-0 transition-opacity group-hover/section-insert:opacity-100 group-focus-within/section-insert:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100"
+        onClick={(event) => {
+          addExistingSongSection(song.id, sectionIndex + 1);
+          if (event.detail > 0) event.currentTarget.blur();
+        }}
+        className="absolute left-0 z-10 rounded-full border-border bg-background text-muted-foreground opacity-0 transition-all group-hover/section-insert:opacity-100 group-focus-within/section-insert:opacity-100 hover:border-primary/40 hover:bg-background hover:text-primary focus-visible:opacity-100"
       ><Plus /></Button>
     </div>
   );
@@ -3742,7 +3746,7 @@ export function ChordExplorer({
       </nav>
       </>
       <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={handleAccountSignOut} />
-      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth, aiCoachOpen, aiPaneWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
+      {!sidebarCollapsed ? <button type="button" data-testid="sidebar-resize-handle" aria-label="Resize menu" className="absolute inset-y-0 right-0 z-40 hidden w-1 cursor-col-resize touch-none hover:bg-amber-300/50 lg:block" onPointerDown={(event) => { event.preventDefault(); sidebarResizeRef.current = { startX: event.clientX, startWidth: sidebarWidth }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const start = sidebarResizeRef.current; if (!start) return; const next = constrainSidebarWidth(start.startWidth + event.clientX - start.startX, window.innerWidth); saveSidebarWidthPreference(next); }} onPointerUp={() => { sidebarResizeRef.current = null; }} onPointerCancel={() => { sidebarResizeRef.current = null; }} /> : null}
     </aside>
   );
 
@@ -3785,6 +3789,21 @@ export function ChordExplorer({
         aria-label={`${section.name || 'Section'} lyrics line ${lineIndex + 1}`}
         contentEditable
         suppressContentEditableWarning
+        onPointerDown={(event) => {
+          const region = event.currentTarget.closest<HTMLElement>('[data-testid="main-scroll-region"]');
+          if (region) lyricsFocusScrollRef.current = { region, top: region.scrollTop };
+        }}
+        onFocus={(event) => {
+          const region = event.currentTarget.closest<HTMLElement>('[data-testid="main-scroll-region"]');
+          if (!region) return;
+          const saved = lyricsFocusScrollRef.current?.region === region
+            ? lyricsFocusScrollRef.current
+            : { region, top: region.scrollTop };
+          window.requestAnimationFrame(() => {
+            region.scrollTop = saved.top;
+            if (lyricsFocusScrollRef.current === saved) lyricsFocusScrollRef.current = null;
+          });
+        }}
         onBlur={(event) => {
           const nextLine = lyricEditorText(event.currentTarget);
           updateSongSection(song.id, section.id, (currentSection) => {
@@ -4246,7 +4265,15 @@ export function ChordExplorer({
   if (pendingSongDeletion && (!pendingDeletionSong || (pendingSongDeletion.sectionId && !pendingDeletionSection))) setPendingSongDeletion(null);
 
   return (
-    <main data-app-shell className="min-h-screen overflow-hidden bg-background text-foreground">
+    <main
+      data-app-shell
+      className="min-h-screen overflow-hidden bg-background text-foreground"
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Tab' || !(event.target instanceof HTMLElement) || !event.target.closest('[data-testid="song-card"]')) return;
+        const region = event.target.closest<HTMLElement>('[data-testid="main-scroll-region"]');
+        if (region) lyricsFocusScrollRef.current = { region, top: region.scrollTop };
+      }}
+    >
       <AccountAuthDialog key={authDialogStatus || 'default'} open={authDialogOpen} initialStatus={authDialogStatus} onOpenChange={handleAuthDialogChange} />
       <SettingsDialogFrame open={activeView === 'settings'} section={settingsSection} onSelect={setSettingsSection} onClose={closeSettings}>
         <div hidden={settingsSection !== 'general'} className={`mx-auto max-w-3xl px-5 pt-1 pb-8 sm:px-8 lg:pb-12 ${sidebarCollapsed ? 'lg:max-w-none' : ''}`}>
@@ -4388,10 +4415,10 @@ export function ChordExplorer({
                         }}
                       />
                       {/* oxlint-enable jsx-a11y/prefer-tag-over-role */}
-                      <div data-testid="song-sections-pane" className="song-sections-pane space-y-1">
+                      <div data-testid="song-sections-pane" className="song-sections-pane space-y-0.5">
                         {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
                       </div>
-                    </div> : <div data-testid="song-sections-pane" className="song-sections-pane space-y-1">
+                    </div> : <div data-testid="song-sections-pane" className="song-sections-pane space-y-0.5">
                       {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
                     </div> : null}
                   </div>;
@@ -4718,7 +4745,7 @@ export function ChordExplorer({
         autoSendEnabled={aiAutoSendEnabled}
         midiActive={midiHeldNotes.length > 0}
         inputNotes={midiActiveNotes}
-        leftBoundary={(sidebarCollapsed ? 80 : sidebarWidth) + minMainPaneWidth}
+        leftBoundary={sidebarCollapsed ? 80 : sidebarWidth}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
         onPaneWidthChange={setAiPaneWidth}

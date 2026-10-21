@@ -122,13 +122,13 @@ void test('AI-CHAT-056: renaming an empty placeholder makes it persistent', () =
 });
 
 void test('AI-CHAT-039/040: resizing stops at the left navigation boundary', () => {
-  assert.equal(resizeChatPane(1440, 256, 1200), 1168);
+  assert.equal(resizeChatPane(1440, 256, 1200), 1184);
   assert.equal(resizeChatPane(1440, 256, 100), 360);
 });
 
 void test('AI-CHAT-147: restored chat widths fit the available viewport', () => {
-  assert.equal(resizeChatPane(1024, 256, 1800), 752);
-  assert.equal(resizeChatPane(700, 400, 1800), 284);
+  assert.equal(resizeChatPane(1024, 256, 1800), 768);
+  assert.equal(resizeChatPane(700, 400, 1800), 300);
 });
 
 void test('AI-CHAT-154: chat scroll commands stay within the scrollable range', () => {
