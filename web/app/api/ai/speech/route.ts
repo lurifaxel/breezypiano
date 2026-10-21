@@ -11,11 +11,11 @@ export async function POST(request: Request) {
     return Response.json({ error: 'The speech request was not valid JSON.' }, { status: 400 });
   }
 
+  const text = body.text?.trim();
+  if (!text) return Response.json({ error: 'Speech text is required.' }, { status: 400 });
   const resolved = await resolveAiAccess(request, body.apiKey);
   if (resolved.error) return resolved.error;
   const apiKey = resolved.access!.apiKey;
-  const text = body.text?.trim();
-  if (!text) return Response.json({ error: 'Speech text is required.' }, { status: 400 });
 
   let upstream: Response;
   try {

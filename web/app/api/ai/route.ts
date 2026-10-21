@@ -21,12 +21,12 @@ export async function POST(request: Request) {
     return Response.json({ error: 'The AI request was not valid JSON.' }, { status: 400 });
   }
 
-  const resolved = await resolveAiAccess(request, body.apiKey);
-  if (resolved.error) return resolved.error;
-  const apiKey = resolved.access!.apiKey;
   if ((!Array.isArray(body.messages) || !body.messages.length) && !body.toolOutputs?.length) {
     return Response.json({ error: 'At least one chat message is required.' }, { status: 400 });
   }
+  const resolved = await resolveAiAccess(request, body.apiKey);
+  if (resolved.error) return resolved.error;
+  const apiKey = resolved.access!.apiKey;
 
   let upstream: Response;
   try {

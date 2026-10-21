@@ -14,15 +14,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const resolved = await resolveAiAccess(request, body.apiKey);
-  if (resolved.error) return resolved.error;
-  const apiKey = resolved.access!.apiKey;
   const sdp = body.sdp?.trim();
   if (!sdp)
     return Response.json(
       { error: 'A WebRTC offer is required.' },
       { status: 400 },
     );
+  const resolved = await resolveAiAccess(request, body.apiKey);
+  if (resolved.error) return resolved.error;
+  const apiKey = resolved.access!.apiKey;
 
   const session = {
     type: 'realtime',
