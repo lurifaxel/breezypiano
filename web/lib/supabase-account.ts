@@ -6,6 +6,12 @@ import { projectScoreToSongSections } from './score-song-storage.ts';
 
 type Row = Record<string, unknown>;
 type Table = keyof NormalizedAccountRows;
+const accountRevisions = new Map<string, { current: string | null }>();
+export const accountRevisionFor = (userId: string) => {
+  let revision = accountRevisions.get(userId);
+  if (!revision) { revision = { current: null }; accountRevisions.set(userId, revision); }
+  return revision;
+};
 
 const tables: Record<Table, string> = {
   userSettings: 'user_settings', songs: 'songs', songGroups: 'song_groups', songGroupMembers: 'song_group_members',
@@ -38,9 +44,16 @@ const read = async (client: SupabaseClient, table: string, userId: string) => re
   return (result.data ?? []) as Row[];
 });
 
-const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows, preserveChats = false) => {
-  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats });
+export class AccountSnapshotConflictError extends Error {
+  constructor() { super('Account data changed on another device.'); this.name = 'AccountSnapshotConflictError'; }
+}
+
+const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows, expectedRevision: string | null, preserveChats = false) => {
+  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats, p_expected_revision: expectedRevision });
+  if (result.error?.code === '40001') throw new AccountSnapshotConflictError();
   if (result.error) throw result.error;
+  if (typeof result.data !== 'string') throw new Error('Account save did not return its new revision.');
+  return result.data;
 };
 
 const groupBy = (rows: Row[], key: string) => rows.reduce<Record<string, Row[]>>((groups, row) => {
@@ -80,10 +93,15 @@ export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData
 export const loadAccountData = async (client: SupabaseClient, userId: string): Promise<AccountData | null> => {
   const result = await client.from('user_settings').select('*').eq('user_id', userId).maybeSingle();
   if (result.error) throw result.error;
-  if (!result.data) return null;
+  if (!result.data) {
+    accountRevisionFor(userId).current = null;
+    return null;
+  }
   const rows = {} as NormalizedAccountRows;
   for (const [key, table] of Object.entries(tables) as Array<[Table, string]>) rows[key] = key === 'userSettings' ? [result.data as Row] : await read(client, table, userId);
-  return denormalizeAccountRows(rows);
+  const account = { ...denormalizeAccountRows(rows), accountRevision: String(result.data.updated_at) };
+  accountRevisionFor(userId).current = account.accountRevision;
+  return account;
 };
 
 export const loadAccountEntitlement = async (client: SupabaseClient, userId: string) => {
@@ -137,16 +155,22 @@ export const loadAccountChats = async (client: SupabaseClient, userId: string) =
 
 export const saveAccountData = async (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
   const normalized = normalizeAccountData(userId, data);
-  await replace(client, userId, normalized, preserveExistingChats);
-  return normalized;
+  const expectedRevision = Object.hasOwn(data, 'accountRevision') ? data.accountRevision ?? null : accountRevisionFor(userId).current;
+  const accountRevision = await replace(client, userId, normalized, expectedRevision, preserveExistingChats);
+  accountRevisionFor(userId).current = accountRevision;
+  return { ...normalized, accountRevision };
 };
 
 export const saveAccountChats = async (client: SupabaseClient, userId: string, chats: unknown[]) => {
   const normalized = normalizeAccountData(userId, { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats, memories: [], settings: {} });
   const result = await client.rpc('replace_account_chats', {
     p_snapshot: { conversations: normalized.conversations, messages: normalized.messages },
+    p_expected_revision: accountRevisionFor(userId).current,
   });
+  if (result.error?.code === '40001') throw new AccountSnapshotConflictError();
   if (result.error) throw result.error;
+  if (typeof result.data !== 'string') throw new Error('Chat save did not return the account revision.');
+  accountRevisionFor(userId).current = result.data;
 };
 
 const accountSaveQueues = new Map<string, ReturnType<typeof createCoalescingSaveQueue>>();
@@ -160,7 +184,9 @@ const accountSaveQueue = (userId: string) => {
 };
 
 export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) =>
-  accountSaveQueue(userId)('data', () => saveAccountData(client, userId, data, preserveExistingChats).then(() => undefined));
+  accountSaveQueue(userId)('data', async () => {
+    await saveAccountData(client, userId, { ...data, accountRevision: accountRevisionFor(userId).current }, preserveExistingChats);
+  });
 
 export const enqueueAccountChatSave = (client: SupabaseClient, userId: string, chats: unknown[]) =>
   accountSaveQueue(userId)('chats', () => saveAccountChats(client, userId, chats));

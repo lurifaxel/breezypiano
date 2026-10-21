@@ -145,6 +145,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-ACTIVITY-003: Failed requests and retries reuse the same activity interval; the conversation cursor advances only after a successful assistant response.
 - AI-ACTIVITY-004: Read-only AI tools return activity summaries, bounded event queries by time or song, and comparisons between explicit guided-practice or playback attempts.
 - AI-ACTIVITY-005: Production always includes activity context; local development provides a browser-local, enabled-by-default setting to toggle it for testing.
+- AI-ACTIVITY-006: New-chat activity summaries read recent events and compact all-time aggregates without downloading the full remote event history.
+- AI-CREDIT-001: Invalid chat, speech, and real-time voice requests return validation errors without consuming managed AI credits.
 
 ## Accounts and persistence
 
@@ -213,6 +215,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-080: OAuth and email sign-in redirect URLs preserve the app route but exclude stale authentication callback parameters and fragments.
 - ACCOUNT-081: Sign-out flushes pending account practice activity before ending the auth session, and remains signed in if the flush fails.
 - ACCOUNT-082: Account sync failures completing after sign-out do not recreate local account recovery snapshots.
+- ACCOUNT-083: Account snapshot saves detect changes from another device and require a choice to load the latest data or replace it with this device's data; both choices are available through voice dialog commands.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
