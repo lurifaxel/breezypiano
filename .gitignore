@@ -29,6 +29,7 @@ images/
 .DS_Store
 .vercel
 .cache/
+web/tmp/appmap/
 
 # Local secrets
 .env*

@@ -1,0 +1,10 @@
+schema_version: 2
+commands:
+  framework: vitest
+  runner: npm run trace:appmap --
+entries:
+  - feature: guided-song-playback
+    test_file: tests/song-guide.component.test.tsx
+    test_name: "SONG-PLAY-034/037: reaches the final chord after releasing each press in C D G"
+    appmap_path: vitest/SONG-PLAY-034-037-_reaches_the_final_chord_after_releasing_each_press_in_C_D_G.appmap.json
+    summary: Wait-for-notes playback advances through a song when the player releases matching chords.

@@ -1,0 +1,11 @@
+name: breezypiano-web
+language: javascript
+appmap_dir: tmp/appmap
+packages:
+  - path: ./lib/song-playback.ts
+  - path: ./lib/song-transpose.ts
+  - path: ./lib/chords.ts
+    exclude:
+      - node_modules
+      - .yarn
+      - intervalSemitones
