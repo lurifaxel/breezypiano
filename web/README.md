@@ -79,12 +79,14 @@ AppMap editor extension. AppMap captures runtime values, so sanitize traces befo
 committing them. The Node agent is launched directly to avoid `nvm` incompatibility
 inside npm scripts.
 
-To refresh this baseline, prune and sanitize the recorded test before committing it:
+To refresh this baseline, record the focused test above and sanitize its recording:
 
 ```sh
-npx --yes @appland/appmap@3.204.1 prune tmp/appmap/vitest/SONG-PLAY-034-037-_reaches_the_final_chord_after_releasing_each_press_in_C_D_G.appmap.json --size 1mb
-npx --yes @appland/appmap@3.204.1 sanitize tmp/appmap/vitest/SONG-PLAY-034-037-_reaches_the_final_chord_after_releasing_each_press_in_C_D_G.appmap.json --output-dir gold_traces/baseline/appmaps
+npx --yes @appland/appmap@3.204.1 sanitize tmp/appmap/vitest/SONG-PLAY-034-037-_reaches_the_final_chord_after_releasing_each_press_in_C_D_G.appmap.json --output-dir gold_traces/baseline/appmaps/vitest
 ```
+
+Avoid pruning this trace by size: it can remove the caller chain under review.
+Reduce recording noise through `appmap.yml` exclusions, then record and inspect again.
 
 Open the sanitized `.appmap.json` in VS Code with the AppMap extension to explore its
 trace diagram. Update `gold_traces/manifest.yaml` when adding or renaming a baseline.
