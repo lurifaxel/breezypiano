@@ -6,6 +6,7 @@ import type { AccountData } from '../lib/account-persistence';
 const mocks = vi.hoisted(() => ({
   getSupabase: vi.fn(),
   accountRevision: { current: null as string | null },
+  AccountSnapshotConflictError: class AccountSnapshotConflictError extends Error {},
   carryoverDecision: null as { decision: 'carry' | 'skip'; completed: boolean } | null,
   loadAccountData: vi.fn(),
   loadAccountEntitlement: vi.fn(),
@@ -30,7 +31,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
 vi.mock('@/lib/supabase-account', () => ({
-  AccountSnapshotConflictError: class AccountSnapshotConflictError extends Error {},
+  AccountSnapshotConflictError: mocks.AccountSnapshotConflictError,
   accountRevisionFor: () => mocks.accountRevision,
   chooseAccountCarryover: mocks.chooseAccountCarryover,
   completeAccountCarryover: mocks.completeAccountCarryover,
@@ -194,17 +195,38 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
       value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
     });
     mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat], accountRevision: 'revision-2' });
+    mocks.enqueueAccountDataSave.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
     try {
       render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
       await screen.findByText('Account connected');
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(true);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('ACCOUNT-085: replacing a chat-save conflict writes this device’s chats', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    const deviceChat = { id: 'device-chat', messages: [{ id: 'device-message', content: 'Keep my version' }] };
+    try {
+      render(<Harness />);
+      await screen.findByText('Account connected');
       await act(async () => {
         window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
-          detail: { userId: 'user-1', chats: [] },
+          detail: { userId: 'user-1', chats: [deviceChat] },
         }));
       });
       fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
       await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
-      expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(true);
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(false);
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].chats).toEqual([deviceChat]);
     } finally {
       if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
       else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');

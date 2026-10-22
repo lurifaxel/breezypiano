@@ -1475,7 +1475,7 @@ export function ChordExplorer({
     if (request.query === 'activity_summary') return { activitySummary: await readPracticeActivitySummary(request.since, request.through, activityUserId, client) };
     if (request.query === 'activity_events') return { activityEvents: await readPracticeActivity({ from: request.from ?? undefined, to: request.to ?? undefined, songId: request.songId ?? undefined, attemptId: request.attemptId ?? undefined, limit: request.limit ?? undefined }, activityUserId, client) };
     if (request.query === 'compare_attempts') {
-      const groups = await Promise.all([request.firstAttemptId, request.secondAttemptId].map((attemptId) => readPracticeActivity({ attemptId, limit: 200 }, activityUserId, client)));
+      const groups = await Promise.all([request.firstAttemptId, request.secondAttemptId].map((attemptId) => readPracticeActivity({ attemptId, allAttemptEvents: true }, activityUserId, client)));
       const events = [...new Map(groups.flat().map((event) => [event.id, event])).values()];
       return readAiCapability(aiCapabilityState, request, events);
     }

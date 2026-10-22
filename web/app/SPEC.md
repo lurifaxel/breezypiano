@@ -148,6 +148,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-ACTIVITY-006: New-chat activity summaries read recent events and compact all-time aggregates without downloading the full remote event history.
 - AI-ACTIVITY-013: When account activity sync fails, available local recent events still reach the AI coach without being mislabeled as account-wide totals.
 - AI-ACTIVITY-014: Comparisons between explicit attempts include every event from both attempts, even when either attempt exceeds the ordinary event-query limit.
+- AI-ACTIVITY-015: All-time song summaries use the latest recorded nonempty title for each song.
 - AI-CREDIT-001: Invalid chat, speech, and real-time voice requests return validation errors without consuming managed AI credits.
 
 ## Accounts and persistence
@@ -219,6 +220,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-082: Account sync failures completing after sign-out do not recreate local account recovery snapshots.
 - ACCOUNT-083: Account snapshot saves detect changes from another device and require a choice to load the latest data or replace it with this device's data; both choices are available through voice dialog commands.
 - ACCOUNT-084: Replacing account settings after an autosave conflict preserves the account's existing chats and messages.
+- ACCOUNT-085: Replacing account data after a chat-save conflict saves this device's conflicting chats and messages.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
@@ -328,6 +330,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-VOICE-007: Audio and credentials are forwarded only for transcription; credentials are never persisted, and audio or transcripts are archived only when local development capture is enabled.
 - AI-VOICE-008: Local development Diagnostics provides an off-by-default, browser-local voice clip capture toggle that retains its choice after reload; production never captures clips.
 - AI-VOICE-009: When local capture is enabled, every submitted speech clip is archived with its transcription result, including an empty transcript on failure; capture failures never block dictation, and archives are limited to 30 days and 100 MB.
+- AI-VOICE-010: The speech route rejects malformed request objects and non-string text or API keys before provider access.
 - AI-VOICE-010: When AI Voice is enabled, textual assistant replies are spoken for both text chat and continuous dictation; action-only turns with no reply text produce no speech.
 - AI-VOICE-011: When AI Voice is enabled, action-only turns speak their outcome, and actions requiring confirmation speak the prompt and final outcome.
 - AI-VOICE-012: The voice-clip capture preference is checked when each clip finishes, so changes apply during an active listening session. [manual]
@@ -581,6 +584,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-REALTIME-005: Stopping real-time voice closes the microphone, remote audio, and WebRTC session without changing text chat messages.
 - AI-REALTIME-006: Real-time voice failures show a non-blocking error and leave existing text, dictation, and speech modes available.
 - AI-REALTIME-007: If microphone setup or the real-time session handshake stalls, the coach shows a retryable error and releases pending media resources.
+- AI-REALTIME-008: The real-time route rejects malformed request objects and non-string session descriptions or API keys before provider access.
 - AI-SEARCH-001: The AI can search the internet for song information during song-related requests.
 - AI-SEARCH-002: Search citations appear inside the chat.
 - AI-SPOTIFY-001: [PENDING, manual] When B.B. creates a song, it searches for a matching Spotify track when title and artist are present and saves a clear match. The current PR documents the provider behavior but does not add end-to-end matching-flow coverage.

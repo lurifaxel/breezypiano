@@ -75,6 +75,19 @@ try {
   assert.equal(otherActivityError, null, 'ACTIVITY-009: another user activity query stays within RLS');
   assert.deepEqual(otherActivity, [], 'ACTIVITY-009: another user cannot read activity details');
 
+  const renamedSongId = `${fixtureId}-renamed-song`;
+  const titleHistory = [
+    { user_id: created[0], id: randomUUID(), occurred_at: new Date(Date.now() - 30_000).toISOString(), kind: 'song_edited', song_id: renamedSongId, attempt_id: null, event: { songTitle: 'Zebra' } },
+    { user_id: created[0], id: randomUUID(), occurred_at: new Date(Date.now() - 20_000).toISOString(), kind: 'song_edited', song_id: renamedSongId, attempt_id: null, event: { songTitle: 'Alpha' } },
+    { user_id: created[0], id: randomUUID(), occurred_at: new Date(Date.now() - 10_000).toISOString(), kind: 'song_selected', song_id: renamedSongId, attempt_id: null, event: {} },
+  ];
+  const { error: titleHistoryError } = await clients[0].from('practice_activity_events').insert(titleHistory);
+  assert.equal(titleHistoryError, null, 'AI-ACTIVITY-015: song title history is recorded');
+  const { data: activitySummary, error: activitySummaryError } = await clients[0]
+    .rpc('practice_activity_all_time_summary', { p_through: new Date().toISOString() });
+  assert.equal(activitySummaryError, null, 'AI-ACTIVITY-015: authenticated users can read their activity summary');
+  assert.equal(activitySummary.songs.find(({ id }) => id === renamedSongId)?.title, 'Alpha', 'AI-ACTIVITY-015: the latest non-null song title appears in summaries');
+
   const score = { schemaVersion: 1, ticksPerQuarter: 960, title: 'Local RLS proof', artist: 'Harness', sections: [], measures: [], staves: [], voices: [], notes: [], rests: [], chordAnnotations: [], relations: [], tempoMap: [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
   const song = { user_id: created[0], id: `${fixtureId}-song`, title: 'Local RLS proof', artist: 'Harness', song_key: 'F#m', score, spotify_track_url: null };
   const { error: insertError } = await clients[0].from('songs').upsert(song);

@@ -94,6 +94,28 @@ void test('ACTIVITY-010: authenticated activity reads from Supabase and stays in
   }
 });
 
+void test('AI-ACTIVITY-004: remote attempt event reads apply their limit', async () => {
+  const userId = 'activity-limited-attempt-test-user';
+  const rows = [
+    { id: 'event-1', occurredAt: 100, kind: 'note_on' as const, attemptId: 'attempt-1' },
+    { id: 'event-2', occurredAt: 200, kind: 'note_off' as const, attemptId: 'attempt-1' },
+    { id: 'event-3', occurredAt: 300, kind: 'attempt_ended' as const, attemptId: 'attempt-1' },
+  ];
+  let appliedLimit = 0;
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    limit(value: number) {
+      appliedLimit = value;
+      return Promise.resolve({ data: rows.slice(-value).reverse().map((event) => ({ event })), error: null });
+    },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+
+  const result = await readPracticeActivity({ attemptId: 'attempt-1', limit: 2 }, userId, client);
+  assert.equal(appliedLimit, 2);
+  assert.deepEqual(result.map(({ id }) => id), ['event-2', 'event-3']);
+});
+
 void test('AI-ACTIVITY-006: authenticated all-time summaries do not double-count a pending event', async () => {
   const userId = 'activity-summary-pending-count-test-user';
   const event = { id: 'pending-event', occurredAt: 100, kind: 'note_on' as const, pitch: 60, noteId: 'note-1', songId: 'song-1' };
@@ -181,7 +203,7 @@ void test('AI-ACTIVITY-014: attempt reads page through every event beyond the or
     }),
   } as unknown as SupabaseClient;
 
-  const events = await readPracticeActivity({ attemptId: 'long-attempt', limit: 200 }, userId, client);
+  const events = await readPracticeActivity({ attemptId: 'long-attempt', limit: 200, allAttemptEvents: true }, userId, client);
   assert.equal(events.length, 503);
   assert.equal(comparePracticeAttempts(events, 'long-attempt', 'other').first.performedNoteCount, 251);
   assert.deepEqual(ranges, [[0, 499], [500, 999]]);

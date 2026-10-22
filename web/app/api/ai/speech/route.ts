@@ -1,19 +1,25 @@
-type SpeechRequest = { apiKey?: string; text?: string };
 import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
 import { describeAiHttpError } from '../../../../lib/ai-stream.ts';
 import { reportAppError } from '../../../../lib/app-diagnostics.ts';
 
 export async function POST(request: Request) {
-  let body: SpeechRequest;
+  let payload: unknown;
   try {
-    body = (await request.json()) as SpeechRequest;
+    payload = await request.json();
   } catch {
     return Response.json({ error: 'The speech request was not valid JSON.' }, { status: 400 });
   }
 
-  const text = body.text?.trim();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return Response.json({ error: 'The speech request must be an object.' }, { status: 400 });
+  }
+  const body = payload as { apiKey?: unknown; text?: unknown };
+  if (body.apiKey !== undefined && typeof body.apiKey !== 'string') {
+    return Response.json({ error: 'The speech API key must be a string.' }, { status: 400 });
+  }
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (!text) return Response.json({ error: 'Speech text is required.' }, { status: 400 });
-  const resolved = await resolveAiAccess(request, body.apiKey);
+  const resolved = await resolveAiAccess(request, body.apiKey as string | undefined);
   if (resolved.error) return resolved.error;
   const apiKey = resolved.access!.apiKey;
 

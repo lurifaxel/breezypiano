@@ -1,12 +1,11 @@
-type RealtimeRequest = { apiKey?: string; sdp?: string; context?: unknown };
 import { resolveAiAccess } from '../../../../lib/server-ai-access.ts';
 import { describeAiHttpError } from '../../../../lib/ai-stream.ts';
 import { reportAppError } from '../../../../lib/app-diagnostics.ts';
 
 export async function POST(request: Request) {
-  let body: RealtimeRequest;
+  let payload: unknown;
   try {
-    body = (await request.json()) as RealtimeRequest;
+    payload = await request.json();
   } catch {
     return Response.json(
       { error: 'The real-time voice request was not valid JSON.' },
@@ -14,13 +13,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const sdp = body.sdp?.trim();
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return Response.json({ error: 'The real-time voice request must be an object.' }, { status: 400 });
+  }
+  const body = payload as { apiKey?: unknown; sdp?: unknown; context?: unknown };
+  if (body.apiKey !== undefined && typeof body.apiKey !== 'string') {
+    return Response.json({ error: 'The real-time voice API key must be a string.' }, { status: 400 });
+  }
+  const sdp = typeof body.sdp === 'string' ? body.sdp.trim() : '';
   if (!sdp)
     return Response.json(
       { error: 'A WebRTC offer is required.' },
       { status: 400 },
     );
-  const resolved = await resolveAiAccess(request, body.apiKey);
+  const resolved = await resolveAiAccess(request, body.apiKey as string | undefined);
   if (resolved.error) return resolved.error;
   const apiKey = resolved.access!.apiKey;
 

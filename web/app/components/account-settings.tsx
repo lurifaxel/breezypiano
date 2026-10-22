@@ -66,7 +66,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const supabase = getSupabase();
   const currentUserId = useRef<string | null>(null);
   const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete });
-  const failedSnapshot = useRef<{ userId: string; data: AccountData } | null>(null);
+  const failedSnapshot = useRef<{ userId: string; data: AccountData; preserveExistingChatsOnReplace?: boolean } | null>(null);
   const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
     onAccountSummaryChange?.({ signedIn: Boolean(userId), email: accountEmail, name: accountName, plan: accountPlan });
@@ -76,7 +76,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       const detail = (event as CustomEvent<{ userId: string; chats: unknown[] }>).detail;
       if (!detail || detail.userId !== currentUserId.current) return;
       const snapshot = { ...latest.current.data, chats: detail.chats };
-      failedSnapshot.current = { userId: detail.userId, data: snapshot };
+      failedSnapshot.current = { userId: detail.userId, data: snapshot, preserveExistingChatsOnReplace: false };
       setHasFailedSnapshot(true);
       setAccountSyncFailed(true);
       setAccountConflict(true);
@@ -244,7 +244,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const failed = failedSnapshot.current;
     if (!failed || !supabase) return;
     const latestAccount = await loadAccountData(supabase, failed.userId);
-    await saveAndActivate(failed.userId, { ...failed.data, accountRevision: latestAccount?.accountRevision ?? null }, 'This device’s data replaced the account data.', false, failed.data, false, false, true);
+    await saveAndActivate(failed.userId, { ...failed.data, accountRevision: latestAccount?.accountRevision ?? null }, 'This device’s data replaced the account data.', false, failed.data, false, false, failed.preserveExistingChatsOnReplace ?? true);
     setAccountConflict(false);
     logAppEvent('account.sync.conflict_resolved', { feature: 'account', operation: 'sync', stage: 'conflict-choice', decision: 'this-device' });
   }, [saveAndActivate, supabase]);

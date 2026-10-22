@@ -45,3 +45,20 @@ void test('AI-PROVIDER-010: speech route hides raw provider errors', async () =>
     globalThis.fetch = originalFetch;
   }
 });
+
+void test('AI-VOICE-010: speech rejects malformed text and key fields before provider access', async () => {
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests += 1; return new Response('audio'); };
+  try {
+    for (const payload of [null, { text: 1 }, { text: 'Hello.', apiKey: {} }]) {
+      const response = await POST(new Request('http://localhost/api/ai/speech', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+      }));
+      assert.equal(response.status, 400);
+    }
+    assert.equal(requests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

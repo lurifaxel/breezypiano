@@ -52,7 +52,7 @@ export const performedNotes = (events: readonly PracticeActivityEvent[]): Perfor
     });
 };
 
-export type ActivityQuery = { from?: number; to?: number; songId?: string; attemptId?: string; limit?: number };
+export type ActivityQuery = { from?: number; to?: number; songId?: string; attemptId?: string; limit?: number; allAttemptEvents?: boolean };
 
 export const queryPracticeActivity = (events: readonly PracticeActivityEvent[], query: ActivityQuery) => {
   const matching = events
@@ -61,7 +61,7 @@ export const queryPracticeActivity = (events: readonly PracticeActivityEvent[], 
       && (!query.songId || event.songId === query.songId)
       && (!query.attemptId || event.attemptId === query.attemptId))
     .sort((left, right) => left.occurredAt - right.occurredAt);
-  return query.attemptId ? matching : matching.slice(-Math.max(1, Math.min(query.limit ?? 100, 200)));
+  return query.attemptId && query.allAttemptEvents ? matching : matching.slice(-Math.max(1, Math.min(query.limit ?? 100, 200)));
 };
 
 export type PracticeActivitySummary = {

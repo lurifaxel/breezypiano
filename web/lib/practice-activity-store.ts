@@ -196,17 +196,17 @@ export const readPracticeActivity = async (query: ActivityQuery = {}, userId?: s
       if (query.to !== undefined) request = request.lte('occurred_at', new Date(query.to).toISOString());
       if (query.songId) request = request.eq('song_id', query.songId);
       if (query.attemptId) request = request.eq('attempt_id', query.attemptId);
-      return request.order('occurred_at', { ascending: Boolean(query.attemptId) });
+      return request;
     };
-    if (query.attemptId) {
+    if (query.attemptId && query.allAttemptEvents) {
       for (let offset = 0; ; offset += 500) {
-        const { data, error } = await buildRequest().range(offset, offset + 499);
+        const { data, error } = await buildRequest().order('occurred_at', { ascending: true }).range(offset, offset + 499);
         if (error) throw error;
         remote.push(...(data ?? []).map((row) => row.event as PracticeActivityEvent));
         if ((data ?? []).length < 500) break;
       }
     } else {
-      const { data, error } = await buildRequest().limit(Math.max(1, Math.min(query.limit ?? 100, 200)));
+      const { data, error } = await buildRequest().order('occurred_at', { ascending: false }).limit(Math.max(1, Math.min(query.limit ?? 100, 200)));
       if (error) throw error;
       remote = (data ?? []).map((row) => row.event as PracticeActivityEvent).reverse();
     }
