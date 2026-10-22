@@ -180,6 +180,7 @@ const EMPTY_PITCHES: number[] = [];
 let accountSettings: Record<string, unknown> = {};
 
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricsByRow?: string[]; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; chordTimings?: Array<{ startTick: number; durationTicks: number; noteIds?: string[] }>; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
+const emptySongSection = (songId: string): SongSection => ({ id: `empty-${songId}`, name: 'New section', progression: '', repeats: 1 });
 type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; songKey?: string; transposeOffset?: number; bpm?: number; spotifyTrackUrl?: string };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
@@ -2597,12 +2598,21 @@ export function ChordExplorer({
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
       let timingEdit = false;
-      const sections = song.sections.map((section) => {
+      const existingSection = song.sections.find((section) => section.id === sectionId);
+      const sections = existingSection ? song.sections.map((section) => {
         if (section.id !== sectionId) return section;
         const sectionUpdate = typeof update === 'function' ? update(section) : update;
         timingEdit = sectionUpdate.chordTimings !== undefined || sectionUpdate.noteEvents !== undefined;
         return { ...section, ...sectionUpdate, ...(sectionUpdate.progression === undefined ? {} : { noteEvents: undefined, chordTimings: (sectionUpdate.chordTimings ?? section.chordTimings)?.map(({ noteIds: _noteIds, ...timing }) => timing) }) };
-      });
+      }) : sectionId === emptySongSection(song.id).id && song.sections.length === 0 ? (() => {
+        const section = emptySongSection(song.id);
+        const sectionUpdate = typeof update === 'function' ? update(section) : update;
+        timingEdit = sectionUpdate.chordTimings !== undefined || sectionUpdate.noteEvents !== undefined;
+        const nextSection = { ...section, ...sectionUpdate };
+        const hasContent = nextSection.name !== section.name || Boolean(nextSection.progression.trim() || nextSection.lyrics?.trim() || nextSection.lyricsByRow?.some((line) => line.trim()) || (nextSection.repeats ?? 1) !== 1 || nextSection.noteEvents?.length || nextSection.chordVoicings?.length || nextSection.midiSequences?.length);
+        return hasContent ? [nextSection] : song.sections;
+      })() : song.sections;
+      if (!existingSection && sections === song.sections) return song;
       if (!song.score) return { ...song, sections };
       const scoreResult = buildScoreForSections(song.title, song.artist, sections);
       if (!scoreResult.ok && timingEdit) logAppEvent('song.chord_timing.validation_failed', { songId, sectionId, validationPaths: scoreResult.errors.map((item) => item.path) }, 'error');
@@ -2783,7 +2793,8 @@ export function ChordExplorer({
       ? [{ name: capturedChord.name, midiNotes: capturedChord.midiNotes, mode }]
       : parseProgression(chordNames, [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
-    const section = song?.sections.find((item) => item.id === sectionId);
+    const section = song?.sections.find((item) => item.id === sectionId)
+      ?? (song && song.sections.length === 0 && sectionId === emptySongSection(songId).id ? emptySongSection(songId) : undefined);
     if (!section) return;
     const currentChords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const insertionIndex = Math.min(insertAtIndex ?? currentChords.length, currentChords.length);
@@ -3010,13 +3021,7 @@ export function ChordExplorer({
     </div>
   );
 
-  const renderEmptySongSections = (song: Song) => (
-    <div className="flex min-h-16 items-start py-3">
-      <Button type="button" variant="outline" aria-label="Add first section" onClick={() => addExistingSongSection(song.id)}>
-        Add first section
-      </Button>
-    </div>
-  );
+  const renderEmptySongSections = (song: Song) => renderSongSection(song, emptySongSection(song.id), 0, true);
 
   const removeSongSection = (songId: string, sectionId: string) => {
     setSongs((current) => current.map((song) => {
@@ -3768,7 +3773,7 @@ export function ChordExplorer({
     </aside>
   );
 
-  const renderSongSection = (song: Song, section: SongSection, sectionIndex: number) => {
+  const renderSongSection = (song: Song, section: SongSection, sectionIndex: number, virtual = false) => {
     const transposeOffset = song.transposeOffset ?? 0;
     const projectedProgression = section.noteEvents?.length && !section.progression.trim()
       ? projectNoteEventsToChordLabels(buildSongNoteTimeline({ ...song, sections: [section] })).join(' ')
@@ -4124,14 +4129,14 @@ export function ChordExplorer({
     };
     return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section relative py-1 first:pt-1">
       <div className="flex items-center gap-0.5">
-        <button type="button" aria-label={`Reorder ${section.name || 'section'}`} data-testid="section-drag-handle" className="absolute -left-5 top-4 cursor-grab rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/section:opacity-100 focus-visible:opacity-100" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
+        {virtual ? null : <button type="button" aria-label={`Reorder ${section.name || 'section'}`} data-testid="section-drag-handle" className="absolute -left-5 top-4 cursor-grab rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/section:opacity-100 focus-visible:opacity-100" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>}
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <SongSectionNameInput ariaLabel={`${section.name || 'Section'} name`} value={section.name} onChange={(name) => updateSongSection(song.id, section.id, { name })} />
-          <div data-testid="section-header-actions" className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100">
+          {!virtual ? <div data-testid="section-header-actions" className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100">
             <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button>
             <button type="button" aria-label={`Play ${section.name || 'section'} chords`} title="Play section chords" onClick={() => { void playSongSection(section); }} disabled={!chords.length} className="rounded p-1 text-muted-foreground transition-colors hover:text-primary focus-visible:text-primary disabled:cursor-not-allowed disabled:opacity-30"><Volume2 className="size-4" /></button>
             <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => requestSectionDeletion(song.id, section.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3.5" /></button>
-          </div>
+          </div> : null}
         </div>
       </div>
       {collapsed ? null : <>
