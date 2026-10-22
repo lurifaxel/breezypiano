@@ -5,6 +5,7 @@ import type { AccountData } from '../lib/account-persistence';
 
 const mocks = vi.hoisted(() => ({
   getSupabase: vi.fn(),
+  accountRevision: { current: null as string | null },
   carryoverDecision: null as { decision: 'carry' | 'skip'; completed: boolean } | null,
   loadAccountData: vi.fn(),
   loadAccountEntitlement: vi.fn(),
@@ -29,6 +30,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
 vi.mock('@/lib/supabase-account', () => ({
+  AccountSnapshotConflictError: class AccountSnapshotConflictError extends Error {},
+  accountRevisionFor: () => mocks.accountRevision,
   chooseAccountCarryover: mocks.chooseAccountCarryover,
   completeAccountCarryover: mocks.completeAccountCarryover,
   enqueueAccountDataSave: mocks.enqueueAccountDataSave,
@@ -112,6 +115,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.restoreBrowserData.mockResolvedValue(undefined);
     mocks.readPendingAccountSnapshot.mockResolvedValue(null);
     mocks.carryoverDecision = null;
+    mocks.accountRevision.current = null;
     mocks.loadAccountCarryoverDecision.mockImplementation(async () => mocks.carryoverDecision);
     mocks.chooseAccountCarryover.mockImplementation(async (_client, _userId, decision) => {
       mocks.carryoverDecision ??= { decision, completed: decision === 'skip' };
@@ -120,7 +124,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.completeAccountCarryover.mockImplementation(async () => {
       if (mocks.carryoverDecision) mocks.carryoverDecision.completed = true;
     });
-    mocks.saveAccountData.mockResolvedValue(undefined);
+    mocks.saveAccountData.mockImplementation(async (_client, _userId, data) => ({ ...data, accountRevision: 'revision-1' }));
     mocks.enqueueAccountDataSave.mockResolvedValue(undefined);
     mocks.clearBrowserPersistence.mockResolvedValue(undefined);
     mocks.clearPendingAccountSnapshot.mockResolvedValue(undefined);
@@ -157,6 +161,30 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(window.location.href).not.toContain('private-token');
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('pianist@example.com');
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-token');
+  });
+
+  it('ACCOUNT-083: renders a sync conflict dialog outside a hidden settings tree', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    try {
+      render(<div hidden><Harness /></div>);
+
+      await screen.findByText('Account connected');
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
+          detail: { userId: 'user-1', chats: [remoteChat] },
+        }));
+      });
+
+      const dialog = await screen.findByRole('dialog', { name: 'Account sync conflict' });
+      expect(dialog.parentElement).toBe(document.body);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
   });
 
   it('PIA-32-SETTINGS-001: correlates a successful OAuth callback with the shared account menu', async () => {
