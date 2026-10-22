@@ -686,12 +686,14 @@ describe('COMPONENT-002: piano keyboard interaction', () => {
     const blackKey = container.querySelector<HTMLElement>('[data-midi="63"]')!;
     const greyWhiteKey = container.querySelector<HTMLElement>('[data-midi="64"]')!;
     const greyBlackKey = container.querySelector<HTMLElement>('[data-midi="61"]')!;
-    expect(whiteKey.className).toContain('hover:from-stone-100/50');
-    expect(whiteKey.className).toContain('hover:to-stone-200/50');
+    expect(whiteKey.className).toContain('hover:from-stone-200/50');
+    expect(whiteKey.className).toContain('hover:to-stone-300/50');
     expect(blackKey.className).toContain('hover:from-stone-500');
     expect(blackKey.className).not.toContain('hover:from-stone-500/');
     expect(greyWhiteKey.className).toContain('hover:from-stone-200');
     expect(greyWhiteKey.className).toContain('hover:to-stone-400/90');
+    expect(greyWhiteKey.className).toContain('dark:hover:from-stone-200/50');
+    expect(greyWhiteKey.className).toContain('dark:hover:to-stone-300/50');
     expect(greyBlackKey.className).toContain('hover:from-stone-300');
     expect(greyBlackKey.className).not.toContain('hover:from-stone-300/');
     expect(whiteKey.querySelector('small')?.className).toContain('group-hover/piano-key:font-bold');

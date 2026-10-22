@@ -48,7 +48,7 @@
 - GLOBAL-KEYBOARD-013: The sidebar Settings button has equal small spacing above its divider and below the global piano dock.
 - GLOBAL-KEYBOARD-014: The open AI coach panel ends flush with the top edge of the global piano dock.
 - GLOBAL-KEYBOARD-015: The sidebar account control sits just above the global piano dock with only a small gap.
-- GLOBAL-KEYBOARD-016: Normal keys show faint gray on hover; gray white keys darken, gray black keys lighten, and visible labels become bolder, larger, and higher contrast.
+- GLOBAL-KEYBOARD-016: Normal keys show faint gray on hover in both themes; highlighted white keys darken, black keys lighten, and labels become bolder, larger, and higher contrast.
 
 ## Theme surfaces
 

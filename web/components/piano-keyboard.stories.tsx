@@ -17,6 +17,10 @@ export const ActiveChord: Story = {};
 
 export const HoveredKey: Story = {
   args: { activeNotes: [], previewNotes: [60, 61, 64] },
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'dark');
+    return () => applyAppearanceTheme(document, 'light');
+  },
   play: async ({ canvasElement }) => {
     const whiteKey = canvasElement.querySelector<HTMLElement>('[data-midi="64"]');
     const unhighlightedWhiteKey = canvasElement.querySelector<HTMLElement>('[data-midi="65"]');
@@ -24,12 +28,13 @@ export const HoveredKey: Story = {
     await expect(whiteKey, 'GLOBAL-KEYBOARD-016: white key renders').not.toBeNull();
     await expect(unhighlightedWhiteKey, 'GLOBAL-KEYBOARD-016: unhighlighted white key renders').not.toBeNull();
     await expect(blackKey, 'GLOBAL-KEYBOARD-016: black key renders').not.toBeNull();
-    await expect(unhighlightedWhiteKey!, 'GLOBAL-KEYBOARD-016: white key hover stays faint in every theme').toHaveClass('hover:from-stone-100/50', 'hover:to-stone-200/50');
+    await expect(unhighlightedWhiteKey!, 'GLOBAL-KEYBOARD-016: normal white key hover stays faint in dark theme').toHaveClass('hover:from-stone-200/50', 'hover:to-stone-300/50');
+    await expect(whiteKey!, 'GLOBAL-KEYBOARD-016: highlighted white key hover matches the light theme in dark mode').toHaveClass('dark:hover:from-stone-200/50', 'dark:hover:to-stone-300/50');
     await userEvent.hover(whiteKey!);
     await expect(whiteKey!.querySelector('small')).toHaveClass('group-hover/piano-key:font-bold');
     await userEvent.hover(blackKey!);
     await expect(blackKey!.querySelector('small')).toHaveClass('group-hover/piano-key:text-zinc-200');
-    await userEvent.hover(unhighlightedWhiteKey!);
+    await userEvent.hover(whiteKey!);
   },
 };
 
