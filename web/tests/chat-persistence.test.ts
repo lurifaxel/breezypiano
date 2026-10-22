@@ -60,3 +60,15 @@ void test('ACCOUNT-086: conflicted account snapshots can be discarded before loa
   await queue('chats', async () => { calls.push('latest chats'); });
   assert.deepEqual(calls, ['stale', 'latest chats']);
 });
+
+void test('ACCOUNT-082: discarding an in-flight failed account save prevents it from being retried', async () => {
+  const queue = createCoalescingSaveQueue();
+  const calls: string[] = [];
+  let rejectSave!: (error: Error) => void;
+  const pendingSave = queue('data', () => new Promise<void>((_resolve, reject) => { rejectSave = reject; }));
+  queue.discard('data');
+  rejectSave(new Error('offline'));
+  await assert.rejects(pendingSave, /offline/);
+  await queue('chats', async () => { calls.push('latest chats'); });
+  assert.deepEqual(calls, ['latest chats']);
+});

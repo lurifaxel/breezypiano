@@ -770,6 +770,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await act(async () => notifyAuthState?.('SIGNED_OUT', null));
     await act(async () => { rejectSave(new Error('offline')); });
 
+    expect(mocks.discardPendingAccountDataSave).toHaveBeenCalledWith('user-1');
     expect(mocks.writePendingAccountSnapshot).not.toHaveBeenCalled();
   });
 

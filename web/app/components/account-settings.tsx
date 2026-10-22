@@ -481,6 +481,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setStatus('');
         latest.current.onAccountReadyChange?.(false);
         if (signedOutUserId) {
+          discardPendingAccountDataSave(signedOutUserId);
           void Promise.all([
             clearPendingAccountSnapshot(signedOutUserId),
             clearAccountPracticeActivity(signedOutUserId),

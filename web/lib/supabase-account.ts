@@ -183,10 +183,12 @@ const accountSaveQueue = (userId: string) => {
   return queue;
 };
 
-export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) =>
-  accountSaveQueue(userId)('data', async () => {
-    await saveAccountData(client, userId, { ...data, accountRevision: accountRevisionFor(userId).current }, preserveExistingChats);
+export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
+  const expectedRevision = Object.hasOwn(data, 'accountRevision') ? data.accountRevision ?? null : accountRevisionFor(userId).current;
+  return accountSaveQueue(userId)('data', async () => {
+    await saveAccountData(client, userId, { ...data, accountRevision: expectedRevision }, preserveExistingChats);
   });
+};
 
 export const discardPendingAccountDataSave = (userId: string) => accountSaveQueues.get(userId)?.discard('data');
 

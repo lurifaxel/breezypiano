@@ -58,6 +58,8 @@ void test('AI-CREDIT-001: malformed chat entries and tool outputs are rejected b
   for (const payload of [
     { messages: [null] },
     { messages: [{}] },
+    { messages: [{ role: 'user', content: [{ type: 'input_text', text: '  \n ' }] }] },
+    { messages: [{ role: 'user', content: [{ type: 'input_image', image_url: '   ' }] }] },
     { toolOutputs: { length: 1 } },
     { toolOutputs: [null] },
   ]) {

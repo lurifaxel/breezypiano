@@ -218,7 +218,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-079: Successful sign-out clears the signed-in user's pending browser snapshot and locally cached practice activity while preserving anonymous browser data and device MIDI selections.
 - ACCOUNT-080: OAuth and email sign-in redirect URLs preserve the app route but exclude stale authentication callback parameters and fragments.
 - ACCOUNT-081: Sign-out flushes pending account practice activity before ending the auth session, and remains signed in if the flush fails.
-- ACCOUNT-082: Account sync failures completing after sign-out do not recreate local account recovery snapshots.
+- ACCOUNT-082: Account sync failures completing after sign-out do not recreate local recovery snapshots or retry stale account data saves after the next sign-in.
 - ACCOUNT-083: Account snapshot saves detect changes from another device and require a choice to load the latest data or replace it with this device's data; both choices are available through voice dialog commands.
 - ACCOUNT-084: Replacing account settings after an autosave conflict preserves the account's existing chats and messages.
 - ACCOUNT-085: Replacing account data after a chat-save conflict saves this device's conflicting chats and messages.

@@ -20,8 +20,8 @@ const isMessage = (value: unknown): value is NonNullable<AiRequest['messages']>[
   if (!isRecord(value) || (value.role !== 'user' && value.role !== 'assistant')) return false;
   if (typeof value.content === 'string') return value.content.trim().length > 0;
   return Array.isArray(value.content) && value.content.length > 0 && value.content.every((part) =>
-    isRecord(part) && ((part.type === 'input_text' && typeof part.text === 'string')
-      || (part.type === 'input_image' && typeof part.image_url === 'string' && part.image_url.length > 0)));
+    isRecord(part) && ((part.type === 'input_text' && typeof part.text === 'string' && part.text.trim().length > 0)
+      || (part.type === 'input_image' && typeof part.image_url === 'string' && part.image_url.trim().length > 0)));
 };
 
 const isToolOutput = (value: unknown): value is AiFunctionCall | AiFunctionCallOutput =>
