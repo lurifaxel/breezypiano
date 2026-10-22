@@ -19,6 +19,7 @@
     "test:logic": "node --test tests/*.test.ts",
     "test:components": "vitest run",
     "trace:appmap": "unset npm_config_prefix && npx --yes appmap-node@2.27.1 ./node_modules/.bin/vitest run",
+    "appmap:index:gold": "\"$HOME/.appmap/bin/appmap\" index --appmap-dir gold_traces/baseline/appmaps --query-db tmp/gold_traces_query.db",
     "test:integration": "node scripts/test-db-integration.mjs",
     "screenshot": "node scripts/capture-ui.mjs",
     "screenshot:storybook": "node scripts/capture-storybook.mjs",

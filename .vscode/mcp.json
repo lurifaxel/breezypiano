@@ -3,6 +3,7 @@
     "appmap": {
       "type": "stdio",
       "command": "${userHome}/.appmap/bin/appmap",
+      "cwd": "${workspaceFolder}/web",
       "args": [
         "query",
         "mcp"
@@ -11,6 +12,7 @@
     "appmap-gold-traces": {
       "type": "stdio",
       "command": "${userHome}/.appmap/bin/appmap",
+      "cwd": "${workspaceFolder}/web",
       "args": [
         "query",
         "mcp",

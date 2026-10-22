@@ -79,6 +79,18 @@ AppMap editor extension. AppMap captures runtime values, so sanitize traces befo
 committing them. The Node agent is launched directly to avoid `nvm` incompatibility
 inside npm scripts.
 
+Before using the gold-trace MCP server, build its query database with:
+
+```sh
+npm run appmap:index:gold
+```
+
+Run this again after adding or updating a baseline. The server configuration sets its
+working directory to `web/`, so both trace and database paths resolve consistently.
+
+APPMAP-MCP-001: The gold-trace MCP server has a documented command to index committed
+baselines into its query database before use.
+
 To refresh this baseline, record the focused test above and sanitize its recording:
 
 ```sh
