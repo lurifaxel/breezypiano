@@ -80,9 +80,9 @@ Text associated with one chord row and displayed beneath that row.
 **Chord duration marker**:
 The dots, bar, and optional multiplier beneath a chord chip; dragging its right edge changes the chord's duration in denominator units. Section playback sustains chord notes for that duration through MIDI or app audio.
 
-App audio holds each note's envelope through note-off, then releases it. The default oscillator mode adds a quiet sustained tone beneath the naturally decaying sample. Loop mode sustains detected portions of the piano sample instead. Sequence tones may overlap in one playback run; a new preview or explicit stop cancels the active run.
+App audio defaults to direct piano samples with natural decay. `BREEZYPIANO_AUDIO_SUSTAIN_MODE=oscillator` adds a quiet sustained tone beneath the sample, while `loop` sustains detected portions of the piano sample. Sequence tones may overlap in one playback run; a new preview or explicit stop cancels the active run.
 
-Speaker playback tuning compares 50 ms RMS windows: chord-body dips and transition attack peaks should stay within 3 dB of the preceding level. The default is `BREEZYPIANO_AUDIO_SUSTAIN_MODE=oscillator`; set it to `loop` before building or starting the dev server to compare looped sample sustain. Loop mode uses loops only when every chord note supports one for its duration; otherwise the whole chord uses the oscillator bridge.
+Speaker playback tuning compares 50 ms RMS windows: chord-body dips and transition attack peaks should stay within 3 dB of the preceding level. Set `BREEZYPIANO_AUDIO_SUSTAIN_MODE` to `oscillator` or `loop` before building or starting the dev server to select either sustain implementation. Loop mode uses loops only when every chord note supports one for its duration; otherwise the whole chord uses the oscillator bridge.
 
 **Overlap**:
 Two chord annotation spans sharing score time. Chord annotations in one section cannot overlap.
