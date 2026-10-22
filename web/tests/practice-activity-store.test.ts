@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { appendPracticeActivity, clearAccountPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, readPracticeActivitySummary, syncPracticeActivity } from '../lib/practice-activity-store.ts';
+import { comparePracticeAttempts } from '../lib/practice-activity.ts';
+import { appendPracticeActivity, clearAccountPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, readPracticeActivity, readPracticeActivitySummary, syncPracticeActivity } from '../lib/practice-activity-store.ts';
 
 const range = (lower: unknown[], upper: unknown[]) => ({ lower, upper });
 
@@ -124,6 +125,66 @@ void test('AI-ACTIVITY-006: authenticated all-time summaries do not double-count
     if (previousKeyRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousKeyRange);
     else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
   }
+});
+
+void test('AI-ACTIVITY-013: pending local activity remains available when remote sync fails', async () => {
+  const userId = 'activity-summary-sync-failure-test-user';
+  const event = { id: 'pending-offline-event', occurredAt: 100, kind: 'song_selected' as const, songId: 'song-1' };
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousKeyRange = Object.getOwnPropertyDescriptor(globalThis, 'IDBKeyRange');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  Object.defineProperty(globalThis, 'IDBKeyRange', { configurable: true, value: { bound: range } });
+  const client = {
+    from: () => ({ upsert: async () => ({ error: new Error('offline') }) }),
+    rpc: async () => ({ data: null, error: null }),
+  } as unknown as SupabaseClient;
+
+  try {
+    await appendPracticeActivity(event, userId);
+    const summary = await readPracticeActivitySummary(null, 200, userId, client);
+    assert.equal(summary.recent.eventCount, 1);
+    assert.equal(summary.recent.songs[0]?.id, 'song-1');
+    assert.equal(summary.allTime, undefined, 'offline fallback must not label recent local data as account-wide totals');
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousKeyRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousKeyRange);
+    else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
+  }
+});
+
+void test('AI-ACTIVITY-014: attempt reads page through every event beyond the ordinary query limit', async () => {
+  const userId = 'activity-long-attempt-test-user';
+  const rows = [
+    ...Array.from({ length: 251 }, (_, index) => {
+      const occurredAt = index * 2;
+      const noteId = `note-${index}`;
+      return [
+        { id: `${noteId}-on`, occurredAt, kind: 'note_on' as const, noteId, pitch: 60 + index % 12, attemptId: 'long-attempt' },
+        { id: `${noteId}-off`, occurredAt: occurredAt + 1, kind: 'note_off' as const, noteId, attemptId: 'long-attempt' },
+      ];
+    }).flat(),
+    { id: 'attempt-end', occurredAt: 1000, kind: 'attempt_ended' as const, attemptId: 'long-attempt' },
+  ];
+  const ranges: number[][] = [];
+  const client = {
+    from: () => ({
+      select() { return this; },
+      eq() { return this; },
+      order() { return this; },
+      range(from: number, to: number) {
+        ranges.push([from, to]);
+        return Promise.resolve({ data: rows.slice(from, to + 1).map((event) => ({ event })), error: null });
+      },
+    }),
+  } as unknown as SupabaseClient;
+
+  const events = await readPracticeActivity({ attemptId: 'long-attempt', limit: 200 }, userId, client);
+  assert.equal(events.length, 503);
+  assert.equal(comparePracticeAttempts(events, 'long-attempt', 'other').first.performedNoteCount, 251);
+  assert.deepEqual(ranges, [[0, 499], [500, 999]]);
 });
 
 void test('ACTIVITY-010: a successful pending upload does not cache an incomplete remote history', async () => {

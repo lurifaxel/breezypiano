@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { logAppEvent } from './app-logger.ts';
 import { buildActivitySummary, queryPracticeActivity, type ActivityQuery, type PracticeActivityEvent, type PracticeActivitySummary } from './practice-activity.ts';
 
 type StoredEvent = PracticeActivityEvent & { key: string; scope: string; synced: boolean };
@@ -134,18 +135,25 @@ export const readPracticeActivitySummary = async (since: number | null, through:
     return buildActivitySummary(result.recent, { since, through, allTime: result.allTime });
   }
   const local = typeof indexedDB === 'undefined' ? [] : await readStoredEventsInRange(accountScope(userId), from, through);
-  if (client) await pushPendingEvents(client, userId);
   let remote: PracticeActivityEvent[] = [];
   let allTime: NonNullable<PracticeActivitySummary['allTime']> | undefined;
+  let syncFailed = false;
   if (client) {
-    remote = await readRemoteEvents(client, userId, from, through);
-    if (since === null) {
-      const result = await client.rpc('practice_activity_all_time_summary', { p_through: new Date(through).toISOString() });
-      if (result.error) throw result.error;
-      allTime = result.data as NonNullable<typeof allTime>;
+    try {
+      await pushPendingEvents(client, userId);
+      remote = await readRemoteEvents(client, userId, from, through);
+      if (since === null) {
+        const result = await client.rpc('practice_activity_all_time_summary', { p_through: new Date(through).toISOString() });
+        if (result.error) throw result.error;
+        allTime = result.data as NonNullable<typeof allTime>;
+      }
+    } catch (error) {
+      if (!local.length && !remote.length) throw error;
+      syncFailed = true;
+      logAppEvent('activity.read.fallback', {}, 'warn');
     }
   }
-  return buildActivitySummary(mergeEvents(remote, local), { since, through, allTime });
+  return buildActivitySummary(mergeEvents(remote, local), { since: syncFailed && since === null ? from : since, through, allTime });
 };
 
 export const appendPracticeActivity = async (event: PracticeActivityEvent, userId?: string | null) => {
@@ -182,14 +190,26 @@ export const readPracticeActivity = async (query: ActivityQuery = {}, userId?: s
   const local = typeof indexedDB === 'undefined' ? [] : await readStoredEventsInRange(accountScope(userId), from, to);
   let remote: PracticeActivityEvent[] = [];
   if (client) {
-    let request = client.from('practice_activity_events').select('event').eq('user_id', userId);
-    if (query.from !== undefined) request = request.gte('occurred_at', new Date(query.from).toISOString());
-    if (query.to !== undefined) request = request.lte('occurred_at', new Date(query.to).toISOString());
-    if (query.songId) request = request.eq('song_id', query.songId);
-    if (query.attemptId) request = request.eq('attempt_id', query.attemptId);
-    const { data, error } = await request.order('occurred_at', { ascending: false }).limit(Math.max(1, Math.min(query.limit ?? 100, 200)));
-    if (error) throw error;
-    remote = (data ?? []).map((row) => row.event as PracticeActivityEvent).reverse();
+    const buildRequest = () => {
+      let request = client.from('practice_activity_events').select('event').eq('user_id', userId);
+      if (query.from !== undefined) request = request.gte('occurred_at', new Date(query.from).toISOString());
+      if (query.to !== undefined) request = request.lte('occurred_at', new Date(query.to).toISOString());
+      if (query.songId) request = request.eq('song_id', query.songId);
+      if (query.attemptId) request = request.eq('attempt_id', query.attemptId);
+      return request.order('occurred_at', { ascending: Boolean(query.attemptId) });
+    };
+    if (query.attemptId) {
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await buildRequest().range(offset, offset + 499);
+        if (error) throw error;
+        remote.push(...(data ?? []).map((row) => row.event as PracticeActivityEvent));
+        if ((data ?? []).length < 500) break;
+      }
+    } else {
+      const { data, error } = await buildRequest().limit(Math.max(1, Math.min(query.limit ?? 100, 200)));
+      if (error) throw error;
+      remote = (data ?? []).map((row) => row.event as PracticeActivityEvent).reverse();
+    }
   }
   return queryPracticeActivity(mergeEvents(remote, local), query);
 };

@@ -187,6 +187,30 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     }
   });
 
+  it('ACCOUNT-084: replacing an autosave conflict preserves account chats', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat], accountRevision: 'revision-2' });
+    try {
+      render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
+      await screen.findByText('Account connected');
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
+          detail: { userId: 'user-1', chats: [] },
+        }));
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(true);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
   it('PIA-32-SETTINGS-001: correlates a successful OAuth callback with the shared account menu', async () => {
     let notifyAuthState: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
     supabase.auth.getUser.mockResolvedValue({ data: { user: null } });

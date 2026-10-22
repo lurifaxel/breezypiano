@@ -54,13 +54,15 @@ export const performedNotes = (events: readonly PracticeActivityEvent[]): Perfor
 
 export type ActivityQuery = { from?: number; to?: number; songId?: string; attemptId?: string; limit?: number };
 
-export const queryPracticeActivity = (events: readonly PracticeActivityEvent[], query: ActivityQuery) => events
-  .filter((event) => (query.from === undefined || event.occurredAt >= query.from)
-    && (query.to === undefined || event.occurredAt <= query.to)
-    && (!query.songId || event.songId === query.songId)
-    && (!query.attemptId || event.attemptId === query.attemptId))
-  .sort((left, right) => left.occurredAt - right.occurredAt)
-  .slice(-Math.max(1, Math.min(query.limit ?? 100, 200)));
+export const queryPracticeActivity = (events: readonly PracticeActivityEvent[], query: ActivityQuery) => {
+  const matching = events
+    .filter((event) => (query.from === undefined || event.occurredAt >= query.from)
+      && (query.to === undefined || event.occurredAt <= query.to)
+      && (!query.songId || event.songId === query.songId)
+      && (!query.attemptId || event.attemptId === query.attemptId))
+    .sort((left, right) => left.occurredAt - right.occurredAt);
+  return query.attemptId ? matching : matching.slice(-Math.max(1, Math.min(query.limit ?? 100, 200)));
+};
 
 export type PracticeActivitySummary = {
   recent: {

@@ -163,10 +163,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     latest.current.onAccountReadyChange?.(true);
   }, []);
 
-  const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account, completeCarryover = false, clearBrowserData = false) => {
+  const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account, completeCarryover = false, clearBrowserData = false, preserveExistingChats = false) => {
     if (!supabase) return;
     try {
-      const normalized = await saveAccountData(supabase, id, buildSyncSnapshot(account));
+      const normalized = await saveAccountData(supabase, id, buildSyncSnapshot(account), preserveExistingChats);
       const activatedAccount = normalized?.memories
         ? { ...account, memories: account.memories.map((memory, index) => memory && typeof memory === 'object'
           ? { ...memory, id: normalized.memories[index]?.id ?? (memory as { id?: unknown }).id }
@@ -244,7 +244,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const failed = failedSnapshot.current;
     if (!failed || !supabase) return;
     const latestAccount = await loadAccountData(supabase, failed.userId);
-    await saveAndActivate(failed.userId, { ...failed.data, accountRevision: latestAccount?.accountRevision ?? null }, 'This device’s data replaced the account data.', false, failed.data);
+    await saveAndActivate(failed.userId, { ...failed.data, accountRevision: latestAccount?.accountRevision ?? null }, 'This device’s data replaced the account data.', false, failed.data, false, false, true);
     setAccountConflict(false);
     logAppEvent('account.sync.conflict_resolved', { feature: 'account', operation: 'sync', stage: 'conflict-choice', decision: 'this-device' });
   }, [saveAndActivate, supabase]);
