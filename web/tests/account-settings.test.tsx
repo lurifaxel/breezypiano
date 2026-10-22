@@ -257,6 +257,35 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     }
   });
 
+  it('ACCOUNT-088: a repeated chat-save conflict keeps the replace-this-device choice', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    const deviceChat = { id: 'device-chat-repeat', messages: [{ id: 'device-message-repeat', content: 'Keep my version' }] };
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), accountRevision: 'revision-2' });
+    mocks.saveAccountData.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
+    try {
+      render(<Harness />);
+      await screen.findByText('Account connected');
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
+          detail: { userId: 'user-1', chats: [deviceChat] },
+        }));
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalledTimes(1));
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalledTimes(2));
+      expect(mocks.saveAccountData.mock.calls[1]?.[3]).toBe(false);
+      expect(mocks.saveAccountData.mock.calls[1]?.[2].chats).toEqual([deviceChat]);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
   it('PIA-32-SETTINGS-001: correlates a successful OAuth callback with the shared account menu', async () => {
     let notifyAuthState: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
     supabase.auth.getUser.mockResolvedValue({ data: { user: null } });

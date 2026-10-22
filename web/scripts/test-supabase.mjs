@@ -162,6 +162,14 @@ try {
   });
   assert.equal(memoryError, null, 'AI-MEMORY-022: authenticated memories persist in Supabase');
 
+  const { error: removeSettingsError } = await admin.from('user_settings').delete().eq('user_id', created[0]);
+  assert.equal(removeSettingsError, null, 'ACCOUNT-089: the fixture can model an account without settings');
+  const { data: firstChatRevision, error: firstChatSaveError } = await clients[0].rpc('replace_account_chats', {
+    p_snapshot: { conversations: [], messages: [] }, p_expected_revision: null,
+  });
+  assert.equal(firstChatSaveError, null, 'ACCOUNT-089: first chat save works before an account snapshot');
+  assert.equal(typeof firstChatRevision, 'string', 'ACCOUNT-089: first chat save creates a revision row');
+
   const { data: firstCredit, error: firstCreditError } = await admin.rpc('consume_ai_credits', {
     p_user_id: created[0], p_monthly_credits: 100, p_cost: 100,
   });

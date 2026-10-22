@@ -185,7 +185,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setStatus(message);
     } catch (error) {
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'save' });
-      failedSnapshot.current = { userId: id, data: account };
+      failedSnapshot.current = { userId: id, data: account, preserveExistingChatsOnReplace: preserveExistingChats };
       setHasFailedSnapshot(true);
       setAccountSyncFailed(true);
       if (error instanceof AccountSnapshotConflictError) {
