@@ -149,6 +149,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-ACTIVITY-013: When account activity sync fails, available local recent events still reach the AI coach without being mislabeled as account-wide totals.
 - AI-ACTIVITY-014: Comparisons between explicit attempts include every event from both attempts, even when either attempt exceeds the ordinary event-query limit.
 - AI-ACTIVITY-015: All-time song summaries use the latest recorded nonempty title for each song.
+- AI-ACTIVITY-016: Later titleless local song events retain the most recently recorded nonempty title.
 - AI-CREDIT-001: Invalid chat, speech, and real-time voice requests return validation errors without consuming managed AI credits.
 
 ## Accounts and persistence
@@ -221,6 +222,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-083: Account snapshot saves detect changes from another device and require a choice to load the latest data or replace it with this device's data; both choices are available through voice dialog commands.
 - ACCOUNT-084: Replacing account settings after an autosave conflict preserves the account's existing chats and messages.
 - ACCOUNT-085: Replacing account data after a chat-save conflict saves this device's conflicting chats and messages.
+- ACCOUNT-086: Choosing the latest account data discards the stale conflicted autosave before subsequent account saves run.
+- ACCOUNT-087: Replacing an autosave conflict activates the latest account chats while preserving them in storage.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.

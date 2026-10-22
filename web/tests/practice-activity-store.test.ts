@@ -69,6 +69,25 @@ const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => 
 
 const records = new Map<string, Record<string, unknown>>();
 
+void test('AI-ACTIVITY-016: a later titleless song event retains its latest known title', async () => {
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousKeyRange = Object.getOwnPropertyDescriptor(globalThis, 'IDBKeyRange');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  Object.defineProperty(globalThis, 'IDBKeyRange', { configurable: true, value: { bound: range } });
+  try {
+    await appendPracticeActivity({ id: 'renamed', occurredAt: 100, kind: 'song_selected', songId: 'song-1', songTitle: 'New title' });
+    await appendPracticeActivity({ id: 'selected', occurredAt: 200, kind: 'song_selected', songId: 'song-1' });
+    const summary = await readPracticeActivitySummary(null, 300);
+    assert.deepEqual(summary.allTime?.songs, [{ id: 'song-1', title: 'New title' }]);
+  } finally {
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousKeyRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousKeyRange);
+    else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
+  }
+});
+
 void test('ACTIVITY-010: authenticated activity reads from Supabase and stays in memory', async () => {
   const userId = 'activity-store-test-user';
   const event = { id: 'remote-event', occurredAt: 100, kind: 'view_changed' as const, view: 'songs' };

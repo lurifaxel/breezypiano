@@ -188,5 +188,7 @@ export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, d
     await saveAccountData(client, userId, { ...data, accountRevision: accountRevisionFor(userId).current }, preserveExistingChats);
   });
 
+export const discardPendingAccountDataSave = (userId: string) => accountSaveQueues.get(userId)?.discard('data');
+
 export const enqueueAccountChatSave = (client: SupabaseClient, userId: string, chats: unknown[]) =>
   accountSaveQueue(userId)('chats', () => saveAccountChats(client, userId, chats));

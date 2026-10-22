@@ -117,7 +117,8 @@ const summarizeStoredEvents = async (scope: string, from: number, through: numbe
       const stored = cursor.value as StoredEvent;
       eventCount += 1;
       if (stored.kind === 'note_on' && stored.noteId && stored.pitch !== undefined) performedNoteCount += 1;
-      if (stored.songId) songs.set(stored.songId, stored.songTitle ?? stored.songId);
+      if (stored.songId && !songs.has(stored.songId)) songs.set(stored.songId, stored.songId);
+      if (stored.songId && stored.songTitle?.trim()) songs.set(stored.songId, stored.songTitle.trim());
       if (stored.occurredAt >= from) {
         const { key: _key, scope: _scope, synced: _synced, ...event } = stored;
         recent.push(event);

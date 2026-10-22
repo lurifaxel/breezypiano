@@ -49,9 +49,10 @@ export const createCoalescingSaveQueue = () => {
     if (failure) throw failure;
   };
 
-  return (key: string, save: () => Promise<void>) => {
+  const enqueue = (key: string, save: () => Promise<void>) => {
     pending.set(key, save);
     if (!running) running = drain().finally(() => { running = null; });
     return running;
   };
+  return Object.assign(enqueue, { discard: (key: string) => pending.delete(key) });
 };

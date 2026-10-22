@@ -51,3 +51,12 @@ void test('ACCOUNT-044: a failed coalesced chat snapshot remains retryable', asy
   await queue('chats', async () => { calls.push('retried'); });
   assert.deepEqual(calls, ['failed', 'retried']);
 });
+
+void test('ACCOUNT-086: conflicted account snapshots can be discarded before loading the latest revision', async () => {
+  const queue = createCoalescingSaveQueue();
+  const calls: string[] = [];
+  await assert.rejects(queue('data', async () => { calls.push('stale'); throw new Error('conflict'); }), /conflict/);
+  queue.discard('data');
+  await queue('chats', async () => { calls.push('latest chats'); });
+  assert.deepEqual(calls, ['stale', 'latest chats']);
+});

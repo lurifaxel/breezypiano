@@ -10,7 +10,7 @@ import { normalizeAccountChats, normalizeAccountMemoryIds } from '@/lib/account-
 import { browserImportableChats } from '@/lib/ai-chat';
 import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, restoreBrowserData, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
-import { AccountSnapshotConflictError, accountRevisionFor, chooseAccountCarryover, completeAccountCarryover, enqueueAccountDataSave, loadAccountCarryoverDecision, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
+import { AccountSnapshotConflictError, accountRevisionFor, chooseAccountCarryover, completeAccountCarryover, discardPendingAccountDataSave, enqueueAccountDataSave, loadAccountCarryoverDecision, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 import { SpotifyConnection } from '@/components/spotify-connection';
 import { clearAccountPracticeActivity, clearLocalPracticeActivity, countPracticeActivity, syncPracticeActivity } from '@/lib/practice-activity-store';
 import { logAppEvent } from '@/lib/app-logger';
@@ -227,6 +227,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const loadLatestAccountData = useCallback(async () => {
     const failed = failedSnapshot.current;
     if (!failed || !supabase) return;
+    discardPendingAccountDataSave(failed.userId);
     const account = await loadAccountData(supabase, failed.userId);
     const latestAccount = account ?? emptyAccountData();
     accountRevisionFor(failed.userId).current = latestAccount.accountRevision ?? null;
@@ -244,7 +245,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const failed = failedSnapshot.current;
     if (!failed || !supabase) return;
     const latestAccount = await loadAccountData(supabase, failed.userId);
-    await saveAndActivate(failed.userId, { ...failed.data, accountRevision: latestAccount?.accountRevision ?? null }, 'This device’s data replaced the account data.', false, failed.data, false, false, failed.preserveExistingChatsOnReplace ?? true);
+    const preserveExistingChats = failed.preserveExistingChatsOnReplace ?? true;
+    const replacement = { ...failed.data, ...(preserveExistingChats ? { chats: latestAccount?.chats ?? [] } : {}), accountRevision: latestAccount?.accountRevision ?? null };
+    await saveAndActivate(failed.userId, replacement, 'This device’s data replaced the account data.', false, failed.data, false, false, preserveExistingChats);
     setAccountConflict(false);
     logAppEvent('account.sync.conflict_resolved', { feature: 'account', operation: 'sync', stage: 'conflict-choice', decision: 'this-device' });
   }, [saveAndActivate, supabase]);

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   loadAccountEntitlement: vi.fn(),
   saveAccountData: vi.fn(),
   enqueueAccountDataSave: vi.fn(),
+  discardPendingAccountDataSave: vi.fn(),
   loadAccountCarryoverDecision: vi.fn(),
   chooseAccountCarryover: vi.fn(),
   completeAccountCarryover: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('@/lib/supabase-account', () => ({
   chooseAccountCarryover: mocks.chooseAccountCarryover,
   completeAccountCarryover: mocks.completeAccountCarryover,
   enqueueAccountDataSave: mocks.enqueueAccountDataSave,
+  discardPendingAccountDataSave: mocks.discardPendingAccountDataSave,
   loadAccountCarryoverDecision: mocks.loadAccountCarryoverDecision,
   loadAccountData: mocks.loadAccountData,
   loadAccountEntitlement: mocks.loadAccountEntitlement,
@@ -196,12 +198,34 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     });
     mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat], accountRevision: 'revision-2' });
     mocks.enqueueAccountDataSave.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
+    const onChats = vi.fn();
     try {
-      render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
+      render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} onChats={onChats} />);
       await screen.findByText('Account connected');
       fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
       await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
       expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(true);
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].chats).toEqual([remoteChat]);
+      expect(onChats).toHaveBeenLastCalledWith([remoteChat]);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('ACCOUNT-087: loading the latest account discards a conflicted pending autosave', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat], accountRevision: 'revision-2' });
+    mocks.enqueueAccountDataSave.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
+    try {
+      render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
+      await screen.findByText('Account connected');
+      fireEvent.click(await screen.findByRole('button', { name: 'Use latest account data' }));
+      await waitFor(() => expect(mocks.discardPendingAccountDataSave).toHaveBeenCalledWith('user-1'));
     } finally {
       if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
       else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
