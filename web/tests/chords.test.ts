@@ -23,7 +23,7 @@ import {
   demoOptions,
   repeatDemoFrame,
 } from '../lib/demo-replay.ts';
-import { createChordPlaybackPlan, findPianoSampleLoopPoints, scheduleChordNoteEnvelope } from '../lib/chord-audio.ts';
+import { createChordPlaybackPlan, findPianoSampleLoopPoints, resolveAudioSustainMode, scheduleChordNoteEnvelope } from '../lib/chord-audio.ts';
 import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replaceProgressionChord, songChordEditName, songChordSelectionAfterClick } from '../lib/song-edit.ts';
 
 void test('parses major and minor chord names', () => {
@@ -31,6 +31,14 @@ void test('parses major and minor chord names', () => {
   assert.deepEqual(parseChord('Am')?.notes, ['A', 'C', 'E']);
   assert.deepEqual(parseChord('C5')?.midiNotes, [60, 67]);
   assert.equal(parseChord('not a chord'), null);
+});
+
+void test('PIA-28-035: original sample playback is default and both sustain modes remain selectable', () => {
+  assert.equal(resolveAudioSustainMode(undefined), 'sample');
+  assert.equal(resolveAudioSustainMode('sample'), 'sample');
+  assert.equal(resolveAudioSustainMode('oscillator'), 'oscillator');
+  assert.equal(resolveAudioSustainMode('loop'), 'loop');
+  assert.equal(resolveAudioSustainMode('invalid'), 'sample');
 });
 
 void test('SONG-ADD-001: parses scientific pitch notation for individual tones', () => {

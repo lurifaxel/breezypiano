@@ -464,7 +464,7 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-023: The add-chord control aligns with the top of chord shards in its row, independent of duration-marker height.
 - PIA-28-024: Duration multipliers are vertically centered on their measure line.
 - PIA-28-025: The duration resize cue is taller than the marker while remaining below the chord shard.
-- PIA-28-026: Section speaker playback keeps audible chord output through each chord's configured duration, then releases it promptly through MIDI or app audio.
+- PIA-28-026: Section speaker playback honors each chord's configured duration through MIDI note-off or app-audio envelope timing, then releases promptly; direct sample mode retains natural sample decay.
 - PIA-28-027: The Add chord input aligns with the chord chip top, not the combined chip-and-duration block.
 - PIA-28-028: Lyrics render below their chord row and its duration markers.
 - PIA-28-029: Chord duration markers sit half as far below their shards as before the spacing adjustment.
@@ -472,8 +472,9 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-28-034: Hovering below the final lyrics row reveals an Add chord input; focusing it opens a pending chord row without a lyrics editor, and entered chords are added there with a lyrics editor appearing only after a chord is added.
 - SONG-SPOTIFY-025: Spotify controls do not show an idle message when no track is playing.
 - PIA-28-031: Sequence-backed section playback keeps every tone audible through its configured chord span, preserves overlapping tones, and advances at that span's end.
-- PIA-28-032: App-audio chord playback keeps the rendered level within 3 dB through the chord body and across the next chord attack.
+- PIA-28-032: In oscillator or loop sustain mode, app-audio chord playback keeps the rendered level within 3 dB through the chord body and across the next chord attack.
 - PIA-28-033: When BREEZYPIANO_AUDIO_SUSTAIN_MODE=loop at build time, app audio loops detected sustain regions when every chord note supports one, then releases at note-off; otherwise the entire chord uses the oscillator bridge.
+- PIA-28-035: App audio defaults to direct piano-sample playback with natural decay; `BREEZYPIANO_AUDIO_SUSTAIN_MODE=oscillator` selects the oscillator bridge, and `loop` selects looped sample sustain with oscillator fallback.
 
 - SONG-NOTES-001: Chords, Notes, and Falling notes render from the same canonical note events.
 - SONG-NOTES-002: Every display preserves pitch, timing, duration, velocity, hand assignment, simultaneous notes, ordering, and section boundaries.

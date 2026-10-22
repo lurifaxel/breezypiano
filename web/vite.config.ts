@@ -97,7 +97,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     ?? fileEnv.VERCEL_ENV;
   const clientDefines = {
     'process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE': JSON.stringify(
-      process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE ?? fileEnv.BREEZYPIANO_AUDIO_SUSTAIN_MODE ?? 'oscillator',
+      process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE ?? fileEnv.BREEZYPIANO_AUDIO_SUSTAIN_MODE ?? 'sample',
     ),
     ...(clientSentryEnvironment
       ? { 'process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT': JSON.stringify(clientSentryEnvironment) }

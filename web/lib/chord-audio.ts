@@ -15,7 +15,12 @@ const SAMPLE_POINTS: readonly SamplePoint[] = [
 
 const sampleCache = new Map<number, Promise<AudioBuffer>>();
 const sampleLoopCache = new WeakMap<AudioBuffer, PianoSampleLoopPoints | null>();
-const useSampleLoops = process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE === 'loop';
+export type AudioSustainMode = 'sample' | 'oscillator' | 'loop';
+
+export const resolveAudioSustainMode = (mode: string | undefined): AudioSustainMode =>
+  mode === 'oscillator' || mode === 'loop' ? mode : 'sample';
+
+const audioSustainMode = resolveAudioSustainMode(process.env.BREEZYPIANO_AUDIO_SUSTAIN_MODE);
 let playbackRequest = 0;
 let activePlayback: {
   context: AudioContext;
@@ -156,7 +161,7 @@ export const loadPianoSample = async (
     sampleCache.set(sampleMidi, pending);
   }
   const buffer = await pending;
-  if (!useSampleLoops) return { buffer, sampleMidi, loop: null };
+  if (audioSustainMode !== 'loop') return { buffer, sampleMidi, loop: null };
   let loop = sampleLoopCache.get(buffer);
   if (loop === undefined) {
     loop = findPianoSampleLoopPoints(buffer);
@@ -231,10 +236,11 @@ export async function playSampledChord(
   const level = 0.25 / Math.sqrt(midiNotes.length);
   const plan = createChordPlaybackPlan(midiNotes, Math.random, durationSeconds);
   const samples = await Promise.all(plan.map(({ midi }) => loadPianoSample(context, midi)));
-  const useLoopMode = useSampleLoops && samples.every(({ loop }, index) => {
+  const useLoopMode = audioSustainMode === 'loop' && samples.every(({ loop }, index) => {
     const note = plan[index];
     return Boolean(loop && note && note.duration > loop.end + 0.05);
   });
+  const useOscillatorBridge = audioSustainMode === 'oscillator' || (audioSustainMode === 'loop' && !useLoopMode);
   if (request !== playbackRequest) {
     logAppEvent('audio.playback.cancelled', { reason: 'superseded', route: 'sampled' });
     return;
@@ -277,17 +283,21 @@ export async function playSampledChord(
       envelope.gain.exponentialRampToValueAtTime(sustainGain, start + loop.end);
       envelope.gain.setValueAtTime(sustainGain, start + note.duration);
       envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration + 0.2);
-    } else {
+    } else if (useOscillatorBridge) {
       scheduleChordNoteEnvelope(envelope.gain, start, note.duration, level * note.levelScale, 0.25, 0.012);
+    } else {
+      envelope.gain.setValueAtTime(0.0001, start);
+      envelope.gain.exponentialRampToValueAtTime(level * note.levelScale, start + 0.012);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
     }
     source.connect(envelope).connect(pan).connect(dry);
     pan.connect(reverb);
     source.start(start);
-    source.stop(start + note.duration + (useLoop ? 0.25 : 0.55));
+    source.stop(start + note.duration + (useLoop ? 0.25 : useOscillatorBridge ? 0.55 : 0.18));
     sources.push(source);
 
     // Piano samples decay naturally, so a quiet held tone maintains a steady chord bed.
-    if (!useLoop && note.duration > 0.05) {
+    if (useOscillatorBridge && !useLoop && note.duration > 0.05) {
       const sustain = context.createOscillator();
       const sustainEnvelope = context.createGain();
       sustain.type = 'triangle';
