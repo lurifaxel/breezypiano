@@ -3010,6 +3010,14 @@ export function ChordExplorer({
     </div>
   );
 
+  const renderEmptySongSections = (song: Song) => (
+    <div className="flex min-h-16 items-start py-3">
+      <Button type="button" variant="outline" aria-label="Add first section" onClick={() => addExistingSongSection(song.id)}>
+        Add first section
+      </Button>
+    </div>
+  );
+
   const removeSongSection = (songId: string, sectionId: string) => {
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
@@ -4426,10 +4434,10 @@ export function ChordExplorer({
                       />
                       {/* oxlint-enable jsx-a11y/prefer-tag-over-role */}
                       <div data-testid="song-sections-pane" className="song-sections-pane space-y-0.5">
-                        {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
+                        {song.sections.length ? song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>) : renderEmptySongSections(song)}
                       </div>
                     </div> : <div data-testid="song-sections-pane" className="song-sections-pane space-y-0.5">
-                      {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
+                      {song.sections.length ? song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>) : renderEmptySongSections(song)}
                     </div> : null}
                   </div>;
                 }) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}

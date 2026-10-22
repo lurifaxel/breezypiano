@@ -647,12 +647,12 @@ export const NewSongOverviewStartsCollapsed: Story = {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-overview-toggle"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const toggle = canvasElement.querySelector<HTMLButtonElement>('[data-testid="song-chord-overview-toggle"]');
     assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Newly created songs start with their chords overview collapsed.');
-    const addSection = canvasElement.querySelector<HTMLButtonElement>('[aria-label^="Insert section after"]');
-    await expect(addSection).not.toBeNull();
+    const addSection = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Add first section"]');
+    assertRequirement('SONG-SECTION-002', Boolean(addSection), 'A song without sections exposes an action to create its first section.');
     await userEvent.click(addSection!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Add chord to New section line 1"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const chordInput = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to New section line 1"]');
-    await expect(chordInput).not.toBeNull();
+    assertRequirement('SONG-SECTION-002', Boolean(chordInput), 'The first section exposes its Add chord input.');
     await userEvent.type(chordInput!, 'C{Enter}');
     assertRequirement('PIA-30-OVERVIEW-022', Boolean(canvasElement.querySelector('[data-lane-item]')), 'The test chord is added to the new song.');
     assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Adding chords keeps a new song overview collapsed.');
