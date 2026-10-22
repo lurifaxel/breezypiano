@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { appendPracticeActivity, clearAccountPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, syncPracticeActivity } from '../lib/practice-activity-store.ts';
+import { appendPracticeActivity, clearAccountPracticeActivity, clearAccountPracticeActivityCache, flushPracticeActivity, readAllPracticeActivity, readPracticeActivitySummary, syncPracticeActivity } from '../lib/practice-activity-store.ts';
+
+const range = (lower: unknown[], upper: unknown[]) => ({ lower, upper });
 
 const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => ({
   open: () => {
@@ -13,17 +15,27 @@ const indexedDbWithRecords = (records: Map<string, Record<string, unknown>>) => 
           const transaction: { oncomplete?: () => void } = {};
           const objectStore = {
             index: () => ({
-              getAll: (scope: string) => {
+              getAll: (query: string | { lower: unknown[]; upper: unknown[] }) => {
                 const getAll: { result?: Record<string, unknown>[]; onsuccess?: () => void } = {};
                 queueMicrotask(() => {
-                  getAll.result = [...records.values()].filter((record) => record.scope === scope);
+                  const scope = typeof query === 'string' ? query : query.lower[0];
+                  const from = typeof query === 'string' ? undefined : query.lower[1];
+                  const to = typeof query === 'string' ? undefined : query.upper[1];
+                  getAll.result = [...records.values()].filter((record) => record.scope === scope
+                    && (from === undefined || Number(record.occurredAt) >= Number(from))
+                    && (to === undefined || Number(record.occurredAt) <= Number(to)));
                   getAll.onsuccess?.();
                 });
                 return getAll;
               },
-              openCursor: (scope: string) => {
+              openCursor: (query: string | { lower: unknown[]; upper: unknown[] }) => {
                 const cursorRequest: { result?: unknown; onsuccess?: () => void } = {};
-                const matching = [...records.values()].filter((record) => record.scope === scope);
+                const scope = typeof query === 'string' ? query : query.lower[0];
+                const from = typeof query === 'string' ? undefined : query.lower[1];
+                const to = typeof query === 'string' ? undefined : query.upper[1];
+                const matching = [...records.values()].filter((record) => record.scope === scope
+                  && (from === undefined || Number(record.occurredAt) >= Number(from))
+                  && (to === undefined || Number(record.occurredAt) <= Number(to)));
                 let index = 0;
                 const advance = () => queueMicrotask(() => {
                   const record = matching[index];
@@ -78,6 +90,39 @@ void test('ACTIVITY-010: authenticated activity reads from Supabase and stays in
     assert.equal(calls.some(([name, table]) => name === 'from' && table === 'practice_activity_events'), true);
   } finally {
     clearAccountPracticeActivityCache(userId);
+  }
+});
+
+void test('AI-ACTIVITY-006: authenticated all-time summaries do not double-count a pending event', async () => {
+  const userId = 'activity-summary-pending-count-test-user';
+  const event = { id: 'pending-event', occurredAt: 100, kind: 'note_on' as const, pitch: 60, noteId: 'note-1', songId: 'song-1' };
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousKeyRange = Object.getOwnPropertyDescriptor(globalThis, 'IDBKeyRange');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  Object.defineProperty(globalThis, 'IDBKeyRange', { configurable: true, value: { bound: range } });
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    gte() { return this; }, lte() { return this; },
+    range() { return Promise.resolve({ data: [{ event }], error: null }); },
+    upsert() { return Promise.resolve({ error: null }); },
+  };
+  const client = {
+    from: () => query,
+    rpc: async () => ({ data: { eventCount: 1, performedNoteCount: 1, songs: [{ id: 'song-1', title: 'Song' }] }, error: null }),
+  } as unknown as SupabaseClient;
+
+  try {
+    await appendPracticeActivity(event, userId);
+    const summary = await readPracticeActivitySummary(null, 200, userId, client);
+    assert.equal(summary.allTime?.eventCount, 1);
+    assert.equal(summary.allTime?.performedNoteCount, 1);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousKeyRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousKeyRange);
+    else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
   }
 });
 

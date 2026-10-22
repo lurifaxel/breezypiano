@@ -134,6 +134,7 @@ export const readPracticeActivitySummary = async (since: number | null, through:
     return buildActivitySummary(result.recent, { since, through, allTime: result.allTime });
   }
   const local = typeof indexedDB === 'undefined' ? [] : await readStoredEventsInRange(accountScope(userId), from, through);
+  if (client) await pushPendingEvents(client, userId);
   let remote: PracticeActivityEvent[] = [];
   let allTime: NonNullable<PracticeActivitySummary['allTime']> | undefined;
   if (client) {
@@ -141,13 +142,7 @@ export const readPracticeActivitySummary = async (since: number | null, through:
     if (since === null) {
       const result = await client.rpc('practice_activity_all_time_summary', { p_through: new Date(through).toISOString() });
       if (result.error) throw result.error;
-      const value = result.data as NonNullable<typeof allTime>;
-      const pending = await summarizeStoredEvents(accountScope(userId), 0, through);
-      allTime = {
-        eventCount: value.eventCount + pending.allTime.eventCount,
-        performedNoteCount: value.performedNoteCount + pending.allTime.performedNoteCount,
-        songs: [...new Map([...value.songs, ...pending.allTime.songs].map((song) => [song.id, song])).values()],
-      };
+      allTime = result.data as NonNullable<typeof allTime>;
     }
   }
   return buildActivitySummary(mergeEvents(remote, local), { since, through, allTime });
