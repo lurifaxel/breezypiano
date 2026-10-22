@@ -158,7 +158,7 @@ void test('ACCOUNT-046: each paginated table read has a deterministic unique sor
 
 void test('ACCOUNT-028: account snapshots use one atomic replacement operation', async () => {
   const calls: Array<{ name: string; args: unknown }> = [];
-  const client = { rpc: async (name: string, args: unknown) => { calls.push({ name, args }); return { error: null }; } } as never;
+  const client = { rpc: async (name: string, args: unknown) => { calls.push({ name, args }); return { data: '2026-10-21T12:00:00.000Z', error: null }; } } as never;
   await saveAccountData(client, 'user-1', { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} });
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.name, 'replace_account_snapshot');

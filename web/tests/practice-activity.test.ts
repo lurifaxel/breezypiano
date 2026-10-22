@@ -27,6 +27,11 @@ void test('AI-ACTIVITY-004: activity queries return a bounded chronological rang
   assert.deepEqual(queryPracticeActivity(events, { from: 110, to: 401, songId: 'song-1', attemptId: 'attempt-1', limit: 10 }).map(({ id }) => id), [
     'on-1', 'off-1', 'attempt-1-end',
   ], 'AI-ACTIVITY-004: AI queries must be scoped by time, song, attempt, and limit');
+  assert.deepEqual(queryPracticeActivity(events, { attemptId: 'attempt-1', limit: 2 }).map(({ id }) => id), [
+    'off-1', 'attempt-1-end',
+  ], 'AI-ACTIVITY-004: attempt filters still honor the requested event limit');
+  assert.equal(queryPracticeActivity(events, { attemptId: 'attempt-1', limit: 2, allAttemptEvents: true }).length, 3,
+    'AI-ACTIVITY-014: attempt comparisons can explicitly read all events');
 });
 
 void test('AI-ACTIVITY-002: a new chat gets all-time totals and recent activity, not the full timeline', () => {

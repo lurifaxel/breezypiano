@@ -52,15 +52,17 @@ export const performedNotes = (events: readonly PracticeActivityEvent[]): Perfor
     });
 };
 
-export type ActivityQuery = { from?: number; to?: number; songId?: string; attemptId?: string; limit?: number };
+export type ActivityQuery = { from?: number; to?: number; songId?: string; attemptId?: string; limit?: number; allAttemptEvents?: boolean };
 
-export const queryPracticeActivity = (events: readonly PracticeActivityEvent[], query: ActivityQuery) => events
-  .filter((event) => (query.from === undefined || event.occurredAt >= query.from)
-    && (query.to === undefined || event.occurredAt <= query.to)
-    && (!query.songId || event.songId === query.songId)
-    && (!query.attemptId || event.attemptId === query.attemptId))
-  .sort((left, right) => left.occurredAt - right.occurredAt)
-  .slice(-Math.max(1, Math.min(query.limit ?? 100, 200)));
+export const queryPracticeActivity = (events: readonly PracticeActivityEvent[], query: ActivityQuery) => {
+  const matching = events
+    .filter((event) => (query.from === undefined || event.occurredAt >= query.from)
+      && (query.to === undefined || event.occurredAt <= query.to)
+      && (!query.songId || event.songId === query.songId)
+      && (!query.attemptId || event.attemptId === query.attemptId))
+    .sort((left, right) => left.occurredAt - right.occurredAt);
+  return query.attemptId && query.allAttemptEvents ? matching : matching.slice(-Math.max(1, Math.min(query.limit ?? 100, 200)));
+};
 
 export type PracticeActivitySummary = {
   recent: {
@@ -79,7 +81,7 @@ export type PracticeActivitySummary = {
 
 export const buildActivitySummary = (
   events: readonly PracticeActivityEvent[],
-  { since, through, recentWindowMs = 30 * 60 * 1000 }: { since: number | null; through: number; recentWindowMs?: number },
+  { since, through, recentWindowMs = 30 * 60 * 1000, allTime }: { since: number | null; through: number; recentWindowMs?: number; allTime?: NonNullable<PracticeActivitySummary['allTime']> },
 ): PracticeActivitySummary => {
   const from = since ?? Math.max(0, through - recentWindowMs);
   const intervalEvents = events.filter((event) => event.occurredAt >= from && event.occurredAt <= through);
@@ -109,6 +111,10 @@ export const buildActivitySummary = (
     },
   };
   if (since === null) {
+    if (allTime) {
+      summary.allTime = allTime;
+      return summary;
+    }
     const songs = new Map<string, string>();
     for (const event of events) if (event.songId) songs.set(event.songId, event.songTitle ?? event.songId);
     summary.allTime = {

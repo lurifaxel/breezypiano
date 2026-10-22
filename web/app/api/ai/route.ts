@@ -13,20 +13,49 @@ import { resolveAiAccess } from '../../../lib/server-ai-access.ts';
 import { describeAiHttpError, describeAiHttpFailure, sanitizeAiStream } from '../../../lib/ai-stream.ts';
 import { reportAppError, reportCapabilityGap } from '../../../lib/app-diagnostics.ts';
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isMessage = (value: unknown): value is NonNullable<AiRequest['messages']>[number] => {
+  if (!isRecord(value) || (value.role !== 'user' && value.role !== 'assistant')) return false;
+  if (typeof value.content === 'string') return value.content.trim().length > 0;
+  return Array.isArray(value.content) && value.content.length > 0 && value.content.every((part) =>
+    isRecord(part) && ((part.type === 'input_text' && typeof part.text === 'string' && part.text.trim().length > 0)
+      || (part.type === 'input_image' && typeof part.image_url === 'string' && part.image_url.trim().length > 0)));
+};
+
+const isToolOutput = (value: unknown): value is AiFunctionCall | AiFunctionCallOutput =>
+  isRecord(value) && typeof value.call_id === 'string' && value.call_id.length > 0
+  && (value.type === 'function_call'
+    ? typeof value.name === 'string' && value.name.length > 0 && typeof value.arguments === 'string'
+    : value.type === 'function_call_output' && typeof value.output === 'string');
+
+const isAiRequest = (value: unknown): value is AiRequest => {
+  if (!isRecord(value)) return false;
+  if (value.apiKey !== undefined && typeof value.apiKey !== 'string') return false;
+  if (value.latestUserText !== undefined && typeof value.latestUserText !== 'string') return false;
+  if (value.previousResponseId !== undefined && typeof value.previousResponseId !== 'string') return false;
+  const hasMessages = Array.isArray(value.messages) && value.messages.length > 0 && value.messages.every(isMessage);
+  const hasToolOutputs = Array.isArray(value.toolOutputs) && value.toolOutputs.length > 0 && value.toolOutputs.every(isToolOutput);
+  if (value.messages !== undefined && (!Array.isArray(value.messages) || !value.messages.every(isMessage))) return false;
+  if (value.toolOutputs !== undefined && (!Array.isArray(value.toolOutputs) || !value.toolOutputs.every(isToolOutput))) return false;
+  return hasMessages || hasToolOutputs;
+};
+
 export async function POST(request: Request) {
-  let body: AiRequest;
+  let body: unknown;
   try {
-    body = (await request.json()) as AiRequest;
+    body = await request.json();
   } catch {
     return Response.json({ error: 'The AI request was not valid JSON.' }, { status: 400 });
   }
 
+  if (!isAiRequest(body)) {
+    return Response.json({ error: 'The AI chat request is invalid.' }, { status: 400 });
+  }
   const resolved = await resolveAiAccess(request, body.apiKey);
   if (resolved.error) return resolved.error;
   const apiKey = resolved.access!.apiKey;
-  if ((!Array.isArray(body.messages) || !body.messages.length) && !body.toolOutputs?.length) {
-    return Response.json({ error: 'At least one chat message is required.' }, { status: 400 });
-  }
 
   let upstream: Response;
   try {

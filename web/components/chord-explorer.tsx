@@ -81,12 +81,12 @@ import { analyzeTiming, type TimingEvent } from '@/lib/timing-analysis';
 import { buildGuideVisualShardStates, createGuideRunContext, logGuideEvent, logGuideVerboseEvent, setGuideLoggerVerbose, startGuideRun } from '@/lib/guide-logger';
 import { logAppEvent } from '@/lib/app-logger';
 import { buildSongNoteTimeline, noteTimelineClusters, projectNoteEventsToChordLabels } from '@/lib/song-note-timeline';
-import { buildAiContextPulse, readAiCapability, type AiCapabilityState } from '@/lib/ai-capabilities';
+import { buildAiContextPulse, readAiCapability, type AiCapabilityState, type AiReadRequest } from '@/lib/ai-capabilities';
 import { createAiActionRejection } from '@/lib/ai-diagnostics';
 import { appendSequenceShardData } from '@/lib/ai-song-sequence';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
-import { appendPracticeActivity, readAllPracticeActivity, syncPracticeActivity, flushPracticeActivity, countPracticeActivity, clearAccountPracticeActivityCache } from '@/lib/practice-activity-store';
+import { appendPracticeActivity, readPracticeActivity, readPracticeActivitySummary, syncPracticeActivity, flushPracticeActivity, countPracticeActivity, clearAccountPracticeActivityCache } from '@/lib/practice-activity-store';
 import type { PracticeActivityEvent } from '@/lib/practice-activity';
 import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SETTING_KEY } from '@/lib/practice-activity-settings';
 import { getSupabase } from '@/lib/supabase';
@@ -180,6 +180,7 @@ const EMPTY_PITCHES: number[] = [];
 let accountSettings: Record<string, unknown> = {};
 
 type SongSection = { id: string; name: string; progression: string; lyrics?: string; lyricsByRow?: string[]; lyricChords?: Array<{ index: number; chord: string }>; repeats?: number; chordVoicings?: number[][]; midiSequences?: MidiSequenceNote[][]; chordModes?: ChordShardMode[]; chordGroups?: { left: number[]; right: number[] }; chordRowBreaks?: number[]; chordTimings?: Array<{ startTick: number; durationTicks: number; noteIds?: string[] }>; noteEvents?: Array<{ id: string; pitch: number; start: number; duration: number; hand: 'left' | 'right'; velocity?: number }>; repeatRegions?: Array<{ id: string; startMeasureIndex: number; endMeasureIndex: number; times: number }> };
+const emptySongSection = (songId: string): SongSection => ({ id: `empty-${songId}`, name: 'New section', progression: '', repeats: 1 });
 type Song = { id: string; title: string; artist: string; sections: SongSection[]; score?: ScoreGraph; songKey?: string; transposeOffset?: number; bpm?: number; spotifyTrackUrl?: string };
 type SongGroup = { id: string; name: string; songIds: string[] };
 type GuidedResult = { id: string; songId: string; sectionId: string; targetChord: string; playedNotes: number[]; matched: boolean; timestamp: number; timingOffsetMs?: number; timingSource?: 'midi' | 'microphone' };
@@ -1470,9 +1471,19 @@ export function ChordExplorer({
   const midiActivityNotesRef = useRef(new Map<number, string>());
   const computerActivityNotesRef = useRef(new Map<string, { id: string; pitch: number; velocity: number }>());
   const activityAttemptsRef = useRef(new Map<string, string>());
+  const readCapability = async (request: AiReadRequest) => {
+    const client = getSupabase() ?? undefined;
+    if (request.query === 'activity_summary') return { activitySummary: await readPracticeActivitySummary(request.since, request.through, activityUserId, client) };
+    if (request.query === 'activity_events') return { activityEvents: await readPracticeActivity({ from: request.from ?? undefined, to: request.to ?? undefined, songId: request.songId ?? undefined, attemptId: request.attemptId ?? undefined, limit: request.limit ?? undefined }, activityUserId, client) };
+    if (request.query === 'compare_attempts') {
+      const groups = await Promise.all([request.firstAttemptId, request.secondAttemptId].map((attemptId) => readPracticeActivity({ attemptId, allAttemptEvents: true }, activityUserId, client)));
+      const events = [...new Map(groups.flat().map((event) => [event.id, event])).values()];
+      return readAiCapability(aiCapabilityState, request, events);
+    }
+    return readAiCapability(aiCapabilityState, request);
+  };
   const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
-  const [aiPaneWidth, setAiPaneWidth] = useState(410);
   const preferredSidebarWidth = useSyncExternalStore(subscribeSidebarWidth, readSidebarWidthPreference, () => 256);
   const viewportWidth = useSyncExternalStore(subscribeViewportWidth, () => window.innerWidth, () => 0);
   const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth) : 256;
@@ -2587,12 +2598,21 @@ export function ChordExplorer({
     setSongs((current) => current.map((song) => {
       if (song.id !== songId) return song;
       let timingEdit = false;
-      const sections = song.sections.map((section) => {
+      const existingSection = song.sections.find((section) => section.id === sectionId);
+      const sections = existingSection ? song.sections.map((section) => {
         if (section.id !== sectionId) return section;
         const sectionUpdate = typeof update === 'function' ? update(section) : update;
         timingEdit = sectionUpdate.chordTimings !== undefined || sectionUpdate.noteEvents !== undefined;
         return { ...section, ...sectionUpdate, ...(sectionUpdate.progression === undefined ? {} : { noteEvents: undefined, chordTimings: (sectionUpdate.chordTimings ?? section.chordTimings)?.map(({ noteIds: _noteIds, ...timing }) => timing) }) };
-      });
+      }) : sectionId === emptySongSection(song.id).id && song.sections.length === 0 ? (() => {
+        const section = emptySongSection(song.id);
+        const sectionUpdate = typeof update === 'function' ? update(section) : update;
+        timingEdit = sectionUpdate.chordTimings !== undefined || sectionUpdate.noteEvents !== undefined;
+        const nextSection = { ...section, ...sectionUpdate };
+        const hasContent = nextSection.name !== section.name || Boolean(nextSection.progression.trim() || nextSection.lyrics?.trim() || nextSection.lyricsByRow?.some((line) => line.trim()) || (nextSection.repeats ?? 1) !== 1 || nextSection.noteEvents?.length || nextSection.chordVoicings?.length || nextSection.midiSequences?.length);
+        return hasContent ? [nextSection] : song.sections;
+      })() : song.sections;
+      if (!existingSection && sections === song.sections) return song;
       if (!song.score) return { ...song, sections };
       const scoreResult = buildScoreForSections(song.title, song.artist, sections);
       if (!scoreResult.ok && timingEdit) logAppEvent('song.chord_timing.validation_failed', { songId, sectionId, validationPaths: scoreResult.errors.map((item) => item.path) }, 'error');
@@ -2773,7 +2793,8 @@ export function ChordExplorer({
       ? [{ name: capturedChord.name, midiNotes: capturedChord.midiNotes, mode }]
       : parseProgression(chordNames, [], [], -(song?.transposeOffset ?? 0));
     if (!chords.length) return;
-    const section = song?.sections.find((item) => item.id === sectionId);
+    const section = song?.sections.find((item) => item.id === sectionId)
+      ?? (song && song.sections.length === 0 && sectionId === emptySongSection(songId).id ? emptySongSection(songId) : undefined);
     if (!section) return;
     const currentChords = parseProgression(section.progression, section.chordVoicings, section.midiSequences, 0, section.chordModes);
     const insertionIndex = Math.min(insertAtIndex ?? currentChords.length, currentChords.length);
@@ -2999,6 +3020,8 @@ export function ChordExplorer({
       ><Plus /></Button>
     </div>
   );
+
+  const renderEmptySongSections = (song: Song) => renderSongSection(song, emptySongSection(song.id), 0, true);
 
   const removeSongSection = (songId: string, sectionId: string) => {
     setSongs((current) => current.map((song) => {
@@ -3750,7 +3773,7 @@ export function ChordExplorer({
     </aside>
   );
 
-  const renderSongSection = (song: Song, section: SongSection, sectionIndex: number) => {
+  const renderSongSection = (song: Song, section: SongSection, sectionIndex: number, virtual = false) => {
     const transposeOffset = song.transposeOffset ?? 0;
     const projectedProgression = section.noteEvents?.length && !section.progression.trim()
       ? projectNoteEventsToChordLabels(buildSongNoteTimeline({ ...song, sections: [section] })).join(' ')
@@ -4106,14 +4129,14 @@ export function ChordExplorer({
     };
     return <div key={section.id} data-song-id={song.id} data-section-id={section.id} onBlur={handleSongChordBlur} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSection) reorderSections(song.id, sectionIndex); }} className="group/section relative py-1 first:pt-1">
       <div className="flex items-center gap-0.5">
-        <button type="button" aria-label={`Reorder ${section.name || 'section'}`} data-testid="section-drag-handle" className="absolute -left-5 top-4 cursor-grab rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/section:opacity-100 focus-visible:opacity-100" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>
+        {virtual ? null : <button type="button" aria-label={`Reorder ${section.name || 'section'}`} data-testid="section-drag-handle" className="absolute -left-5 top-4 cursor-grab rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/section:opacity-100 focus-visible:opacity-100" draggable onDragStart={(event) => { event.stopPropagation(); setDraggedSection({ songId: song.id, index: sectionIndex }); }} onDragEnd={() => setDraggedSection(null)}><GripVertical className="size-3.5" /></button>}
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <SongSectionNameInput ariaLabel={`${section.name || 'Section'} name`} value={section.name} onChange={(name) => updateSongSection(song.id, section.id, { name })} />
-          <div data-testid="section-header-actions" className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100">
+          {!virtual ? <div data-testid="section-header-actions" className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-within/section:opacity-100">
             <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${section.name || 'section'}`} onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="rounded p-1 text-muted-foreground hover:text-foreground"><ChevronDown className={`size-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} /></button>
             <button type="button" aria-label={`Play ${section.name || 'section'} chords`} title="Play section chords" onClick={() => { void playSongSection(section); }} disabled={!chords.length} className="rounded p-1 text-muted-foreground transition-colors hover:text-primary focus-visible:text-primary disabled:cursor-not-allowed disabled:opacity-30"><Volume2 className="size-4" /></button>
             <button type="button" aria-label={`Remove ${section.name || 'section'}`} onClick={() => requestSectionDeletion(song.id, section.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3.5" /></button>
-          </div>
+          </div> : null}
         </div>
       </div>
       {collapsed ? null : <>
@@ -4416,10 +4439,10 @@ export function ChordExplorer({
                       />
                       {/* oxlint-enable jsx-a11y/prefer-tag-over-role */}
                       <div data-testid="song-sections-pane" className="song-sections-pane space-y-0.5">
-                        {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
+                        {song.sections.length ? song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>) : renderEmptySongSections(song)}
                       </div>
                     </div> : <div data-testid="song-sections-pane" className="song-sections-pane space-y-0.5">
-                      {song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>)}
+                      {song.sections.length ? song.sections.map((section, sectionIndex) => <Fragment key={section.id}>{renderSongSection(song, section, sectionIndex)}{renderSongSectionInsert(song, section, sectionIndex)}</Fragment>) : renderEmptySongSections(song)}
                     </div> : null}
                   </div>;
                 }) : <Card className="border-dashed border-white/10 bg-transparent shadow-none"><CardContent className="p-6 text-sm text-muted-foreground">{selectedSongId ? 'This song has no saved sections.' : 'Your saved songs will appear here. Use the plus button beside Songs to create one.'}</CardContent></Card>}
@@ -4748,7 +4771,6 @@ export function ChordExplorer({
         leftBoundary={sidebarCollapsed ? 80 : sidebarWidth}
         open={aiCoachOpen}
         onOpenChange={setAiCoachOpen}
-        onPaneWidthChange={setAiPaneWidth}
         context={aiContextPulse}
         persistenceMode={accountMode}
         accountReady={accountReady}
@@ -4761,7 +4783,7 @@ export function ChordExplorer({
         onVoiceConfirmation={(transcript) => handleSongDeletionVoiceConfirmation(pendingSongDeletion?.sectionId ? 'delete_section' : pendingSongDeletion ? 'delete_song' : undefined, transcript, confirmSongDeletion, cancelSongDeletion)}
         activityEnabled={typeof window === 'undefined' ? true : includeActivitySummary(window.localStorage, process.env.NODE_ENV)}
         activityUserId={activityUserId}
-        onReadCapability={async (request) => readAiCapability(aiCapabilityState, request, await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined))}
+        onReadCapability={readCapability}
       />
       <div data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-1 pb-0 backdrop-blur-xl sm:px-3 sm:pt-1 sm:pb-0">
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}

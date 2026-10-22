@@ -90,3 +90,20 @@ void test('AI-PROVIDER-010: realtime route hides raw provider errors', async () 
     globalThis.fetch = originalFetch;
   }
 });
+
+void test('AI-REALTIME-008: realtime rejects malformed offer and key fields before provider access', async () => {
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests += 1; return new Response('answer'); };
+  try {
+    for (const payload of [null, { sdp: {} }, { sdp: 'offer-sdp', apiKey: 42 }]) {
+      const response = await POST(new Request('http://localhost/api/ai/realtime', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+      }));
+      assert.equal(response.status, 400);
+    }
+    assert.equal(requests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

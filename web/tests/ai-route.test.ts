@@ -27,6 +27,52 @@ void test('AI-PROVIDER-011/012: voice routing uses Jev on the server without cha
   assert.match(await response.text(), /"name":"manage_chat"/);
 });
 
+void test('AI-CREDIT-001: malformed chat entries and tool outputs are rejected before managed access', async (t) => {
+  const original = {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    anon: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    openAi: process.env.OPENAI_API_KEY,
+    allowlist: process.env.BREEZYPIANO_AI_ALLOWLIST,
+  };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://supabase.example.test';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-test-key';
+  process.env.OPENAI_API_KEY = 'managed-test-key';
+  process.env.BREEZYPIANO_AI_ALLOWLIST = 'user-1';
+  t.after(() => {
+    for (const [key, value] of Object.entries({
+      NEXT_PUBLIC_SUPABASE_URL: original.url,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: original.anon,
+      OPENAI_API_KEY: original.openAi,
+      BREEZYPIANO_AI_ALLOWLIST: original.allowlist,
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests += 1;
+    return Response.json({ user: { id: 'user-1' } });
+  });
+
+  for (const payload of [
+    { messages: [null] },
+    { messages: [{}] },
+    { messages: [{ role: 'user', content: [{ type: 'input_text', text: '  \n ' }] }] },
+    { messages: [{ role: 'user', content: [{ type: 'input_image', image_url: '   ' }] }] },
+    { toolOutputs: { length: 1 } },
+    { toolOutputs: [null] },
+  ]) {
+    const response = await POST(new Request('https://app.example.test/api/ai', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer user-token' },
+      body: JSON.stringify(payload),
+    }));
+    assert.equal(response.status, 400);
+  }
+  assert.equal(requests, 0, 'invalid requests must not resolve managed access or consume credits');
+});
+
 void test('AI-PROVIDER-013: missing Jev credentials return a clear configuration error', async (t) => {
   const original = { openAi: process.env.OPENAI_API_KEY, provider: process.env.VOICE_ROUTING_PROVIDER, typesafe: process.env.TYPESAFE_API_KEY };
   process.env.OPENAI_API_KEY = 'openai-test-key';

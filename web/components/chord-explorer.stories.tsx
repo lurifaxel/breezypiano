@@ -647,15 +647,20 @@ export const NewSongOverviewStartsCollapsed: Story = {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-overview-toggle"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const toggle = canvasElement.querySelector<HTMLButtonElement>('[data-testid="song-chord-overview-toggle"]');
     assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Newly created songs start with their chords overview collapsed.');
-    const addSection = canvasElement.querySelector<HTMLButtonElement>('[aria-label^="Insert section after"]');
-    await expect(addSection).not.toBeNull();
-    await userEvent.click(addSection!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="Add chord to New section line 1"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const sectionName = canvasElement.querySelector<HTMLInputElement>('[aria-label="New section name"]');
     const chordInput = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to New section line 1"]');
-    await expect(chordInput).not.toBeNull();
+    assertRequirement('SONG-SECTION-002', Boolean(sectionName && chordInput), 'A new song opens with an editable blank section and its Add chord input.');
     await userEvent.type(chordInput!, 'C{Enter}');
     assertRequirement('PIA-30-OVERVIEW-022', Boolean(canvasElement.querySelector('[data-lane-item]')), 'The test chord is added to the new song.');
     assertRequirement('PIA-30-OVERVIEW-022', toggle?.getAttribute('aria-expanded') === 'false', 'Adding chords keeps a new song overview collapsed.');
+  },
+};
+
+export const EmptySongShowsBlankSection: Story = {
+  beforeEach: () => resetStoryData({ ...song(''), sections: [] }),
+  play: async ({ canvasElement }) => {
+    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="New section name"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('SONG-SECTION-002', Boolean(canvasElement.querySelector('[aria-label="New section name"]') && canvasElement.querySelector('[aria-label="Add chord to New section line 1"]')), 'An empty saved song shows an editable blank section.');
   },
 };
 
@@ -1003,8 +1008,13 @@ export const MidDragReorderInsideGroup: Story = {
     if (Math.abs(placeholder.getBoundingClientRect().width - sourceWidth) > 1) {
       throw new Error('SONG-DND-031: the group source slot matches the dragged shard width.');
     }
-    const gap = sibling.getBoundingClientRect().left - placeholder.getBoundingClientRect().right;
-    if (gap < 0 || gap > 16) throw new Error('SONG-DND-031: the source slot stays adjacent to the sibling.');
+    const placeholderBounds = placeholder.getBoundingClientRect();
+    const siblingBounds = sibling.getBoundingClientRect();
+    const horizontalGap = Math.max(siblingBounds.left - placeholderBounds.right, placeholderBounds.left - siblingBounds.right);
+    const verticalGap = Math.max(siblingBounds.top - placeholderBounds.bottom, placeholderBounds.top - siblingBounds.bottom);
+    const horizontallyAdjacent = horizontalGap >= 0 && horizontalGap <= 16 && verticalGap < 0;
+    const verticallyAdjacent = verticalGap >= 0 && verticalGap <= 16 && horizontalGap < 0;
+    if (!horizontallyAdjacent && !verticallyAdjacent) throw new Error('SONG-DND-031: the source slot stays adjacent to the sibling.');
   },
 };
 

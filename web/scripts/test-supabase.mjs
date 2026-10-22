@@ -75,6 +75,19 @@ try {
   assert.equal(otherActivityError, null, 'ACTIVITY-009: another user activity query stays within RLS');
   assert.deepEqual(otherActivity, [], 'ACTIVITY-009: another user cannot read activity details');
 
+  const renamedSongId = `${fixtureId}-renamed-song`;
+  const titleHistory = [
+    { user_id: created[0], id: randomUUID(), occurred_at: new Date(Date.now() - 30_000).toISOString(), kind: 'song_edited', song_id: renamedSongId, attempt_id: null, event: { songTitle: 'Zebra' } },
+    { user_id: created[0], id: randomUUID(), occurred_at: new Date(Date.now() - 20_000).toISOString(), kind: 'song_edited', song_id: renamedSongId, attempt_id: null, event: { songTitle: 'Alpha' } },
+    { user_id: created[0], id: randomUUID(), occurred_at: new Date(Date.now() - 10_000).toISOString(), kind: 'song_selected', song_id: renamedSongId, attempt_id: null, event: {} },
+  ];
+  const { error: titleHistoryError } = await clients[0].from('practice_activity_events').insert(titleHistory);
+  assert.equal(titleHistoryError, null, 'AI-ACTIVITY-015: song title history is recorded');
+  const { data: activitySummary, error: activitySummaryError } = await clients[0]
+    .rpc('practice_activity_all_time_summary', { p_through: new Date().toISOString() });
+  assert.equal(activitySummaryError, null, 'AI-ACTIVITY-015: authenticated users can read their activity summary');
+  assert.equal(activitySummary.songs.find(({ id }) => id === renamedSongId)?.title, 'Alpha', 'AI-ACTIVITY-015: the latest non-null song title appears in summaries');
+
   const score = { schemaVersion: 1, ticksPerQuarter: 960, title: 'Local RLS proof', artist: 'Harness', sections: [], measures: [], staves: [], voices: [], notes: [], rests: [], chordAnnotations: [], relations: [], tempoMap: [{ startTick: 0, bpm: 100 }], repeats: [], dynamics: [] };
   const song = { user_id: created[0], id: `${fixtureId}-song`, title: 'Local RLS proof', artist: 'Harness', song_key: 'F#m', score, spotify_track_url: null };
   const { error: insertError } = await clients[0].from('songs').upsert(song);
@@ -107,6 +120,9 @@ try {
   const { data: snapshotSong, error: snapshotSongError } = await clients[0].from('songs').select('song_key').eq('id', song.id).single();
   assert.equal(snapshotSongError, null, 'PIA-30-OVERVIEW-013: account snapshot restores a song key');
   assert.equal(snapshotSong.song_key, 'F#m', 'PIA-30-OVERVIEW-013: account snapshot preserves the edited song key');
+  const { data: accountRevision, error: accountRevisionError } = await clients[0]
+    .from('user_settings').select('updated_at').eq('user_id', created[0]).single();
+  assert.equal(accountRevisionError, null, 'ACCOUNT-029: chat replacement reads the current account revision');
 
   for (const table of ['user_settings', 'songs', 'song_groups', 'song_group_members', 'pinned_chords', 'practice_results', 'conversations', 'messages', 'ai_memories']) {
     const { error } = await clients[0].from(table).select('*').eq('user_id', created[0]);
@@ -118,6 +134,7 @@ try {
       conversations: [{ user_id: created[0], id: `${fixtureId}-chat`, name: 'Harness chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
       messages: [{ user_id: created[0], id: `${fixtureId}-message`, conversation_id: `${fixtureId}-chat`, sequence_number: 0, role: 'user', payload: { content: 'Hello' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
     },
+    p_expected_revision: accountRevision.updated_at,
   });
   assert.equal(chatSnapshotError, null, 'ACCOUNT-029: paid account chat replacement is atomic');
 
@@ -144,6 +161,14 @@ try {
     created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   });
   assert.equal(memoryError, null, 'AI-MEMORY-022: authenticated memories persist in Supabase');
+
+  const { error: removeSettingsError } = await admin.from('user_settings').delete().eq('user_id', created[0]);
+  assert.equal(removeSettingsError, null, 'ACCOUNT-089: the fixture can model an account without settings');
+  const { data: firstChatRevision, error: firstChatSaveError } = await clients[0].rpc('replace_account_chats', {
+    p_snapshot: { conversations: [], messages: [] }, p_expected_revision: null,
+  });
+  assert.equal(firstChatSaveError, null, 'ACCOUNT-089: first chat save works before an account snapshot');
+  assert.equal(typeof firstChatRevision, 'string', 'ACCOUNT-089: first chat save creates a revision row');
 
   const { data: firstCredit, error: firstCreditError } = await admin.rpc('consume_ai_credits', {
     p_user_id: created[0], p_monthly_credits: 100, p_cost: 100,

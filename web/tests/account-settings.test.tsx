@@ -5,11 +5,14 @@ import type { AccountData } from '../lib/account-persistence';
 
 const mocks = vi.hoisted(() => ({
   getSupabase: vi.fn(),
+  accountRevision: { current: null as string | null },
+  AccountSnapshotConflictError: class AccountSnapshotConflictError extends Error {},
   carryoverDecision: null as { decision: 'carry' | 'skip'; completed: boolean } | null,
   loadAccountData: vi.fn(),
   loadAccountEntitlement: vi.fn(),
   saveAccountData: vi.fn(),
   enqueueAccountDataSave: vi.fn(),
+  discardPendingAccountDataSave: vi.fn(),
   loadAccountCarryoverDecision: vi.fn(),
   chooseAccountCarryover: vi.fn(),
   completeAccountCarryover: vi.fn(),
@@ -29,9 +32,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
 vi.mock('@/lib/supabase-account', () => ({
+  AccountSnapshotConflictError: mocks.AccountSnapshotConflictError,
+  accountRevisionFor: () => mocks.accountRevision,
   chooseAccountCarryover: mocks.chooseAccountCarryover,
   completeAccountCarryover: mocks.completeAccountCarryover,
   enqueueAccountDataSave: mocks.enqueueAccountDataSave,
+  discardPendingAccountDataSave: mocks.discardPendingAccountDataSave,
   loadAccountCarryoverDecision: mocks.loadAccountCarryoverDecision,
   loadAccountData: mocks.loadAccountData,
   loadAccountEntitlement: mocks.loadAccountEntitlement,
@@ -112,6 +118,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.restoreBrowserData.mockResolvedValue(undefined);
     mocks.readPendingAccountSnapshot.mockResolvedValue(null);
     mocks.carryoverDecision = null;
+    mocks.accountRevision.current = null;
     mocks.loadAccountCarryoverDecision.mockImplementation(async () => mocks.carryoverDecision);
     mocks.chooseAccountCarryover.mockImplementation(async (_client, _userId, decision) => {
       mocks.carryoverDecision ??= { decision, completed: decision === 'skip' };
@@ -120,7 +127,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     mocks.completeAccountCarryover.mockImplementation(async () => {
       if (mocks.carryoverDecision) mocks.carryoverDecision.completed = true;
     });
-    mocks.saveAccountData.mockResolvedValue(undefined);
+    mocks.saveAccountData.mockImplementation(async (_client, _userId, data) => ({ ...data, accountRevision: 'revision-1' }));
     mocks.enqueueAccountDataSave.mockResolvedValue(undefined);
     mocks.clearBrowserPersistence.mockResolvedValue(undefined);
     mocks.clearPendingAccountSnapshot.mockResolvedValue(undefined);
@@ -157,6 +164,126 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(window.location.href).not.toContain('private-token');
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('pianist@example.com');
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-token');
+  });
+
+  it('ACCOUNT-083: renders a sync conflict dialog outside a hidden settings tree', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    try {
+      render(<div hidden><Harness /></div>);
+
+      await screen.findByText('Account connected');
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
+          detail: { userId: 'user-1', chats: [remoteChat] },
+        }));
+      });
+
+      const dialog = await screen.findByRole('dialog', { name: 'Account sync conflict' });
+      expect(dialog.parentElement).toBe(document.body);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('ACCOUNT-084: replacing an autosave conflict preserves account chats', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat], accountRevision: 'revision-2' });
+    mocks.enqueueAccountDataSave.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
+    const onChats = vi.fn();
+    try {
+      render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} onChats={onChats} />);
+      await screen.findByText('Account connected');
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(true);
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].chats).toEqual([remoteChat]);
+      expect(onChats).toHaveBeenLastCalledWith([remoteChat]);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('ACCOUNT-087: loading the latest account discards a conflicted pending autosave', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), chats: [remoteChat], accountRevision: 'revision-2' });
+    mocks.enqueueAccountDataSave.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
+    try {
+      render(<Harness initial={{ ...emptyData(), settings: { showNoteNames: true } }} />);
+      await screen.findByText('Account connected');
+      fireEvent.click(await screen.findByRole('button', { name: 'Use latest account data' }));
+      await waitFor(() => expect(mocks.discardPendingAccountDataSave).toHaveBeenCalledWith('user-1'));
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('ACCOUNT-085: replacing a chat-save conflict writes this device’s chats', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    const deviceChat = { id: 'device-chat', messages: [{ id: 'device-message', content: 'Keep my version' }] };
+    try {
+      render(<Harness />);
+      await screen.findByText('Account connected');
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
+          detail: { userId: 'user-1', chats: [deviceChat] },
+        }));
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalled());
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(false);
+      expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].chats).toEqual([deviceChat]);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('ACCOUNT-088: a repeated chat-save conflict keeps the replace-this-device choice', async () => {
+    const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    const deviceChat = { id: 'device-chat-repeat', messages: [{ id: 'device-message-repeat', content: 'Keep my version' }] };
+    mocks.loadAccountData.mockResolvedValue({ ...emptyData(), accountRevision: 'revision-2' });
+    mocks.saveAccountData.mockRejectedValueOnce(new mocks.AccountSnapshotConflictError('conflict'));
+    try {
+      render(<Harness />);
+      await screen.findByText('Account connected');
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', {
+          detail: { userId: 'user-1', chats: [deviceChat] },
+        }));
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalledTimes(1));
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace account with this device’s data' }));
+      await waitFor(() => expect(mocks.saveAccountData).toHaveBeenCalledTimes(2));
+      expect(mocks.saveAccountData.mock.calls[1]?.[3]).toBe(false);
+      expect(mocks.saveAccountData.mock.calls[1]?.[2].chats).toEqual([deviceChat]);
+    } finally {
+      if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
   });
 
   it('PIA-32-SETTINGS-001: correlates a successful OAuth callback with the shared account menu', async () => {
@@ -643,6 +770,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     await act(async () => notifyAuthState?.('SIGNED_OUT', null));
     await act(async () => { rejectSave(new Error('offline')); });
 
+    expect(mocks.discardPendingAccountDataSave).toHaveBeenCalledWith('user-1');
     expect(mocks.writePendingAccountSnapshot).not.toHaveBeenCalled();
   });
 

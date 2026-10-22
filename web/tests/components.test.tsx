@@ -228,7 +228,7 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
       { type: 'response.completed', response: { id: 'response-1', output: [{ content: [{ type: 'output_text', text: 'Done.' }] }] } },
     ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
     finishFirstRequest?.(new Response(responseBody, { headers: { 'content-type': 'text/event-stream' } }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(activeSignals).toHaveLength(2));
     expect(screen.queryByText('Queued')).toBeNull();
     expect(activeSignals[0]?.aborted).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Stop AI request' }));

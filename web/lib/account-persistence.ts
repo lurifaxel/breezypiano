@@ -9,6 +9,7 @@ export type AccountData = {
   memories: unknown[];
   settings: Record<string, unknown>;
   activityEventCount?: number;
+  accountRevision?: string | null;
 };
 
 export type SyncSnapshot = AccountData;
@@ -31,6 +32,7 @@ export const buildSyncSnapshot = (data: AccountData): SyncSnapshot => ({
   chats: data.chats,
   memories: data.memories,
   settings: sanitizeSettings(data.settings),
+  accountRevision: data.accountRevision ?? null,
 });
 
 export const mergeImportedData = (data: AccountData): SyncSnapshot => buildSyncSnapshot(data);
@@ -68,6 +70,7 @@ export const mergeAccountData = (browser: AccountData, account: AccountData, pre
   chats: mergeRecords(browser.chats, account.chats, preference, true),
   memories: mergeRecords(browser.memories, account.memories, preference, true),
   settings: { ...(preference === 'account' ? browser.settings : account.settings), ...(preference === 'account' ? account.settings : browser.settings) },
+  accountRevision: account.accountRevision ?? null,
 });
 
 export const importChoices = (hasBrowserData: boolean, hasAccountData: boolean): ImportChoice[] => {

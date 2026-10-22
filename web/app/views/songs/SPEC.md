@@ -34,6 +34,7 @@ Song view is the editable, playable representation of a song. A section contains
 
 - The section name input expands to fit its current text.
 - SONG-SECTION-001: Song sections have a compact insert divider after each section; its subtle themed plus button appears on hover or keyboard focus and inserts a new section at that position without adding excess vertical spacing.
+- SONG-SECTION-002: A song with no sections displays an editable blank `New section` and its Add chord input without saving a section until the user edits it.
 - SONG-LAYOUT-039: Focusing the song title, artist, or section name input does not change its position or surrounding layout.
 
 ## Lyrics

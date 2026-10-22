@@ -45,7 +45,7 @@ const localCredentials = () => asObject(parseLegacy(credentialKey, {}));
 
 export const mergeIndexedBrowserData = (indexed: AccountData, legacy: AccountData, credentials: Record<string, unknown>, initialized: readonly string[] = []): AccountData => {
   const complete = new Set(initialized);
-  const collection = <K extends Exclude<keyof AccountData, 'settings' | 'activityEventCount'>>(key: K) =>
+  const collection = <K extends Exclude<keyof AccountData, 'settings' | 'activityEventCount' | 'accountRevision'>>(key: K) =>
     complete.has(key) || indexed[key].length > 0 ? indexed[key] : legacy[key];
   return {
     pinnedChords: collection('pinnedChords'),

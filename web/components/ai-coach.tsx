@@ -16,7 +16,7 @@ import { AiVisualCard, stopActiveAiVisualPlayback } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
 import { activityIntervalForTurn } from '@/lib/ai-chat';
 import { buildActivitySummary } from '@/lib/practice-activity';
-import { readAllPracticeActivity } from '@/lib/practice-activity-store';
+import { readPracticeActivitySummary } from '@/lib/practice-activity-store';
 import { aiActionSpeech, shouldSpeakAiResponse, speechText, splitSpeechSentences } from '@/lib/ai-speech';
 import { canCaptureVoice, createVoiceActivityDetector, getMicInputLevel, transcriptionFailureLogContext } from '@/lib/voice-activity';
 import { createVoiceClipSegmenter, encodeMonoPcmWav, type VoiceAudioClip } from '@/lib/voice-clip';
@@ -28,7 +28,7 @@ import { withRealtimeSetupTimeout } from '@/lib/realtime';
 import { getSupabase } from '@/lib/supabase';
 import { blobToDataUrl, canAcceptAttachment, canSubmitChat, deleteChatAttachments, MAX_CHAT_REQUEST_IMAGE_BYTES, readChatAttachment, storeChatAttachment, validateImageAttachment, type ChatAttachment } from '@/lib/ai-attachments';
 import { activeAiPracticeNotes, addAiPracticeContext, appendAiPracticeEvents, chooseAiPracticeMatch, describeAiPracticeFeedback, describeAiPracticeMiss, evaluateAiPractice, type AiPracticeEvent, type AiPracticeFeedback, type RecentAiPractice } from '@/lib/ai-practice';
-import { enqueueAccountChatSave } from '@/lib/supabase-account';
+import { AccountSnapshotConflictError, enqueueAccountChatSave } from '@/lib/supabase-account';
 import { readBrowserData, writeBrowserChats } from '@/lib/browser-persistence';
 import { VoiceInputButton } from './voice-input-button';
 import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
@@ -36,6 +36,10 @@ import { getVoiceTraceVisibility, subscribeVoiceTraceVisibility } from '@/lib/vo
 import { getVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
 
 type Citation = { url: string; title?: string };
+
+const reportAccountChatConflict = (userId: string, chats: ChatConversation[]) => {
+  window.dispatchEvent(new CustomEvent('breezypiano-account-snapshot-conflict', { detail: { userId, chats } }));
+};
 const confirmationPrompt = (action: AiAction) => action.type === 'delete_song' || action.type === 'delete_section'
   ? `Say “confirm” or “${action.type === 'delete_song' ? 'delete song' : 'delete section'}”, or “cancel”.`
   : 'Please confirm the action in the dialog.';
@@ -829,9 +833,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (client && result.user) void enqueueAccountChatSave(client, result.user.id, savedChats).then(() => {
           setChatSaveFailed(false);
           void writeBrowserChats([]);
-        }).catch(() => {
+        }).catch((error: unknown) => {
           setChatSaveFailed(true);
           void writeBrowserChats(savedChats);
+          if (error instanceof AccountSnapshotConflictError) reportAccountChatConflict(result.user.id, savedChats);
           logAppEvent('ai.chat.persistence_failed', {}, 'warn');
         });
       });
@@ -1731,7 +1736,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     };
     let activitySummary: ReturnType<typeof buildActivitySummary> | undefined;
     if (activityWindow) {
-      try { activitySummary = buildActivitySummary(await readAllPracticeActivity(activityUserId, getSupabase() ?? undefined), { since: activityWindow.from, through: activityWindow.through }); }
+      try { activitySummary = await readPracticeActivitySummary(activityWindow.from, activityWindow.through, activityUserId, getSupabase() ?? undefined); }
       catch { activitySummary = buildActivitySummary([], { since: activityWindow.from, through: activityWindow.through }); logAppEvent('activity.read.failed', {}, 'warn'); }
     }
     const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}), activeDialog: voiceDialogContext(document), voiceExamples: getVoiceChatExamples(messages), ...(voiceRouting ? { voiceCommandRouting: true } : {}) };
@@ -2382,7 +2387,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
   return <>
    <aside className="fixed inset-x-0 top-0 bottom-[var(--global-piano-dock-height)] z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-0 lg:right-0 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-none" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={!storageHydrated || busy}>
-     {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, persistableChats(chats)).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch(() => {}) : undefined); }}>Retry chat sync</Button></div> : null}
+     {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); const savedChats = persistableChats(chats); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, savedChats).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch((error: unknown) => { if (error instanceof AccountSnapshotConflictError) reportAccountChatConflict(result.user!.id, savedChats); }) : undefined); }}>Retry chat sync</Button></div> : null}
     <div className="relative flex items-center gap-2 border-b border-white/10 bg-zinc-950/98 px-3 py-3">
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close AI coach" title="Close AI coach"><X /></Button>
       <div className="relative flex min-w-0 flex-1 items-center justify-center gap-1">
