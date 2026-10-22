@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { shouldRecenterKeyboard } from '@/lib/keyboard-navigation';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
-import { blackPianoKeyHover, blackPianoKeyLabelHover, darkGreyWhitePianoKeyHover, greyBlackPianoKeyHover, greyWhitePianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
+import { blackPianoKeyHover, blackPianoKeyLabelHover, greyBlackPianoKeyHover, greyWhitePianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
@@ -205,7 +205,7 @@ export function PianoKeyboard({
                 </small>
               ) : null;
               const classNames = cn(
-        cn('group/piano-key relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-none sm:rounded-b-[3px]', greyed ? cn(greyWhitePianoKeyHover, darkGreyWhitePianoKeyHover) : whitePianoKeyHover),
+        cn('group/piano-key relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-none sm:rounded-b-[3px]', greyed ? greyWhitePianoKeyHover : whitePianoKeyHover),
         fitToWidth ? 'min-w-0 flex-1' : `flex-none ${standardPianoWhiteKeyWidthClass}`,
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',

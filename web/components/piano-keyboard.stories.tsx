@@ -29,7 +29,7 @@ export const HoveredKey: Story = {
     await expect(unhighlightedWhiteKey, 'GLOBAL-KEYBOARD-016: unhighlighted white key renders').not.toBeNull();
     await expect(blackKey, 'GLOBAL-KEYBOARD-016: black key renders').not.toBeNull();
     await expect(unhighlightedWhiteKey!, 'GLOBAL-KEYBOARD-016: normal white key hover stays faint in dark theme').toHaveClass('hover:from-stone-200/50', 'hover:to-stone-300/50');
-    await expect(whiteKey!, 'GLOBAL-KEYBOARD-016: highlighted white key hover matches the light theme in dark mode').toHaveClass('dark:hover:from-stone-200/50', 'dark:hover:to-stone-300/50');
+    await expect(whiteKey!, 'GLOBAL-KEYBOARD-016: highlighted white keys use the shared hover tint').toHaveClass('hover:from-stone-200', 'hover:to-stone-400/90');
     await userEvent.hover(whiteKey!);
     await expect(whiteKey!.querySelector('small')).toHaveClass('group-hover/piano-key:font-bold');
     await userEvent.hover(blackKey!);
