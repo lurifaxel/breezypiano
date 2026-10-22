@@ -678,6 +678,27 @@ describe('COMPONENT-001: button behavior', () => {
 });
 
 describe('COMPONENT-002: piano keyboard interaction', () => {
+  it('GLOBAL-KEYBOARD-016: hovered keys tint faintly and emphasize their note labels', () => {
+    const { container } = render(
+      <PianoKeyboard activeNotes={[]} previewNotes={[61, 64]} fitToWidth />,
+    );
+    const whiteKey = container.querySelector<HTMLElement>('[data-midi="62"]')!;
+    const blackKey = container.querySelector<HTMLElement>('[data-midi="63"]')!;
+    const greyWhiteKey = container.querySelector<HTMLElement>('[data-midi="64"]')!;
+    const greyBlackKey = container.querySelector<HTMLElement>('[data-midi="61"]')!;
+    expect(whiteKey.className).toContain('hover:from-stone-100/50');
+    expect(whiteKey.className).toContain('hover:to-stone-200/50');
+    expect(blackKey.className).toContain('hover:from-stone-500');
+    expect(blackKey.className).not.toContain('hover:from-stone-500/');
+    expect(greyWhiteKey.className).toContain('hover:from-stone-200');
+    expect(greyWhiteKey.className).toContain('hover:to-stone-400/90');
+    expect(greyBlackKey.className).toContain('hover:from-stone-300');
+    expect(greyBlackKey.className).not.toContain('hover:from-stone-300/');
+    expect(whiteKey.querySelector('small')?.className).toContain('group-hover/piano-key:font-bold');
+    expect(whiteKey.querySelector('small')?.className).toContain('group-hover/piano-key:scale-115');
+    expect(blackKey.querySelector('small')?.className).toContain('group-hover/piano-key:text-zinc-200');
+  });
+
   it('emits the selected MIDI note and exposes its pressed state', () => {
     const onToggleNote = vi.fn();
     render(

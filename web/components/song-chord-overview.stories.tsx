@@ -77,6 +77,20 @@ export const Expanded: Story = {
 
 export const WithNoteNames: Story = { args: { showNoteNames: true } };
 
+export const HoveredOverviewKeys: Story = {
+  args: { showNoteNames: true },
+  play: async ({ canvasElement }) => {
+    const whiteKey = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-mini-keyboard"] [data-midi="62"]');
+    const blackKey = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-mini-keyboard"] [data-midi="63"]');
+    await expect(whiteKey, 'GLOBAL-KEYBOARD-016: overview white key renders').not.toBeNull();
+    await expect(blackKey, 'GLOBAL-KEYBOARD-016: overview black key renders').not.toBeNull();
+    await userEvent.hover(whiteKey!);
+    await expect(whiteKey!.querySelector('small')).toHaveClass('group-hover/piano-key:font-bold');
+    await userEvent.hover(blackKey!);
+    await expect(blackKey!.querySelector('small')).toHaveClass('group-hover/piano-key:text-zinc-200');
+  },
+};
+
 export const GlobalPianoKeyWidth: Story = {
   args: { showGlobalPiano: true },
   play: async ({ canvasElement }) => {
