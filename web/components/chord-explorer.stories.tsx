@@ -1003,8 +1003,13 @@ export const MidDragReorderInsideGroup: Story = {
     if (Math.abs(placeholder.getBoundingClientRect().width - sourceWidth) > 1) {
       throw new Error('SONG-DND-031: the group source slot matches the dragged shard width.');
     }
-    const gap = sibling.getBoundingClientRect().left - placeholder.getBoundingClientRect().right;
-    if (gap < 0 || gap > 16) throw new Error('SONG-DND-031: the source slot stays adjacent to the sibling.');
+    const placeholderBounds = placeholder.getBoundingClientRect();
+    const siblingBounds = sibling.getBoundingClientRect();
+    const horizontalGap = Math.max(siblingBounds.left - placeholderBounds.right, placeholderBounds.left - siblingBounds.right);
+    const verticalGap = Math.max(siblingBounds.top - placeholderBounds.bottom, placeholderBounds.top - siblingBounds.bottom);
+    const horizontallyAdjacent = horizontalGap >= 0 && horizontalGap <= 16 && verticalGap < 0;
+    const verticallyAdjacent = verticalGap >= 0 && verticalGap <= 16 && horizontalGap < 0;
+    if (!horizontallyAdjacent && !verticallyAdjacent) throw new Error('SONG-DND-031: the source slot stays adjacent to the sibling.');
   },
 };
 

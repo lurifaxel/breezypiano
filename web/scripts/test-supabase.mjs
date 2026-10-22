@@ -107,6 +107,9 @@ try {
   const { data: snapshotSong, error: snapshotSongError } = await clients[0].from('songs').select('song_key').eq('id', song.id).single();
   assert.equal(snapshotSongError, null, 'PIA-30-OVERVIEW-013: account snapshot restores a song key');
   assert.equal(snapshotSong.song_key, 'F#m', 'PIA-30-OVERVIEW-013: account snapshot preserves the edited song key');
+  const { data: accountRevision, error: accountRevisionError } = await clients[0]
+    .from('user_settings').select('updated_at').eq('user_id', created[0]).single();
+  assert.equal(accountRevisionError, null, 'ACCOUNT-029: chat replacement reads the current account revision');
 
   for (const table of ['user_settings', 'songs', 'song_groups', 'song_group_members', 'pinned_chords', 'practice_results', 'conversations', 'messages', 'ai_memories']) {
     const { error } = await clients[0].from(table).select('*').eq('user_id', created[0]);
@@ -118,6 +121,7 @@ try {
       conversations: [{ user_id: created[0], id: `${fixtureId}-chat`, name: 'Harness chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
       messages: [{ user_id: created[0], id: `${fixtureId}-message`, conversation_id: `${fixtureId}-chat`, sequence_number: 0, role: 'user', payload: { content: 'Hello' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
     },
+    p_expected_revision: accountRevision.updated_at,
   });
   assert.equal(chatSnapshotError, null, 'ACCOUNT-029: paid account chat replacement is atomic');
 
