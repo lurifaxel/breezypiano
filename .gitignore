@@ -29,6 +29,10 @@ images/
 .DS_Store
 .vercel
 .cache/
+web/tmp/appmap/
+web/tmp/gold_traces_query.db
+web/gold_traces/baseline/appmaps/.run-stats/
+web/gold_traces/baseline/appmaps/vitest/*/
 
 # Local secrets
 .env*

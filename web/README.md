@@ -65,6 +65,44 @@ runs jsdom component tests, checks the worktree Supabase instance, runs its data
 integration tests, and builds the app. Docker is required. Routine verification does
 not launch a browser or call paid AI services.
 
+## AppMap traces
+
+Generate the committed guided playback trace with:
+
+```sh
+npm run trace:appmap -- -t "reaches the final chord after releasing each press in C D G" tests/song-guide.component.test.tsx
+```
+
+AppMap writes working recordings under `tmp/appmap/`. The curated, sanitized baseline
+lives in `gold_traces/baseline/appmaps/` and is version controlled. Review it with the
+AppMap editor extension. AppMap captures runtime values, so sanitize traces before
+committing them. The Node agent is launched directly to avoid `nvm` incompatibility
+inside npm scripts.
+
+Before using the gold-trace MCP server, build its query database with:
+
+```sh
+npm run appmap:index:gold
+```
+
+Run this again after adding or updating a baseline. The server configuration sets its
+working directory to `web/`, so both trace and database paths resolve consistently.
+
+APPMAP-MCP-001: The gold-trace MCP server has a documented command to index committed
+baselines into its query database before use.
+
+To refresh this baseline, record the focused test above and sanitize its recording:
+
+```sh
+npx --yes @appland/appmap@3.204.1 sanitize tmp/appmap/vitest/SONG-PLAY-034-037-_reaches_the_final_chord_after_releasing_each_press_in_C_D_G.appmap.json --output-dir gold_traces/baseline/appmaps/vitest
+```
+
+Avoid pruning this trace by size: it can remove the caller chain under review.
+Reduce recording noise through `appmap.yml` exclusions, then record and inspect again.
+
+Open the sanitized `.appmap.json` in VS Code with the AppMap extension to explore its
+trace diagram. Update `gold_traces/manifest.yaml` when adding or renaming a baseline.
+
 - TEST-ARCH-001: Routine verification runs fast logic and jsdom component tests without Playwright or AI evaluations.
 - TEST-ARCH-002: Component behavior is asserted through rendered output and user events, with external APIs and hardware faked.
 - TEST-ARCH-003: Routine verification runs the real AI route against isolated local Supabase Auth and PostgreSQL.

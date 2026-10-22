@@ -1,0 +1,44 @@
+name: breezypiano-web
+language: javascript
+appmap_dir: tmp/appmap
+packages:
+  - path: ./components/chord-explorer.tsx
+    exclude:
+      - readStored # Repeated local preference reads are unrelated to playback.
+      - readStoredNoteNameSetting # Local settings are unrelated to playback.
+      - readStoredMidiSoundSetting # Local settings are unrelated to playback.
+      - readStoredMidiOutputSetting # Local settings are unrelated to playback.
+      - readStoredLenientMidiMatchSetting # Local settings are unrelated to playback.
+      - readStoredVerboseGuideLoggingSetting # Local settings are unrelated to playback.
+      - readSidebarWidthPreference # Sidebar settings are unrelated to playback.
+      - readSidebarCollapsedSetting # Sidebar settings are unrelated to playback.
+      - constrainSidebarWidth # Layout behavior is unrelated to playback.
+      - subscribeToSettings # Settings subscriptions are unrelated to playback.
+      - subscribeSidebarWidth # Sidebar subscriptions are unrelated to playback.
+      - subscribeViewportWidth # Layout subscriptions are unrelated to playback.
+      - subscribeToSidebarCollapsed # Sidebar subscriptions are unrelated to playback.
+      - sectionTimingGrid # Layout metadata is not needed to trace chord parsing.
+      - songGuideChipState # Presentation state adds repeated render noise.
+      - isSelectedSongChord # Selection checks add repeated render noise.
+      - renderLaneChord # JSX rendering is not needed to trace playback logic.
+      - renderChordChip # JSX rendering is not needed to trace playback logic.
+      - SongHeaderPortal # Presentation scaffolding is unrelated to playback.
+      - SongSectionNameInput # Editor input rendering is unrelated to playback.
+      - renderSongMenuItem # Menu rendering is unrelated to playback.
+      - renderSongSection # Section rendering is unrelated to playback.
+      - renderChordInput # Chord input rendering is unrelated to playback.
+      - getChordCompletion # Input suggestions are unrelated to playback.
+      - renderLyricsEditor # Lyrics rendering is unrelated to playback.
+      - renderSongSectionInsert # Editor controls are unrelated to playback.
+      - songChordOverviewFor # Display overview is unrelated to playback.
+      - ChordExplorerDetails # Supplemental display is unrelated to playback.
+  - path: ./lib/song-playback.ts
+  - path: ./lib/song-transpose.ts
+  - path: ./lib/chords.ts
+    exclude:
+      - node_modules
+      - .yarn
+      - intervalSemitones # Small tested helper called repeatedly by chord logic.
+      - normalizeMidiPitch # Repeated MIDI normalization obscures playback flow.
+      - normalizeQuality # Small parser helper is tested through parseChord.
+      - friendlyChordName # Display helper is tested through parseChord.
