@@ -246,3 +246,34 @@ it('SONG-DND-042: dropping a whole group on a grouped shard commits its before p
   fireEvent.drop(target, { dataTransfer });
   expect(laneNames(container, 'verse')).toEqual(['C', 'G', 'Dm', 'Em', 'Am', 'F']);
 });
+
+it.each([
+  '[data-section-id="verse"] > [data-chord-lane] [data-chord-index="0"]',
+  '[data-section-id="verse"] [data-testid="left-hand-group"]',
+])('SONG-DND-045: drag image preserves the complete shard or group at its rendered size (%s)', async (selector) => {
+  const container = await renderDragSong();
+  const source = container.querySelector<HTMLElement>(selector)!;
+  const label = source.querySelector<HTMLElement>('button')!;
+  label.style.backgroundColor = 'rgb(240, 244, 246)';
+  label.style.color = 'rgb(24, 32, 40)';
+  label.style.borderRadius = '12px';
+  const bounds = source.getBoundingClientRect();
+  const dataTransfer = dragData();
+  const event = new MouseEvent('dragstart', { bubbles: true, cancelable: true, clientX: bounds.left + 13, clientY: bounds.top + 7 });
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+  fireEvent(source, event);
+  const [image, offsetX, offsetY] = dataTransfer.setDragImage.mock.calls[0]!;
+  expect(image).not.toBe(source);
+  expect(image.style.width).toBe(`${bounds.width}px`);
+  expect(image.style.height).toBe(`${bounds.height}px`);
+  expect([offsetX, offsetY]).toEqual([13, 7]);
+  expect(image.querySelectorAll('[data-duration-handle]')).toHaveLength(source.querySelectorAll('[data-duration-handle]').length);
+  const imageLabel = image.querySelector('button');
+  expect(imageLabel?.textContent).toBe(label.textContent);
+  expect(imageLabel?.style.backgroundColor).toBe(label.style.backgroundColor);
+  expect(imageLabel?.style.color).toBe(label.style.color);
+  expect(imageLabel?.style.borderRadius).toBe(label.style.borderRadius);
+  expect(image.getAttribute('aria-hidden')).toBe('true');
+  fireEvent.dragEnd(source);
+  expect(image.isConnected).toBe(false);
+});

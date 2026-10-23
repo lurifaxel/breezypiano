@@ -1534,3 +1534,46 @@ export const WholeGroupDropInOtherSection: Story = {
     await expect(names(), 'SONG-DND-043: foreign-section group drop preserves both sections').toEqual(before);
   },
 };
+
+const previewActualShardDragImage = async (canvasElement: HTMLElement, selector: string) => {
+  await waitForLane(canvasElement);
+  await document.fonts.ready;
+  const source = canvasElement.querySelector<HTMLElement>(selector)!;
+  const bounds = source.getBoundingClientRect();
+  source.dispatchEvent(new DragEvent('dragstart', {
+    bubbles: true, cancelable: true, dataTransfer: new DataTransfer(),
+    clientX: bounds.left + 16, clientY: bounds.top + 10,
+  }));
+  const image = document.querySelector<HTMLElement>('[data-chord-drag-image]')!;
+  await expect(image, 'SONG-DND-045: drag image copies the complete rendered shard').not.toBeNull();
+  await expect(image.getBoundingClientRect().width, 'SONG-DND-045: drag image retains source width').toBeCloseTo(bounds.width, 1);
+  await expect(image.getBoundingClientRect().height, 'SONG-DND-045: drag image retains source height').toBeCloseTo(bounds.height, 1);
+  await expect(image.querySelectorAll('[data-duration-handle]').length, 'SONG-DND-045: drag image includes duration markers').toBe(source.querySelectorAll('[data-duration-handle]').length);
+  const label = source.querySelector('button')!;
+  const imageLabel = image.querySelector('button')!;
+  for (const property of ['background-color', 'color', 'border-radius', 'font-size']) {
+    await expect(getComputedStyle(imageLabel).getPropertyValue(property), `SONG-DND-045: drag image preserves ${property}`).toBe(getComputedStyle(label).getPropertyValue(property));
+  }
+  // Expose the actual setDragImage element below its source for screenshot inspection.
+  Object.assign(image.style, { left: `${bounds.left + 16}px`, top: `${bounds.bottom + 48}px` });
+};
+
+export const FullSizeShardDragImageLight: Story = {
+  beforeEach: async () => {
+    document.querySelector('[data-chord-drag-image]')?.remove();
+    await resetStoryData(song('C F G A'));
+    window.localStorage.setItem('breezypiano-theme', 'light');
+    applyAppearanceTheme(document, 'light');
+  },
+  play: ({ canvasElement }) => previewActualShardDragImage(canvasElement, '[data-chord-index="0"]'),
+};
+
+export const FullSizeGroupDragImageDark: Story = {
+  beforeEach: async () => {
+    document.querySelector('[data-chord-drag-image]')?.remove();
+    await resetStoryData(song('C F G A', { chordGroups: { left: [0, 1], right: [] } }));
+    window.localStorage.setItem('breezypiano-theme', 'dark');
+    applyAppearanceTheme(document, 'dark');
+  },
+  play: ({ canvasElement }) => previewActualShardDragImage(canvasElement, '[data-testid="left-hand-group"]'),
+};

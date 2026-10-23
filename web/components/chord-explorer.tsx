@@ -3897,12 +3897,25 @@ export function ChordExplorer({
           marginBottom: Number.parseFloat(sourceStyles.marginBottom) || 0,
         });
       }
-      const dragImage = document.createElement('span');
-      dragImage.textContent = label;
-      dragImage.style.cssText = 'position:fixed;left:-10000px;top:-10000px;z-index:9999;padding:4px 10px;border:1px solid rgba(245,158,11,.8);border-radius:6px;background:#27231c;color:#fef3c7;font:14px ui-monospace, SFMono-Regular, Menlo, monospace;';
+      const source = event.currentTarget;
+      const bounds = source.getBoundingClientRect();
+      const dragImage = source.cloneNode(true) as HTMLElement;
+      const originals = [source, ...source.querySelectorAll<HTMLElement>('*')];
+      const copies = [dragImage, ...dragImage.querySelectorAll<HTMLElement>('*')];
+      originals.forEach((element, index) => {
+        const copy = copies[index]!;
+        // Keep inherited theme and layout styles when the copy moves outside the song lane.
+        const styles = getComputedStyle(element);
+        for (const property of Array.from(styles)) copy.style.setProperty(property, styles.getPropertyValue(property));
+        copy.removeAttribute('id');
+      });
+      Object.assign(dragImage.style, { position: 'fixed', left: '-10000px', top: '-10000px', width: `${bounds.width}px`, height: `${bounds.height}px`, margin: '0', transform: 'none', pointerEvents: 'none' });
+      dragImage.setAttribute('data-chord-drag-image', '');
+      dragImage.setAttribute('aria-hidden', 'true');
+      dragImage.inert = true;
       document.body.appendChild(dragImage);
       dragImageRef.current = dragImage;
-      event.dataTransfer.setDragImage(dragImage, dragImage.offsetWidth / 2, dragImage.offsetHeight / 2);
+      event.dataTransfer.setDragImage(dragImage, Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)), Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)));
     };
     const stableBoundsFor = (index: number, element: HTMLElement) => {
       const stableBounds = dragLayoutRef.current.get(index);
