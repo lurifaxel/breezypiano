@@ -414,7 +414,7 @@ describe('SONG-DELETE-003: active voice input uses current confirmation callback
     rerender(<AiCoach {...props} onVoiceConfirmation={currentCallback} />);
 
     act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: 'delete' } }] }));
-    expect(screen.getByRole('status', { name: 'Dictation in progress' })).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'Dictation in progress' })).toBeNull();
     expect(screen.queryByText('delete')).toBeNull();
 
     act(() => FakeRecognition.instance?.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'delete song' } }] }));

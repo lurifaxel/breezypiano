@@ -317,6 +317,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-160: The inactive dictation control shows a neutral crossed microphone; active capture shows an amber microphone outline and translucent fill proportional to raw microphone input level. Silence leaves the control active without fill, and stopping capture clears the fill.
 - AI-CHAT-161: While an AI request is pending, the chat shows its thinking indicator; the composer never shows captions beside the microphone.
 - AI-CHAT-162: The microphone locally distinguishes listening below threshold, a brief above-threshold speech candidate, an active recording segment, and pending transcription; each state has an accessible label.
+- AI-CHAT-178: Typed, dictated, and in-progress user messages share the same blue style, and the chat keeps a small blank space after its latest message.
 - AI-CHAT-116: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
 - AI-CHAT-117: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
 - AI-CHAT-078: Selected images remain in the composer until submission and expose individual previews and removal controls.
@@ -362,7 +363,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-028: Local transcription failure traces include clip duration and the safe server error reason; standard telemetry omits response details, transcripts, and audio payloads.
 - AI-TRANSCRIBE-029: Successfully transcribed speech that receives an assistant reply or app action is shown as a user chat message; discarded noise and no-response speech remain hidden.
 - AI-TRANSCRIBE-030: Continuous dictation buffers audio locally, creates clips only after speech crosses the activity threshold, includes 150 ms before speech onset and after the final speech frame, and trims other leading and trailing silence.
-- AI-TRANSCRIBE-031: A clip ends after 1.2 seconds below the speech threshold; shorter pauses remain inside the clip, and clips split at 15 seconds without stopping microphone listening.
+- AI-TRANSCRIBE-031: A clip ends after one second below the speech threshold; shorter pauses remain inside the clip, and clips split at 15 seconds without stopping microphone listening.
+- AI-TRANSCRIBE-053: The chat shows an in-progress dictated message only after an OpenAI speech clip begins uploading; browser recognition interim results never create chat messages.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
 - AI-TRANSCRIBE-012: Each voice-routing decision records latency and whether it became an app action, chat reply, no response, failure, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.

@@ -1,6 +1,6 @@
 export const VOICE_CLIP_PRE_ROLL_MS = 150;
 export const VOICE_CLIP_TAIL_MS = 150;
-export const VOICE_CLIP_END_SILENCE_MS = 1_200;
+export const VOICE_CLIP_END_SILENCE_MS = 1_000;
 export const VOICE_CLIP_MAX_DURATION_MS = 15_000;
 
 export type VoiceClipEndReason = 'silence' | 'max_duration' | 'manual_stop';

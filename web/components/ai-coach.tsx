@@ -479,8 +479,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const autoSendSubmittingRef = useRef(false);
   const nextVoiceResultIndexRef = useRef(0);
   const orderedVoiceResultsRef = useRef(createOrderedVoiceResults<{ transcript: string | null; correlation: VoiceCorrelation; capturedConfirmation: VoiceConfirmationSnapshot; dictationMessageId?: string }>());
-  const activeDictationMessageIdRef = useRef<string | null>(null);
-  const browserDictationMessageIdsRef = useRef(new Map<number, string>());
   const browserRecognitionConfirmationRef = useRef<VoiceConfirmationSnapshot | null>(null);
   const pendingChatNavigationRef = useRef<{ command: string; exampleIndex?: number } | null>(null);
   const voiceTranscriptQueueRef = useRef<QueuedChatTurn[]>([]);
@@ -637,8 +635,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     chatRequestGenerationRef.current += 1;
     const queuedAttachmentIds = voiceTranscriptQueueRef.current.flatMap(({ attachments }) => attachments?.map(({ id }) => id) ?? []);
     voiceTranscriptQueueRef.current = [];
-    activeDictationMessageIdRef.current = null;
-    browserDictationMessageIdsRef.current.clear();
     setQueuedVoiceTurns([]);
     abortRef.current?.abort();
     abortRef.current = null;
@@ -1149,10 +1145,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const stopTranscription = (reason: 'user' | 'setup_failure' | 'capture_failure' | 'unmount' = 'user') => {
     const wasListening = shouldKeepListeningRef.current;
     const voiceSessionId = voiceSessionIdRef.current;
-    if (reason !== 'user') browserDictationMessageIdsRef.current.forEach((id) => removeDictatingTurn(id));
-    removeDictatingTurn(activeDictationMessageIdRef.current ?? undefined);
-    activeDictationMessageIdRef.current = null;
-    if (reason !== 'user') browserDictationMessageIdsRef.current.clear();
     autoSendEligibleRef.current = false;
     clearAutoSendTimer();
     shouldKeepListeningRef.current = false;
@@ -1234,7 +1226,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const transcribeWithOpenAi = async () => {
     const voiceSessionId = crypto.randomUUID();
     voiceSessionIdRef.current = voiceSessionId;
-    activeDictationMessageIdRef.current = null;
     speechCandidateRef.current = false;
     recordingSegmentRef.current = false;
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Audio recording is not supported in this browser.');
@@ -1312,8 +1303,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           const language = isSupportedTranscriptionLanguage(navigator.language);
           if (language) form.set('language', language);
           failureStage = 'request';
+          const headers = await authHeaders();
+          const request = fetch('/api/ai/transcribe', { method: 'POST', headers, body: form });
+          dictationMessageId ??= startDictatingTurn(correlation);
           logAppEvent('ai.transcription.upload.started', correlation);
-          const response = await fetch('/api/ai/transcribe', { method: 'POST', headers: await authHeaders(), body: form });
+          const response = await request;
           responseStatus = response.status;
           const payload = await response.json() as { error?: string; text?: string };
           if (!response.ok) {
@@ -1358,7 +1352,6 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         speechCandidateRef.current = candidate;
         logAppEvent('ai.transcription.capture_state', { voiceSessionId, state: candidate ? 'speech_candidate' : 'listening' });
       }
-      if (candidate && !activeDictationMessageIdRef.current) activeDictationMessageIdRef.current = startDictatingTurn({ voiceSessionId });
       setSpeechCandidate(candidate);
       const clips = segmenter.push(samples, voiceActivityDetector.speechCandidate, speechDetected);
       const recording = segmenter.isRecording;
@@ -1368,14 +1361,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
       setRecordingSegment(recording);
       for (const clip of clips) {
-        const dictationMessageId = activeDictationMessageIdRef.current ?? startDictatingTurn({ voiceSessionId });
-        submitClip(clip, dictationMessageId);
-        if (clip.reason === 'max_duration' && segmenter.isRecording) activeDictationMessageIdRef.current = startDictatingTurn({ voiceSessionId });
-        else if (!segmenter.isRecording) activeDictationMessageIdRef.current = null;
-      }
-      if (!candidate && !recording && !clips.length && activeDictationMessageIdRef.current) {
-        removeDictatingTurn(activeDictationMessageIdRef.current);
-        activeDictationMessageIdRef.current = null;
+        submitClip(clip);
       }
     };
   };
@@ -1383,10 +1369,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const transcribe = () => {
     if (listening) {
       const finalClip = voiceClipSegmenterRef.current?.finish();
-      const dictationMessageId = activeDictationMessageIdRef.current ?? undefined;
-      if (finalClip) submitVoiceClipRef.current?.(finalClip, dictationMessageId);
-      else removeDictatingTurn(dictationMessageId);
-      activeDictationMessageIdRef.current = null;
+      if (finalClip) submitVoiceClipRef.current?.(finalClip);
       stopTranscription();
       return;
     }
@@ -1414,18 +1397,13 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     recognition.interimResults = true;
     recognition.onresult = (event) => {
       for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) {
-        let dictationMessageId = browserDictationMessageIdsRef.current.get(index);
-        if (!dictationMessageId) {
-          dictationMessageId = startDictatingTurn({ voiceSessionId });
-          browserDictationMessageIdsRef.current.set(index, dictationMessageId);
-        }
         const result = event.results[index];
         if (!result?.isFinal) continue;
-        browserDictationMessageIdsRef.current.delete(index);
+        const dictationMessageId = startDictatingTurn({ voiceSessionId });
         appendTranscript(result[0]?.transcript ?? '', { voiceSessionId }, browserRecognitionConfirmationRef.current ?? captureVoiceConfirmation(), dictationMessageId);
       }
     };
-    recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { if (!shouldRestartVoiceRecognition(shouldKeepListeningRef.current, recognitionRef.current === recognition)) return; try { browserRecognitionConfirmationRef.current = captureVoiceConfirmation(); recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { browserDictationMessageIdsRef.current.forEach((id) => removeDictatingTurn(id)); browserDictationMessageIdsRef.current.clear(); recognitionRef.current = null; setListening(false); } };
+    recognition.onend = () => { if (shouldKeepListeningRef.current && recognitionRef.current === recognition) { window.setTimeout(() => { if (!shouldRestartVoiceRecognition(shouldKeepListeningRef.current, recognitionRef.current === recognition)) return; try { browserRecognitionConfirmationRef.current = captureVoiceConfirmation(); recognition.start(); } catch { /* browser is already restarting */ } }, 100); } else if (!shouldKeepListeningRef.current) { recognitionRef.current = null; setListening(false); } };
     setListening(true);
     logAppEvent('ai.transcription.started', { voiceSessionId, provider: 'browser' });
     void (async () => {
@@ -2401,7 +2379,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     <div ref={messagesScrollRef} onScroll={(event) => { const element = event.currentTarget; followStreamRef.current = isChatAtBottom(element.scrollHeight, element.scrollTop, element.clientHeight); }} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
       {!messages.length && !queuedVoiceTurns.length ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-muted-foreground">Ask me to explain a chord, build a song, or review your practice.</p> : null}
       {!apiKey ? <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs"><p className="font-medium text-amber-100">Add your OpenAI API key in Settings to start coaching.</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onAction({ type: 'navigate', view: 'settings' })}>Open Settings</Button></div> : null}
-      {messages.map((message) => <div key={message.id} data-testid={message.role === 'user' ? 'user-message' : 'assistant-message'} className={`group relative w-fit max-w-full text-foreground ${message.role === 'user' ? 'ml-auto' : 'mr-auto'} ${message.role === 'assistant' ? '' : message.source === 'voice' ? 'max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2' : 'max-w-[85%] rounded-xl bg-teal-300/15 px-3 py-2'}`}>
+      {messages.map((message) => <div key={message.id} data-testid={message.role === 'user' ? 'user-message' : 'assistant-message'} className={`group relative w-fit max-w-full rounded-xl px-3 py-2 ${message.role === 'user' ? 'ml-auto max-w-[85%] bg-teal-300/15 text-teal-50' : 'mr-auto text-foreground'}`}>
         {message.isError ? <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground hover:text-red-300" onClick={() => hideErrorMessage(message.id)} aria-label="Delete error message" title="Delete error message"><Trash2 className="size-3.5" /></Button> : null}
         {editingMessageId === message.id ? <form onSubmit={(event) => { event.preventDefault(); void send(draft); }}><AttachmentStrip attachments={draftAttachments} onRemove={removeDraftAttachment} /><Textarea ref={inlineEditInputRef} value={draft} onChange={(event) => setManualDraft(event.target.value)} onPaste={(event) => { void addAttachmentFiles([...event.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter((file): file is File => Boolean(file))); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} aria-label="Edit message input" className="min-h-20 resize-none bg-black/20" disabled={busy} /><div className="mt-2 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => attachmentInputRef.current?.click()} disabled={busy}><ImagePlus className="mr-1 size-4" />Add image</Button><Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button><Button type="submit" size="sm" disabled={busy || pendingAttachmentUploads > 0}>Save</Button></div></form>
           : message.parts?.length ? <AiChatParts messageId={message.id} parts={message.parts} practiceActiveNotes={currentPracticeActiveNotes} practiceFeedbacks={practiceFeedbacks} heldNotes={inputNotes} />
@@ -2409,13 +2387,14 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         {message.citations?.length ? <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-2" aria-label="Search citations">{message.citations.map((citation) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer" className="max-w-full truncate rounded border border-teal-300/20 px-1.5 py-0.5 text-[11px] text-teal-200 underline">{citation.title || citation.url}</a>)}</div> : null}
         {message.role === 'user' && editingMessageId !== message.id ? <Button type="button" variant="ghost" size="icon-sm" className="absolute bottom-1 right-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100" onClick={() => startEdit(message)} aria-label="Edit message" title="Edit message"><Pencil /></Button> : null}
       </div>)}
-      {busy ? <div className="mr-4"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
-      {queuedVoiceTurns.map((turn, index) => <div key={turn.id} data-testid={turn.status === 'dictating' ? 'dictating-message' : 'queued-message'} className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-8 text-foreground">
+      {busy ? <div className="mr-4 rounded-xl bg-white/5 px-3 py-2"><span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></span></div> : null}
+      {queuedVoiceTurns.map((turn, index) => <div key={turn.id} data-testid={turn.status === 'dictating' ? 'dictating-message' : 'queued-message'} className="group relative ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-3 py-2 pr-8 text-teal-50">
         {turn.status === 'dictating'
           ? <output aria-label="Dictation in progress" className="ai-thinking-indicator"><span style={{ animationDelay: '0s' }}>•</span><span style={{ animationDelay: '0.16s' }}>•</span><span style={{ animationDelay: '0.32s' }}>•</span></output>
           : <><p className="whitespace-pre-wrap break-words">{turn.transcript}</p><span className="mt-1 block text-[11px] text-muted-foreground">Queued</span></>}
         <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" onClick={() => removeQueuedVoiceTurn(turn.id, 'button')} aria-label={`Delete queued message ${index + 1}`} title="Delete queued message"><X className="size-3.5" /></Button>
       </div>)}
+      <div aria-hidden="true" className="h-8 shrink-0" />
       {error ? <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/5 p-3 text-xs text-red-200">{error}</p> : null}
       {imagePreview ? <ImagePreviewDialog preview={imagePreview} onClose={closeImagePreview} onNavigate={(index) => setImagePreview((current) => current ? { ...current, index } : current)} /> : null}
       {pendingAction ? <dialog open className="fixed left-1/2 top-1/2 z-50 m-0 w-[min(90vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-3 text-xs text-foreground shadow-2xl" aria-label="Confirm AI action"><p className="font-medium">{isDestructiveAiAction(pendingAction) ? 'Confirm deletion' : 'Apply this change?'}</p><p className="mt-1 text-amber-50">{describeActionForConfirmation?.(pendingAction) ?? describeAiAction(pendingAction)}</p><div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={acceptAction}>Confirm</Button><Button type="button" size="sm" variant="outline" onClick={cancelPendingAction}>Cancel</Button></div></dialog> : null}
