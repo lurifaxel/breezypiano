@@ -59,6 +59,26 @@ const resetStoryData = async (fixture?: SongFixture | SongFixture[], activeView:
   );
 };
 
+const restoreDragImageStoryState = () => {
+  const previousTheme = window.localStorage.getItem('breezypiano-theme');
+  const previousDataTheme = document.documentElement.dataset.theme;
+  const previouslyDark = document.documentElement.classList.contains('dark');
+  return () => {
+    document.querySelector('[data-chord-drag-image]')?.remove();
+    if (previousTheme === null) window.localStorage.removeItem('breezypiano-theme');
+    else window.localStorage.setItem('breezypiano-theme', previousTheme);
+    if (previousDataTheme === undefined) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = previousDataTheme;
+    document.documentElement.classList.toggle('dark', previouslyDark);
+  };
+};
+
+const resetDragStoryData = async (fixture: SongFixture) => {
+  const restoreState = restoreDragImageStoryState();
+  await resetStoryData(fixture);
+  return restoreState;
+};
+
 const waitForLane = async (canvasElement: HTMLElement) => {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     const lane = canvasElement.querySelector<HTMLElement>('[data-chord-lane]');
@@ -972,7 +992,7 @@ export const MidDragCreateGroup: Story = {
     });
     const source = canvasElement.querySelector<HTMLElement>('[data-chord-index="0"]');
     const target = canvasElement.querySelector<HTMLElement>('[data-chord-index="1"]');
-    if (source && getComputedStyle(source).display !== 'none') throw new Error('SONG-DND-030: the dragged shard remains visible at its source.');
+    if (source && getComputedStyle(source).display !== 'none' && getComputedStyle(source).opacity !== '0') throw new Error('SONG-DND-030: the dragged shard remains visible at its source.');
     if (target?.dataset.dragPreview !== 'group') throw new Error('SONG-DND-029: midpoint jitter cancelled the group preview.');
     if (!canvasElement.querySelector('[data-testid="group-target-preview"] [data-drag-group-placeholder]')) throw new Error('SONG-DND-032: the target does not show a two-shard group preview.');
   },
@@ -999,16 +1019,19 @@ export const MidDragCreateGroupInCompactRepeat: Story = {
 
 export const MidDragReorderInsideGroup: Story = {
   beforeEach: () =>
-    resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [1, 2], right: [] } })),
+    resetDragStoryData(song('C G Am F Dm Em', { chordGroups: { left: [1, 2], right: [] } })),
   play: async ({ canvasElement }) => {
     await waitForLane(canvasElement);
     const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="1"]');
     if (!source) throw new Error('SONG-DND-031: the dragged shard is present before reordering.');
-    const sourceWidth = source.getBoundingClientRect().width;
+    source.scrollIntoView({ block: 'center', inline: 'center' });
+    await document.fonts.ready;
+    const sourceBounds = source.getBoundingClientRect();
+    const sourceWidth = sourceBounds.width;
     await replayDragPath(canvasElement, '[data-testid="left-hand-group"] [data-chord-index="1"] button', () => {
       const target = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="2"]')!;
       const bounds = target.getBoundingClientRect();
-      return Array.from({ length: 20 }, () => ({ x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }));
+      return Array.from({ length: 20 }, () => ({ x: (bounds.left + bounds.right) / 2 + 1, y: (bounds.top + bounds.bottom) / 2 + 1 }));
     }, '[data-testid="left-hand-group"] [data-chord-index="2"]');
     const group = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
     if (group?.dataset.dragPreview !== 'reorder') throw new Error('SONG-DND-031: the within-group reorder target is unstable.');
@@ -1020,11 +1043,78 @@ export const MidDragReorderInsideGroup: Story = {
     }
     const placeholderBounds = placeholder.getBoundingClientRect();
     const siblingBounds = sibling.getBoundingClientRect();
+    await expect(source.isConnected, 'SONG-DND-048: the original native drag source remains mounted').toBe(true);
+    await expect(Math.hypot(siblingBounds.left - sourceBounds.left, siblingBounds.top - sourceBounds.top), 'SONG-DND-046: the sibling moves into the dragged shard slot').toBeLessThan(1);
     const horizontalGap = Math.max(siblingBounds.left - placeholderBounds.right, placeholderBounds.left - siblingBounds.right);
     const verticalGap = Math.max(siblingBounds.top - placeholderBounds.bottom, placeholderBounds.top - siblingBounds.bottom);
     const horizontallyAdjacent = horizontalGap >= 0 && horizontalGap <= 16 && verticalGap < 0;
     const verticallyAdjacent = verticalGap >= 0 && verticalGap <= 16 && horizontalGap < 0;
     if (!horizontallyAdjacent && !verticallyAdjacent) throw new Error('SONG-DND-031: the source slot stays adjacent to the sibling.');
+  },
+};
+
+const assertStationaryGroupedShardPreview = async (canvasElement: HTMLElement, sourceIndex: number, targetIndex: number, position: 'before' | 'after') => {
+  await waitForLane(canvasElement);
+  const source = canvasElement.querySelector<HTMLElement>(`[data-testid="left-hand-group"] [data-chord-index="${sourceIndex}"]`)!;
+  const targetElement = canvasElement.querySelector<HTMLElement>(`[data-chord-index="${targetIndex}"]`)!;
+  targetElement.scrollIntoView({ block: 'center', inline: 'center' });
+  await document.fonts.ready;
+  const target = targetElement.getBoundingClientRect();
+  const dataTransfer = new DataTransfer();
+  const point = { clientX: position === 'before' ? target.left + 1 : target.right - 1, clientY: (target.top + target.bottom) / 2 };
+  source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer, ...point }));
+  await new Promise((resolve) => window.setTimeout(resolve, 50));
+  const previews: string[][] = [];
+  for (let step = 0; step < 40; step += 1) {
+    const hovered = document.elementFromPoint(point.clientX, point.clientY)!;
+    hovered.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer, ...point }));
+    await new Promise((resolve) => window.setTimeout(resolve, 35));
+    previews.push([...canvasElement.querySelectorAll<HTMLElement>('[data-chord-row] > div > *')]
+      .filter((element) => element.hasAttribute('data-lane-item') || element.hasAttribute('data-drag-placeholder'))
+      .filter((element) => getComputedStyle(element).display !== 'none' && getComputedStyle(element).opacity !== '0')
+      .map((element) => element.hasAttribute('data-drag-placeholder') ? 'slot' : element.dataset.chordIndex ?? 'input'));
+  }
+  const expected = Array.from({ length: 6 }, (_, index) => String(index)).filter((index) => index !== String(sourceIndex));
+  expected.splice(expected.indexOf(String(targetIndex)) + (position === 'after' ? 1 : 0), 0, 'slot');
+  await expect(source.isConnected, 'SONG-DND-048: group collapse preserves the original native drag source').toBe(true);
+  await expect([...new Set(previews.map((preview) => preview.join(',')))], 'SONG-DND-047: reflow beneath a stationary pointer keeps the same visible arrangement').toEqual([expected.join(',')]);
+};
+
+export const GroupedShardOverSingleStaysStable: Story = {
+  beforeEach: () => resetDragStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [] } })),
+  play: ({ canvasElement }) => assertStationaryGroupedShardPreview(canvasElement, 0, 2, 'after'),
+};
+
+export const GroupedTailShardOverSingleStaysStable: Story = {
+  beforeEach: () => resetDragStoryData(song('C G Am F Dm Em', { chordGroups: { left: [4, 5], right: [] } })),
+  play: ({ canvasElement }) => assertStationaryGroupedShardPreview(canvasElement, 4, 1, 'before'),
+};
+
+export const MidDragReorderInsideGroupBefore: Story = {
+  beforeEach: () => resetDragStoryData(song('C G Am F Dm Em', { chordGroups: { left: [0, 1], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="1"]')!;
+    source.scrollIntoView({ block: 'center', inline: 'center' });
+    await document.fonts.ready;
+    const sourceBounds = source.getBoundingClientRect();
+    const target = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="0"]')!.getBoundingClientRect();
+    const dataTransfer = new DataTransfer();
+    const point = { clientX: target.left + 1, clientY: target.top + 1 };
+    source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer, ...point }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    for (let step = 0; step < 20; step += 1) {
+      document.elementFromPoint(point.clientX, point.clientY)!.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer, ...point }));
+      await new Promise((resolve) => window.setTimeout(resolve, 35));
+    }
+    const sibling = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"] [data-chord-index="0"]')!.getBoundingClientRect();
+    await expect(Math.hypot(sibling.left - sourceBounds.left, sibling.top - sourceBounds.top), 'SONG-DND-046: reverse reorder slides the sibling into the original source slot').toBeLessThan(1);
+    await expect(canvasElement.querySelectorAll('[data-drag-placeholder]'), 'SONG-DND-046: group reorder has exactly one destination slot').toHaveLength(1);
+    await expect(source.isConnected, 'SONG-DND-048: reverse reorder preserves its original drag source').toBe(true);
+    document.elementFromPoint(point.clientX, point.clientY)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer, ...point }));
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const names = [...canvasElement.querySelectorAll('[data-testid="left-hand-group"] [data-lane-item] > span > button')].map((button) => button.textContent);
+    await expect(names, 'SONG-DND-046: reverse drop commits the previewed order').toEqual(['G', 'C']);
   },
 };
 
@@ -1063,13 +1153,13 @@ export const MidDragMoveShardOutOfGroup: Story = {
 
     dragOverAtStationaryPoint();
     await new Promise((resolve) => window.setTimeout(resolve, 35));
-    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]:not([data-drag-hidden])')) {
       throw new Error('SONG-DND-037: crossing the source-group edge starts an ungroup preview.');
     }
     for (let index = 0; index < 8; index += 1) {
       dragOverAtStationaryPoint();
       await new Promise((resolve) => window.setTimeout(resolve, 35));
-      if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+      if (canvasElement.querySelector('[data-testid="left-hand-group"]:not([data-drag-hidden])')) {
         throw new Error('SONG-DND-037: stationary pointer reflow restores the source group mid-drag.');
       }
     }
@@ -1081,7 +1171,7 @@ export const MidDragMoveShardOutOfGroup: Story = {
       clientY: point.y,
     }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
-    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]:not([data-drag-hidden])')) {
       throw new Error('SONG-DND-041: dropping in the lane commits the ungroup operation.');
     }
     if (!canvasElement.querySelector('[data-testid="right-hand-group"]')) {
@@ -1133,7 +1223,7 @@ export const MidDragGroupedShardGroupPreviewCollapsesSource: Story = {
     if (!canvasElement.querySelector('[data-testid="group-target-preview"]')) {
       throw new Error('SONG-DND-038: a grouped shard rests over a single-chord group preview.');
     }
-    if (canvasElement.querySelector('[data-testid="left-hand-group"]')) {
+    if (canvasElement.querySelector('[data-testid="left-hand-group"]:not([data-drag-hidden])')) {
       throw new Error('SONG-DND-038: the source group collapses during the group preview.');
     }
   },
@@ -1213,7 +1303,7 @@ export const MidDragReorderWholeGroup: Story = {
       return [...target.slice(2, 5), ...target.slice(2, 5).reverse()];
     });
     const source = canvasElement.querySelector<HTMLElement>('[data-testid="left-hand-group"]');
-    if (source && getComputedStyle(source).display !== 'none') throw new Error('SONG-DND-033: the dragged group remains visible at its source.');
+    if (source && getComputedStyle(source).display !== 'none' && getComputedStyle(source).opacity !== '0') throw new Error('SONG-DND-033: the dragged group remains visible at its source.');
     if (!canvasElement.querySelector('[data-drag-preview="reorder"]')) throw new Error('SONG-DND-033: the destination reorder preview disappeared.');
   },
 };
@@ -1560,20 +1650,24 @@ const previewActualShardDragImage = async (canvasElement: HTMLElement, selector:
 
 export const FullSizeShardDragImageLight: Story = {
   beforeEach: async () => {
+    const restoreState = restoreDragImageStoryState();
     document.querySelector('[data-chord-drag-image]')?.remove();
     await resetStoryData(song('C F G A'));
     window.localStorage.setItem('breezypiano-theme', 'light');
     applyAppearanceTheme(document, 'light');
+    return restoreState;
   },
   play: ({ canvasElement }) => previewActualShardDragImage(canvasElement, '[data-chord-index="0"]'),
 };
 
 export const FullSizeGroupDragImageDark: Story = {
   beforeEach: async () => {
+    const restoreState = restoreDragImageStoryState();
     document.querySelector('[data-chord-drag-image]')?.remove();
     await resetStoryData(song('C F G A', { chordGroups: { left: [0, 1], right: [] } }));
     window.localStorage.setItem('breezypiano-theme', 'dark');
     applyAppearanceTheme(document, 'dark');
+    return restoreState;
   },
   play: ({ canvasElement }) => previewActualShardDragImage(canvasElement, '[data-testid="left-hand-group"]'),
 };

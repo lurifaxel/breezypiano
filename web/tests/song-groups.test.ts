@@ -27,6 +27,14 @@ void test('reorders a chord inside its group', () => {
   assert.deepEqual(reorderChordInHand({ left: [0, 1, 2], right: [] }, 'left', 0, 2), { left: [1, 0], right: [] });
 });
 
+void test('SONG-DND-046: group reorder respects both sides of the sibling', () => {
+  const groups = { left: [0, 1], right: [] };
+  assert.deepEqual(reorderChordInHand(groups, 'left', 0, 1, 'before'), groups);
+  assert.deepEqual(reorderChordInHand(groups, 'left', 0, 1, 'after').left, [1, 0]);
+  assert.deepEqual(reorderChordInHand(groups, 'left', 1, 0, 'before').left, [1, 0]);
+  assert.deepEqual(reorderChordInHand(groups, 'left', 1, 0, 'after'), groups);
+});
+
 void test('creates an implicit group when one chord is dropped on another', () => {
   assert.deepEqual(groupChordPair(emptyChordHandGroups(), 3, 1), { left: [1, 3], right: [] });
 });

@@ -10,9 +10,15 @@ export const removeChordRowBreak = (breaks: readonly number[], chordIndex: numbe
 
 export const insertChordRowBreak = (breaks: readonly number[], chordIndex: number) => [...new Set([...breaks, chordIndex])].sort((a, b) => a - b);
 
-export const reorderChordRowBreaks = (breaks: readonly number[], order: readonly number[], movedIndex: number, targetIndex: number) => {
+export const reorderChordRowBreaks = (
+  breaks: readonly number[],
+  order: readonly number[],
+  movedIndex: number,
+  targetIndex: number,
+  movedIndexes: readonly number[] = [movedIndex],
+) => {
   const rowAt = (index: number) => breaks.filter((rowBreak) => rowBreak <= index).length;
-  const rows = order.map((oldIndex) => oldIndex === movedIndex ? rowAt(targetIndex) : rowAt(oldIndex));
+  const rows = order.map((oldIndex) => movedIndexes.includes(oldIndex) ? rowAt(targetIndex) : rowAt(oldIndex));
   return rows.flatMap((row, index) => index === 0 ? row > 0 ? [0] : [] : row !== rows[index - 1] ? [index] : []);
 };
 

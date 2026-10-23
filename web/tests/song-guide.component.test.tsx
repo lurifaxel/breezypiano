@@ -15,6 +15,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
@@ -188,13 +189,17 @@ it('SONG-PLAY-037: clears a matched song release gate after switching songs', as
   expect(finalChord?.className).toContain('border-amber-200');
 });
 
-const renderDragSong = async (rightGroup = false) => {
+const renderDragSong = async (rightGroup = false, rowBreaks = false) => {
   vi.useFakeTimers();
+  Object.defineProperty(HTMLElement.prototype, 'animate', {
+    configurable: true,
+    value: vi.fn(() => ({ cancel: vi.fn(), finished: Promise.resolve() })),
+  });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.localStorage.setItem('breezypiano-songs', JSON.stringify([{
     id: 'drag-song', title: 'Drag regression', artist: '', bpm: 120,
     sections: [
-      { id: 'verse', name: 'Verse', progression: 'C G Am F Dm Em', chordGroups: { left: [4, 5], right: rightGroup ? [2, 3] : [] } },
+      { id: 'verse', name: 'Verse', progression: 'C G Am F Dm Em', chordRowBreaks: rowBreaks ? [3] : undefined, chordGroups: { left: [4, 5], right: rightGroup ? [2, 3] : [] } },
       { id: 'chorus', name: 'Chorus', progression: 'D A Bm G', chordGroups: { left: [0, 1], right: [] } },
     ],
   }]));
@@ -215,6 +220,29 @@ const dragOver = (target: Element, dataTransfer: ReturnType<typeof dragData>, cl
   fireEvent(target, event);
 };
 const laneNames = (container: HTMLElement, section: string) => [...container.querySelectorAll(`[data-section-id="${section}"] [data-lane-item] button:not([data-duration-handle])`)].map((button) => button.textContent).filter(Boolean);
+
+it('SONG-DND-046: dropping a grouped shard after its sibling commits the displayed order', async () => {
+  const container = await renderDragSong();
+  const dataTransfer = dragData();
+  const source = container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"] [data-chord-index="4"]')!;
+  const target = container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"] [data-chord-index="5"]')!;
+  fireEvent.dragStart(source, { dataTransfer });
+  dragOver(target, dataTransfer, 579);
+  expect(source.isConnected, 'SONG-DND-048: preview preserves the native drag source').toBe(true);
+  fireEvent.drop(target, { dataTransfer });
+  expect(laneNames(container, 'verse')).toEqual(['C', 'G', 'Am', 'F', 'Em', 'Dm']);
+});
+
+it('SONG-DND-047: reordering one shard out of a group moves only that shard', async () => {
+  const container = await renderDragSong();
+  const dataTransfer = dragData();
+  fireEvent.dragStart(container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"] [data-chord-index="4"]')!, { dataTransfer });
+  const target = container.querySelector('[data-section-id="verse"] [data-chord-index="1"]')!;
+  dragOver(target, dataTransfer, 179);
+  fireEvent.drop(target, { dataTransfer });
+  expect(laneNames(container, 'verse')).toEqual(['C', 'G', 'Dm', 'Am', 'F', 'Em']);
+  expect(container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"]')).toBeNull();
+});
 
 it('SONG-DND-042: whole-group drop commits the previewed after position', async () => {
   const container = await renderDragSong();
@@ -245,6 +273,19 @@ it('SONG-DND-042: dropping a whole group on a grouped shard commits its before p
   dragOver(target, dataTransfer, 201);
   fireEvent.drop(target, { dataTransfer });
   expect(laneNames(container, 'verse')).toEqual(['C', 'G', 'Dm', 'Em', 'Am', 'F']);
+});
+
+it('SONG-DND-042: whole-group reorder keeps moved members on the same chord row', async () => {
+  const container = await renderDragSong(true, true);
+  const dataTransfer = dragData();
+  fireEvent.dragStart(container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"]')!, { dataTransfer });
+  const target = container.querySelector('[data-section-id="verse"] [data-testid="right-hand-group"] [data-chord-index="2"]')!;
+  dragOver(target, dataTransfer, 201);
+  fireEvent.drop(target, { dataTransfer });
+  const movedGroup = container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"]')!;
+  const movedMembers = [...movedGroup.querySelectorAll('[data-chord-index]')];
+  expect(movedMembers).toHaveLength(2);
+  expect(movedMembers[0]?.closest('[data-chord-row]')).toBe(movedMembers[1]?.closest('[data-chord-row]'));
 });
 
 it.each([
