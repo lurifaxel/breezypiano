@@ -122,3 +122,12 @@ void test('SONG-DND-028: uses settled shard bounds during sibling slide animatio
   ];
   assert.deepEqual(chordLaneDropIntent(items, 380), { targetIndex: 2, position: 'before' });
 });
+
+void test('SONG-DND-044: self and invalid drops preserve noncontiguous order and group indexes', () => {
+  const groups = { left: [0, 2], right: [] };
+  for (const [source, target] of [[0, 0], [0, 2], [9, 1], [1, 9]]) {
+    assert.deepEqual(reorderChordItems(groups, 4, source!, target!), {
+      order: [0, 1, 2, 3], groups,
+    });
+  }
+});

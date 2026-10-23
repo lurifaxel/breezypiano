@@ -570,3 +570,7 @@ npm run verify
 
 Drag/drop, MIDI sequence editing, transpose persistence, and chord display remain
 manual view-level checks because their former browser journeys were removed.
+
+- [SONG-DND-042] Dropping a whole chord group commits the before/after insertion position shown by its reorder preview.
+- [SONG-DND-043] A chord group drag belongs to its source song and section; dropping in another section or song leaves both unchanged.
+- [SONG-DND-044] Self drops and invalid reorder targets preserve chord order and group membership, including noncontiguous groups.

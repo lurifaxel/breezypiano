@@ -1501,3 +1501,36 @@ export const InversionThemeTint: Story = {
     assertRequirement('PIA-33-APPEARANCE-019', Boolean(selectedInversion?.className.includes('data-[state=on]:bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))]')), 'The selected root inversion uses the active theme primary tint.');
   },
 };
+
+export const WholeGroupDropAfterChord: Story = {
+  beforeEach: () => resetStoryData(song('C G Am F Dm Em', { chordGroups: { left: [4, 5], right: [] } })),
+  play: async ({ canvasElement }) => {
+    await replayDragPath(canvasElement, '[data-testid="left-hand-group"]', (items) => {
+      const target = items[1]!.getBoundingClientRect();
+      return [{ x: target.right - 1, y: target.top + target.height / 2 }];
+    }, '[data-chord-index="1"]', true);
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const names = [...canvasElement.querySelectorAll('[data-lane-item] button:not([data-duration-handle])')].map((button) => button.textContent).filter(Boolean);
+    await expect(names, 'SONG-DND-042: whole-group drop follows its after preview').toEqual(['C', 'G', 'Dm', 'Em', 'Am', 'F']);
+  },
+};
+
+export const WholeGroupDropInOtherSection: Story = {
+  beforeEach: () => {
+    const fixture = song('C G Am F', { chordGroups: { left: [0, 1], right: [] } });
+    fixture.sections.push({ id: 'chorus', name: 'Chorus', progression: 'D A Bm G', chordGroups: { left: [0, 1], right: [] } });
+    return resetStoryData(fixture);
+  },
+  play: async ({ canvasElement }) => {
+    await waitForLane(canvasElement);
+    const names = () => [...canvasElement.querySelectorAll('[data-lane-item] button:not([data-duration-handle])')].map((button) => button.textContent).filter(Boolean);
+    const before = names();
+    const selector = '[data-section-id="chorus"] [data-chord-index="2"]';
+    await replayDragPath(canvasElement, '[data-section-id="verse"] [data-testid="left-hand-group"]', () => {
+      const target = canvasElement.querySelector(selector)!.getBoundingClientRect();
+      return [{ x: target.right - 1, y: target.top + target.height / 2 }];
+    }, selector, true);
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    await expect(names(), 'SONG-DND-043: foreign-section group drop preserves both sections').toEqual(before);
+  },
+};

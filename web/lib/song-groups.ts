@@ -176,7 +176,7 @@ export const reorderChordItems = (
   }
   const sourceItem = items.findIndex((item) => item.includes(sourceIndex));
   const targetItem = items.findIndex((item) => item.includes(targetIndex));
-  if (sourceItem < 0 || targetItem < 0 || sourceItem === targetItem) return { order: items.flat(), groups };
+  if (sourceItem < 0 || targetItem < 0 || sourceItem === targetItem) return { order: Array.from({ length: chordCount }, (_, index) => index), groups };
   const [moved] = items.splice(sourceItem, 1);
   const targetPosition = items.findIndex((item) => item.includes(targetIndex));
   const insertionPosition = position === 'auto'

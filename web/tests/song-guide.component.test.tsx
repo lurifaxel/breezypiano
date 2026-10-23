@@ -187,3 +187,62 @@ it('SONG-PLAY-037: clears a matched song release gate after switching songs', as
   ].find((button) => button.textContent?.trim() === 'G');
   expect(finalChord?.className).toContain('border-amber-200');
 });
+
+const renderDragSong = async (rightGroup = false) => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify([{
+    id: 'drag-song', title: 'Drag regression', artist: '', bpm: 120,
+    sections: [
+      { id: 'verse', name: 'Verse', progression: 'C G Am F Dm Em', chordGroups: { left: [4, 5], right: rightGroup ? [2, 3] : [] } },
+      { id: 'chorus', name: 'Chorus', progression: 'D A Bm G', chordGroups: { left: [0, 1], right: [] } },
+    ],
+  }]));
+  window.sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'drag-song', settingsReturnView: 'songs' }));
+  const { container } = render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  container.querySelectorAll<HTMLElement>('[data-lane-item]').forEach((element) => {
+    const left = Number(element.dataset.chordIndex) * 100;
+    element.getBoundingClientRect = () => ({ left, right: left + 80, top: 0, bottom: 40, width: 80, height: 40, x: left, y: 0, toJSON() {} });
+  });
+  return container;
+};
+
+const dragData = () => ({ setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' });
+const dragOver = (target: Element, dataTransfer: ReturnType<typeof dragData>, clientX: number) => {
+  const event = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX, clientY: 20 });
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+  fireEvent(target, event);
+};
+const laneNames = (container: HTMLElement, section: string) => [...container.querySelectorAll(`[data-section-id="${section}"] [data-lane-item] button:not([data-duration-handle])`)].map((button) => button.textContent).filter(Boolean);
+
+it('SONG-DND-042: whole-group drop commits the previewed after position', async () => {
+  const container = await renderDragSong();
+  const dataTransfer = dragData();
+  fireEvent.dragStart(container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"]')!, { dataTransfer });
+  const target = container.querySelector('[data-section-id="verse"] [data-chord-index="1"]')!;
+  dragOver(target, dataTransfer, 179);
+  fireEvent.drop(target, { dataTransfer });
+  expect(laneNames(container, 'verse')).toEqual(['C', 'G', 'Dm', 'Em', 'Am', 'F']);
+});
+
+it('SONG-DND-043: dropping a whole group in another section leaves both sections intact', async () => {
+  const container = await renderDragSong();
+  const before = [laneNames(container, 'verse'), laneNames(container, 'chorus')];
+  const dataTransfer = dragData();
+  fireEvent.dragStart(container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"]')!, { dataTransfer });
+  const target = container.querySelector('[data-section-id="chorus"] [data-chord-index="2"]')!;
+  dragOver(target, dataTransfer, 279);
+  fireEvent.drop(target, { dataTransfer });
+  expect([laneNames(container, 'verse'), laneNames(container, 'chorus')]).toEqual(before);
+});
+
+it('SONG-DND-042: dropping a whole group on a grouped shard commits its before preview', async () => {
+  const container = await renderDragSong(true);
+  const dataTransfer = dragData();
+  fireEvent.dragStart(container.querySelector('[data-section-id="verse"] [data-testid="left-hand-group"]')!, { dataTransfer });
+  const target = container.querySelector('[data-section-id="verse"] [data-testid="right-hand-group"] [data-chord-index="2"]')!;
+  dragOver(target, dataTransfer, 201);
+  fireEvent.drop(target, { dataTransfer });
+  expect(laneNames(container, 'verse')).toEqual(['C', 'G', 'Dm', 'Em', 'Am', 'F']);
+});
