@@ -317,7 +317,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-160: The inactive dictation control shows a neutral crossed microphone; active capture shows an amber microphone outline and translucent fill proportional to raw microphone input level. Silence leaves the control active without fill, and stopping capture clears the fill.
 - AI-CHAT-161: While an AI request is pending, the chat shows its thinking indicator; the composer never shows captions beside the microphone.
 - AI-CHAT-162: The microphone locally distinguishes listening below threshold, a brief above-threshold speech candidate, an active recording segment, and pending transcription; each state has an accessible label.
-- AI-CHAT-178: Typed, dictated, and in-progress user messages share the same blue style, and the chat keeps a small blank space after its latest message.
+- AI-CHAT-178: Typed, dictated, queued, and in-progress user messages share the same blue bubble and foreground text without shadows; the chat keeps a small blank space after its latest message.
 - AI-CHAT-116: The composer accepts PNG, JPEG, WebP, and GIF images through upload and clipboard paste, including image-only and mixed text-and-image messages.
 - AI-CHAT-117: The composer accepts up to four images per message, rejects unsupported or oversized images individually, and preserves valid images and draft text.
 - AI-CHAT-078: Selected images remain in the composer until submission and expose individual previews and removal controls.
@@ -478,8 +478,6 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-175: Queued voice turns resume when a request ends even if continuous listening remains active.
 - AI-CHAT-176: Image-only drafts can be submitted and queued while the AI handles another request.
 - AI-CHAT-177: Draining queued text preserves the retry target and attachment cleanup state of a failed earlier turn.
-- AI-CHAT-178: Typed, dictated, and queued user messages use the same established blue bubble styling and foreground text.
-- AI-CHAT-178: User message text uses the app foreground color while preserving its existing background; assistant messages and thinking indicators have no individual box or background.
 - AI-CHAT-179: Inline AI pianos and sequence examples have no individual card background or border.
 - AI-CHAT-181: The AI chat composer has no divider line above its text box.
 - AI-CHAT-182: Inline AI piano playback controls sit beside exercise names and appear on hover or keyboard focus. Controls remain visible and tappable on devices without hover.

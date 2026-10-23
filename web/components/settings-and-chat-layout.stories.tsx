@@ -89,7 +89,7 @@ export const UserMessageBubble: Story = {
           </article>
           <div
             data-testid="user-message"
-            className="ml-auto w-fit max-w-[85%] rounded-2xl bg-sky-300/15 px-4 py-3 text-[15px] leading-6 text-foreground shadow-lg shadow-sky-950/20"
+            className="ml-auto w-fit max-w-[85%] rounded-2xl bg-sky-300/15 px-4 py-3 text-[15px] leading-6 text-foreground"
           >
             ah, push it then
           </div>

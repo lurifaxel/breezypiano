@@ -214,6 +214,7 @@ describe('AI-CHAT-148/178: busy composer controls and blue user message styling'
     const typedUserBubble = screen.getByText('First request').closest('[data-testid="user-message"]')!;
     expect(typedUserBubble.className).toContain('bg-sky-300/15');
     expect(typedUserBubble.className).toContain('text-foreground');
+    expect(typedUserBubble.className).not.toMatch(/\bshadow/);
     expect(screen.queryByText('Thinking')).toBeNull();
     expect(screen.getByRole('button', { name: 'Start transcription' }).parentElement?.querySelector('output')).toBeNull();
 
@@ -223,6 +224,10 @@ describe('AI-CHAT-148/178: busy composer controls and blue user message styling'
 
     expect(await screen.findByText('Next request')).toBeTruthy();
     expect(screen.getByText('Queued')).toBeTruthy();
+    const queuedUserBubble = screen.getByTestId('queued-message');
+    expect(queuedUserBubble.className).toContain('bg-sky-300/15');
+    expect(queuedUserBubble.className).toContain('text-foreground');
+    expect(queuedUserBubble.className).not.toMatch(/\bshadow/);
     expect(activeSignals[0]?.aborted).toBe(false);
     expect(screen.getByRole('button', { name: 'Stop AI request' })).toBeTruthy();
 
@@ -428,6 +433,7 @@ describe('SONG-DELETE-003/AI-CHAT-178: voice input callbacks and blue user messa
     const dictatedUserBubble = screen.getByText('delete song').closest('[data-testid="user-message"]')!;
     expect(dictatedUserBubble.className).toContain('bg-sky-300/15');
     expect(dictatedUserBubble.className).toContain('text-foreground');
+    expect(dictatedUserBubble.className).not.toMatch(/\bshadow/);
     expect(screen.queryByRole('status', { name: 'Dictation in progress' })).toBeNull();
   });
 });
