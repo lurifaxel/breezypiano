@@ -108,6 +108,26 @@ try {
     console.log(`PASS: ${story} ${primary ? 'primary highlights respond to native hover' : 'native hover pixels match across themes'}`);
     await page.close();
   }
+  const touchPage = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await touchPage.goto(`${baseUrl}/iframe.html?id=ai-coach-inline-practice--touch-playback-controls&viewMode=story`);
+  await touchPage.locator('[data-testid="ai-sequence-visual"]').waitFor();
+  assert.equal(await touchPage.evaluate(() => matchMedia('(hover: none)').matches), true);
+  const chordPlay = touchPage.getByRole('button', { name: 'Play C chord', exact: true });
+  const sequencePlay = touchPage.getByRole('button', { name: 'Replay Five-finger warm-up', exact: true });
+  const sequenceRestart = touchPage.getByRole('button', { name: 'Restart Five-finger warm-up', exact: true });
+  for (const button of [chordPlay, sequencePlay, sequenceRestart]) {
+    const style = await button.evaluate((element) => ({ opacity: getComputedStyle(element).opacity, pointer: getComputedStyle(element).pointerEvents }));
+    assert.deepEqual(style, { opacity: '1', pointer: 'auto' }, 'AI-CHAT-182: playback controls stay visible and tappable without hover');
+  }
+  await touchPage.locator('#storybook-root').screenshot({ path: resolve(output, 'touch-playback-controls.png') });
+  await chordPlay.tap();
+  await touchPage.locator('[data-testid="ai-chord-visual"] [data-active="true"]').first().waitFor();
+  await sequencePlay.tap();
+  await touchPage.getByRole('button', { name: 'Pause Five-finger warm-up', exact: true }).waitFor();
+  await sequenceRestart.tap();
+  await touchPage.getByRole('button', { name: 'Pause Five-finger warm-up', exact: true }).waitFor();
+  console.log('PASS: AI piano playback controls respond to native touch');
+  await touchPage.close();
 } finally {
   await browser?.close();
   await service.stop();

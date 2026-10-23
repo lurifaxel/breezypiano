@@ -107,6 +107,10 @@ export const MessageHoverDoesNotHoverKeyboard: Story = {
   },
 };
 
+export const TouchPlaybackControls: Story = {
+  render: () => <div data-app-shell className="space-y-4"><AiVisualCard visual={chord} /><AiVisualCard visual={warmup} /></div>,
+};
+
 export const InlinePianosHaveNoBackground: Story = {
   render: () => <div data-app-shell className="space-y-4"><AiVisualCard visual={chord} /><AiVisualCard visual={warmup} /></div>,
   play: async ({ canvasElement }) => {

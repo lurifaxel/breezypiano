@@ -474,7 +474,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-178: User message text uses the app foreground color while preserving its existing background; assistant messages and thinking indicators have no individual box or background.
 - AI-CHAT-179: Inline AI pianos and sequence examples have no individual card background or border.
 - AI-CHAT-181: The AI chat composer has no divider line above its text box.
-- AI-CHAT-182: Inline AI piano playback controls sit beside exercise names and appear on hover or keyboard focus.
+- AI-CHAT-182: Inline AI piano playback controls sit beside exercise names and appear on hover or keyboard focus. Controls remain visible and tappable on devices without hover.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
