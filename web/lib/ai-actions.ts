@@ -2,7 +2,7 @@ import { normalizeSpotifyTrackUrl } from './spotify.ts';
 import { parseSongKey } from './song-chord-overview.ts';
 import { progressionChordCount } from './song-edit.ts';
 
-export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
+export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'aiTranscriptionProvider' | 'sidebarCollapsed';
 
 export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
@@ -29,7 +29,7 @@ export type AiAction =
   | { type: 'group_chords'; songId: string; sectionId: string; firstIndex: number; secondIndex: number }
   | { type: 'select_chord'; chord: string }
   | { type: 'play_chord'; chord: string }
-  | { type: 'set_preference'; name: AiPreferenceName; value: boolean }
+  | { type: 'set_preference'; name: AiPreferenceName; value: boolean | 'openai' | 'voxtral' | 'browser' }
   | { type: 'set_song_bpm'; songId: string; bpm: number }
   | { type: 'set_song_playback'; songId: string; playing: boolean }
   | { type: 'set_song_playing'; songId: string; playing: boolean }
@@ -129,7 +129,9 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'group_chords': return `Group chords ${action.firstIndex + 1} and ${action.secondIndex + 1} in ${named(action.sectionId, 'section', action.songId)}`;
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
-    case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
+    case 'set_preference': return action.name === 'aiTranscriptionProvider'
+      ? `Set chat transcription to ${action.value === 'voxtral' ? 'Voxtral Mini Transcribe 3' : action.value === 'browser' ? 'browser speech recognition' : 'OpenAI'}`
+      : `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
     case 'set_song_bpm': return `Set ${named(action.songId, 'song')} tempo to ${action.bpm} BPM`;
     case 'set_song_playback': return `${action.playing ? 'Start' : 'Stop'} song playback`;
     case 'set_song_playing': return `${action.playing ? 'Start' : 'Stop'} song playback`;
@@ -217,6 +219,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'reorder_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.sourceIndex) && Number.isInteger(action.targetIndex) && (action.position === undefined || action.position === 'before' || action.position === 'after')) return value as AiAction;
   if (action.type === 'group_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.firstIndex) && Number.isInteger(action.secondIndex)) return value as AiAction;
   if ((action.type === 'select_chord' || action.type === 'play_chord') && typeof action.chord === 'string') return value as AiAction;
+  if (action.type === 'set_preference' && action.name === 'aiTranscriptionProvider' && ['openai', 'voxtral', 'browser'].includes(String(action.value))) return value as AiAction;
   if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'sidebarCollapsed'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
   if (action.type === 'set_song_bpm' && typeof action.songId === 'string' && Number.isInteger(action.bpm) && (action.bpm as number) >= 40 && (action.bpm as number) <= 240) return value as AiAction;
   if (action.type === 'set_song_playback' && typeof action.songId === 'string' && typeof action.playing === 'boolean') return value as AiAction;

@@ -34,6 +34,7 @@ import { VoiceInputButton } from './voice-input-button';
 import { dispatchAiCoachAction, performVoiceDialogAction, voiceActionForLocalTrace, voiceCommandSucceeded, voiceDecisionMetric, voiceDialogContext, voiceRoutingTrace, type VoiceDecision } from '@/lib/voice-command';
 import { getVoiceTraceVisibility, subscribeVoiceTraceVisibility } from '@/lib/voice-trace-visibility';
 import { getVoiceClipCapture } from '@/lib/voice-clip-capture-setting';
+import type { TranscriptionProvider } from '@/lib/ai-transcription-provider';
 
 type Citation = { url: string; title?: string };
 
@@ -49,6 +50,8 @@ type AiCoachProps = {
   apiKey: string;
   aiVoiceEnabled: boolean;
   aiTranscriptionEnabled: boolean;
+  transcriptionProvider?: TranscriptionProvider;
+  mistralApiKey?: string;
   aiRealtimeEnabled: boolean;
   autoSendEnabled: boolean;
   midiActive: boolean;
@@ -364,7 +367,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, describeActionForConfirmation, onVoiceConfirmation, onConfirmationPendingChange, voiceConfirmationToken, onReadCapability, activityEnabled = true, activityUserId, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, transcriptionProvider = 'openai', mistralApiKey = '', aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, describeActionForConfirmation, onVoiceConfirmation, onConfirmationPendingChange, voiceConfirmationToken, onReadCapability, activityEnabled = true, activityUserId, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -1251,7 +1254,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     captureNode.connect(silenceGain).connect(audioContext.destination);
     voiceCaptureNodeRef.current = captureNode;
     captureNode.onprocessorerror = () => {
-      logAppEvent('ai.transcription.failed', { voiceSessionId, provider: 'openai', stage: 'capture_processor', errorName: 'AudioWorkletError' }, 'warn');
+      logAppEvent('ai.transcription.failed', { voiceSessionId, provider: transcriptionProvider, stage: 'capture_processor', errorName: 'AudioWorkletError' }, 'warn');
       stopTranscription('capture_failure');
       setError(transcriptionRetryMessage);
     };
@@ -1297,7 +1300,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           audioBytes = audio.size;
           audioType = audio.type;
           const form = new FormData();
-          form.set('apiKey', apiKey);
+          form.set('apiKey', transcriptionProvider === 'voxtral' ? mistralApiKey : apiKey);
+          form.set('provider', transcriptionProvider);
           form.set('file', audio);
           form.set('clipId', clipId);
           const language = isSupportedTranscriptionLanguage(navigator.language);
@@ -1337,7 +1341,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     submitVoiceClipRef.current = submitClip;
     shouldKeepListeningRef.current = true;
     setListening(true);
-    logAppEvent('ai.transcription.started', { voiceSessionId, provider: 'openai', capture: 'local_pcm' });
+    logAppEvent('ai.transcription.started', { voiceSessionId, provider: transcriptionProvider, capture: 'local_pcm' });
     captureNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
       if (!shouldKeepListeningRef.current || voiceCaptureNodeRef.current !== captureNode) return;
       const samples = event.data instanceof Float32Array ? event.data : new Float32Array(event.data as unknown as ArrayBuffer);
@@ -1380,7 +1384,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         setListening(false);
         setError(isActionableTranscriptionFailure(undefined, undefined, error instanceof Error ? error.name : undefined) ?? transcriptionRetryMessage);
         setOpen(true);
-        logAppEvent('ai.transcription.failed', { voiceSessionId, provider: 'openai', stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
+      logAppEvent('ai.transcription.failed', { voiceSessionId, provider: transcriptionProvider, stage: 'capture_setup', errorName: error instanceof Error ? error.name : 'unknown' }, 'warn');
       });
       return;
     }

@@ -34,7 +34,7 @@ const hasActiveFrame = (samples: Float32Array) => {
   return false;
 };
 
-void test('SETTINGS-16/AI-TRANSCRIBE-001: OpenAI transcription defaults on unless explicitly disabled', () => {
+void test('AI-TRANSCRIBE-054/001: OpenAI transcription remains the default for legacy preferences', () => {
   assert.equal(isOpenAiTranscriptionEnabled(undefined), true);
   assert.equal(isOpenAiTranscriptionEnabled(true), true);
   assert.equal(isOpenAiTranscriptionEnabled(false), false);

@@ -16,6 +16,7 @@ import { DiagnosticsSettingsPanel } from './diagnostics-settings-panel';
 import { AccountAuthDialog } from './account-auth-dialog';
 import { SidebarAccountMenu } from './sidebar-account-menu';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
+import { TranscriptionProviderSetting } from './transcription-provider-setting';
 
 const meta = {
   title: 'App/Navigation and Chat Layout',
@@ -196,6 +197,13 @@ export const AiSettings: Story = {
     const page = within(document.body);
     await expect(await page.findByRole('dialog')).toBeInTheDocument();
     await expect(page.getByRole('heading', { name: 'AI settings' })).toBeInTheDocument();
+    const provider = page.getByRole('combobox', { name: 'Chat transcription provider' });
+    await expect(provider, 'AI-TRANSCRIBE-054: settings show the selected transcription provider').toHaveValue('voxtral');
+    await expect(page.getByLabelText('Mistral API key'), 'AI-TRANSCRIBE-056: Voxtral reveals its local API key field').toBeInTheDocument();
+    await fireEvent.change(provider, { target: { value: 'browser' } });
+    await expect(page.queryByLabelText('Mistral API key')).not.toBeInTheDocument();
+    await fireEvent.change(provider, { target: { value: 'voxtral' } });
+    await expect(page.getByLabelText('Mistral API key')).toBeInTheDocument();
   },
 };
 
@@ -337,6 +345,8 @@ function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = fal
   accountCarryoverRequired?: boolean;
 }) {
   const [section, setSection] = useState<'general' | 'appearance' | 'midi' | 'ai' | 'shortcuts' | 'diagnostics'>(initialSection);
+  const [transcriptionProvider, setTranscriptionProvider] = useState<'openai' | 'voxtral' | 'browser'>('voxtral');
+  const [mistralApiKey, setMistralApiKey] = useState('mistral-example-key');
   const [showCarryover] = useState(accountCarryoverRequired);
   const title =
     section === 'general'
@@ -454,17 +464,7 @@ function SettingsMenuStory({ initialSection = 'general', accountSyncFailed = fal
                     <span className="block size-4 rounded-full bg-white" />
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-5">
-                  <div>
-                    <p className="font-medium">OpenAI transcription</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Send microphone dictation to OpenAI. Turn this off to use browser speech recognition.
-                    </p>
-                  </div>
-                  <span className="h-5 w-9 rounded-full bg-amber-300 p-0.5" aria-label="OpenAI transcription enabled by default">
-                    <span className="ml-4 block size-4 rounded-full bg-white" />
-                  </span>
-                </div>
+                <div className="py-5"><TranscriptionProviderSetting provider={transcriptionProvider} mistralApiKey={mistralApiKey} onProviderChange={setTranscriptionProvider} onMistralApiKeyChange={setMistralApiKey} /></div>
                 <div className="flex items-center justify-between py-5">
                   <div>
                     <p className="font-medium">Auto-send dictated messages</p>

@@ -53,6 +53,12 @@ void test('AI-SAFETY-005: rejects incomplete or unknown actions', () => {
   assert.equal(validateAiAction({ type: 'edit_song_chord', songId: 's', sectionId: 'x', chordIndex: '0', chord: 'C' }), null);
 });
 
+void test('AI-TRANSCRIBE-057: lets the voice coach select a supported transcription provider', () => {
+  const action = { type: 'set_preference', name: 'aiTranscriptionProvider', value: 'voxtral' } as const;
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(validateAiAction({ type: 'set_preference', name: 'aiTranscriptionProvider', value: 'other' }), null);
+});
+
 void test('SONG-PLAY-026: voice actions explicitly control playback and wait mode', () => {
   for (const action of [
     { type: 'set_song_playing', songId: 'song-1', playing: true },

@@ -128,6 +128,8 @@ export const writeBrowserData = async (data: BrowserDataWrite) => {
     const localSettings = data.settings as Record<string, unknown>;
     const values: Partial<Record<StoreName, unknown>> = { ...data, credentials: {
       openAiKey: localSettings.openAiKey,
+      mistralApiKey: localSettings.mistralApiKey,
+      aiTranscriptionProvider: localSettings.aiTranscriptionProvider,
       selectedMidiInputId: localSettings.selectedMidiInputId,
       selectedMidiOutputId: localSettings.selectedMidiOutputId,
     } };

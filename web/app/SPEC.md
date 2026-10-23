@@ -365,6 +365,11 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-030: Continuous dictation buffers audio locally, creates clips only after speech crosses the activity threshold, includes 150 ms before speech onset and after the final speech frame, and trims other leading and trailing silence.
 - AI-TRANSCRIBE-031: A clip ends after one second below the speech threshold; shorter pauses remain inside the clip, and clips split at 15 seconds without stopping microphone listening.
 - AI-TRANSCRIBE-053: The chat shows an in-progress dictated message only after an OpenAI speech clip begins uploading; browser recognition interim results never create chat messages.
+- AI-TRANSCRIBE-054: Users can choose OpenAI, Voxtral Mini Transcribe 3, or browser speech recognition for chat dictation; the choice is saved locally, OpenAI remains the default, and legacy settings retain their prior provider behavior.
+- AI-TRANSCRIBE-055: OpenAI and Voxtral dictation upload captured speech clips through the server route with the selected provider and preferred language, while browser recognition stays local.
+- AI-TRANSCRIBE-056: Voxtral Mini Transcribe 3 uses a Mistral API key stored only in browser-local credentials and never included in account synchronization.
+- AI-TRANSCRIBE-057: Users can switch the saved chat transcription provider by voice among OpenAI, Voxtral Mini Transcribe 3, and browser speech recognition.
+- AI-EVAL-TRANSCRIBE-001: An opt-in live evaluation compares selected STT providers on English and Swedish reference phrases by word error rate, character error rate, and request latency.
 - AI-TRANSCRIBE-011: While dictation is active, voice commands can operate the current modal or popup using its available buttons and inputs, including choosing, entering text, confirming, cancelling, or dismissing.
 - AI-TRANSCRIBE-012: Each voice-routing decision records latency and whether it became an app action, chat reply, no response, failure, or noise discard; standard telemetry omits dictated text while localhost request traces retain it.
 - AI-TRANSCRIBE-013: Voice routing can use the server-configured OpenAI or Jev implementation; Jev receives only the latest utterance and state required for supported action selection.

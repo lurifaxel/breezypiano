@@ -6,7 +6,7 @@ import { denormalizeAccountRows, saveAccountData } from '../lib/supabase-account
 import { normalizeScoreDraft } from '../lib/score-graph.ts';
 import { projectScoreToSongSections } from '../lib/score-song-storage.ts';
 
-void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', () => {
+void test('ACCOUNT-003/017/018/AI-TRANSCRIBE-054/056: provider choice and browser API keys stay local', () => {
   const scoreResult = normalizeScoreDraft({ title: 'Autumn Leaves', artist: 'Joseph Kosma', sections: [] });
   assert.equal(scoreResult.ok, true);
   if (!scoreResult.ok) return;
@@ -29,7 +29,7 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
       messages: [{ id: 'message-1', role: 'user', content: 'Help', createdAt: 2 }],
     }],
     memories: [{ id: 'memory-1', category: 'goal', content: 'Learn jazz', createdAt: 1, updatedAt: 2 }],
-    settings: { showNoteNames: true, pinnedChordVoicings: { 'Am/C': [72, 76, 81] }, openAiKey: 'browser-secret' },
+    settings: { showNoteNames: true, pinnedChordVoicings: { 'Am/C': [72, 76, 81] }, openAiKey: 'browser-secret', mistralApiKey: 'mistral-browser-secret', aiTranscriptionProvider: 'voxtral' },
   });
 
   assert.equal(rows.userSettings[0]?.show_note_names, true);
@@ -41,6 +41,8 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
   assert.equal((rows.messages[0]?.payload as { content?: unknown } | undefined)?.content, 'Help');
   assert.equal(rows.memories[0]?.content, 'Learn jazz');
   assert.equal('openAiKey' in (rows.userSettings[0] ?? {}), false);
+  assert.equal('mistralApiKey' in (rows.userSettings[0] ?? {}), false);
+  assert.equal('aiTranscriptionProvider' in (rows.userSettings[0] ?? {}), false);
 
   const databaseRows = JSON.parse(JSON.stringify(rows)) as typeof rows;
   const restored = denormalizeAccountRows(databaseRows);

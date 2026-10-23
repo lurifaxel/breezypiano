@@ -35,10 +35,11 @@
 - SETTINGS-13: Settings provides an OpenAI API key field with replace and clear controls, and persists the value in browser storage.
 - SETTINGS-14: Development Diagnostics explains that detailed local events and AI traces appear in the console and are archived automatically with credential redaction.
 - SETTINGS-15: Settings provides an AI voice toggle that is off by default and persists after reload.
-- SETTINGS-16: Settings provides an OpenAI transcription toggle that is on by default, can be disabled, and persists the preference after reload.
+- SETTINGS-16: Settings provides a saved chat transcription provider, defaulting to OpenAI, with browser speech recognition available as an alternative.
 - SETTINGS-17: Settings explains the computer piano shortcuts, including the Alt/Option key requirement and the Shift semitone modifier.
 - SETTINGS-18: Settings places the AI voice toggle inside the main settings card.
-- SETTINGS-19: Settings places the OpenAI transcription toggle inside the main settings card.
+- SETTINGS-19: Settings places the chat transcription provider selector inside the main settings card.
+- SETTINGS-67: Settings lets users select OpenAI, Voxtral Mini Transcribe 3, or browser speech recognition for chat dictation, and stores provider credentials locally.
 - SETTINGS-20: Settings places the OpenAI real-time voice toggle inside the main settings card.
 - PIA-10-SETTINGS-001: Settings is organized into General, MIDI, AI, and Keyboard menus.
 - PIA-10-SETTINGS-002: Selecting a settings menu shows its named settings section.
