@@ -478,6 +478,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-175: Queued voice turns resume when a request ends even if continuous listening remains active.
 - AI-CHAT-176: Image-only drafts can be submitted and queued while the AI handles another request.
 - AI-CHAT-177: Draining queued text preserves the retry target and attachment cleanup state of a failed earlier turn.
+- AI-CHAT-178: Typed, dictated, and queued user messages use the same established blue bubble styling and foreground text.
 - AI-CHAT-178: User message text uses the app foreground color while preserving its existing background; assistant messages and thinking indicators have no individual box or background.
 - AI-CHAT-179: Inline AI pianos and sequence examples have no individual card background or border.
 - AI-CHAT-181: The AI chat composer has no divider line above its text box.

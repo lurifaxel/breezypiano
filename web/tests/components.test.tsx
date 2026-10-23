@@ -192,7 +192,7 @@ describe('AI-CHAT-159: composer textarea surface', () => {
   });
 });
 
-describe('AI-CHAT-148: busy composer send and stop controls', () => {
+describe('AI-CHAT-148/178: busy composer controls and blue user message styling', () => {
   it('queues a submitted draft without stopping the active request and shows Stop after the draft clears', async () => {
     const activeSignals: AbortSignal[] = [];
     let finishFirstRequest: ((response: Response) => void) | undefined;
@@ -211,6 +211,9 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Message AI coach' }), { target: { value: 'First request' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await screen.findByRole('button', { name: 'Stop AI request' });
+    const typedUserBubble = screen.getByText('First request').closest('[data-testid="user-message"]')!;
+    expect(typedUserBubble.className).toContain('bg-sky-300/15');
+    expect(typedUserBubble.className).toContain('text-foreground');
     expect(screen.queryByText('Thinking')).toBeNull();
     expect(screen.getByRole('button', { name: 'Start transcription' }).parentElement?.querySelector('output')).toBeNull();
 
@@ -388,7 +391,7 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
   });
 });
 
-describe('SONG-DELETE-003: active voice input uses current confirmation callbacks', () => {
+describe('SONG-DELETE-003/AI-CHAT-178: voice input callbacks and blue user message styling', () => {
   it('routes a transcript through the latest deletion callback after the dialog context changes', async () => {
     class FakeRecognition {
       static instance: FakeRecognition | undefined;
@@ -422,6 +425,9 @@ describe('SONG-DELETE-003: active voice input uses current confirmation callback
     expect(staleCallback).not.toHaveBeenCalled();
     expect(currentCallback).toHaveBeenCalledWith('delete song');
     expect(screen.getByText('delete song')).toBeTruthy();
+    const dictatedUserBubble = screen.getByText('delete song').closest('[data-testid="user-message"]')!;
+    expect(dictatedUserBubble.className).toContain('bg-sky-300/15');
+    expect(dictatedUserBubble.className).toContain('text-foreground');
     expect(screen.queryByRole('status', { name: 'Dictation in progress' })).toBeNull();
   });
 });

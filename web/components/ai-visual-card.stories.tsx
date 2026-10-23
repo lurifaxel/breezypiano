@@ -210,7 +210,7 @@ export const ConversationAfterPractice: Story = {
     <div data-app-shell className="mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-white/10 bg-zinc-950 p-4 text-sm text-foreground">
       <div
         data-testid="chat-message"
-        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-foreground"
+        className="ml-auto w-fit max-w-[85%] rounded-xl bg-sky-300/15 px-4 py-3 text-foreground shadow-lg shadow-sky-950/20"
       >
         Can you give me a gentle warm-up for my right hand?
       </div>
@@ -232,7 +232,7 @@ export const ConversationAfterPractice: Story = {
       </AiVisualFeedbackContext.Provider>
       <div
         data-testid="chat-message"
-        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-foreground"
+        className="ml-auto w-fit max-w-[85%] rounded-xl bg-sky-300/15 px-4 py-3 text-foreground shadow-lg shadow-sky-950/20"
       >
         That felt good. Can I try something a little harder?
       </div>
@@ -244,7 +244,7 @@ export const ConversationAfterPractice: Story = {
       </div>
       <div
         data-testid="chat-message"
-        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-foreground"
+        className="ml-auto w-fit max-w-[85%] rounded-xl bg-sky-300/15 px-4 py-3 text-foreground shadow-lg shadow-sky-950/20"
       >
         I missed the last note. I will try it again more slowly.
       </div>
