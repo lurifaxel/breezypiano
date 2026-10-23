@@ -145,5 +145,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Compare piano hover colors across themes
         run: npm run test:piano-hover
+      - name: Test adding chords to empty songs
+        run: npm run test:storybook -- --stories songs-chord-shard-drag-and-drop--empty-song-shows-blank-section,songs-chord-shard-drag-and-drop--new-song-overview-starts-collapsed
       - name: Test mid-drag group interactions
         run: npm run test:storybook -- --stories songs-chord-shard-drag-and-drop--mid-drag-reorder-inside-group,songs-chord-shard-drag-and-drop--mid-drag-move-shard-out-of-group,songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-onto-single-chord,songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-dropped-before-group-preview,songs-chord-shard-drag-and-drop--mid-drag-grouped-shard-group-preview-collapses-source,songs-chord-shard-drag-and-drop--mid-drag-ungroup-shard-inside-compact-repeat,songs-chord-shard-drag-and-drop--mid-drag-group-preview-does-not-leak-to-next-chord
