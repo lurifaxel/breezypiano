@@ -114,11 +114,14 @@ export const reorderChordInHand = (
   hand: ChordHand,
   fromPosition: number,
   toPosition: number,
+  position: 'before' | 'after' | 'auto' = 'auto',
 ): ChordHandGroups => {
   const next = [...normalizeChordHandGroups(groups)[hand]];
   const [moved] = next.splice(fromPosition, 1);
   if (moved === undefined) return groups;
-  next.splice(Math.max(0, Math.min(toPosition, next.length)), 0, moved);
+  const insertionPosition = position === 'auto' ? toPosition
+    : toPosition - (fromPosition < toPosition ? 1 : 0) + (position === 'after' ? 1 : 0);
+  next.splice(Math.max(0, Math.min(insertionPosition, next.length)), 0, moved);
   return { ...groups, [hand]: next };
 };
 
@@ -176,7 +179,7 @@ export const reorderChordItems = (
   }
   const sourceItem = items.findIndex((item) => item.includes(sourceIndex));
   const targetItem = items.findIndex((item) => item.includes(targetIndex));
-  if (sourceItem < 0 || targetItem < 0 || sourceItem === targetItem) return { order: items.flat(), groups };
+  if (sourceItem < 0 || targetItem < 0 || sourceItem === targetItem) return { order: Array.from({ length: chordCount }, (_, index) => index), groups };
   const [moved] = items.splice(sourceItem, 1);
   const targetPosition = items.findIndex((item) => item.includes(targetIndex));
   const insertionPosition = position === 'auto'
