@@ -85,6 +85,9 @@
 
 ## Marketing landing page
 
+- LEGAL-001: Public Terms of Service and Privacy Policy pages are available at `/terms` and `/privacy`, linked from the marketing footer, and identify the app's data practices and third-party providers.
+- LEGAL-002: The Privacy Policy describes Google sign-in data, local and account storage, AI and voice processing, Spotify, diagnostics, and deletion requests.
+
 - LANDING-017: The marketing page uses an editorial ivory-and-blue layout with an illustrated C major keyboard, in-page practice navigation, and distinct Explore, Practice, and Coach sections. Visual hierarchy and responsive layout are checked manually in desktop and mobile screenshots; section navigation and illustration accessibility have component coverage.
 
 - PIA-33-LANDING-001: The marketing page uses the app's warm ivory surfaces and blue primary accent.

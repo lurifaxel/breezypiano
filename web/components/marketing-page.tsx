@@ -339,7 +339,11 @@ export function MarketingPage({ appHref }: { appHref: string }) {
           Breezy Piano.
         </Link>
         <span>A joyful place to find your sound.</span>
-        <span>© {new Date().getFullYear()} Breezy Piano</span>
+        <div className="marketing-footer-links">
+          <Link href="/terms">Terms</Link>
+          <Link href="/privacy">Privacy</Link>
+          <span>© {new Date().getFullYear()} Breezy Piano</span>
+        </div>
       </footer>
     </main>
   );
