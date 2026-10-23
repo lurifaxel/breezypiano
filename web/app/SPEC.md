@@ -83,6 +83,8 @@
 
 ## Marketing landing page
 
+- LANDING-017: The marketing page uses an editorial ivory-and-blue layout with an illustrated C major keyboard, in-page practice navigation, and distinct Explore, Practice, and Coach sections. Visual hierarchy and responsive layout are checked manually in desktop and mobile screenshots; section navigation and illustration accessibility have component coverage.
+
 - PIA-33-LANDING-001: The marketing page uses the app's warm ivory surfaces and blue primary accent.
 
 - LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
