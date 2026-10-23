@@ -15,8 +15,18 @@ type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
 
+export const PrimaryHighlightedKeys: Story = {
+  args: { activeNotes: [60, 61, 64] },
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  play: async ({ canvasElement }) => {
+    const keys = canvasElement.querySelectorAll('[data-active="true"]');
+    await expect(keys, 'GLOBAL-KEYBOARD-017: primary highlights include white and black keys').toHaveLength(3);
+  },
+};
+
 export const HoveredKey: Story = {
   args: { activeNotes: [], previewNotes: [60, 61, 64] },
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
   beforeEach: () => {
     applyAppearanceTheme(document, 'dark');
     return () => applyAppearanceTheme(document, 'light');

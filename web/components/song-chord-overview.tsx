@@ -6,7 +6,7 @@ import { ChevronDown } from 'lucide-react';
 import { parseSongKey, type SongChordOverviewItem } from '@/lib/song-chord-overview';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
-import { blackPianoKeyHover, blackPianoKeyLabelHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
+import { blackPianoKeyHover, blackPianoKeyLabelHover, primaryPianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
@@ -139,9 +139,9 @@ export function SongChordOverview({
                   data-midi={midi}
                   data-active={active ? 'true' : undefined}
                   className={cn(
-                    cn('group/piano-key relative flex-none rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100', whitePianoKeyHover, standardPianoWhiteKeyWidthClass),
+                    cn('group/piano-key relative flex-none rounded-b-[2px] border border-stone-300 bg-white bg-linear-to-b from-white to-stone-100', active ? primaryPianoKeyHover : whitePianoKeyHover, standardPianoWhiteKeyWidthClass),
                     active &&
-                      'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-8px_12px_rgb(245_158_11/35%)]',
+                      'border-amber-300 bg-linear-to-b from-amber-100 to-amber-400 shadow-[inset_0_-8px_12px_rgb(245_158_11/35%)]',
                   )}
                 >
                   {showNoteNames ? (
@@ -164,9 +164,9 @@ export function SongChordOverview({
                   data-midi={midi}
                   data-active={active ? 'true' : undefined}
                   className={cn(
-                    cn('group/piano-key absolute top-0 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg', blackPianoKeyHover),
+                    cn('group/piano-key absolute top-0 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-linear-to-b from-zinc-700 via-zinc-900 to-black shadow-lg', active ? primaryPianoKeyHover : blackPianoKeyHover),
                     active &&
-                      'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_12px_rgb(245_158_11/55%)]',
+                      'border-amber-200 bg-linear-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_12px_rgb(245_158_11/55%)]',
                   )}
                   style={{
                     left: `${(precedingWhiteCount / rowWhiteKeys.length) * 100}%`,

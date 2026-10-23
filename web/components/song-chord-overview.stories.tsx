@@ -9,7 +9,7 @@ import { SongChordOverview } from './song-chord-overview';
 function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
   const [songKey, setSongKey] = useState('C');
   const overview = buildSongChordOverview(chordNames, songKey);
-  return <main data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
+  return <main data-app-shell data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
       <header className="mb-3"><h2 className="font-heading text-lg font-semibold">Autumn Leaves</h2><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></header>
         <SongChordOverview songKey={songKey} chords={overview.chords} range={overview} showNoteNames={showNoteNames} onSongKeyChange={setSongKey} />
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>

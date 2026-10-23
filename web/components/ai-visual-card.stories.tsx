@@ -84,6 +84,13 @@ export const ChordSuccess: Story = {
   ),
 };
 
+export const PrimaryHighlightedKeys: Story = {
+  render: () => <div data-app-shell><AiVisualCard visual={chord} userActiveNotes={[60, 61]} /></div>,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-active="true"]'), 'GLOBAL-KEYBOARD-017: held AI keys retain primary highlights').toHaveLength(2);
+  },
+};
+
 export const MessageHoverDoesNotHoverKeyboard: Story = {
   render: () => <div data-testid="assistant-message" className="group max-w-2xl rounded-xl bg-white/5 p-4"><p data-testid="message-copy">Try this C major chord.</p><AiVisualCard visual={chord} /></div>,
   play: async ({ canvasElement }) => {
@@ -101,7 +108,7 @@ export const MessageHoverDoesNotHoverKeyboard: Story = {
 };
 
 export const InlinePianosHaveNoBackground: Story = {
-  render: () => <div className="space-y-4"><AiVisualCard visual={chord} /><AiVisualCard visual={warmup} /></div>,
+  render: () => <div data-app-shell className="space-y-4"><AiVisualCard visual={chord} /><AiVisualCard visual={warmup} /></div>,
   play: async ({ canvasElement }) => {
     const keyboards = canvasElement.querySelectorAll<HTMLElement>('[aria-label$="AI keyboard"], [aria-label="AI sequence keyboard"]');
     await expect(keyboards).toHaveLength(2);

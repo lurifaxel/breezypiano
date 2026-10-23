@@ -24,6 +24,7 @@
     "screenshot": "node scripts/capture-ui.mjs",
     "screenshot:storybook": "node scripts/capture-storybook.mjs",
     "test:storybook": "node scripts/test-storybook.mjs",
+    "test:piano-hover": "node scripts/test-piano-hover.mjs",
     "test:voice-browser": "node scripts/test-voice-browser.mjs",
     "benchmark:falling-notes": "node scripts/benchmark-falling-notes.mjs",
     "verify:quick": "npm run test:unit && npm run lint",

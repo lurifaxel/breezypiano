@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { shouldRecenterKeyboard } from '@/lib/keyboard-navigation';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
-import { blackPianoKeyHover, blackPianoKeyLabelHover, greyBlackPianoKeyHover, greyWhitePianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
+import { blackPianoKeyHover, blackPianoKeyLabelHover, greyBlackPianoKeyHover, greyWhitePianoKeyHover, primaryPianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
 
 type PianoKeyboardProps = {
   activeNotes: number[];
@@ -205,19 +205,19 @@ export function PianoKeyboard({
                 </small>
               ) : null;
               const classNames = cn(
-        cn('group/piano-key relative rounded-b-[2px] border border-stone-300 bg-gradient-to-b from-white to-stone-100 transition-none sm:rounded-b-[3px]', greyed ? greyWhitePianoKeyHover : whitePianoKeyHover),
+        cn('group/piano-key relative rounded-b-[2px] border border-stone-300 bg-white bg-linear-to-b from-white to-stone-100 transition-none sm:rounded-b-[3px]', active ? primaryPianoKeyHover : greyed ? greyWhitePianoKeyHover : whitePianoKeyHover),
         fitToWidth ? 'min-w-0 flex-1' : `flex-none ${standardPianoWhiteKeyWidthClass}`,
                 interactive &&
                   'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-teal-500',
                 preview && !active &&
-                  'bg-gradient-to-b from-stone-100 to-stone-300/70',
+                  'bg-linear-to-b from-stone-100 to-stone-300/70',
                 active &&
-                  'border-amber-300 bg-gradient-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
+                  'border-amber-300 bg-linear-to-b from-amber-100 to-amber-400 shadow-[inset_0_-16px_24px_rgb(245_158_11/35%)]',
                 hint && !active && (guided
-                  ? 'bg-gradient-to-b from-stone-100 to-stone-300/70'
+                  ? 'bg-linear-to-b from-stone-100 to-stone-300/70'
                   : 'z-[1] border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[inset_0_0_18px_rgb(253_224_71/12%)]'),
                 played && !active &&
-                  'bg-gradient-to-b from-stone-200 to-stone-400/80',
+                  'bg-linear-to-b from-stone-200 to-stone-400/80',
                 played &&
                   (playedNotesStrong
                     ? 'ring-2 ring-inset ring-[var(--app-key-played-ring)] shadow-[0_0_24px_var(--app-key-played-glow)]'
@@ -269,18 +269,18 @@ export function PianoKeyboard({
             const center = centerNotes.includes(midi);
             const greyed = !active && (preview || (hint && guided) || played);
             const classNames = cn(
-              cn('group/piano-key absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-gradient-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]', greyed ? greyBlackPianoKeyHover : blackPianoKeyHover),
+              cn('group/piano-key absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-linear-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]', active ? primaryPianoKeyHover : greyed ? greyBlackPianoKeyHover : blackPianoKeyHover),
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
-                'bg-gradient-to-b from-stone-400 via-zinc-600 to-zinc-800',
+                'bg-linear-to-b from-stone-400 via-zinc-600 to-zinc-800',
               active &&
-                'border-amber-200 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
+                'border-amber-200 bg-linear-to-b from-amber-300 via-amber-500 to-amber-800 shadow-[0_0_22px_rgb(245_158_11/55%)]',
               hint && !active && (guided
-                ? 'bg-gradient-to-b from-stone-400 via-zinc-600 to-zinc-800'
+                ? 'bg-linear-to-b from-stone-400 via-zinc-600 to-zinc-800'
                 : 'border-yellow-300/85 ring-2 ring-inset ring-yellow-300/75 shadow-[0_0_14px_rgb(253_224_71/16%)]'),
               played && !active &&
-                'bg-gradient-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
+                'bg-linear-to-b from-stone-500/70 via-zinc-700/80 to-zinc-950/90',
               played &&
                 (playedNotesStrong
                   ? 'ring-2 ring-inset ring-[var(--app-key-played-ring)] shadow-[0_0_22px_var(--app-key-played-glow)]'
