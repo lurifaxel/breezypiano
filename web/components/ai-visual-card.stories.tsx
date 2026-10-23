@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent } from 'storybook/test';
 import { AiVisualCard, AiVisualFeedbackContext } from './ai-visual-card';
 import type { AiPracticeFeedback } from '@/lib/ai-practice';
 import { chatVisualKey, chatVisualState } from '@/lib/ai-chat';
+import { applyAppearanceTheme } from '@/lib/appearance-theme';
 import type { AiVisual } from '@/lib/ai-visuals';
 
 const chord: AiVisual = {
@@ -82,6 +84,58 @@ export const ChordSuccess: Story = {
   ),
 };
 
+export const PrimaryHighlightedKeys: Story = {
+  render: () => <div data-app-shell><AiVisualCard visual={chord} userActiveNotes={[60, 61]} /></div>,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-active="true"]'), 'GLOBAL-KEYBOARD-017: held AI keys retain primary highlights').toHaveLength(2);
+  },
+};
+
+export const MessageHoverDoesNotHoverKeyboard: Story = {
+  render: () => <div data-testid="assistant-message" className="group max-w-2xl rounded-xl bg-white/5 p-4"><p data-testid="message-copy">Try this C major chord.</p><AiVisualCard visual={chord} /></div>,
+  play: async ({ canvasElement }) => {
+    const message = canvasElement.querySelector<HTMLElement>('[data-testid="assistant-message"]');
+    const label = canvasElement.querySelector<HTMLElement>('[data-midi="60"] small');
+    await expect(message).not.toBeNull();
+    await expect(label).not.toBeNull();
+    const initialColor = getComputedStyle(label!).color;
+    await userEvent.hover(canvasElement.querySelector<HTMLElement>('[data-testid="message-copy"]')!);
+    await new Promise((resolve) => window.setTimeout(resolve, 200));
+    await expect(getComputedStyle(label!).color, 'GLOBAL-KEYBOARD-016: hovering the AI message alone must not emphasize a piano label').toBe(initialColor);
+    await expect(label!.parentElement).toHaveClass('group/piano-key');
+    await expect(label!).toHaveClass('group-hover/piano-key:text-stone-700');
+  },
+};
+
+export const TouchPlaybackControls: Story = {
+  render: () => <div data-app-shell className="space-y-4"><AiVisualCard visual={chord} /><AiVisualCard visual={warmup} /></div>,
+};
+
+export const InlinePianosHaveNoBackground: Story = {
+  render: () => <div data-app-shell className="space-y-4"><AiVisualCard visual={chord} /><AiVisualCard visual={warmup} /></div>,
+  play: async ({ canvasElement }) => {
+    const keyboards = canvasElement.querySelectorAll<HTMLElement>('[aria-label$="AI keyboard"], [aria-label="AI sequence keyboard"]');
+    await expect(keyboards).toHaveLength(2);
+    for (const keyboard of keyboards) {
+      await expect(getComputedStyle(keyboard).backgroundColor, 'AI-CHAT-179: inline AI pianos have no background fill').toBe('rgba(0, 0, 0, 0)');
+      await expect(keyboard, 'AI-CHAT-180: inline AI pianos disable their shadow').toHaveClass('shadow-none');
+      await expect(getComputedStyle(keyboard).boxShadow, 'AI-CHAT-180: inline AI pianos have no visible shadow').not.toContain('22px 55px');
+    }
+    const sequence = canvasElement.querySelector<HTMLElement>('[data-testid="ai-sequence-visual"]');
+    await expect(sequence?.className, 'AI-CHAT-179: inline AI piano examples have no card background or border').not.toMatch(/bg-|border|rounded-xl/);
+    const chordPlay = canvasElement.querySelector<HTMLElement>('[data-testid="ai-chord-visual"] button');
+    const sequencePlay = sequence?.querySelector<HTMLElement>('button');
+    await expect(chordPlay && getComputedStyle(chordPlay).opacity, 'AI-CHAT-182: chord controls start hidden').toBe('0');
+    await expect(sequencePlay && getComputedStyle(sequencePlay).opacity, 'AI-CHAT-182: sequence controls start hidden').toBe('0');
+    await expect(chordPlay, 'AI-CHAT-182: chord controls appear on piano hover').toHaveClass('group-hover/ai-visual:opacity-100');
+    await expect(chordPlay, 'AI-CHAT-182: chord controls appear on keyboard focus').toHaveClass('focus-visible:opacity-100');
+    await expect(sequencePlay, 'AI-CHAT-182: sequence controls appear on piano hover').toHaveClass('group-hover/ai-visual:opacity-100');
+    await expect(sequencePlay, 'AI-CHAT-182: sequence controls appear on keyboard focus').toHaveClass('focus-visible:opacity-100');
+    await userEvent.tab();
+    await expect(document.activeElement, 'AI-CHAT-182: keyboard navigation reaches the hidden chord control').toBe(chordPlay);
+  },
+};
+
 export const SequenceNearMiss: Story = {
   render: () => (
     <AiVisualFeedbackContext.Provider
@@ -148,17 +202,21 @@ export const MultipleExercisesWithFeedback: Story = {
 };
 
 export const ConversationAfterPractice: Story = {
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'dark');
+    return () => applyAppearanceTheme(document, 'light');
+  },
   render: () => (
-    <div className="mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-white/10 bg-zinc-950 p-4 text-sm text-foreground">
+    <div data-app-shell className="mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-white/10 bg-zinc-950 p-4 text-sm text-foreground">
       <div
         data-testid="chat-message"
-        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50"
+        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-foreground"
       >
         Can you give me a gentle warm-up for my right hand?
       </div>
       <div
         data-testid="chat-message"
-        className="mr-auto max-w-full rounded-xl bg-white/5 px-4 py-3"
+        className="mr-auto max-w-full text-foreground"
       >
         Absolutely. Start with this relaxed C major shape, then play it back
         slowly.
@@ -174,19 +232,19 @@ export const ConversationAfterPractice: Story = {
       </AiVisualFeedbackContext.Provider>
       <div
         data-testid="chat-message"
-        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50"
+        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-foreground"
       >
         That felt good. Can I try something a little harder?
       </div>
       <div
         data-testid="chat-message"
-        className="mr-auto max-w-full rounded-xl bg-white/5 px-4 py-3"
+        className="mr-auto max-w-full text-foreground"
       >
         Yes. Try this five-finger pattern next, keeping each note even.
       </div>
       <div
         data-testid="chat-message"
-        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-teal-50"
+        className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-300/15 px-4 py-3 text-foreground"
       >
         I missed the last note. I will try it again more slowly.
       </div>

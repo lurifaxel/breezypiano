@@ -22,7 +22,7 @@ const initialQueuedTurns = [
 
 function QueuedTurn({ text, index, onDelete, showDeleteControl = false }: { text: string; index: number; onDelete: () => void; showDeleteControl?: boolean }) {
   return (
-    <div data-testid="queued-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-9 text-zinc-300">
+    <div data-testid="queued-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 pr-9 text-zinc-100">
       <p className="whitespace-pre-wrap break-words">{text}</p>
       <span className="mt-1 block text-[11px] text-zinc-500">Queued</span>
       <Button type="button" variant="ghost" size="icon-sm" className={`absolute right-1 top-1 ${showDeleteControl ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100'}`} onClick={onDelete} aria-label={`Delete queued message ${index + 1}`} title="Delete queued message"><X className="size-3.5" /></Button>
@@ -60,14 +60,14 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
           <article className="mr-auto max-w-[85%] rounded-xl px-3 py-2 text-zinc-100">
             <p>Your last practice showed a steady pulse. Let’s build on that with a short C major progression.</p>
           </article>
-          <div data-testid="active-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-300">
+          <div data-testid="active-voice-message" className="group relative ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-100">
             <p className="whitespace-pre-wrap break-words pr-4">I’m ready. Help me make the next practice session more challenging.</p>
           </div>
-          {!confirmation ? <div className="mr-auto rounded-xl bg-white/5 px-3 py-2">
+          {!confirmation ? <div className="mr-auto">
             <span aria-label="AI response loading" className="ai-thinking-indicator" aria-live="polite"><span>•</span><span>•</span><span>•</span></span>
           </div> : null}
           {queuedTurns.map((turn, index) => <QueuedTurn key={turn.id} text={turn.text} index={index} showDeleteControl={showDeleteControl} onDelete={() => setQueuedTurns((current) => current.filter(({ id }) => id !== turn.id))} />)}
-          {dictating || dictationText ? <div data-testid="dictating-message" className="ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-300">{dictating ? <output aria-label="Dictation in progress" className="ai-thinking-indicator"><span>•</span><span>•</span><span>•</span></output> : dictationText}</div> : null}
+          {dictating || dictationText ? <div data-testid="dictating-message" className="ml-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-zinc-800/30 px-3 py-2 text-zinc-100">{dictating ? <output aria-label="Dictation in progress" className="ai-thinking-indicator"><span>•</span><span>•</span><span>•</span></output> : dictationText}</div> : null}
           {confirmation ? <dialog open aria-label="Confirm AI action" className="absolute left-1/2 top-1/2 m-0 w-[min(90%,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-300/30 bg-zinc-900 p-4 text-sm text-zinc-100 shadow-2xl">
             <p className="font-medium">Confirm action</p>
             <p className="mt-2 text-amber-50">Pin C major to your practice list?</p>
@@ -75,7 +75,7 @@ function QueuedChatFrame({ confirmation = false, showDeleteControl = false, spok
           </dialog> : null}
         </section>
 
-        <form className="shrink-0 border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); if (!draft.trim()) return; setQueuedTurns((current) => [...current, { id: `queued-${current.length + 1}`, text: draft.trim() }]); setDraft(''); }}>
+        <form className="shrink-0 p-3" onSubmit={(event) => { event.preventDefault(); if (!draft.trim()) return; setQueuedTurns((current) => [...current, { id: `queued-${current.length + 1}`, text: draft.trim() }]); setDraft(''); }}>
           <div className="app-input-surface rounded-xl border border-white/15 px-2.5">
             <Textarea aria-label="Message AI coach" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask your coach…" className="max-h-40 min-h-16 min-w-0 resize-none border-0 !bg-transparent px-0 py-2 text-sm shadow-none focus-visible:border-transparent focus-visible:!bg-transparent focus-visible:ring-0 focus-visible:outline-none dark:!bg-transparent" />
             <div className="flex items-center gap-1 pb-1">
@@ -104,7 +104,9 @@ export const ActiveTurnWithQueuedMessages: Story = {
     await expect(canvas.getByRole('heading', { name: 'Practice planning' })).toBeInTheDocument();
     await expect(canvas.getByText('I’m ready. Help me make the next practice session more challenging.')).toBeInTheDocument();
     await expect(canvas.queryByText('Working on this request…')).toBeNull();
-    await expect(canvas.getByLabelText('AI response loading')).toBeInTheDocument();
+    const indicator = canvas.getByLabelText('AI response loading');
+    await expect(indicator).toBeInTheDocument();
+    await expect(indicator.parentElement).not.toHaveClass('rounded-xl', 'bg-white/5', 'px-3', 'py-2');
     await expect(canvas.getAllByTestId('queued-message')).toHaveLength(2);
     await expect(canvas.getByRole('button', { name: 'Stop AI request' })).toBeInTheDocument();
     await expect(canvas.queryByText('Thinking')).toBeNull();

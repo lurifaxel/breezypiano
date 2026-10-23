@@ -86,9 +86,10 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 
 ## AI coach chat
 
-- CHORD-EXPLORER-AI-CHAT-1: The AI chat content area has a solid gray background, excluding the top bar; assistant messages have no separate background fill.
+- CHORD-EXPLORER-AI-CHAT-1: The AI chat content area has a solid gray background, excluding the top bar; assistant messages have no individual box or background fill.
 - CHORD-EXPLORER-AI-CHAT-2: For song edits, the AI uses a chord for simultaneous harmony and a sequence whenever ordered notes or note timing are needed, including melodies, runs, riffs, and flourishes.
 - CHORD-EXPLORER-AI-CHAT-3: The open chat panel reaches the top and right viewport edges while ending at the global piano.
+- CHORD-EXPLORER-AI-CHAT-4: User message text matches the foreground color, while user message backgrounds remain unchanged.
 
 ## Preferences and shortcuts
 

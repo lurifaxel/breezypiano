@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { PianoKeyboard } from './piano-keyboard';
 
@@ -14,6 +14,39 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
+
+export const PrimaryHighlightedKeys: Story = {
+  args: { activeNotes: [60, 61, 64] },
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  play: async ({ canvasElement }) => {
+    const keys = canvasElement.querySelectorAll('[data-active="true"]');
+    await expect(keys, 'GLOBAL-KEYBOARD-017: primary highlights include white and black keys').toHaveLength(3);
+  },
+};
+
+export const HoveredKey: Story = {
+  args: { activeNotes: [], previewNotes: [60, 61, 64] },
+  render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,
+  beforeEach: () => {
+    applyAppearanceTheme(document, 'dark');
+    return () => applyAppearanceTheme(document, 'light');
+  },
+  play: async ({ canvasElement }) => {
+    const whiteKey = canvasElement.querySelector<HTMLElement>('[data-midi="64"]');
+    const unhighlightedWhiteKey = canvasElement.querySelector<HTMLElement>('[data-midi="65"]');
+    const blackKey = canvasElement.querySelector<HTMLElement>('[data-midi="61"]');
+    await expect(whiteKey, 'GLOBAL-KEYBOARD-016: white key renders').not.toBeNull();
+    await expect(unhighlightedWhiteKey, 'GLOBAL-KEYBOARD-016: unhighlighted white key renders').not.toBeNull();
+    await expect(blackKey, 'GLOBAL-KEYBOARD-016: black key renders').not.toBeNull();
+    await expect(unhighlightedWhiteKey!, 'GLOBAL-KEYBOARD-016: normal white key hover stays faint in dark theme').toHaveClass('hover:from-stone-200/50', 'hover:to-stone-300/50');
+    await expect(whiteKey!, 'GLOBAL-KEYBOARD-016: highlighted white keys use the shared hover tint').toHaveClass('hover:from-stone-200', 'hover:to-stone-400/90');
+    await userEvent.hover(whiteKey!);
+    await expect(whiteKey!.querySelector('small')).toHaveClass('group-hover/piano-key:font-bold');
+    await userEvent.hover(blackKey!);
+    await expect(blackKey!.querySelector('small')).toHaveClass('group-hover/piano-key:text-zinc-200');
+    await userEvent.hover(whiteKey!);
+  },
+};
 
 export const LightThemeActiveChord: Story = {
   render: (args) => <div data-app-shell><PianoKeyboard {...args} /></div>,

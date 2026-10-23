@@ -407,6 +407,8 @@ export const AiCoachHeaderAndPianoEdges: Story = {
     await userEvent.click(launcher!);
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const coach = canvasElement.querySelector<HTMLElement>('[aria-label="AI coach"]');
+    const composerForm = coach?.querySelector('form');
+    await expect(composerForm && getComputedStyle(composerForm).borderTopWidth, 'AI-CHAT-181: composer has no divider above the text box').toBe('0px');
     await expect(coach, 'LAYOUT-005: AI coach opens').not.toBeNull();
     await expect(Math.abs(header!.getBoundingClientRect().right - coach!.getBoundingClientRect().left), 'LAYOUT-005: top bar reaches the AI coach without a gap').toBeLessThan(1);
     const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
@@ -453,21 +455,29 @@ export const AiCoachThemeControls: Story = {
       thinkingIndicator.appendChild(dot);
     }
     const thinkingRow = document.createElement('div');
-    thinkingRow.className = 'mr-4 rounded-xl bg-white/5 px-3 py-2';
+    thinkingRow.className = 'mr-4';
     thinkingRow.appendChild(thinkingIndicator);
     messagesPane!.appendChild(thinkingRow);
     await new Promise(requestAnimationFrame);
     messagesPane!.scrollTop = messagesPane!.scrollHeight;
     const aiC4 = canvasElement.querySelector<HTMLElement>('[data-testid="assistant-message"] [data-midi="60"]');
+    const userMessage = canvasElement.querySelector<HTMLElement>('[data-testid="user-message"]');
+    const assistantMessage = canvasElement.querySelector<HTMLElement>('[data-testid="assistant-message"]');
     const globalC4 = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"] [data-midi="60"]');
     await expect(canvasElement.querySelector('[data-testid="user-message"]')?.textContent).toContain('Hello coach');
     await expect(composer, 'PIA-33-APPEARANCE-011: AI composer renders').not.toBeNull();
     await expect(input, 'PIA-33-APPEARANCE-011: AI composer input renders').not.toBeNull();
     await expect(aiC4, 'PIA-33-APPEARANCE-014: AI keyboard C4 renders').not.toBeNull();
+    await expect(userMessage).not.toBeNull();
+    await expect(assistantMessage).not.toBeNull();
+    await expect(assistantMessage!.className, 'AI-CHAT-178: assistant messages have no bubble box').not.toContain('rounded-xl');
+    await expect(assistantMessage!.className, 'AI-CHAT-178: assistant messages have no background fill').not.toMatch(/bg-/);
+    await expect(thinkingRow.className, 'AI-CHAT-178: thinking indicators have no background fill').not.toMatch(/bg-|rounded-xl/);
     await expect(globalC4, 'PIA-33-APPEARANCE-014: global keyboard C4 renders').not.toBeNull();
     let previousThinkingColor: string | undefined;
     for (const theme of ['light', 'dark'] as const) {
       applyAppearanceTheme(document, theme);
+      await expect(getComputedStyle(userMessage!).color, `AI-CHAT-178: ${theme} user text matches assistant text`).toBe(getComputedStyle(assistantMessage!).color);
       const thinkingColor = getComputedStyle(thinkingIndicator).color;
       await expect(thinkingColor, `PIA-33-APPEARANCE-016: ${theme} AI typing indicator uses primary`).toBe(getComputedStyle(document.documentElement).getPropertyValue('--primary').trim());
       if (previousThinkingColor) await expect(thinkingColor, `PIA-33-APPEARANCE-016: ${theme} AI typing indicator follows the theme`).not.toBe(previousThinkingColor);

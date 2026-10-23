@@ -9,7 +9,7 @@ import { SongChordOverview } from './song-chord-overview';
 function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
   const [songKey, setSongKey] = useState('C');
   const overview = buildSongChordOverview(chordNames, songKey);
-  return <main data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
+  return <main data-app-shell data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
       <header className="mb-3"><h2 className="font-heading text-lg font-semibold">Autumn Leaves</h2><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></header>
         <SongChordOverview songKey={songKey} chords={overview.chords} range={overview} showNoteNames={showNoteNames} onSongKeyChange={setSongKey} />
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
@@ -76,6 +76,20 @@ export const Expanded: Story = {
 };
 
 export const WithNoteNames: Story = { args: { showNoteNames: true } };
+
+export const HoveredOverviewKeys: Story = {
+  args: { showNoteNames: true },
+  play: async ({ canvasElement }) => {
+    const whiteKey = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-mini-keyboard"] [data-midi="62"]');
+    const blackKey = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-mini-keyboard"] [data-midi="63"]');
+    await expect(whiteKey, 'GLOBAL-KEYBOARD-016: overview white key renders').not.toBeNull();
+    await expect(blackKey, 'GLOBAL-KEYBOARD-016: overview black key renders').not.toBeNull();
+    await userEvent.hover(whiteKey!);
+    await expect(whiteKey!.querySelector('small')).toHaveClass('group-hover/piano-key:font-bold');
+    await userEvent.hover(blackKey!);
+    await expect(blackKey!.querySelector('small')).toHaveClass('group-hover/piano-key:text-zinc-200');
+  },
+};
 
 export const GlobalPianoKeyWidth: Story = {
   args: { showGlobalPiano: true },

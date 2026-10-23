@@ -48,6 +48,8 @@
 - GLOBAL-KEYBOARD-013: The sidebar Settings button has equal small spacing above its divider and below the global piano dock.
 - GLOBAL-KEYBOARD-014: The open AI coach panel ends flush with the top edge of the global piano dock.
 - GLOBAL-KEYBOARD-015: The sidebar account control sits just above the global piano dock with only a small gap.
+- GLOBAL-KEYBOARD-016: Hover tints match across themes: normal keys tint faintly, highlighted white keys darken, and highlighted black keys lighten. Labels become bolder, larger, and higher contrast.
+- GLOBAL-KEYBOARD-017: Hovering a primary highlighted white or black key strengthens its primary color in global, AI chat, and chord overview pianos.
 
 ## Theme surfaces
 
@@ -469,6 +471,10 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-175: Queued voice turns resume when a request ends even if continuous listening remains active.
 - AI-CHAT-176: Image-only drafts can be submitted and queued while the AI handles another request.
 - AI-CHAT-177: Draining queued text preserves the retry target and attachment cleanup state of a failed earlier turn.
+- AI-CHAT-178: User message text uses the app foreground color while preserving its existing background; assistant messages and thinking indicators have no individual box or background.
+- AI-CHAT-179: Inline AI pianos and sequence examples have no individual card background or border.
+- AI-CHAT-181: The AI chat composer has no divider line above its text box.
+- AI-CHAT-182: Inline AI piano playback controls sit beside exercise names and appear on hover or keyboard focus. Controls remain visible and tappable on devices without hover.
 - AI-CHAT-047: The floating AI coach button is available on initial page load and opens the coach when activated.
 - AI-CHAT-051: While the user has scrolled away from the bottom, streamed assistant content does not force the chat back to the changing bottom edge.
 - AI-CHAT-052: The chat resumes following new streamed content only after the user returns to the bottom.
