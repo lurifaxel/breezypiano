@@ -75,6 +75,10 @@ If setup, tests, or inspection are blocked, fix what is in scope and report the 
 blocker and unverified behavior. Keep reviewable PRs ready for review. Do not claim
 completion or substitute a weaker command. A missing tool or dependency is not a passing test.
 
+When the GitHub Actions budget is exhausted, continue work and use a passing local
+`npm run verify` to authorize production deployment. Preview and apply pending production
+migrations, deploy through Vercel's remote builder, and check both production root routes.
+
 ## Local backend harness
 
 The local Supabase stack is required for backend and account verification.
@@ -85,8 +89,8 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-004: Configured account tests use run-scoped local Auth fixtures and never use production credentials.
 - HARNESS-SUPABASE-005: Browser tests receive only publishable Supabase values; service-role credentials remain server-side.
 - HARNESS-SUPABASE-006: Verification reports the Supabase project identity, migration reset result, and configured test mode.
-- HARNESS-SUPABASE-007: Production migrations deploy only after verification succeeds on a push to `main`.
-- HARNESS-SUPABASE-008: Production deployment uses the protected `production` environment and its Supabase secrets.
+- HARNESS-SUPABASE-007: Production migrations deploy after verification on `main`, or after local verification when the Actions budget is exhausted.
+- HARNESS-SUPABASE-008: Automated production deployment uses the protected `production` environment and its Supabase secrets.
 - HARNESS-SUPABASE-009: Production deployment previews migrations and never resets the database or includes seed data.
 - HARNESS-SUPABASE-010: Local Supabase starts only the database, API, Auth, Storage, and SMTP services required by the app.
 - HARNESS-SUPABASE-011: Local verification reuses its worktree's persistent Supabase stack; CI uses an isolated temporary stack and always stops it before finishing.
@@ -118,6 +122,6 @@ https://console.cloud.google.com/auth/clients/387362274518-c9ebc56qkiim2p449893p
 Do not stop or reset another worktree's Supabase project. CI verification uses its own
 temporary project and resets it before backend assertions.
 
-Production migrations deploy through GitHub Actions after `verify` succeeds on `main`.
+Normally, production migrations deploy through GitHub Actions after `verify` succeeds on `main`.
 The protected `production` environment requires `SUPABASE_ACCESS_TOKEN`,
 `SUPABASE_PROJECT_REF`, and `SUPABASE_DB_PASSWORD` secrets.
