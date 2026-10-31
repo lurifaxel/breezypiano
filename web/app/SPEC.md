@@ -681,6 +681,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
 - LOG-024: Account sync failures retain safe structured errors, codes, statuses, hints, and causes; PostgreSQL errors retain code, status, and validated constraint names without reporting echoed user data.
 - LOG-029: Account import-choice diagnostics report per-domain counts without logging user data or credentials.
+- LOG-030: Browser Sentry session replays are sampled at 10%, and sessions with errors are sampled at 100%.
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
 - LOG-027: Local development logs omit recognized credential fields and redact common bearer, Basic authorization, cookie, JWT, and provider token values in text.
 - LOG-028: Raw keyboard diagnostics never include keystrokes entered into password, API-key, token, or credential fields.

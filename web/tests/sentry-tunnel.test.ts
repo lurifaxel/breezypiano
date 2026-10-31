@@ -83,3 +83,12 @@ void test('LOG-023: client Sentry initialization targets the same-origin tunnel'
   const client = await readFile(new URL('../instrumentation-client.ts', import.meta.url), 'utf8');
   assert.match(client, /tunnel:\s*'\/api\/sentry-tunnel'/);
 });
+
+void test('LOG-030: browser Sentry captures sampled session replays and all sessions with errors', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../instrumentation-client.ts', import.meta.url), 'utf8');
+  assert.match(client, /import \{ replayIntegration \} from '@sentry\/react'/);
+  assert.match(client, /integrations:\s*\[replayIntegration\(\)\]/);
+  assert.match(client, /replaysSessionSampleRate:\s*0\.1/);
+  assert.match(client, /replaysOnErrorSampleRate:\s*1\.0/);
+});
