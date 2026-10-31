@@ -110,6 +110,11 @@ export async function allocateWorktreePorts(worktreePath) {
   const absolutePath = resolve(worktreePath);
   const reservation = reservationOwner(worktreePath);
   if (!isEphemeral()) {
+    const container = `supabase_db_${createSupabaseProjectId(worktreePath)}`;
+    const result = spawnSync('docker', ['inspect', '--format', '{{(index (index .HostConfig.PortBindings "5432/tcp") 0).HostPort}}', container], { encoding: 'utf8' });
+    const databasePort = Number(result.stdout?.trim());
+    if (result.status === 0 && Number.isInteger(databasePort) && databasePort >= 55002 && databasePort <= 65522 && databasePort % 10 === 2)
+      return portsFromBase(databasePort - 2);
     const saved = await readFile(supabaseMetadataPath(worktreePath), 'utf8').then(JSON.parse).catch(() => null);
     if (saved?.ports && await worktreeStackIsRunning(worktreePath)) return saved.ports;
   }

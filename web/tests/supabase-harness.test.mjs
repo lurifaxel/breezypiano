@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import {
   createSupabaseProjectId,
+  allocateWorktreePorts,
   portAvailable,
   createWorktreeConfig,
   mergeLocalEnv,
@@ -22,6 +23,31 @@ import {
   stopAndCleanup,
 } from '../../scripts/supabase-local.mjs';
 import { parseDockerStats, recordDockerStats } from '../scripts/verification-metrics.mjs';
+
+void test('HARNESS-SUPABASE-027: existing database port overrides stale worktree metadata', async () => {
+  const worktree = await mkdtemp(resolve(tmpdir(), 'breezypiano-port-test-'));
+  const bin = resolve(worktree, 'bin');
+  const metadata = supabaseMetadataPath(worktree);
+  const originalPath = process.env.PATH;
+  const originalRunId = process.env.BREEZYPIANO_SUPABASE_RUN_ID;
+  await mkdir(bin);
+  await mkdir(resolve(metadata, '..'), { recursive: true });
+  await writeFile(metadata, JSON.stringify({ ports: { SHADOW_PORT: 56810, DB_PORT: 56812 } }));
+  await writeFile(resolve(bin, 'docker'), '#!/bin/sh\nprintf "56802\\n"\n');
+  await writeFile(resolve(bin, 'supabase'), '#!/bin/sh\nexit 0\n');
+  await Promise.all(['docker', 'supabase'].map((name) => chmod(resolve(bin, name), 0o755)));
+  process.env.PATH = `${bin}:${originalPath}`;
+  delete process.env.BREEZYPIANO_SUPABASE_RUN_ID;
+  try {
+    const ports = await allocateWorktreePorts(worktree);
+    assert.equal(ports.DB_PORT, 56802);
+    assert.equal(ports.API_PORT, 56801);
+  } finally {
+    process.env.PATH = originalPath;
+    if (originalRunId !== undefined) process.env.BREEZYPIANO_SUPABASE_RUN_ID = originalRunId;
+    await rm(worktree, { recursive: true, force: true });
+  }
+});
 
 void test('HARNESS-SUPABASE-026: port allocation detects listeners on any local interface', async () => {
   const address = Object.values(networkInterfaces()).flat().find((entry) => entry?.family === 'IPv4' && !entry.internal)?.address;
