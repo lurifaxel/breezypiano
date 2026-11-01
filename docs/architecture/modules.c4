@@ -1,0 +1,475 @@
+// Source-level drill-down. Existing model.c4 owns the system/container structure.
+// These are actual source modules, not independent deployable services.
+specification {
+  element codeArea
+  element codeModule
+  element codeFunction
+}
+
+model {
+  extend breezy.browser.shell {
+    workspace = codeModule 'ChordExplorer composition' {
+      description 'Main React workspace; many UI responsibilities still live in this single file.'
+      technology 'components/chord-explorer.tsx'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/components/chord-explorer.tsx 'Source'
+    }
+    keyboardUi = codeModule 'Piano keyboard UI' {
+      description 'Shared interactive keyboard rendering.'
+      technology 'components/piano-keyboard.tsx'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/components/piano-keyboard.tsx 'Source'
+    }
+    songUi = codeModule 'Song notes and staff UI' {
+      description 'Song timeline and VexFlow staff display.'
+      technology 'components/song-note-timeline.tsx'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/components/song-note-timeline.tsx 'Source'
+    }
+    chordOverviewUi = codeModule 'Song chord overview UI' {
+      description 'Visual keyboard voicings and chord overview.'
+      technology 'components/song-chord-overview.tsx'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/components/song-chord-overview.tsx 'Source'
+    }
+    nav = codeModule 'Navigation state' {
+      description 'View and song navigation state and serialization.'
+      technology 'lib/navigation-state.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/navigation-state.ts 'Source'
+    }
+    trackUi = codeModule 'Spotify controls' {
+      description 'Connected playback device and track controls.'
+      technology 'components/spotify-track-controls.tsx'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/components/spotify-track-controls.tsx 'Source'
+    }
+  }
+
+  extend breezy.browser.coach {
+    chat = codeModule 'Conversation state' {
+      description 'Messages, conversations, chat history and visible message processing.'
+      technology 'lib/ai-chat.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-chat.ts 'Source'
+    }
+    actions = codeModule 'App action contracts' {
+      description 'Validates and describes AI app actions.'
+      technology 'lib/ai-actions.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-actions.ts 'Source'
+    }
+    voice = codeArea 'Continuous dictation pipeline' {
+      description 'Browser audio capture, segmenting and voice action routing.'
+      vad = codeModule 'Voice activity detection' {
+        description 'Microphone signal and speech detection.'
+        technology 'lib/voice-activity.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-activity.ts 'Source'
+        detect = codeFunction 'createVoiceActivityDetector' {
+          description 'Learn background noise and detect speech.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-activity.ts#L27 'Implementation'
+        }
+      }
+      clips = codeModule 'Voice clip segmentation' {
+        description 'Segments audio clips and encodes WAV.'
+        technology 'lib/voice-clip.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-clip.ts 'Source'
+        segment = codeFunction 'createVoiceClipSegmenter' {
+          description 'Build speech clips from audio frames.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-clip.ts#L37 'Implementation'
+        }
+        encode = codeFunction 'encodeMonoPcmWav' {
+          description 'Encode PCM audio for transcription.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-clip.ts#L147 'Implementation'
+        }
+      }
+      turns = codeModule 'Voice turn queue' {
+        description 'Queued turns, dictation preservation and confirmation sequencing.'
+        technology 'lib/voice-turn.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-turn.ts 'Source'
+      }
+      routing = codeModule 'Voice command dispatch' {
+        description 'Dispatch AI commands to chat or app actions.'
+        technology 'lib/voice-command.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/voice-command.ts 'Source'
+      }
+    }
+    stream = codeModule 'AI stream parsing' {
+      description 'Decode streamed AI events and report failures.'
+      technology 'lib/ai-stream.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-stream.ts 'Source'
+    }
+    attachments = codeModule 'Chat image attachments' {
+      description 'Validate and persist browser image attachments.'
+      technology 'lib/ai-attachments.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-attachments.ts 'Source'
+    }
+    memory = codeModule 'Assistant memory rules' {
+      description 'Store and recall compact durable preferences and goals.'
+      technology 'lib/ai-memory.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-memory.ts 'Source'
+    }
+    visuals = codeModule 'AI visual outputs' {
+      description 'Validate structured visual responses.'
+      technology 'lib/ai-visuals.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-visuals.ts 'Source'
+    }
+    speech = codeModule 'Speech output helpers' {
+      description 'Prepare spoken replies from chat text.'
+      technology 'lib/ai-speech.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-speech.ts 'Source'
+    }
+  }
+
+  extend breezy.browser.music {
+    chords = codeModule 'Chord analysis' {
+      description 'Parse and identify chords, inversions and music theory.'
+      technology 'lib/chords.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/chords.ts 'Source'
+    }
+    score = codeArea 'Score graph pipeline' {
+      description 'The score graph is canonical; commands, projections and persistence operate around it.'
+      graph = codeModule 'ScoreGraph schema and validation' {
+        description 'Score notes, measures, sections, schema and invariants.'
+        technology 'lib/score-graph.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-graph.ts 'Source'
+        validate = codeFunction 'validateScoreGraph' {
+          description 'Validate the canonical score model.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-graph.ts#L133 'Implementation'
+        }
+        normalize = codeFunction 'normalizeScoreDraft' {
+          description 'Normalize a draft into a valid score.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-graph.ts#L248 'Implementation'
+        }
+        empty = codeFunction 'createEmptyScoreGraph' {
+          description 'Create a blank score graph.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-graph.ts#L284 'Implementation'
+        }
+      }
+      commands = codeModule 'Score commands' {
+        description 'Apply typed score mutations and validate results.'
+        technology 'lib/score-commands.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-commands.ts 'Source'
+        apply = codeFunction 'applyScoreCommand' {
+          description 'Perform a score edit with validation.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-commands.ts#L17 'Implementation'
+        }
+      }
+      projections = codeModule 'Performance and notation projections' {
+        description 'Compile score into performance, falling notes, notation and chords.'
+        technology 'lib/score-projections.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-projections.ts 'Source'
+        performance = codeFunction 'compilePerformanceProjection' {
+          description 'Compile note occurrences for playback.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-projections.ts#L40 'Implementation'
+        }
+        notation = codeFunction 'compileNotationProjection' {
+          description 'Compile written notation from the score.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-projections.ts#L70 'Implementation'
+        }
+      }
+      timeline = codeModule 'Song note timeline' {
+        description 'Convert score and song data into timed note events.'
+        technology 'lib/song-note-timeline.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-note-timeline.ts 'Source'
+        build = codeFunction 'buildSongNoteTimeline' {
+          description 'Build the timed note timeline.'
+          link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-note-timeline.ts#L65 'Implementation'
+        }
+      }
+      storage = codeModule 'Score-to-song storage adapter' {
+        description 'Project canonical score into stored song sections and preserve song data.'
+        technology 'lib/score-song-storage.ts'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/score-song-storage.ts 'Source'
+      }
+    }
+    editing = codeModule 'Chord and lyric edits' {
+      description 'Edit chord progressions, row breaks and lyrics placements.'
+      technology 'lib/song-edit.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-edit.ts 'Source'
+    }
+    arrange = codeModule 'Hand grouping and drag intents' {
+      description 'Left/right hand chord groups and reorder rules.'
+      technology 'lib/song-groups.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-groups.ts 'Source'
+    }
+    shards = codeModule 'Chord or sequence shards' {
+      description 'Convert shard notes between chord and timed sequence interpretations.'
+      technology 'lib/song-shards.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-shards.ts 'Source'
+    }
+    transpose = codeModule 'Song transposition' {
+      description 'Transpose chords and MIDI notes.'
+      technology 'lib/song-transpose.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-transpose.ts 'Source'
+    }
+    overview = codeModule 'Chord overview and song key' {
+      description 'Analyze song harmony and chord overview keyboard ranges.'
+      technology 'lib/song-chord-overview.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-chord-overview.ts 'Source'
+    }
+  }
+
+  extend breezy.browser.practice {
+    playback = codeModule 'Playback cursor and guide flow' {
+      description 'Track song position, upcoming notes, repeats and guide state.'
+      technology 'lib/song-playback.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/song-playback.ts 'Source'
+    }
+    timing = codeModule 'Timing feedback' {
+      description 'Assess early, late and on-time input events.'
+      technology 'lib/timing-analysis.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/timing-analysis.ts 'Source'
+    }
+    activity = codeModule 'Practice event model' {
+      description 'Summarize and query captured practice events.'
+      technology 'lib/practice-activity.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/practice-activity.ts 'Source'
+    }
+    guideLogs = codeModule 'Guide diagnostics' {
+      description 'Log guided practice runs and note outcomes.'
+      technology 'lib/guide-logger.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/guide-logger.ts 'Source'
+    }
+    coachPractice = codeModule 'AI practice analysis' {
+      description 'Evaluate played notes for coaching feedback.'
+      technology 'lib/ai-practice.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-practice.ts 'Source'
+    }
+  }
+
+  extend breezy.browser.pianoIO {
+    midi = codeModule 'MIDI adapters' {
+      description 'Decode MIDI notes, manage held notes and output to a keyboard.'
+      technology 'lib/midi.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/midi.ts 'Source'
+    }
+    sequences = codeModule 'MIDI sequence capture' {
+      description 'Reconstruct ordered notes from MIDI on/off events.'
+      technology 'lib/midi-sequence.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/midi-sequence.ts 'Source'
+    }
+    keyboard = codeModule 'Computer keyboard mapping' {
+      description 'Map computer key shortcuts to piano pitches.'
+      technology 'lib/computer-keyboard.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/computer-keyboard.ts 'Source'
+    }
+    audio = codeModule 'Browser piano audio' {
+      description 'Web Audio sampled piano playback and fallback synthesis.'
+      technology 'lib/chord-audio.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/chord-audio.ts 'Source'
+    }
+  }
+
+  extend breezy.browser.persistence {
+    browser = codeModule 'Browser persistence' {
+      description 'IndexedDB datasets, local fallback and recovery.'
+      technology 'lib/browser-persistence.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/browser-persistence.ts 'Source'
+    }
+    client = codeModule 'Supabase client' {
+      description 'Configured browser Supabase session client.'
+      technology 'lib/supabase.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/supabase.ts 'Source'
+    }
+    account = codeModule 'Account data sync' {
+      description 'Read/write normalized account data and optimistic revision conflicts.'
+      technology 'lib/supabase-account.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/supabase-account.ts 'Source'
+    }
+    normalize = codeModule 'Account normalization' {
+      description 'Validate and normalize song and account rows.'
+      technology 'lib/account-sync.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/account-sync.ts 'Source'
+    }
+    activityStore = codeModule 'Practice activity store' {
+      description 'IndexedDB queue and Supabase-backed practice events.'
+      technology 'lib/practice-activity-store.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/practice-activity-store.ts 'Source'
+    }
+    snapshot = codeModule 'Account snapshots' {
+      description 'Sanitize, merge and prepare user account data.'
+      technology 'lib/account-persistence.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/account-persistence.ts 'Source'
+    }
+  }
+
+  extend breezy.server.aiRoute {
+    endpoint = codeModule 'AI POST endpoint' {
+      description 'Validate chat input, resolve access and stream provider results.'
+      technology 'app/api/ai/route.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/app/api/ai/route.ts 'Source'
+    }
+  }
+
+  extend breezy.server.aiAccess {
+    access = codeModule 'Managed AI access gate' {
+      description 'Resolve browser-key or managed access, verify sessions and charge credits.'
+      technology 'lib/server-ai-access.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/server-ai-access.ts 'Source'
+      resolve = codeFunction 'resolveAiAccess' {
+        description 'Select API key and enforce managed AI quotas.'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/server-ai-access.ts#L22 'Implementation'
+      }
+    }
+    provider = codeModule 'Provider streaming' {
+      description 'Model requests, tool definitions, streaming and transcription.'
+      technology 'lib/ai-provider.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-provider.ts 'Source'
+      create = codeFunction 'createAiStream' {
+        description 'Create an AI response stream.'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-provider.ts#L301 'Implementation'
+      }
+      transcribe = codeFunction 'createAiTranscription' {
+        description 'Create an audio transcription request.'
+        link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-provider.ts#L319 'Implementation'
+      }
+    }
+    routing = codeModule 'Fast voice routing logic' {
+      description 'Build and interpret constrained command-routing requests.'
+      technology 'lib/ai-system-one.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/ai-system-one.ts 'Source'
+    }
+  }
+
+  extend breezy.server.spotifyRoute {
+    endpoint = codeModule 'Spotify playback HTTP endpoint' {
+      description 'Check connected devices and manage playback requests.'
+      technology 'app/api/spotify/playback/route.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/app/api/spotify/playback/route.ts 'Source'
+    }
+    auth = codeModule 'Spotify server authentication' {
+      description 'Verify users and manage Spotify tokens.'
+      technology 'lib/server-spotify.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/server-spotify.ts 'Source'
+    }
+    client = codeModule 'Spotify playback client' {
+      description 'Spotify playback and device API calls.'
+      technology 'lib/spotify-playback.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/spotify-playback.ts 'Source'
+    }
+    oauth = codeModule 'Spotify OAuth helpers' {
+      description 'OAuth authorization, callback and token refresh helpers.'
+      technology 'lib/spotify-auth.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/spotify-auth.ts 'Source'
+    }
+    vault = codeModule 'Spotify encrypted token vault' {
+      description 'Encrypt and decrypt stored Spotify tokens.'
+      technology 'lib/spotify-token-vault.ts'
+      link https://github.com/lurifaxel/breezypiano/blob/main/web/lib/spotify-token-vault.ts 'Source'
+    }
+  }
+
+  breezy.browser.shell.workspace -> breezy.browser.shell.keyboardUi 'Renders'
+  breezy.browser.shell.workspace -> breezy.browser.shell.songUi 'Renders'
+  breezy.browser.shell.workspace -> breezy.browser.shell.chordOverviewUi 'Renders'
+  breezy.browser.shell.workspace -> breezy.browser.shell.nav 'Uses'
+  breezy.browser.shell.workspace -> breezy.browser.shell.trackUi 'Renders'
+  breezy.browser.coach.chat -> breezy.browser.coach.visuals 'Validates visual content'
+  breezy.browser.coach.voice.routing -> breezy.browser.coach.actions 'Dispatches app actions'
+  breezy.browser.music.score.commands -> breezy.browser.music.score.graph 'Edits and validates'
+  breezy.browser.music.score.projections -> breezy.browser.music.score.graph 'Reads'
+  breezy.browser.music.score.timeline -> breezy.browser.music.score.projections 'Uses performance projection'
+  breezy.browser.music.score.storage -> breezy.browser.music.score.graph 'Reads'
+  breezy.browser.music.overview -> breezy.browser.music.chords 'Parses chords'
+  breezy.browser.music.transpose -> breezy.browser.music.chords 'Parses chords'
+  breezy.browser.pianoIO.sequences -> breezy.browser.music.chords 'Formats note labels'
+  breezy.browser.practice.playback -> breezy.browser.music.score.timeline 'Reads note timeline'
+  breezy.browser.persistence.account -> breezy.browser.persistence.normalize 'Normalizes account rows'
+  breezy.browser.persistence.normalize -> breezy.browser.music.score.graph 'Validates song score'
+  breezy.browser.persistence.activityStore -> breezy.browser.practice.activity 'Summarizes events'
+  breezy.server.aiAccess.provider -> breezy.server.aiAccess.routing 'Routes short voice commands'
+  breezy.server.spotifyRoute.auth -> breezy.server.spotifyRoute.vault 'Encrypts Spotify tokens'
+  breezy.server.spotifyRoute.auth -> breezy.server.spotifyRoute.client 'Handles playback errors'
+  breezy.server.spotifyRoute.endpoint -> breezy.server.spotifyRoute.auth 'Verifies user and tokens'
+  breezy.server.spotifyRoute.endpoint -> breezy.server.spotifyRoute.client 'Controls playback'
+}
+
+views {
+  view shell_code of breezy.browser.shell {
+    title 'Piano workspace modules'
+    include *
+  }
+
+  view coach_code of breezy.browser.coach {
+    title 'AI coach modules'
+    include *
+  }
+
+  view voice_code of breezy.browser.coach.voice {
+    title 'Continuous dictation modules'
+    include *
+  }
+
+  view music_code of breezy.browser.music {
+    title 'Music domain modules'
+    include *
+  }
+
+  view score_code of breezy.browser.music.score {
+    title 'Score graph pipeline modules'
+    include *
+  }
+
+  view score_graph_api of breezy.browser.music.score.graph {
+    title 'ScoreGraph entry points'
+    include *
+  }
+
+  view score_command_api of breezy.browser.music.score.commands {
+    title 'Score command entry points'
+    include *
+  }
+
+  view score_projection_api of breezy.browser.music.score.projections {
+    title 'Score projection entry points'
+    include *
+  }
+
+  view song_timeline_api of breezy.browser.music.score.timeline {
+    title 'Song timeline entry points'
+    include *
+  }
+
+  view voice_vad_api of breezy.browser.coach.voice.vad {
+    title 'Voice detection entry points'
+    include *
+  }
+
+  view voice_clip_api of breezy.browser.coach.voice.clips {
+    title 'Voice clip entry points'
+    include *
+  }
+
+  view practice_code of breezy.browser.practice {
+    title 'Practice and playback modules'
+    include *
+  }
+
+  view piano_code of breezy.browser.pianoIO {
+    title 'Piano I/O modules'
+    include *
+  }
+
+  view persistence_code of breezy.browser.persistence {
+    title 'Persistence and sync modules'
+    include *
+  }
+
+  view ai_route_code of breezy.server.aiRoute {
+    title 'AI endpoint source'
+    include *
+  }
+
+  view ai_access_code of breezy.server.aiAccess {
+    title 'AI server modules'
+    include *
+  }
+
+  view ai_access_api of breezy.server.aiAccess.access {
+    title 'AI authorization entry point'
+    include *
+  }
+
+  view ai_provider_api of breezy.server.aiAccess.provider {
+    title 'AI provider entry points'
+    include *
+  }
+
+  view spotify_code of breezy.server.spotifyRoute {
+    title 'Spotify integration modules'
+    include *
+  }
+}

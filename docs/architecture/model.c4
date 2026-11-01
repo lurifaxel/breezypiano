@@ -1,0 +1,138 @@
+// Active web application. The paused Python camera prototype is excluded.
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element external
+  element device
+  element container
+  element component
+  element database
+}
+
+model {
+  learner = person 'Piano learner'
+  midiKeyboard = device 'MIDI keyboard'
+  supabase = external 'Supabase' {
+    description 'Authentication and PostgreSQL account data'
+  }
+  openai = external 'OpenAI API' {
+    description 'AI coach and voice services'
+  }
+  spotify = external 'Spotify API' {
+    description 'Linked track playback'
+  }
+
+  breezy = system 'Breezy Piano' {
+    description 'Chord exploration, songs, guided piano practice and an AI coach'
+
+    browser = container 'Piano web app' {
+      technology 'React, TypeScript'
+      description 'Runs in the learner browser'
+
+      shell = component 'Piano workspace' {
+        description 'Navigation, chord explorer and shared keyboard'
+        technology 'components/chord-explorer.tsx'
+      }
+      coach = component 'AI coach' {
+        description 'Chat, voice input and validated actions'
+        technology 'components/ai-coach.tsx'
+      }
+      music = component 'Music and score logic' {
+        description 'Chords, song edits, notation and score graph'
+        technology 'lib/chords.ts, lib/score-graph.ts'
+      }
+      practice = component 'Playback and practice' {
+        description 'Song playback, guided practice and timing'
+        technology 'lib/song-playback.ts'
+      }
+      pianoIO = component 'Piano input and output' {
+        description 'Web MIDI and browser audio'
+        technology 'lib/midi.ts, lib/chord-audio.ts'
+      }
+      persistence = component 'Data sync and recovery' {
+        description 'Local data and authenticated account sync'
+        technology 'lib/browser-persistence.ts, lib/supabase-account.ts'
+      }
+    }
+
+    server = container 'Web server and API' {
+      technology 'Vinext, Vite, Vercel'
+      description 'Server-side routes and provider credentials'
+
+      aiRoute = component 'AI HTTP route' {
+        technology 'app/api/ai/route.ts'
+      }
+      aiAccess = component 'AI provider and access' {
+        description 'Provider calls, session validation and managed AI credits'
+        technology 'lib/ai-provider.ts, lib/server-ai-access.ts'
+      }
+      spotifyRoute = component 'Spotify playback route' {
+        technology 'app/api/spotify/playback/route.ts'
+      }
+    }
+
+    localData = database 'Local browser data' {
+      technology 'IndexedDB, localStorage'
+      description 'Anonymous data, preferences and unsynced recovery'
+    }
+  }
+
+  learner -> breezy.browser 'Learns and practices'
+  midiKeyboard <-> breezy.browser.pianoIO 'Web MIDI notes'
+  breezy.browser.shell -> breezy.browser.music 'Explores and edits'
+  breezy.browser.shell -> breezy.browser.practice 'Starts practice'
+  breezy.browser.shell -> breezy.browser.pianoIO 'Plays notes'
+  breezy.browser.shell -> breezy.browser.coach 'Opens coach'
+  breezy.browser.shell -> breezy.browser.persistence 'Saves songs and settings'
+  breezy.browser.music -> breezy.browser.practice 'Supplies song data'
+  breezy.browser.practice -> breezy.browser.pianoIO 'Sends note playback'
+  breezy.browser.coach -> breezy.browser.shell 'Applies validated actions'
+  breezy.browser.coach -> breezy.server.aiRoute 'Chat and voice requests'
+  breezy.server.aiRoute -> breezy.server.aiAccess 'Authorize and stream'
+  breezy.server.aiAccess -> openai 'Requests AI responses'
+  breezy.server.aiAccess -> supabase 'Verifies accounts and charges credits'
+  breezy.browser.persistence -> breezy.localData 'Reads and writes local data'
+  breezy.browser.persistence <-> supabase 'Syncs authenticated account data'
+  breezy.browser.shell -> breezy.server.spotifyRoute 'Controls linked tracks'
+  breezy.server.spotifyRoute -> spotify 'Spotify Web API'
+  breezy.server.spotifyRoute -> supabase 'Validates signed-in user'
+}
+
+views {
+  view index {
+    title 'System context'
+    include learner
+    include midiKeyboard
+    include supabase
+    include openai
+    include spotify
+    include breezy with {
+      navigateTo containers
+    }
+  }
+
+  view containers of breezy {
+    title 'Breezy Piano containers'
+    include *
+    include browser with {
+      navigateTo browser_components
+    }
+    include server with {
+      navigateTo server_components
+    }
+  }
+
+  view browser_components of breezy.browser {
+    title 'Browser components'
+    include *
+  }
+
+  view server_components of breezy.server {
+    title 'Server-side components'
+    include *
+  }
+}
