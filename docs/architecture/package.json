@@ -1,0 +1,14 @@
+{
+  "name": "breezypiano-architecture",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "likec4 serve",
+    "check": "likec4 validate",
+    "build": "likec4 build -o dist --base ./ --use-hash-history --output-single-file",
+    "preview": "likec4 preview -o dist"
+  },
+  "devDependencies": {
+    "likec4": "1.60.0"
+  }
+}
