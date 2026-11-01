@@ -34,8 +34,8 @@ npm run build
 
 `check` validates the model. `build` writes a self-contained,
 navigable HTML site to ignored `dist/`; open `dist/index.html` to explore it.
-The **LikeC4 architecture** GitHub Actions job also validates, builds and
-attaches this HTML as a PR artifact. The tool version is pinned in
+These commands run locally; no architecture-specific CI is configured.
+The tool version is pinned in
 [`docs/architecture/package.json`](docs/architecture/package.json);
 it does not affect the web app's production dependencies.
 
