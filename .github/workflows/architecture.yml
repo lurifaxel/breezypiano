@@ -1,0 +1,43 @@
+name: LikeC4 architecture
+
+on:
+  pull_request:
+    paths:
+      - ARCHITECTURE.md
+      - docs/architecture/**
+      - .vscode/extensions.json
+      - .github/workflows/architecture.yml
+  push:
+    branches: [main]
+    paths:
+      - ARCHITECTURE.md
+      - docs/architecture/**
+      - .vscode/extensions.json
+      - .github/workflows/architecture.yml
+
+permissions:
+  contents: read
+
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/architecture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install LikeC4
+        run: npm install --no-audit --no-fund
+      - name: Validate model
+        run: npm run check
+      - name: Build interactive architecture
+        run: npm run build
+      - name: Upload interactive HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: breezypiano-architecture
+          path: docs/architecture/dist/
+          if-no-files-found: error
