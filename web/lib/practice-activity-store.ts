@@ -10,6 +10,32 @@ const accountScope = (userId: string) => `account:${userId}`;
 let databasePromise: Promise<IDBDatabase> | null = null;
 const accountActivity = new Map<string, PracticeActivityEvent[]>();
 const loadedAccountActivity = new Set<string>();
+const accountSyncs = new Map<string, Promise<unknown>>();
+
+const serializeAccountSync = <T>(userId: string, operation: () => Promise<T>): Promise<T> => {
+  const previous = accountSyncs.get(userId) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(async () => {
+    let entered = false;
+    try {
+      const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+      if (!locks?.request) return operation();
+      return await locks.request(`breezypiano-practice-activity:${userId}`, () => {
+        entered = true;
+        return operation();
+      });
+    } catch (error) {
+      if (entered) throw error;
+      return operation();
+    }
+  });
+  accountSyncs.set(userId, current);
+  void current.then(() => {
+    if (accountSyncs.get(userId) === current) accountSyncs.delete(userId);
+  }, () => {
+    if (accountSyncs.get(userId) === current) accountSyncs.delete(userId);
+  });
+  return current;
+};
 
 const openDatabase = () => {
   if (databasePromise) return databasePromise;
@@ -135,13 +161,18 @@ export const readPracticeActivitySummary = async (since: number | null, through:
     const result = await summarizeStoredEvents(localScope, from, through);
     return buildActivitySummary(result.recent, { since, through, allTime: result.allTime });
   }
-  const local = typeof indexedDB === 'undefined' ? [] : await readStoredEventsInRange(accountScope(userId), from, through);
+  let local = typeof indexedDB === 'undefined' ? [] : await readStoredEventsInRange(accountScope(userId), from, through);
   let remote: PracticeActivityEvent[] = [];
   let allTime: NonNullable<PracticeActivitySummary['allTime']> | undefined;
   let syncFailed = false;
   if (client) {
     try {
-      await pushPendingEvents(client, userId);
+      await serializeAccountSync(userId, async () => {
+        if (typeof indexedDB !== 'undefined') {
+          local = mergeEvents(local, await readStoredEventsInRange(accountScope(userId), from, through));
+        }
+        await pushPendingEvents(client, userId);
+      });
       remote = await readRemoteEvents(client, userId, from, through);
       if (since === null) {
         const result = await client.rpc('practice_activity_all_time_summary', { p_through: new Date(through).toISOString() });
@@ -149,6 +180,7 @@ export const readPracticeActivitySummary = async (since: number | null, through:
         allTime = result.data as NonNullable<typeof allTime>;
       }
     } catch (error) {
+      local = mergeEvents(local, (accountActivity.get(userId) ?? []).filter((event) => event.occurredAt >= from && event.occurredAt <= through));
       if (!local.length && !remote.length) throw error;
       syncFailed = true;
       logAppEvent('activity.read.fallback', {}, 'warn');
@@ -266,9 +298,10 @@ const pushPendingEvents = async (client: SupabaseClient, userId: string) => {
   return pending.length;
 };
 
-export const flushPracticeActivity = (client: SupabaseClient, userId: string) => pushPendingEvents(client, userId);
+export const flushPracticeActivity = (client: SupabaseClient, userId: string) =>
+  serializeAccountSync(userId, () => pushPendingEvents(client, userId));
 
-export const syncPracticeActivity = async (client: SupabaseClient, userId: string, importLocal = false) => {
+export const syncPracticeActivity = (client: SupabaseClient, userId: string, importLocal = false) => serializeAccountSync(userId, async () => {
   const importedIds = importLocal ? await copyLocalEventsToAccount(userId) : [];
   const syncedCount = await pushPendingEvents(client, userId);
   const remote = await readRemoteEvents(client, userId);
@@ -278,4 +311,4 @@ export const syncPracticeActivity = async (client: SupabaseClient, userId: strin
   await deleteStoredEvents(accountScope(userId), new Set(oldCopies.filter((event) => event.synced).map((event) => event.id)));
   if (importLocal) await deleteStoredEvents(localScope, new Set(importedIds));
   return { importedCount: importedIds.length, syncedCount };
-};
+});

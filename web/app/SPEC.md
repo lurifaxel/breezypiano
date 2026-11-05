@@ -250,7 +250,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-074: Successful authentication closes the shared sign-in dialog, including when it opened from a landing link.
 - ACCOUNT-075: Escape while an account menu item has focus dismisses the menu without clearing the selected chord.
 - ACCOUNT-076: Production email sign-in leaves Supabase's hosted magic-link template at its default.
-- ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events.
+- ACTIVITY-010: Authenticated practice activity is read from Supabase; imported events clear after successful sync, including interrupted-snapshot recovery, account choice clears anonymous activity only after browser-data cleanup succeeds, and count or remote-read failures never discard or hide events. Overlapping uploads for an account are serialized across same-origin tabs when Web Locks are available, otherwise within each tab only; failures remain retryable without blocking other accounts.
 - ACTIVITY-011: Failed account activation restores the browser data snapshot before returning to browser mode.
 - ACTIVITY-012: Uploaded practice activity stays visible when an older remote hydration finishes afterward.
 - ACCOUNT-052: Retrying a failed domain-only account save preserves the current account or browser chat history.

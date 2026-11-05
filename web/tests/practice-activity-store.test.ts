@@ -395,3 +395,245 @@ void test('ACCOUNT-079: sign-out clears only the signed-in user activity', async
     else Reflect.deleteProperty(globalThis, 'indexedDB');
   }
 });
+
+void test('ACTIVITY-010: overlapping flushes do not upload the same pending event twice', async () => {
+  const userId = 'serialized-flush-user';
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  const releases: ((value: { error: null }) => void)[] = [];
+  let started!: () => void;
+  const firstStarted = new Promise<void>((resolve) => { started = resolve; });
+  let calls = 0;
+  const client = { from: () => ({ upsert: () => {
+    calls += 1;
+    started();
+    return new Promise<{ error: null }>((resolve) => { releases.push(resolve); });
+  } }) } as unknown as SupabaseClient;
+  try {
+    await appendPracticeActivity({ id: 'pending', occurredAt: 100, kind: 'song_selected' }, userId);
+    const first = flushPracticeActivity(client, userId);
+    await firstStarted;
+    const second = flushPracticeActivity(client, userId);
+    await new Promise((resolve) => setImmediate(resolve));
+    const overlappingCalls = calls;
+    releases.forEach((release) => release({ error: null }));
+    assert.equal(overlappingCalls, 1, 'ACTIVITY-010: only one upload may be in flight per account');
+    await Promise.all([first, second]);
+    assert.equal(calls, 1);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+  }
+});
+
+for (const path of ['sync', 'summary'] as const) {
+  void test(`ACTIVITY-010: ${path} waits for an overlapping flush and uploads later events`, async () => {
+    const userId = `serialized-${path}-user`;
+    records.clear();
+    const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    const previousKeyRange = Object.getOwnPropertyDescriptor(globalThis, 'IDBKeyRange');
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+    Object.defineProperty(globalThis, 'IDBKeyRange', { configurable: true, value: { bound: range } });
+    const uploads: string[][] = [];
+    let release!: (value: { error: null }) => void;
+    let started!: () => void;
+    const firstStarted = new Promise<void>((resolve) => { started = resolve; });
+    const query = {
+      select() { return this; }, eq() { return this; }, order() { return this; }, gte() { return this; }, lte() { return this; },
+      range() { return Promise.resolve({ data: [], error: null }); },
+      upsert(rows: { id: string }[]) {
+        uploads.push(rows.map((row) => row.id));
+        if (uploads.length > 1) return Promise.resolve({ error: null });
+        started();
+        return new Promise<{ error: null }>((resolve) => { release = resolve; });
+      },
+    };
+    const client = { from: () => query } as unknown as SupabaseClient;
+    try {
+      await appendPracticeActivity({ id: 'first', occurredAt: 100, kind: 'song_selected' }, userId);
+      const first = flushPracticeActivity(client, userId);
+      await firstStarted;
+      await appendPracticeActivity({ id: 'later', occurredAt: 101, kind: 'song_selected' }, userId);
+      const second = path === 'sync' ? syncPracticeActivity(client, userId) : readPracticeActivitySummary(0, 200, userId, client);
+      await new Promise((resolve) => setImmediate(resolve));
+      const beforeRelease = uploads.map((ids) => [...ids]);
+      release({ error: null });
+      await Promise.all([first, second]);
+      assert.deepEqual(beforeRelease, [['first']]);
+      assert.deepEqual(uploads, [['first'], ['later']]);
+    } finally {
+      clearAccountPracticeActivityCache(userId);
+      if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+      if (previousKeyRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousKeyRange);
+      else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
+    }
+  });
+}
+
+void test('ACTIVITY-010: a queued upload retries after failure without blocking other users', async () => {
+  const userId = 'serialized-failure-user';
+  const otherUser = 'serialized-independent-user';
+  records.clear();
+  const previousIndexedDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  let release!: (value: { error: Error }) => void;
+  let started!: () => void;
+  const firstStarted = new Promise<void>((resolve) => { started = resolve; });
+  const uploads: string[] = [];
+  const client = { from: () => ({ upsert: (rows: { user_id: string }[]) => {
+    const user = rows[0].user_id;
+    uploads.push(user);
+    if (uploads.length === 1) {
+      started();
+      return new Promise<{ error: Error }>((resolve) => { release = resolve; });
+    }
+    return Promise.resolve({ error: null });
+  } }) } as unknown as SupabaseClient;
+  try {
+    await appendPracticeActivity({ id: 'one', occurredAt: 100, kind: 'song_selected' }, userId);
+    await appendPracticeActivity({ id: 'two', occurredAt: 100, kind: 'song_selected' }, otherUser);
+    const first = flushPracticeActivity(client, userId);
+    const rejected = assert.rejects(first, /offline/);
+    await firstStarted;
+    const retry = flushPracticeActivity(client, userId);
+    await flushPracticeActivity(client, otherUser);
+    assert.deepEqual(uploads, [userId, otherUser]);
+    release({ error: new Error('offline') });
+    await rejected;
+    assert.equal(await retry, 1);
+    assert.deepEqual(uploads, [userId, otherUser, userId]);
+    assert.equal(await flushPracticeActivity(client, userId), 0);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    clearAccountPracticeActivityCache(otherUser);
+    if (previousIndexedDb) Object.defineProperty(globalThis, 'indexedDB', previousIndexedDb);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
+  }
+});
+
+void test('ACTIVITY-010: Web Locks coordinate uploads with other tabs', async () => {
+  const userId = 'web-lock-user';
+  records.clear();
+  const previousDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let requested!: () => void;
+  const lockRequested = new Promise<void>((resolve) => { requested = resolve; });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: async (_name: string, callback: () => Promise<unknown>) => { requested(); await held; return callback(); } } } });
+  let uploads = 0;
+  const client = { from: () => ({ upsert: async () => { uploads++; return { error: null }; } }) } as unknown as SupabaseClient;
+  try {
+    await appendPracticeActivity({ id: 'lock-event', occurredAt: 100, kind: 'song_selected' }, userId);
+    const flush = flushPracticeActivity(client, userId);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(uploads, 0, 'another tab holding the lock prevents upload');
+    release();
+    await lockRequested;
+    assert.equal(await flush, 1);
+  } finally {
+    release();
+    clearAccountPracticeActivityCache(userId);
+    if (previousDb) Object.defineProperty(globalThis, 'indexedDB', previousDb); else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator); else Reflect.deleteProperty(globalThis, 'navigator');
+  }
+});
+
+void test('ACTIVITY-010: summary fallback includes events added while waiting for an upload', async () => {
+  const userId = 'summary-queued-fallback-user';
+  records.clear();
+  const previousDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousRange = Object.getOwnPropertyDescriptor(globalThis, 'IDBKeyRange');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  Object.defineProperty(globalThis, 'IDBKeyRange', { configurable: true, value: { bound: range } });
+  let release!: () => void;
+  let started!: () => void;
+  const firstStarted = new Promise<void>((resolve) => { started = resolve; });
+  let count = 0;
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; }, gte() { return this; }, lte() { return this; },
+    range: async () => ({ data: null, error: new Error('offline') }),
+    upsert: async () => { if (++count === 1) { started(); await new Promise<void>((resolve) => { release = resolve; }); } return { error: null }; },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+  try {
+    await appendPracticeActivity({ id: 'first', occurredAt: 100, kind: 'song_selected', songId: 'first' }, userId);
+    const flush = flushPracticeActivity(client, userId);
+    await firstStarted;
+    const summary = readPracticeActivitySummary(0, 200, userId, client);
+    await new Promise((resolve) => setImmediate(resolve));
+    await appendPracticeActivity({ id: 'later', occurredAt: 101, kind: 'song_selected', songId: 'later' }, userId);
+    release();
+    await flush;
+    const result = await summary;
+    assert.equal(result.recent.eventCount, 2);
+    assert.deepEqual(result.recent.songs.map((song) => song.id).sort(), ['first', 'later']);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousDb) Object.defineProperty(globalThis, 'indexedDB', previousDb); else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousRange); else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
+  }
+});
+
+void test('ACTIVITY-010: unavailable Web Locks fall back without retrying failed operations', async () => {
+  const userId = 'web-lock-unavailable-user';
+  records.clear();
+  const previousDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: async () => { throw new Error('unavailable'); } } } });
+  let calls = 0;
+  const client = { from: () => ({ upsert: async () => { calls++; return { error: new Error('offline') }; } }) } as unknown as SupabaseClient;
+  try {
+    await appendPracticeActivity({ id: 'pending', occurredAt: 100, kind: 'song_selected' }, userId);
+    await assert.rejects(flushPracticeActivity(client, userId), /offline/);
+    assert.equal(calls, 1);
+    assert.equal(records.size, 1);
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: async (_name: string, callback: () => Promise<unknown>) => callback() } } });
+    await assert.rejects(flushPracticeActivity(client, userId), /offline/);
+    assert.equal(calls, 2);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousDb) Object.defineProperty(globalThis, 'indexedDB', previousDb); else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator); else Reflect.deleteProperty(globalThis, 'navigator');
+  }
+});
+
+void test('ACTIVITY-010: summary fallback retains events uploaded by a flush ahead in the queue', async () => {
+  const userId = 'summary-prior-flush-user';
+  records.clear();
+  const previousDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const previousRange = Object.getOwnPropertyDescriptor(globalThis, 'IDBKeyRange');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDbWithRecords(records) });
+  Object.defineProperty(globalThis, 'IDBKeyRange', { configurable: true, value: { bound: range } });
+  let release!: () => void;
+  let started!: () => void;
+  const firstStarted = new Promise<void>((resolve) => { started = resolve; });
+  let count = 0;
+  const query = {
+    select() { return this; }, eq() { return this; }, order() { return this; }, gte() { return this; }, lte() { return this; },
+    range: async () => ({ data: null, error: new Error('offline') }),
+    upsert: async () => { if (++count === 1) { started(); await new Promise<void>((resolve) => { release = resolve; }); } return { error: null }; },
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+  try {
+    await appendPracticeActivity({ id: 'first', occurredAt: 100, kind: 'song_selected' }, userId);
+    const first = flushPracticeActivity(client, userId);
+    await firstStarted;
+    const second = flushPracticeActivity(client, userId);
+    const summary = readPracticeActivitySummary(0, 200, userId, client);
+    await new Promise((resolve) => setImmediate(resolve));
+    await appendPracticeActivity({ id: 'later', occurredAt: 101, kind: 'song_selected' }, userId);
+    release();
+    await Promise.all([first, second]);
+    assert.equal((await summary).recent.eventCount, 2);
+  } finally {
+    clearAccountPracticeActivityCache(userId);
+    if (previousDb) Object.defineProperty(globalThis, 'indexedDB', previousDb); else Reflect.deleteProperty(globalThis, 'indexedDB');
+    if (previousRange) Object.defineProperty(globalThis, 'IDBKeyRange', previousRange); else Reflect.deleteProperty(globalThis, 'IDBKeyRange');
+  }
+});
