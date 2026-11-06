@@ -68,12 +68,18 @@ void test('AI-EVAL-008: song-sequence live eval asserts tool choice and exact no
 void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and browser-free', async () => {
   const { scripts } = JSON.parse(await read('package.json'));
   const commands = Object.keys(scripts).filter((name) => name.startsWith('eval:ai-')).sort();
-  assert.deepEqual(commands, ['eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-sequence-live', 'eval:ai-song-source-live', 'eval:ai-voice-routing-live']);
+  assert.deepEqual(commands, ['eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-sequence-live', 'eval:ai-song-source-live', 'eval:ai-transcription-live', 'eval:ai-voice-routing-live']);
   for (const command of commands) {
     const script = scripts[command].match(/scripts\/([^\s"]+\.mjs)/)?.[1];
     assert.ok(script, `${command} points to a script`);
     const source = await read('scripts/' + script);
-    if (command === 'eval:ai-voice-routing-live') {
+    if (command === 'eval:ai-transcription-live') {
+      assert.match(source, /api\.openai\.com\/v1\/audio\/transcriptions/);
+      assert.match(source, /api\.mistral\.ai\/v1\/audio\/transcriptions/);
+      assert.match(source, /averageWer/);
+      assert.match(source, /averageCer/);
+      assert.match(source, /medianLatencyMs/);
+    } else if (command === 'eval:ai-voice-routing-live') {
       assert.match(source, /requestJev/);
       assert.match(source, /requestOpenAi/);
       assert.match(source, /estimatedCostUsd/);

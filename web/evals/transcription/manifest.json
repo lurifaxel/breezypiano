@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "source": "google/fleurs",
+  "sourceSplit": "dev",
+  "license": "CC-BY-4.0",
+  "samples": [
+    { "id": "en-fair", "language": "en", "reference": "That didn't seem to make sense to me; it certainly wasn't fair.", "file": "audio/en-fair.wav" },
+    { "id": "en-festivals", "language": "en", "reference": "Some festivals have special camping areas for families with young children.", "file": "audio/en-festivals.wav" },
+    { "id": "sv-outdoors", "language": "sv", "reference": "Det mesta av den hebreiska familjens liv ägde rum utomhus.", "file": "audio/sv-outdoors.wav" },
+    { "id": "sv-islands", "language": "sv", "reference": "De östafrikanska öarna ligger i Indiska oceanen utanför Afrikas östra kust.", "file": "audio/sv-islands.wav" }
+  ]
+}

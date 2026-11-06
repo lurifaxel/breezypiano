@@ -48,7 +48,7 @@
             "toleranceMs": 100
           },
           {
-            "startMs": 3570,
+            "startMs": 3390,
             "endMs": 3970,
             "reason": "silence",
             "toleranceMs": 100

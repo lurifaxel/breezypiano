@@ -100,7 +100,7 @@ export const aiTools = [
   { type: 'function', name: 'play_chord', description: 'Play a named chord through the app audio.', parameters: { type: 'object', properties: { chord: { type: 'string' } }, required: ['chord'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'show_chord', description: 'Show a non-editable chord card in chat with its keyboard, theory, replay control, and a friendly explanation.', parameters: { type: 'object', properties: { chord: { type: 'string' }, description: { type: 'string', description: 'Friendly description of what the player will hear.' }, benefit: { type: 'string', description: 'Why practicing this chord is useful.' } }, required: ['chord', 'description', 'benefit'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'show_sequence', description: 'Show a non-editable sequence card in chat with its keyboard, timing, replay control, and a friendly explanation. Set start and duration in milliseconds, or provide bpm and compact beat-based timings when musical tempo matters.', parameters: { type: 'object', properties: { name: { type: 'string' }, bpm: { type: ['integer', 'null'], minimum: 40, maximum: 240, description: 'Tempo for compact beat-based timings, or null for millisecond timings.' }, notes: { type: 'array', items: { type: 'object', properties: { pitch: { type: 'number' }, start: { type: 'number', description: 'Milliseconds from sequence start, or beats when bpm is provided.' }, duration: { type: 'number', description: 'Milliseconds the note sounds, or beats when bpm is provided.' } }, required: ['pitch', 'start', 'duration'], additionalProperties: false } }, description: { type: 'string', description: 'Friendly description of the melody or exercise.' }, benefit: { type: 'string', description: 'Why practicing this melody or exercise is useful.' } }, required: ['name', 'bpm', 'notes', 'description', 'benefit'], additionalProperties: false }, strict: true },
-  { type: 'function', name: 'set_preference', description: 'Change a non-secret app preference.', parameters: { type: 'object', properties: { name: { type: 'string', enum: ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'sidebarCollapsed'] }, value: { type: 'boolean' } }, required: ['name', 'value'], additionalProperties: false }, strict: true },
+  { type: 'function', name: 'set_preference', description: 'Change a non-secret app preference. Chat transcription provider can be OpenAI, Voxtral, or browser speech recognition.', parameters: { type: 'object', properties: { name: { type: 'string', enum: ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'aiTranscriptionProvider', 'sidebarCollapsed'] }, value: { anyOf: [{ type: 'boolean' }, { type: 'string', enum: ['openai', 'voxtral', 'browser'] }] } }, required: ['name', 'value'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'set_song_bpm', description: 'Set a saved song playback tempo from 40 through 240 BPM.', parameters: { type: 'object', properties: { songId: { type: 'string' }, bpm: { type: 'integer', minimum: 40, maximum: 240 } }, required: ['songId', 'bpm'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'set_song_playback', description: 'Start or stop playback for a saved song. Starting selects Falling notes mode and begins its count-in.', parameters: { type: 'object', properties: { songId: { type: 'string' }, playing: { type: 'boolean' } }, required: ['songId', 'playing'], additionalProperties: false }, strict: true },
   { type: 'function', name: 'set_song_playing', description: 'Start or stop playback of a saved song.', parameters: { type: 'object', properties: { songId: { type: 'string' }, playing: { type: 'boolean' } }, required: ['songId', 'playing'], additionalProperties: false }, strict: true },
@@ -316,13 +316,12 @@ const isVoiceRoutingRequest = (context: unknown) => Boolean(context && typeof co
 
 export const createOpenAiStream = createOpenAiStreamInternal;
 
-export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal, language?: string) {
-  if ((process.env.AI_PROVIDER ?? 'openai') !== 'openai') throw new Error('Transcription provider is unavailable.');
+export function createAiTranscription(apiKey: string, audio: File, signal: AbortSignal, language?: string, provider: 'openai' | 'voxtral' = 'openai') {
   const body = new FormData();
   body.set('file', audio);
-  body.set('model', 'gpt-4o-mini-transcribe');
+  body.set('model', provider === 'voxtral' ? 'voxtral-mini-transcribe-3-0' : 'gpt-4o-mini-transcribe');
   if (language) body.set('language', language);
-  return fetch('https://api.openai.com/v1/audio/transcriptions', {
+  return fetch(provider === 'voxtral' ? 'https://api.mistral.ai/v1/audio/transcriptions' : 'https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}` },
     body,

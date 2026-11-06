@@ -37,7 +37,7 @@ void test('AI-TRANSCRIBE-030: unconfirmed sound candidates never become transcri
   assert.equal(segmenter.isRecording, false);
 });
 
-void test('AI-TRANSCRIBE-030/031: retains onset pre-roll and a short tail, then trims the 1.2 second end pause', () => {
+void test('AI-TRANSCRIBE-030/031: retains onset pre-roll and a short tail, then trims the one-second end pause', () => {
   const segmenter = createVoiceClipSegmenter(1_000);
   for (let index = 0; index < 3; index += 1) segmenter.push(frame(0), false, false);
   segmenter.push(frame(0.5), true, false);
@@ -46,7 +46,9 @@ void test('AI-TRANSCRIBE-030/031: retains onset pre-roll and a short tail, then 
   segmenter.push(frame(0.5), true, true);
 
   let clips: VoiceAudioClip[] = [];
-  for (let index = 0; index < 12; index += 1) clips = segmenter.push(frame(0), false, false);
+  for (let index = 0; index < 9; index += 1) clips = segmenter.push(frame(0), false, false);
+  assert.equal(clips.length, 0);
+  clips = segmenter.push(frame(0), false, false);
 
   assert.equal(clips.length, 1);
   assert.equal(clips[0]?.reason, 'silence');
@@ -56,22 +58,22 @@ void test('AI-TRANSCRIBE-030/031: retains onset pre-roll and a short tail, then 
   assert.ok(clips[0]?.samples.slice(550).every((sample) => sample === 0));
 });
 
-void test('AI-TRANSCRIBE-031: keeps pauses shorter than 1.2 seconds inside one clip', () => {
+void test('AI-TRANSCRIBE-031: keeps pauses shorter than one second inside one clip', () => {
   const segmenter = createVoiceClipSegmenter(1_000);
   for (let index = 0; index < 3; index += 1) segmenter.push(frame(0), false, false);
   segmenter.push(frame(0.5), true, false);
   segmenter.push(frame(0.5), true, false);
   segmenter.push(frame(0.5), true, true);
   segmenter.push(frame(0.5), true, true);
-  for (let index = 0; index < 10; index += 1) segmenter.push(frame(0), false, false);
+  for (let index = 0; index < 8; index += 1) segmenter.push(frame(0), false, false);
   for (let index = 0; index < 5; index += 1) segmenter.push(frame(0.5), true, true);
 
   let clips: VoiceAudioClip[] = [];
-  for (let index = 0; index < 12; index += 1) clips = segmenter.push(frame(0), false, false);
+  for (let index = 0; index < 10; index += 1) clips = segmenter.push(frame(0), false, false);
 
   assert.equal(clips.length, 1);
-  assert.equal(clips[0]?.samples.length, 2_200);
-  assert.ok(clips[0]?.samples.slice(550, 1_550).every((sample) => sample === 0));
+  assert.equal(clips[0]?.samples.length, 2_000);
+  assert.ok(clips[0]?.samples.slice(550, 1_350).every((sample) => sample === 0));
 });
 
 void test('AI-TRANSCRIBE-031: splits continuous speech into 15 second clips without a capture gap', () => {
@@ -91,7 +93,7 @@ void test('AI-TRANSCRIBE-031: splits continuous speech into 15 second clips with
   segmenter.push(frame(0.5), true, true);
   segmenter.push(frame(0.5), true, true);
   let finalClips: VoiceAudioClip[] = [];
-  for (let index = 0; index < 12; index += 1) finalClips = segmenter.push(frame(0), false, false);
+  for (let index = 0; index < 10; index += 1) finalClips = segmenter.push(frame(0), false, false);
   assert.equal(finalClips.length, 1);
   assert.equal(finalClips[0]?.samples.length, 350, 'next clip continues exactly at the split without repeating pre-roll');
 });

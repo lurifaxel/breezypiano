@@ -42,12 +42,12 @@ void test('ACTIVITY-011: restores legacy browser data when IndexedDB is unavaila
   }
 });
 
-void test('ACCOUNT-048: indexed collections take precedence over stale legacy values', () => {
+void test('ACCOUNT-048/AI-TRANSCRIBE-054/056: indexed data merges local transcription choices and keys', () => {
   const indexed = { pinnedChords: [], songs: [{ id: 'new' }], songGroups: [], guidedResults: [], chats: [], memories: [], settings: { tempo: 90 } };
   const legacy = { pinnedChords: [], songs: [{ id: 'old' }], songGroups: [], guidedResults: [], chats: [{ id: 'legacy-chat' }], memories: [], settings: { tempo: 60 } };
-  assert.deepEqual(mergeIndexedBrowserData(indexed, legacy, { openAiKey: 'local-key' }, ['pinnedChords', 'songs', 'songGroups', 'guidedResults', 'chats', 'memories', 'settings']), {
+  assert.deepEqual(mergeIndexedBrowserData(indexed, legacy, { openAiKey: 'local-key', mistralApiKey: 'local-mistral-key', aiTranscriptionProvider: 'voxtral' }, ['pinnedChords', 'songs', 'songGroups', 'guidedResults', 'chats', 'memories', 'settings']), {
     ...indexed,
-    settings: { tempo: 90, openAiKey: 'local-key' },
+    settings: { tempo: 90, openAiKey: 'local-key', mistralApiKey: 'local-mistral-key', aiTranscriptionProvider: 'voxtral' },
   });
 });
 

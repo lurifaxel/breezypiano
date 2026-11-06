@@ -52,6 +52,7 @@ const readableSettings = new Set([
   'verboseGuideLogging',
   'aiVoiceEnabled',
   'aiTranscriptionEnabled',
+  'aiTranscriptionProvider',
   'sidebarCollapsed',
   'selectedMidiInputId',
   'selectedMidiOutputId',

@@ -494,7 +494,7 @@ html[data-theme='dark'] [data-brand-mark] {
 }
 
 [data-settings-section='midi'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:has(#midi-piano, [aria-label='Prefer connected MIDI piano for playback'], [aria-label='Show note names'], [aria-label='Play app sound for MIDI'], [aria-label='Lenient MIDI chord matching'])),
-[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:is([class*='border-purple-300/20'], :has(#openai-api-key, [aria-label='Include activity summary in AI context'], [aria-label='AI voice'], [aria-label='OpenAI real-time voice'], [aria-label='OpenAI transcription'], [aria-label='Auto-send dictated messages']))),
+[data-settings-section='ai'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:is([class*='border-purple-300/20'], :has(#openai-api-key, #ai-transcription-provider, [aria-label='Include activity summary in AI context'], [aria-label='AI voice'], [aria-label='OpenAI real-time voice'], [aria-label='Auto-send dictated messages']))),
 [data-settings-section='shortcuts'] [data-testid='settings-card'] [data-slot='card-content'] > :not(:has(kbd)) {
   display: none;
 }
