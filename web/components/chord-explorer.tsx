@@ -2795,8 +2795,11 @@ export function ChordExplorer({
   const addChordNameToSection = (songId: string, sectionId: string, chordNames: string, capturedSequence: MidiSequenceNote[] = [], mode: ChordShardMode = 'chord', _rowBreakAfter = false, insertAtIndex?: number) => {
     const song = songs.find((item) => item.id === songId);
     const capturedPitchCount = new Set(capturedSequence.map((note) => note.pitch)).size;
-    const capturedChord = capturedSequence.length && mode === 'chord'
+    const parsedCapturedChord = capturedSequence.length && mode === 'chord'
       ? capturedPitchCount === 1 ? parseToneAsChord(chordNames) : parseChord(chordNames)
+      : null;
+    const capturedChord = parsedCapturedChord && capturedSequence.length
+      ? { ...parsedCapturedChord, midiNotes: [...new Set(capturedSequence.map((note) => note.pitch))].sort((a, b) => a - b) }
       : null;
     const chords: ProgressionChord[] = capturedChord
       ? [{ name: capturedChord.name, midiNotes: capturedChord.midiNotes, mode }]
