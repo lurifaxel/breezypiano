@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createClient } from '@supabase/supabase-js';
 
 import { normalizeAccountData } from '../lib/account-sync.ts';
 import { denormalizeAccountRows, saveAccountData } from '../lib/supabase-account.ts';
@@ -154,6 +155,44 @@ void test('ACCOUNT-046: each paginated table read has a deterministic unique sor
   assert.deepEqual(accountReadOrder('messages'), ['conversation_id', 'sequence_number', 'id']);
   assert.deepEqual(accountReadOrder('song_group_members'), ['group_id', 'position', 'song_id']);
   assert.deepEqual(accountReadOrder('pinned_chords'), ['chord_name']);
+});
+
+void test('ACCOUNT-091: retries the real Supabase status-zero response and stops on permanent failures', async () => {
+  const { loadAccountEntitlement } = await import('../lib/supabase-account.ts');
+  const { getAppLogs } = await import('../lib/app-logger.ts');
+  const initialLogCount = getAppLogs().length;
+  let attempts = 0;
+  const client = createClient('https://example.supabase.co', 'test-key', {
+    db: { retry: false },
+    global: { fetch: async () => {
+      attempts += 1;
+      if (attempts === 1) throw new TypeError('network unavailable');
+      return new Response(JSON.stringify({ tier: 'pianista' }), { headers: { 'content-type': 'application/json' } });
+    } },
+  });
+  assert.deepEqual(await loadAccountEntitlement(client, 'user-1'), { tier: 'pianista' });
+  assert.equal(attempts, 2);
+  const recovered = getAppLogs().slice(initialLogCount).find((entry) => entry.event === 'account.sync.read_recovered');
+  assert.deepEqual({ stage: recovered?.context.stage, count: recovered?.context.count, statusCode: recovered?.context.statusCode }, {
+    stage: 'read-account-entitlements', count: 1, statusCode: 200,
+  });
+
+  let forbiddenAttempts = 0;
+  const failureLogCount = getAppLogs().length;
+  const forbiddenClient = createClient('https://example.supabase.co', 'test-key', {
+    db: { retry: false },
+    global: { fetch: async () => {
+      forbiddenAttempts += 1;
+      return new Response(JSON.stringify({ message: 'permission denied' }), { status: 403, headers: { 'content-type': 'application/json' } });
+    } },
+  });
+  await assert.rejects(() => loadAccountEntitlement(forbiddenClient, 'user-1'), (error) => typeof error === 'object' && error !== null && 'message' in error && error.message === 'permission denied');
+  assert.equal(forbiddenAttempts, 1);
+  const failed = getAppLogs().slice(failureLogCount).find((entry) => entry.event === 'account.sync.read_failed');
+  assert.deepEqual({ stage: failed?.context.stage, count: failed?.context.count, statusCode: failed?.context.statusCode }, {
+    stage: 'read-account-entitlements', count: 1, statusCode: 403,
+  });
+  assert.doesNotMatch(JSON.stringify(failed?.context), /user-1|permission denied/);
 });
 
 void test('ACCOUNT-028: account snapshots use one atomic replacement operation', async () => {

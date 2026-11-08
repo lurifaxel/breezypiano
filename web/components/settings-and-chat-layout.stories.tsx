@@ -221,10 +221,13 @@ export const FirstSignInCarryover: Story = {
 };
 
 export const AccountMenuStates: Story = {
+  beforeEach: () => { applyAppearanceTheme(document, 'dark'); return () => applyAppearanceTheme(document, 'light'); },
   render: () => (
     <main className="grid min-h-screen gap-8 bg-background p-6 font-sans text-sm text-foreground md:grid-cols-2">
       {[
         { signedIn: false, email: '', name: '', plan: 'Gratis' },
+        { signedIn: true, email: 'axel.norell@gmail.com', name: 'Axel Norell', plan: 'Checking plan' },
+        { signedIn: true, email: 'axel.norell@gmail.com', name: 'Axel Norell', plan: 'Plan unavailable' },
         { signedIn: true, email: 'axel.norell@gmail.com', name: 'Axel Norell', plan: 'Pianista' },
       ].map((account) => (
         <aside key={account.plan} className="flex min-h-[680px] w-full flex-col rounded-2xl border border-white/10 bg-zinc-950/95 p-4">
@@ -241,6 +244,8 @@ export const AccountMenuStates: Story = {
   play: async () => {
     const page = within(document.body);
     await expect(page.getByRole('button', { name: 'Account: Anonymous, Gratis' }), 'ACCOUNT-062: anonymous account control is visible').toBeVisible();
+    await expect(page.getByRole('button', { name: 'Account: Axel, Checking plan' }), 'ACCOUNT-090: unresolved entitlement is clear in the account control').toBeVisible();
+    await expect(page.getByRole('button', { name: 'Account: Axel, Plan unavailable' }), 'ACCOUNT-090: failed entitlement is clear in the account control').toBeVisible();
     await expect(page.getByRole('button', { name: 'Account: Axel, Pianista' }), 'ACCOUNT-061: first name and plan are visible').toBeVisible();
     await expect(page.getByTestId('account-backup-warning-icon'), 'ACCOUNT-064: anonymous row shows the backup warning icon').toBeVisible();
   },
