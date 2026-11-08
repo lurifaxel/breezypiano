@@ -223,7 +223,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-080: OAuth and email sign-in redirect URLs preserve the app route but exclude stale authentication callback parameters and fragments.
 - ACCOUNT-081: Sign-out flushes pending account practice activity before ending the auth session, and remains signed in if the flush fails.
 - ACCOUNT-082: Account sync failures completing after sign-out do not recreate local recovery snapshots or retry stale account data saves after the next sign-in.
-- ACCOUNT-083: Account snapshot saves detect changes from another device and require a choice to load the latest data or replace it with this device's data; both choices are available through voice dialog commands.
+- ACCOUNT-083: Account snapshot revision conflicts require a choice to load the latest data or replace it with this device's data; both choices are available through voice dialog commands.
 - ACCOUNT-084: Replacing account settings after an autosave conflict preserves the account's existing chats and messages.
 - ACCOUNT-085: Replacing account data after a chat-save conflict saves this device's conflicting chats and messages.
 - ACCOUNT-086: Choosing the latest account data discards the stale conflicted autosave before subsequent account saves run.
@@ -235,6 +235,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-092: An account sync stops before activating data if the signed-in user changes during carryover or activity awaits.
 - ACCOUNT-093: Duplicate sign-in notifications during active account loading preserve the resolved entitlement.
 - ACCOUNT-094: Switching signed-in users in browser mode preserves browser-local songs, settings, and chats.
+- ACCOUNT-095: Queued account data saves use the latest successful revision when they run, even when their app snapshot carries an older revision.
+- ACCOUNT-096: Known PostgREST PT409 account snapshot and chat conflicts use existing conflict handling; unrelated PT409 errors remain errors.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.

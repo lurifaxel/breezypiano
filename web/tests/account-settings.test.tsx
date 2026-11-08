@@ -187,6 +187,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
       const dialog = await screen.findByRole('dialog', { name: 'Account sync conflict' });
       expect(dialog.parentElement).toBe(document.body);
+      expect(screen.getByText('The saved account data changed since this device last synced. Choose which version to keep.')).toBeTruthy();
     } finally {
       if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
       else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
