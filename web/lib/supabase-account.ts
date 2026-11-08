@@ -79,12 +79,18 @@ const read = async (client: SupabaseClient, table: string, userId: string) => re
 });
 
 export class AccountSnapshotConflictError extends Error {
-  constructor() { super('Account data changed on another device.'); this.name = 'AccountSnapshotConflictError'; }
+  constructor(cause?: unknown) {
+    super('Account data changed since this device last synced.', cause === undefined ? undefined : { cause });
+    this.name = 'AccountSnapshotConflictError';
+  }
 }
+
+const isAccountSnapshotConflict = (error: { code?: string; message?: string } | null, message: string) =>
+  error?.code === '40001' || (error?.code === 'PT409' && error.message === message);
 
 const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows, expectedRevision: string | null, preserveChats = false) => {
   const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats, p_expected_revision: expectedRevision });
-  if (result.error?.code === '40001') throw new AccountSnapshotConflictError();
+  if (isAccountSnapshotConflict(result.error, 'Account snapshot changed on another device')) throw new AccountSnapshotConflictError(result.error);
   if (result.error) throw result.error;
   if (typeof result.data !== 'string') throw new Error('Account save did not return its new revision.');
   return result.data;
@@ -197,7 +203,7 @@ export const saveAccountChats = async (client: SupabaseClient, userId: string, c
     p_snapshot: { conversations: normalized.conversations, messages: normalized.messages },
     p_expected_revision: accountRevisionFor(userId).current,
   });
-  if (result.error?.code === '40001') throw new AccountSnapshotConflictError();
+  if (isAccountSnapshotConflict(result.error, 'Account data changed on another device')) throw new AccountSnapshotConflictError(result.error);
   if (result.error) throw result.error;
   if (typeof result.data !== 'string') throw new Error('Chat save did not return the account revision.');
   accountRevisionFor(userId).current = result.data;
@@ -214,9 +220,8 @@ const accountSaveQueue = (userId: string) => {
 };
 
 export const enqueueAccountDataSave = (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
-  const expectedRevision = Object.hasOwn(data, 'accountRevision') ? data.accountRevision ?? null : accountRevisionFor(userId).current;
   return accountSaveQueue(userId)('data', async () => {
-    await saveAccountData(client, userId, { ...data, accountRevision: expectedRevision }, preserveExistingChats);
+    await saveAccountData(client, userId, { ...data, accountRevision: accountRevisionFor(userId).current }, preserveExistingChats);
   });
 };
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 
 import { normalizeAccountData } from '../lib/account-sync.ts';
-import { denormalizeAccountRows, saveAccountData } from '../lib/supabase-account.ts';
+import { AccountSnapshotConflictError, accountRevisionFor, denormalizeAccountRows, enqueueAccountDataSave, saveAccountChats, saveAccountData } from '../lib/supabase-account.ts';
 import { normalizeScoreDraft } from '../lib/score-graph.ts';
 import { projectScoreToSongSections } from '../lib/score-song-storage.ts';
 
@@ -201,4 +201,42 @@ void test('ACCOUNT-028: account snapshots use one atomic replacement operation',
   await saveAccountData(client, 'user-1', { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} });
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.name, 'replace_account_snapshot');
+});
+
+void test('ACCOUNT-095: queued account saves use the latest successful revision, not a stale app snapshot', async () => {
+  const userId = 'user-queued-revision';
+  accountRevisionFor(userId).current = 'revision-0';
+  const expectedRevisions: unknown[] = [];
+  let nextRevision = 0;
+  const client = { rpc: async (_name: string, args: { p_expected_revision: unknown }) => {
+    expectedRevisions.push(args.p_expected_revision);
+    nextRevision += 1;
+    return { data: `revision-${nextRevision}`, error: null };
+  } } as never;
+  const staleSnapshot = {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+    accountRevision: 'revision-0',
+  };
+
+  await enqueueAccountDataSave(client, userId, staleSnapshot);
+  await enqueueAccountDataSave(client, userId, staleSnapshot);
+
+  assert.deepEqual(expectedRevisions, ['revision-0', 'revision-1']);
+});
+
+void test('ACCOUNT-096: known PT409 snapshot and chat conflicts use the conflict error', async () => {
+  const snapshotConflict = { code: 'PT409', message: 'Account snapshot changed on another device' };
+  const chatConflict = { code: 'PT409', message: 'Account data changed on another device' };
+  const client = { rpc: async (name: string) => ({ data: null, error: name === 'replace_account_snapshot' ? snapshotConflict : chatConflict }) } as never;
+
+  await assert.rejects(() => saveAccountData(client, 'user-snapshot-conflict', {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+  }), (error) => error instanceof AccountSnapshotConflictError && error.cause === snapshotConflict);
+  await assert.rejects(() => saveAccountChats(client, 'user-chat-conflict', []),
+    (error) => error instanceof AccountSnapshotConflictError && error.cause === chatConflict);
+
+  const unrelated = { code: 'PT409', message: 'Different conflict' };
+  await assert.rejects(() => saveAccountData({ rpc: async () => ({ data: null, error: unrelated }) } as never, 'user-unrelated-conflict', {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+  }), (error) => error === unrelated);
 });
