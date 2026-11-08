@@ -40,7 +40,7 @@ export const retryAccountRead = async <T>(request: () => PromiseLike<AccountRead
       continue;
     }
     if (!result.error) return result.data;
-    if (attempt === 2 || !(result.error instanceof TypeError || result.status === 429 || result.status >= 500)) throw result.error;
+    if (attempt === 2 || !(result.error instanceof TypeError || result.status === 0 || result.status === 429 || result.status >= 500)) throw result.error;
     await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
   }
   throw new Error('Account read retry limit exceeded.');

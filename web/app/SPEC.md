@@ -232,6 +232,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-089: The first chat save creates the account revision row when no account settings exist yet.
 - ACCOUNT-090: A signed-in account shows Checking plan until entitlement lookup succeeds, Plan unavailable after lookup failure, and Gratis only after a successful free-tier response.
 - ACCOUNT-091: Account reads retry transient network and server failures at most twice, while permanent failures stop and retain recoverable account data for explicit retry.
+- ACCOUNT-092: An account sync stops before activating data if the signed-in user changes during carryover or activity awaits.
+- ACCOUNT-093: Duplicate sign-in notifications during active account loading preserve the resolved entitlement.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.

@@ -938,6 +938,50 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(loadedTitles).toContain('Second account');
   });
 
+  it('ACCOUNT-092: ignores a carryover decision that finishes after switching accounts', async () => {
+    let finishFirstChoice: ((choice: { decision: 'skip'; completed: boolean }) => void) | undefined;
+    let notifyAuthState: ((event: string, session: { user: { id: string; email?: string } } | null) => void) | undefined;
+    mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'pianista' });
+    mocks.loadAccountData.mockImplementation(async (_client, userId) => ({
+      ...emptyData(), songs: [{ ...song, id: `${userId}-song`, title: userId === 'user-1' ? 'First account' : 'Second account' }],
+    }));
+    mocks.chooseAccountCarryover.mockImplementation((_client, userId, decision) => userId === 'user-1'
+      ? new Promise((resolve) => { finishFirstChoice = resolve; })
+      : Promise.resolve({ decision, completed: true }));
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onLoad = vi.fn();
+    render(<Harness onLoad={onLoad} />);
+
+    await waitFor(() => expect(mocks.chooseAccountCarryover).toHaveBeenCalledWith(supabase, 'user-1', 'skip'));
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-2', email: 'second@example.com' } }));
+    await waitFor(() => expect(onLoad.mock.calls.flatMap(([loaded]) => loaded.songs?.map((savedSong: { title: string }) => savedSong.title) ?? [])).toContain('Second account'));
+    await act(async () => finishFirstChoice?.({ decision: 'skip', completed: true }));
+
+    const loadedTitles = onLoad.mock.calls.flatMap(([loaded]) => loaded.songs?.map((savedSong: { title: string }) => savedSong.title) ?? []);
+    expect(loadedTitles).not.toContain('First account');
+  });
+
+  it('ACCOUNT-093: duplicate sign-in notifications preserve the resolved plan during an active account read', async () => {
+    let finishAccount: ((account: AccountData) => void) | undefined;
+    let notifyAuthState: ((event: string, session: { user: { id: string; email?: string } } | null) => void) | undefined;
+    mocks.loadAccountData.mockReturnValue(new Promise((resolve) => { finishAccount = resolve; }));
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
+
+    await waitFor(() => expect(mocks.loadAccountData).toHaveBeenCalledWith(supabase, 'user-1'));
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenLastCalledWith(expect.objectContaining({ plan: 'Pianista' })));
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-1', email: 'pianist@example.com' } }));
+    expect(onAccountSummaryChange).toHaveBeenLastCalledWith(expect.objectContaining({ signedIn: true, plan: 'Pianista' }));
+    finishAccount?.(emptyData());
+  });
+
   it('ACCOUNT-055: starts only one sync when session initialization and auth notification overlap', async () => {
     let notifyAuthState: ((event: string, session: { user: { id: string } }) => void) | undefined;
     let finishEntitlement: ((value: { tier: string }) => void) | undefined;

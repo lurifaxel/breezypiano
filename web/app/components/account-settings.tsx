@@ -136,13 +136,30 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (eventCount > 0 && supabase) await syncPracticeActivity(supabase, userId, true);
   }, [supabase]);
 
-  const activateAccount = useCallback(async (account: AccountData, discardLocalActivity = true, browserBackup = account, clearBrowserData = true, afterCleanup?: () => Promise<void>) => {
+  const activateAccount = useCallback(async (userId: string, account: AccountData, discardLocalActivity = true, browserBackup = account, clearBrowserData = true, afterCleanup?: () => Promise<void>) => {
+    if (currentUserId.current !== userId) return;
     latest.current.onAccountModeChange?.('account');
     try {
       if (clearBrowserData) await clearBrowserPersistence();
+      if (currentUserId.current !== userId) {
+        if (clearBrowserData) await restoreBrowserData(browserBackup);
+        return;
+      }
       if (discardLocalActivity) await clearLocalPracticeActivity();
+      if (currentUserId.current !== userId) {
+        if (clearBrowserData) await restoreBrowserData(browserBackup);
+        return;
+      }
       await afterCleanup?.();
+      if (currentUserId.current !== userId) {
+        if (clearBrowserData) await restoreBrowserData(browserBackup);
+        return;
+      }
     } catch (error) {
+      if (currentUserId.current !== userId) {
+        if (clearBrowserData) await restoreBrowserData(browserBackup).catch((restoreError) => reportAppError(restoreError, { feature: 'account', operation: 'sync', stage: 'browser-restore' }));
+        return;
+      }
       latest.current.onAccountModeChange?.('browser');
       try {
         await restoreBrowserData(browserBackup);
@@ -153,9 +170,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setStatus('We could not finish account activation. Your browser data was restored. Try again.');
       throw error;
     }
+    if (currentUserId.current !== userId) return;
     setAccountSyncFailed(false);
     setStatus('');
-    if (currentUserId.current) accountRevisionFor(currentUserId.current).current = account.accountRevision ?? null;
+    accountRevisionFor(userId).current = account.accountRevision ?? null;
     const activatedAccount = { ...account, chats: normalizeAccountChats(account.chats) };
     latest.current.onLoad(activatedAccount);
     latest.current.onLoadChats?.(activatedAccount.chats);
@@ -164,9 +182,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   }, []);
 
   const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account, completeCarryover = false, clearBrowserData = false, preserveExistingChats = false) => {
-    if (!supabase) return;
+    if (!supabase || currentUserId.current !== id) return;
     try {
       const normalized = await saveAccountData(supabase, id, buildSyncSnapshot(account), preserveExistingChats);
+      if (currentUserId.current !== id) return;
       const activatedAccount = normalized?.memories
         ? { ...account, memories: account.memories.map((memory, index) => memory && typeof memory === 'object'
           ? { ...memory, id: normalized.memories[index]?.id ?? (memory as { id?: unknown }).id }
@@ -177,13 +196,16 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setHasFailedSnapshot(false);
       setAccountConflict(false);
       await clearPendingAccountSnapshot(id);
+      if (currentUserId.current !== id) return;
       await activateAccount(
-        activatedAccount, discardLocalActivity, browserBackup, clearBrowserData,
+        id, activatedAccount, discardLocalActivity, browserBackup, clearBrowserData,
         completeCarryover ? () => completeAccountCarryover(supabase, id) : undefined,
       );
+      if (currentUserId.current !== id) return;
       setAccountSyncFailed(false);
       setStatus(message);
     } catch (error) {
+      if (currentUserId.current !== id) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'save' });
       failedSnapshot.current = { userId: id, data: account, preserveExistingChatsOnReplace: preserveExistingChats };
       setHasFailedSnapshot(true);
@@ -214,10 +236,15 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         browserSnapshot(),
         loadAccountCarryoverDecision(supabase, failed.userId),
       ]);
+      if (currentUserId.current !== failed.userId) return;
       const finishingCarryover = carryover?.decision === 'carry' && !carryover.completed;
-      if (finishingCarryover) await syncLocalActivity(failed.userId, browser.activityEventCount ?? 0);
+      if (finishingCarryover) {
+        await syncLocalActivity(failed.userId, browser.activityEventCount ?? 0);
+        if (currentUserId.current !== failed.userId) return;
+      }
       await saveAndActivate(failed.userId, { ...failed.data, chats: account?.chats ?? browser.chats }, 'Your changes were synced.', false, browser, finishingCarryover, finishingCarryover);
     } catch (error) {
+      if (currentUserId.current !== failed.userId) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'retry' });
       setStatus(`Account sync retry failed. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
       throw error;
@@ -231,7 +258,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const account = await loadAccountData(supabase, failed.userId);
     const latestAccount = account ?? emptyAccountData();
     accountRevisionFor(failed.userId).current = latestAccount.accountRevision ?? null;
-    await activateAccount(latestAccount, false, latestAccount, false);
+    await activateAccount(failed.userId, latestAccount, false, latestAccount, false);
+    if (currentUserId.current !== failed.userId) return;
     await clearPendingAccountSnapshot(failed.userId);
     failedSnapshot.current = null;
     setHasFailedSnapshot(false);
@@ -245,19 +273,24 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const failed = failedSnapshot.current;
     if (!failed || !supabase) return;
     const latestAccount = await loadAccountData(supabase, failed.userId);
+    if (currentUserId.current !== failed.userId) return;
     const preserveExistingChats = failed.preserveExistingChatsOnReplace ?? true;
     const replacement = { ...failed.data, ...(preserveExistingChats ? { chats: latestAccount?.chats ?? [] } : {}), accountRevision: latestAccount?.accountRevision ?? null };
     await saveAndActivate(failed.userId, replacement, 'This device’s data replaced the account data.', false, failed.data, false, false, preserveExistingChats);
+    if (currentUserId.current !== failed.userId) return;
     setAccountConflict(false);
     logAppEvent('account.sync.conflict_resolved', { feature: 'account', operation: 'sync', stage: 'conflict-choice', decision: 'this-device' });
   }, [saveAndActivate, supabase]);
 
   const finishChoice = useCallback(async (choice: 'carry' | 'skip') => {
     if (!pending || !supabase) return;
+    const id = pending.userId;
     let freshBrowser: AccountData;
     try {
       freshBrowser = await browserSnapshot();
+      if (currentUserId.current !== id) return;
     } catch (error) {
+      if (currentUserId.current !== id) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'browser-snapshot' });
       setStatus(`Browser data could not be read. Your choice is still available; try again.${reference ? ` Reference: ${reference}.` : ''}`);
       return;
@@ -265,7 +298,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     let savedChoice: Awaited<ReturnType<typeof chooseAccountCarryover>>;
     try {
       savedChoice = await chooseAccountCarryover(supabase, pending.userId, choice);
+      if (currentUserId.current !== id) return;
     } catch (error) {
+      if (currentUserId.current !== id) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'carryover-choice' });
       setAccountSyncFailed(true);
       setStatus(`Your carryover choice could not be saved. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
@@ -275,10 +310,13 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     if (savedChoice.decision === 'skip' || savedChoice.completed) {
       try {
         const account = savedChoice.completed ? await loadAccountData(supabase, pending.userId) : pending.account;
-        await activateAccount(account ?? emptyAccountData(), false, freshBrowser, false);
+        if (currentUserId.current !== id) return;
+        await activateAccount(id, account ?? emptyAccountData(), false, freshBrowser, false);
+        if (currentUserId.current !== id) return;
         setPending(null);
         setStatus('Account data loaded.');
       } catch (error) {
+        if (currentUserId.current !== id) return;
         const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'activate' });
         setStatus(`Account data could not be loaded. Retry the choice.${reference ? ` Reference: ${reference}.` : ''}`);
       }
@@ -287,7 +325,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const selected = mergeAccountData(freshBrowser, pending.account, 'account');
     try {
       await syncLocalActivity(pending.userId, freshBrowser.activityEventCount ?? 0);
+      if (currentUserId.current !== id) return;
     } catch (error) {
+      if (currentUserId.current !== id) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'activity-import' });
       setAccountSyncFailed(true);
       setStatus(`Practice activity could not be synced. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
@@ -345,7 +385,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setPaidAccount(true);
         stage = 'activity-import';
         const finishingCarryover = carryover?.decision === 'carry' && !carryover.completed;
-        if (finishingCarryover) await syncLocalActivity(id, browser.activityEventCount ?? 0);
+        if (finishingCarryover) {
+          await syncLocalActivity(id, browser.activityEventCount ?? 0);
+          if (currentUserId.current !== id) return;
+        }
         if (finishingCarryover) {
           stage = 'carryover-recovery';
           await saveAndActivate(id, recovered, 'Your browser data was carried over.', false, browser, true, true);
@@ -353,7 +396,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
           return;
         }
         stage = 'activate';
-        await activateAccount(recovered, false, browser, false);
+        await activateAccount(id, recovered, false, browser, false);
         setStatus('Some recent changes still need to sync. Retry to finish saving them.');
         logAppEvent('account.sync.recovered', { feature: 'account', operation: 'sync', stage: 'activate' });
         return;
@@ -373,17 +416,19 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       let decision = carryover;
       if (!decision) decision = await chooseAccountCarryover(supabase, id, 'skip');
+      if (currentUserId.current !== id) return;
       if (decision.decision === 'carry' && !decision.completed && browserHasData) {
         const selected = mergeAccountData(browser, account, 'account');
         stage = 'activity-import';
         await syncLocalActivity(id, browser.activityEventCount ?? 0);
+        if (currentUserId.current !== id) return;
         stage = 'carryover';
         await saveAndActivate(id, selected, 'Your browser data was carried over.', false, browser, true, true);
         logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage });
         return;
       }
       stage = 'activate';
-      await activateAccount(account, false, browser, false);
+      await activateAccount(id, account, false, browser, false);
       setStatus('Account data loaded.');
       logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'activate' });
     } catch (error) {
@@ -458,6 +503,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      const previousUserId = currentUserId.current;
       const signedOutUserId = event === 'SIGNED_OUT' ? currentUserId.current : null;
       currentUserId.current = session?.user.id ?? null;
       setUserId(session?.user.id ?? null);
@@ -470,11 +516,24 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       if (event === 'SIGNED_IN' && session?.user) latest.current.onSpotifyEligibilityChange?.('checking');
       if (event === 'SIGNED_OUT') latest.current.onSpotifyEligibilityChange?.('signed-out');
-      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
+      const switchingAccounts = event === 'SIGNED_IN' && previousUserId !== null && previousUserId !== session?.user.id;
+      const resetSignedInState = event === 'SIGNED_IN' && session?.user
+        && (switchingAccounts || !activeSyncs.current.has(session.user.id));
+      if (event === 'SIGNED_OUT' || resetSignedInState) {
         setPaidAccount(false);
         setAccountPlan('Gratis');
         setAccountReady(false);
         latest.current.onAccountReadyChange?.(false);
+      }
+      if (switchingAccounts) {
+        setPending(null);
+        failedSnapshot.current = null;
+        setHasFailedSnapshot(false);
+        setAccountSyncFailed(false);
+        setAccountConflict(false);
+        setStatus('');
+        latest.current.onReset?.();
+        latest.current.onLoadChats?.([]);
       }
       if (event === 'SIGNED_IN' && session?.user) void loadAccountRef.current(session.user.id);
       if (event === 'SIGNED_OUT') {
