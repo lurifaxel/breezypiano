@@ -185,7 +185,7 @@ const errorCauseSummary = (error: unknown) => {
   for (let depth = 0; depth < 3 && cause && typeof cause === 'object'; depth += 1) {
     const name = field(cause, 'name');
     const code = field(cause, 'code');
-    const message = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? undefined : safeErrorText(field(cause, 'message'));
+    const message = safeErrorText(field(cause, 'message'));
     const status = field(cause, 'status') ?? field(cause, 'statusCode');
     const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
     const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
@@ -201,7 +201,6 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
     const rawName = original ? field(original, 'name') : undefined;
     const name = typeof rawName === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(rawName) ? rawName : 'Error';
     const code = original ? field(original, 'code') : undefined;
-    const hasSqlState = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code);
     const status = original ? field(original, 'status') ?? field(original, 'statusCode') : undefined;
     const includeDetails = context.feature === 'account' && context.operation === 'sync';
     const constraint = code === '23505' && original
@@ -214,10 +213,10 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
       errorCode: typeof code === 'string' ? code : undefined,
       errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
       errorConstraint: includeDetails ? constraint : undefined,
-      errorMessage: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'message')) : undefined,
-      errorDetails: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'details')) : undefined,
-      errorHint: includeDetails && original && !hasSqlState ? safeErrorText(field(original, 'hint')) : undefined,
-      errorCause: includeDetails && !hasSqlState ? errorCauseSummary(error) : undefined,
+      errorMessage: includeDetails && original ? safeErrorText(field(original, 'message')) : undefined,
+      errorDetails: includeDetails && original ? safeErrorText(field(original, 'details')) : undefined,
+      errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
+      errorCause: includeDetails ? errorCauseSummary(error) : undefined,
     });
     return capture(sanitizedError(error, safeContext), safeContext);
   };
@@ -250,13 +249,16 @@ const captureCapabilityGap = createCapabilityGapReporter((event) => {
 
 export const reportCapabilityGap = (value: unknown) => captureCapabilityGap(value);
 
-const reported = new WeakMap<object, string | undefined>();
+const reported = new WeakMap<object, Map<string, string | undefined>>();
 
 export const reportAppError = (error: unknown, context: Record<string, unknown>) => {
   if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
-    if (reported.has(error)) return reported.get(error);
+    const key = `${String(context.feature ?? 'app')}/${String(context.operation ?? 'operation')}/${String(context.stage ?? 'handled')}`;
+    const previous = reported.get(error);
+    if (previous?.has(key)) return previous.get(key);
     const reference = captureSanitizedError(error, context);
-    reported.set(error, reference);
+    if (previous) previous.set(key, reference);
+    else reported.set(error, new Map([[key, reference]]));
     return reference;
   }
   return captureSanitizedError(error, context);
