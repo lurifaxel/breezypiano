@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ChordExplorer } from '../components/chord-explorer';
+import { projectScoreToSongSections } from '../lib/score-song-storage';
 
 vi.mock('../components/ai-coach', () => ({ AiCoach: () => null }));
 vi.mock('../lib/supabase', () => ({ getSupabase: () => null }));
@@ -106,6 +107,37 @@ it.each(['C D G', 'C Em G'])(
     ).toBe('G');
   },
 );
+
+it('SONG-ADD-013: saves the exact MIDI pitches used to create a chord', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const midiInput = { id: 'input-1', name: 'Test piano', onmidimessage: null as ((event: MIDIMessageEvent) => void) | null };
+  const access = { inputs: new Map([[midiInput.id, midiInput]]), outputs: new Map(), onstatechange: null } as unknown as MIDIAccess;
+  const midiNavigator = Object.create(navigator) as Navigator;
+  Object.defineProperty(midiNavigator, 'requestMIDIAccess', { value: async () => access });
+  vi.stubGlobal('navigator', midiNavigator);
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify([{
+    id: 'voicing-song', title: 'Voicing regression', artist: '', bpm: 120,
+    sections: [{ id: 'verse', name: 'Verse', progression: '' }],
+  }]));
+  window.sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'voicing-song', settingsReturnView: 'songs' }));
+  render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+  fireEvent.focus(screen.getByRole('textbox', { name: 'Add chord to Verse line 1' }));
+  const send = (note: number, on: boolean, timeStamp: number) => midiInput.onmidimessage?.({ data: new Uint8Array([on ? 0x90 : 0x80, note, on ? 90 : 0]), timeStamp } as MIDIMessageEvent);
+  act(() => { send(64, true, 1); send(67, true, 2); send(72, true, 3); });
+  act(() => { send(64, false, 10); send(67, false, 11); send(72, false, 12); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  const savedSong = JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]')[0];
+  expect(projectScoreToSongSections(savedSong.score)[0]?.chordVoicings[0], 'SONG-ADD-013: retain the played E-G-C inversion and octave').toEqual([64, 67, 72]);
+});
 
 it('SONG-PLAY-037: clears a matched song release gate after switching songs', async () => {
   vi.useFakeTimers();
