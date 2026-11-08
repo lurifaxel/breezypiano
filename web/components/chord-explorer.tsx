@@ -71,7 +71,7 @@ import { insertChordRowBreak, removeChordRowBreak, reorderChordRowBreaks, replac
 import { loadDemoFrames, waitForDemo } from '@/lib/demo-replay';
 import { inferFrames } from '@/lib/vision-client';
 import { playFallbackChord, playSampledChord } from '@/lib/chord-audio';
-import { heldKeyboardNotes, MidiChordLatch, parseMidiNoteMessage, sendMidiChord, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
+import { heldKeyboardNotes, MidiChordLatch, MidiNoteHoldShortcut, parseMidiNoteMessage, sendMidiChord, sendMidiNote, shouldUseMidiPlayback, type MidiOutputLike } from '@/lib/midi';
 import { captureMidiSequence, playMidiSequence, sequenceName, type MidiSequenceNote, type TimedMidiEvent } from '@/lib/midi-sequence';
 import { transposeChordName, transposeMidiNotes, transposeMidiSequence } from '@/lib/song-transpose';
 import { chordShardScoreNotes, chordShardSequence, defaultChordShardMode, type ChordShardMode } from '@/lib/song-shards';
@@ -779,6 +779,8 @@ export function ChordExplorer({
   const midiConnectPromiseRef = useRef<Promise<void> | null>(null);
   const attachFirstMidiInputRef = useRef<(access: MIDIAccess) => void>(() => {});
   const midiChordLatchRef = useRef(new MidiChordLatch());
+  const activateCoachDictationRef = useRef<() => void>(() => {});
+  const midiDictationShortcutRef = useRef(new MidiNoteHoldShortcut(() => activateCoachDictationRef.current()));
   const midiSequenceEventsRef = useRef<TimedMidiEvent[]>([]);
   const midiSequenceRecordingRef = useRef(false);
   const selectedMidiInputIdRef = useRef<string>('');
@@ -1048,6 +1050,7 @@ export function ChordExplorer({
   const handleMidiMessage = (event: MIDIMessageEvent) => {
     const message = parseMidiNoteMessage(event.data ?? []);
     if (!message) return;
+    midiDictationShortcutRef.current.handle(message);
     if (message.type === 'noteoff') {
       const noteId = midiActivityNotesRef.current.get(message.note);
       if (noteId) recordActivityRef.current({ kind: 'note_off', source: 'midi', noteId, pitch: message.note, velocity: message.velocity }, performance.timeOrigin + event.timeStamp);
@@ -1111,6 +1114,7 @@ export function ChordExplorer({
     setMidiOutputs(outputs.map((output) => ({ id: output.id, name: output.name || 'Unnamed MIDI output' })));
     const selectedInput = inputs.find((input) => input.id === selectedMidiInputIdRef.current);
     const nextInput = selectedInput ?? inputs[0];
+    if (midiInputRef.current !== nextInput) midiDictationShortcutRef.current.reset();
     if (midiInputRef.current && midiInputRef.current !== nextInput) {
       midiInputRef.current.onmidimessage = null;
     }
@@ -1175,6 +1179,7 @@ export function ChordExplorer({
       window.removeEventListener('focus', retryFromUserInteraction);
       if (midiAccessRef.current) midiAccessRef.current.onstatechange = null;
       if (midiInputRef.current) midiInputRef.current.onmidimessage = null;
+      midiDictationShortcutRef.current.reset();
       midiOutputRef.current = null;
       if (midiAnalysisTimerRef.current !== null) {
         window.clearTimeout(midiAnalysisTimerRef.current);
@@ -1484,6 +1489,13 @@ export function ChordExplorer({
   };
   const activitySyncTimerRef = useRef<number | null>(null);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
+  const [coachDictationRequest, setCoachDictationRequest] = useState(0);
+  useEffect(() => {
+    activateCoachDictationRef.current = () => {
+      setAiCoachOpen(true);
+      setCoachDictationRequest((request) => request + 1);
+    };
+  }, []);
   const preferredSidebarWidth = useSyncExternalStore(subscribeSidebarWidth, readSidebarWidthPreference, () => 256);
   const viewportWidth = useSyncExternalStore(subscribeViewportWidth, () => window.innerWidth, () => 0);
   const sidebarWidth = viewportWidth ? constrainSidebarWidth(preferredSidebarWidth, viewportWidth) : 256;
@@ -4813,6 +4825,7 @@ export function ChordExplorer({
       </Dialog>
       <AiCoach
         apiKey={openAiKey}
+        dictationRequest={coachDictationRequest}
         aiVoiceEnabled={aiVoiceEnabled}
         aiTranscriptionEnabled={aiTranscriptionEnabled}
         aiRealtimeEnabled={aiRealtimeEnabled}

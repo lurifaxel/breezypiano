@@ -8,7 +8,11 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 import { ChordExplorer } from '../components/chord-explorer';
 
-vi.mock('../components/ai-coach', () => ({ AiCoach: () => null }));
+vi.mock('../components/ai-coach', () => ({
+  AiCoach: ({ open, dictationRequest }: { open?: boolean; dictationRequest?: number }) => (
+    <output data-testid="coach-midi-shortcut" data-open={open ? 'true' : 'false'} data-request={dictationRequest ?? 0} />
+  ),
+}));
 vi.mock('../lib/supabase', () => ({ getSupabase: () => null }));
 
 afterEach(() => {
@@ -18,6 +22,47 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   window.localStorage.clear();
   window.sessionStorage.clear();
+  Reflect.deleteProperty(navigator, 'requestMIDIAccess');
+});
+
+it('AI-VOICE-MIDI-001: a held MIDI interval opens Coach and requests its existing mic flow', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  const input: { id: string; name: string; onmidimessage: ((event: MIDIMessageEvent) => void) | null } = {
+    id: 'test-piano',
+    name: 'Test piano',
+    onmidimessage: null,
+  };
+  Object.defineProperty(navigator, 'requestMIDIAccess', {
+    configurable: true,
+    value: vi.fn(async () => ({ inputs: new Map([[input.id, input]]), outputs: new Map(), onstatechange: null })),
+  });
+  render(<ChordExplorer />);
+  await act(async () => { await Promise.resolve(); });
+  const send = (status: number, note: number) => {
+    act(() => input.onmidimessage?.({ data: new Uint8Array([status, note, 100]), timeStamp: performance.now() } as MIDIMessageEvent));
+  };
+  expect(input.onmidimessage).not.toBeNull();
+  expect(screen.getByTestId('coach-midi-shortcut').getAttribute('data-request')).toBe('0');
+
+  send(0x90, 49);
+  send(0x90, 71);
+  await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+  expect(screen.getByTestId('coach-midi-shortcut').getAttribute('data-request')).toBe('0');
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(screen.getByTestId('coach-midi-shortcut').getAttribute('data-open')).toBe('true');
+  expect(screen.getByTestId('coach-midi-shortcut').getAttribute('data-request')).toBe('1');
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(screen.getByTestId('coach-midi-shortcut').getAttribute('data-request')).toBe('1');
+  send(0x80, 71);
+  send(0x90, 71);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(screen.getByTestId('coach-midi-shortcut').getAttribute('data-request')).toBe('2');
 });
 
 it.each(['C D G', 'C Em G'])(

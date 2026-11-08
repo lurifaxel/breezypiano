@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  MidiNoteHoldShortcut,
   MidiChordLatch,
   heldKeyboardNotes,
   parseMidiNoteMessage,
@@ -113,4 +114,68 @@ void test('resets held and latched notes when a new capture starts', () => {
 void test('SONG-KEYBOARD-004: global piano activity comes only from currently held MIDI keys', () => {
   assert.deepEqual(heldKeyboardNotes([60, 67]), [60, 67]);
   assert.deepEqual(heldKeyboardNotes([]), []);
+});
+
+void test('AI-VOICE-MIDI-001: holding MIDI 49 and 71 together for one second triggers once', () => {
+  let activations = 0;
+  const pending = new Map<number, () => void>();
+  let nextId = 0;
+  const shortcut = new MidiNoteHoldShortcut(
+    () => { activations += 1; },
+    1000,
+    (callback, delayMs) => {
+      assert.equal(delayMs, 1000);
+      const id = ++nextId;
+      pending.set(id, callback);
+      return id;
+    },
+    (id) => { pending.delete(id); },
+  );
+  const press = (note: number) => shortcut.handle({ type: 'noteon', note, velocity: 100 });
+  const release = (note: number) => shortcut.handle({ type: 'noteoff', note, velocity: 0 });
+  const fireTimers = () => {
+    const callbacks = [...pending.values()];
+    pending.clear();
+    callbacks.forEach((callback) => callback());
+  };
+
+  press(49);
+  assert.equal(pending.size, 0, 'one note must not start the hold timer');
+  press(60);
+  press(71);
+  assert.equal(pending.size, 1, 'the timer starts when both target notes are held');
+  fireTimers();
+  assert.equal(activations, 1);
+  press(71);
+  fireTimers();
+  assert.equal(activations, 1, 'repeated note-on must not retrigger');
+
+  release(71);
+  press(71);
+  fireTimers();
+  assert.equal(activations, 2, 'breaking and repeating the hold re-arms the shortcut');
+});
+
+void test('AI-VOICE-MIDI-001: releasing early or resetting cancels a pending shortcut', () => {
+  let activations = 0;
+  const pending = new Map<number, () => void>();
+  let nextId = 0;
+  const shortcut = new MidiNoteHoldShortcut(
+    () => { activations += 1; },
+    1000,
+    (callback) => { const id = ++nextId; pending.set(id, callback); return id; },
+    (id) => { pending.delete(id); },
+  );
+  const press = (note: number) => shortcut.handle({ type: 'noteon', note, velocity: 100 });
+  const release = (note: number) => shortcut.handle({ type: 'noteoff', note, velocity: 0 });
+  press(49);
+  press(71);
+  assert.equal(pending.size, 1);
+  release(49);
+  assert.equal(pending.size, 0, 'release before threshold cancels activation');
+  press(49);
+  assert.equal(pending.size, 1);
+  shortcut.reset();
+  assert.equal(pending.size, 0, 'disconnect and cleanup cancel activation');
+  assert.equal(activations, 0);
 });
