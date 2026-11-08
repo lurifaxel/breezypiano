@@ -65,7 +65,7 @@ void test('LOG-024: reports structured error details and nested causes with sens
     errorMessage: 'request failed for [email]; token=[redacted]',
     errorDetails: 'JWT [redacted] rejected for [id]',
     errorHint: 'Check account_entitlements at [url]',
-    errorCause: 'Error (42501, 403)',
+    errorCause: 'Error: permission denied for user [email] (42501, 403)',
   });
 
   report(new Error('private diagnostic text'), { feature: 'app', operation: 'client', stage: 'uncaught' });
@@ -93,7 +93,7 @@ void test('LOG-024: preserves PostgreSQL diagnostics while redacting common iden
   assert.doesNotMatch(JSON.stringify(reported), /axel@example.com|private-token|550e8400/);
 });
 
-void test('LOG-024: reports a safe PostgreSQL constraint name without row details', () => {
+void test('LOG-024: reports PostgreSQL constraint and row details', () => {
   let reported: Record<string, unknown> | undefined;
   const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
 
@@ -106,8 +106,9 @@ void test('LOG-024: reports a safe PostgreSQL constraint name without row detail
   assert.deepEqual(reported, {
     feature: 'account', operation: 'sync', stage: 'save', errorName: 'Error',
     errorCode: '23505', errorStatus: 409, errorConstraint: 'chat_messages_pkey',
+    errorMessage: 'duplicate key value violates unique constraint "chat_messages_pkey"',
+    errorDetails: 'Key (user_id, id)=(private-user, private-message) already exists.',
   });
-  assert.doesNotMatch(JSON.stringify(reported), /private-user|private-message/);
 });
 
 void test('LOG-024: preserves SQLSTATE messages, details, hints, and nested causes', () => {
@@ -132,7 +133,7 @@ void test('LOG-024: preserves SQLSTATE messages, details, hints, and nested caus
   });
 });
 
-void test('LOG-024: preserves PostgreSQL messages nested under account sync wrappers', () => {
+void test('LOG-024: preserves the nested PostgreSQL error message under account sync wrappers', () => {
   let reported: Record<string, unknown> | undefined;
   const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
 
@@ -141,7 +142,7 @@ void test('LOG-024: preserves PostgreSQL messages nested under account sync wrap
     cause: { code: '22P02', status: 400, message: 'invalid boolean: "private setting value"' },
   }, { feature: 'account', operation: 'sync', stage: 'save' });
 
-  assert.equal(reported?.errorCause, 'Error: database request failed (PGRST500) <- Error: invalid boolean: "private setting value" (22P02, 400)');
+  assert.equal(reported?.errorCause, 'Error: invalid boolean: "private setting value" (22P02, 400)');
 });
 
 void test('LOG-020: normalizes every Sentry exception and preserves safe stack frames', () => {

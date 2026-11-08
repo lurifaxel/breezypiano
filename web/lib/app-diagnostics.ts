@@ -253,7 +253,11 @@ const reported = new WeakMap<object, Map<string, string | undefined>>();
 
 export const reportAppError = (error: unknown, context: Record<string, unknown>) => {
   if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
-    const key = `${String(context.feature ?? 'app')}/${String(context.operation ?? 'operation')}/${String(context.stage ?? 'handled')}`;
+    const defaults = { feature: 'app', operation: 'operation', stage: 'handled' };
+    const key = Object.entries(defaults).map(([field, fallback]) => {
+      const value = context[field];
+      return typeof value === 'string' ? value : fallback;
+    }).join('/');
     const previous = reported.get(error);
     if (previous?.has(key)) return previous.get(key);
     const reference = captureSanitizedError(error, context);
