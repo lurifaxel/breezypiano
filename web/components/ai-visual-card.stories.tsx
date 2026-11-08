@@ -18,8 +18,8 @@ const warmup: AiVisual = {
   name: 'Five-finger warm-up',
   notes: [60, 62, 64, 65, 67, 65, 64, 62, 60].map((pitch, index) => ({
     pitch,
-    start: index * 0.45,
-    duration: 0.35,
+    start: index * 270,
+    duration: 210,
   })),
   description: 'Walk up and back through five notes, one finger at a time.',
   benefit: 'It wakes up your fingers while keeping the rhythm easy to follow.',
@@ -30,8 +30,8 @@ const scale: AiVisual = {
   name: 'C major step pattern',
   notes: [60, 62, 64, 65, 67, 69, 71, 72].map((pitch, index) => ({
     pitch,
-    start: index * 0.45,
-    duration: 0.35,
+    start: index * 270,
+    duration: 210,
   })),
   description: 'Climb through the C major scale with an even pulse.',
   benefit: 'It builds coordination and makes each next note feel predictable.',
@@ -43,8 +43,8 @@ const slowIntro: AiVisual = {
   name: 'Slow, flowing intro',
   notes: [60, 64, 67, 64].map((pitch, index) => ({
     pitch,
-    start: index,
-    duration: 1.5,
+    start: index * 833.333,
+    duration: 1250,
   })),
   description: 'Keep the notes connected at a relaxed song tempo.',
   benefit: 'It helps your accompaniment feel flowing instead of rushed.',

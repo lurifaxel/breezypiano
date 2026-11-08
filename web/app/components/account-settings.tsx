@@ -65,7 +65,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const accountConflictDialog = useRef<HTMLDialogElement>(null);
   const supabase = getSupabase();
   const currentUserId = useRef<string | null>(null);
-  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete });
+  const latest = useRef({ data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete, persistenceMode });
   const failedSnapshot = useRef<{ userId: string; data: AccountData; preserveExistingChatsOnReplace?: boolean } | null>(null);
   const activeSyncs = useRef(new Set<string>());
   useEffect(() => {
@@ -88,8 +88,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     return () => window.removeEventListener('breezypiano-account-snapshot-conflict', onConflict);
   }, []);
   useEffect(() => {
-    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete };
-  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset, onOAuthCallbackError, onSignInComplete]);
+    latest.current = { data, onLoad, onLoadChats, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onReset, onOAuthCallbackError, onSignInComplete, persistenceMode };
+  }, [data, onAccountModeChange, onAccountReadyChange, onSpotifyEligibilityChange, onLoad, onLoadChats, onReset, onOAuthCallbackError, onSignInComplete, persistenceMode]);
   useEffect(() => {
     const dialog = accountConflictDialog.current;
     if (!dialog) return;
@@ -532,8 +532,10 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setAccountSyncFailed(false);
         setAccountConflict(false);
         setStatus('');
-        latest.current.onReset?.();
-        latest.current.onLoadChats?.([]);
+        if (latest.current.persistenceMode === 'account') {
+          latest.current.onReset?.();
+          latest.current.onLoadChats?.([]);
+        }
       }
       if (event === 'SIGNED_IN' && session?.user) void loadAccountRef.current(session.user.id);
       if (event === 'SIGNED_OUT') {

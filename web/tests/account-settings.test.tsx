@@ -70,11 +70,12 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onLoad = vi.fn(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), onSignOut = vi.fn(async () => {}), onSignInComplete = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onLoad = vi.fn(), onReady = vi.fn(), onChats = vi.fn(), onReset = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), onSignOut = vi.fn(async () => {}), onSignInComplete = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
   onLoad?: (data: Partial<AccountData>) => void;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
+  onReset?: () => void;
   onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
   onAccountSummaryChange?: (summary: { signedIn: boolean; email: string; name: string; plan: string }) => void;
   onRequestSignIn?: () => void;
@@ -86,6 +87,7 @@ function Harness({ initial = emptyData(), onLoad = vi.fn(), onReady = vi.fn(), o
     data={initial}
     onLoad={onLoad}
     onLoadChats={onChats}
+    onReset={onReset}
     onAccountReadyChange={onReady}
     onSpotifyEligibilityChange={onEligibility}
     onAccountSummaryChange={onAccountSummaryChange}
@@ -962,6 +964,28 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
     const loadedTitles = onLoad.mock.calls.flatMap(([loaded]) => loaded.songs?.map((savedSong: { title: string }) => savedSong.title) ?? []);
     expect(loadedTitles).not.toContain('First account');
+  });
+
+  it('ACCOUNT-094: preserves browser library and chats when switching signed-in users in browser mode', async () => {
+    let notifyAuthState: ((event: string, session: { user: { id: string; email?: string } } | null) => void) | undefined;
+    mocks.loadAccountEntitlement.mockResolvedValue({ tier: 'free' });
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onLoad = vi.fn();
+    const onChats = vi.fn();
+    const onReset = vi.fn();
+    render(<Harness initial={{ ...emptyData(), songs: [song], chats: [remoteChat] }} onLoad={onLoad} onChats={onChats} onReset={onReset} />);
+
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-1' } }));
+    await waitFor(() => expect(mocks.loadAccountEntitlement).toHaveBeenCalledWith(supabase, 'user-1'));
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-2' } }));
+    await waitFor(() => expect(mocks.loadAccountEntitlement).toHaveBeenCalledWith(supabase, 'user-2'));
+
+    expect(onReset).not.toHaveBeenCalled();
+    expect(onLoad).not.toHaveBeenCalledWith(expect.objectContaining({ songs: [] }));
+    expect(onChats).not.toHaveBeenCalledWith([]);
   });
 
   it('ACCOUNT-093: duplicate sign-in notifications preserve the resolved plan during an active account read', async () => {

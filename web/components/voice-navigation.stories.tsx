@@ -53,7 +53,7 @@ export const NavigatingToNamedExercise: Story = {
         <section className="flex-1 space-y-3 overflow-y-auto p-4" aria-label="Chat messages">
           <article className="rounded-xl bg-white/5 p-3">Try this warmup to practice steady finger movement.</article>
           <div className="rounded-xl ring-2 ring-amber-300/50 ring-offset-2 ring-offset-zinc-950">
-            <AiVisualCard visual={{ type: 'sequence', name: 'Finger warmup', bpm: 90, notes: [60, 62, 64, 65, 67].map((pitch, index) => ({ pitch, start: index * 1.1, duration: 0.8 })), description: 'Play C, D, E, F, and G at an even pace.', benefit: 'Build steady finger movement.' }} />
+            <AiVisualCard visual={{ type: 'sequence', name: 'Finger warmup', bpm: 90, notes: [60, 62, 64, 65, 67].map((pitch, index) => ({ pitch, start: index * 733.333, duration: 533.333 })), description: 'Play C, D, E, F, and G at an even pace.', benefit: 'Build steady finger movement.' }} />
           </div>
         </section>
         <output className="border-t border-amber-300/10 px-3 py-2 text-amber-200" aria-live="polite">Navigated to Finger warmup.</output>
