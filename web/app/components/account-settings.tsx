@@ -305,6 +305,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     activeSyncs.current.add(id);
     setAccountSyncFailed(false);
     setAccountConflict(false);
+    setAccountPlan('Checking plan');
     let stage = 'entitlement';
     logAppEvent('account.sync.started', { feature: 'account', operation: 'sync', stage });
     try {
@@ -323,11 +324,13 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
       stage = 'pending-snapshot';
       const interrupted = await readPendingAccountSnapshot(id);
+      if (currentUserId.current !== id) return;
       if (interrupted) {
         stage = 'load-account';
         const [account, browser, carryover] = await Promise.all([
           loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
         ]);
+        if (currentUserId.current !== id) return;
         accountRevisionFor(id).current = account?.accountRevision ?? null;
         const memoryIds = normalizeAccountMemoryIds(interrupted.memories);
         const recovered = {
@@ -359,6 +362,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       const [accountData, browser, carryover] = await Promise.all([
         loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
       ]);
+      if (currentUserId.current !== id) return;
       const account = accountData ?? emptyAccountData();
       accountRevisionFor(id).current = account.accountRevision ?? null;
       const browserHasData = hasImportableData(browser);
@@ -383,7 +387,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setStatus('Account data loaded.');
       logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'activate' });
     } catch (error) {
+      if (currentUserId.current !== id) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage });
+      if (stage === 'entitlement') setAccountPlan('Plan unavailable');
       latest.current.onAccountModeChange?.('browser');
       setAccountSyncFailed(true);
       logAppEvent('account.sync.failed', { feature: 'account', operation: 'sync', stage, errorName: error instanceof Error ? error.name : 'Error' }, 'error');

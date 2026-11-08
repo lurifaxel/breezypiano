@@ -27,6 +27,25 @@ const readOrders: Record<string, string[]> = {
 
 export const accountReadOrder = (table: string) => readOrders[table] ?? ['id'];
 
+type AccountReadResult<T> = { data: T | null; error: { message: string } | null; status: number };
+
+export const retryAccountRead = async <T>(request: () => PromiseLike<AccountReadResult<T>>): Promise<T | null> => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    let result: AccountReadResult<T>;
+    try {
+      result = await request();
+    } catch (error) {
+      if (attempt === 2 || !(error instanceof TypeError)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
+      continue;
+    }
+    if (!result.error) return result.data;
+    if (attempt === 2 || !(result.error instanceof TypeError || result.status === 429 || result.status >= 500)) throw result.error;
+    await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
+  }
+  throw new Error('Account read retry limit exceeded.');
+};
+
 export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Promise<T[]> | T[], pageSize = 1000) => {
   const rows: T[] = [];
   for (let from = 0; ; from += pageSize) {
@@ -39,9 +58,8 @@ export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Pr
 const read = async (client: SupabaseClient, table: string, userId: string) => readAllRows(async (from, to) => {
   let query = client.from(table).select('*').eq('user_id', userId);
   for (const column of accountReadOrder(table)) query = query.order(column, { ascending: true });
-  const result = await query.range(from, to);
-  if (result.error) throw result.error;
-  return (result.data ?? []) as Row[];
+  const rows = await retryAccountRead(() => query.range(from, to));
+  return (rows ?? []) as Row[];
 });
 
 export class AccountSnapshotConflictError extends Error {
@@ -91,31 +109,27 @@ export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData
 };
 
 export const loadAccountData = async (client: SupabaseClient, userId: string): Promise<AccountData | null> => {
-  const result = await client.from('user_settings').select('*').eq('user_id', userId).maybeSingle();
-  if (result.error) throw result.error;
-  if (!result.data) {
+  const settings = await retryAccountRead(() => client.from('user_settings').select('*').eq('user_id', userId).maybeSingle()) as Row | null;
+  if (!settings) {
     accountRevisionFor(userId).current = null;
     return null;
   }
   const rows = {} as NormalizedAccountRows;
-  for (const [key, table] of Object.entries(tables) as Array<[Table, string]>) rows[key] = key === 'userSettings' ? [result.data as Row] : await read(client, table, userId);
-  const account = { ...denormalizeAccountRows(rows), accountRevision: String(result.data.updated_at) };
+  for (const [key, table] of Object.entries(tables) as Array<[Table, string]>) rows[key] = key === 'userSettings' ? [settings as Row] : await read(client, table, userId);
+  const account = { ...denormalizeAccountRows(rows), accountRevision: String(settings.updated_at) };
   accountRevisionFor(userId).current = account.accountRevision;
   return account;
 };
 
 export const loadAccountEntitlement = async (client: SupabaseClient, userId: string) => {
-  const result = await client.from('account_entitlements').select('tier').eq('user_id', userId).maybeSingle();
-  if (result.error) throw result.error;
-  return result.data as { tier?: unknown } | null;
+  return await retryAccountRead(() => client.from('account_entitlements').select('tier').eq('user_id', userId).maybeSingle()) as { tier?: unknown } | null;
 };
 
 export type AccountCarryoverDecision = { decision: 'carry' | 'skip'; completed: boolean };
 
 export const loadAccountCarryoverDecision = async (client: SupabaseClient, userId: string): Promise<AccountCarryoverDecision | null> => {
-  const result = await client.from('account_data_carryover').select('decision,completed_at').eq('user_id', userId).maybeSingle();
-  if (result.error) throw result.error;
-  return result.data ? { decision: result.data.decision as 'carry' | 'skip', completed: Boolean(result.data.completed_at) } : null;
+  const result = await retryAccountRead(() => client.from('account_data_carryover').select('decision,completed_at').eq('user_id', userId).maybeSingle()) as Row | null;
+  return result ? { decision: result.decision as 'carry' | 'skip', completed: Boolean(result.completed_at) } : null;
 };
 
 export const chooseAccountCarryover = async (client: SupabaseClient, userId: string, decision: 'carry' | 'skip') => {

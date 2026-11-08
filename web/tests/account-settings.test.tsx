@@ -70,8 +70,9 @@ const emptyData = (): AccountData => ({
 const song = { id: 'song-1', title: 'Local song', artist: '', sections: [] };
 const remoteChat = { id: 'remote-chat', messages: [{ id: 'message-1', content: 'Keep me' }] };
 
-function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), onSignOut = vi.fn(async () => {}), onSignInComplete = vi.fn(), persistenceMode = 'browser' }: {
+function Harness({ initial = emptyData(), onLoad = vi.fn(), onReady = vi.fn(), onChats = vi.fn(), onEligibility = vi.fn(), onAccountSummaryChange = vi.fn(), onRequestSignIn = vi.fn(), onSignOut = vi.fn(async () => {}), onSignInComplete = vi.fn(), persistenceMode = 'browser' }: {
   initial?: AccountData;
+  onLoad?: (data: Partial<AccountData>) => void;
   onReady?: (ready: boolean) => void;
   onChats?: (chats: unknown[]) => void;
   onEligibility?: (status: 'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted') => void;
@@ -83,7 +84,7 @@ function Harness({ initial = emptyData(), onReady = vi.fn(), onChats = vi.fn(), 
 }) {
   return <AccountSettings
     data={initial}
-    onLoad={() => {}}
+    onLoad={onLoad}
     onLoadChats={onChats}
     onAccountReadyChange={onReady}
     onSpotifyEligibilityChange={onEligibility}
@@ -871,16 +872,70 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(mocks.reportAppError).not.toHaveBeenCalled();
   });
 
-  it('ACCOUNT-038/LOG-016/019: identifies a signed-in session when entitlement lookup fails and shows its reference', async () => {
-    mocks.loadAccountEntitlement.mockRejectedValue(new Error('private@example.com'));
-    render(<Harness />);
+  it('ACCOUNT-038/090/LOG-016/019: marks an unavailable plan and recovers account data on retry', async () => {
+    mocks.loadAccountEntitlement.mockRejectedValueOnce(new Error('temporary failure')).mockResolvedValue({ tier: 'pianista' });
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
 
     await screen.findByText('pianist@example.com');
     await screen.findByText(/Reference: event-123\./);
     expect(screen.getByRole('button', { name: 'Retry sync' })).toBeTruthy();
+    expect(onAccountSummaryChange).toHaveBeenLastCalledWith(expect.objectContaining({ signedIn: true, plan: 'Plan unavailable' }));
     expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), {
       feature: 'account', operation: 'sync', stage: 'entitlement',
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry sync' }));
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenLastCalledWith(expect.objectContaining({ signedIn: true, plan: 'Pianista' })));
+    await waitFor(() => expect(mocks.loadAccountData).toHaveBeenCalledWith(supabase, 'user-1'));
+    expect(mocks.loadAccountEntitlement).toHaveBeenCalledTimes(2);
+  });
+
+  it('ACCOUNT-090: shows Checking plan before entitlement lookup resolves', async () => {
+    let finishEntitlement: ((value: { tier: string }) => void) | undefined;
+    mocks.loadAccountEntitlement.mockReturnValue(new Promise((resolve) => { finishEntitlement = resolve; }));
+    const onAccountSummaryChange = vi.fn();
+    render(<Harness onAccountSummaryChange={onAccountSummaryChange} />);
+
+    await waitFor(() => expect(onAccountSummaryChange).toHaveBeenLastCalledWith(expect.objectContaining({ signedIn: true, plan: 'Checking plan' })));
+    finishEntitlement?.({ tier: 'pianista' });
+    await screen.findByText('pianist@example.com');
+  });
+
+  it('ACCOUNT-091: keeps the current song data when an account read fails', async () => {
+    mocks.loadAccountData.mockRejectedValue(new Error('temporarily unavailable'));
+    const initial = { ...emptyData(), songs: [song] };
+    const onLoad = vi.fn();
+    render(<Harness initial={initial} onLoad={onLoad} />);
+
+    await screen.findByText(/Account sync failed/);
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(initial.songs).toEqual([song]);
+  });
+
+  it('ACCOUNT-091: ignores an account read that finishes after switching users', async () => {
+    let finishFirstAccount: ((account: AccountData) => void) | undefined;
+    let notifyAuthState: ((event: string, session: { user: { id: string; email?: string } } | null) => void) | undefined;
+    mocks.loadAccountEntitlement.mockImplementation(async (_client, userId) => ({ tier: userId === 'user-1' ? 'pianista' : 'virtuoso' }));
+    mocks.loadAccountData.mockImplementation((_client, userId) => userId === 'user-1'
+      ? new Promise((resolve) => { finishFirstAccount = resolve; })
+      : Promise.resolve({ ...emptyData(), songs: [{ ...song, id: 'user-2-song', title: 'Second account' }] }));
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    const onLoad = vi.fn();
+    render(<Harness onLoad={onLoad} />);
+
+    await waitFor(() => expect(mocks.loadAccountData).toHaveBeenCalledWith(supabase, 'user-1'));
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: { id: 'user-2', email: 'second@example.com' } }));
+    await waitFor(() => expect(mocks.loadAccountData).toHaveBeenCalledWith(supabase, 'user-2'));
+    finishFirstAccount?.({ ...emptyData(), songs: [{ ...song, id: 'private-song', title: 'First account' }] });
+
+    await waitFor(() => expect(onLoad).toHaveBeenCalled());
+    const loadedTitles = onLoad.mock.calls.flatMap(([loaded]) => loaded.songs?.map((savedSong: { title: string }) => savedSong.title) ?? []);
+    expect(loadedTitles).not.toContain('First account');
+    expect(loadedTitles).toContain('Second account');
   });
 
   it('ACCOUNT-055: starts only one sync when session initialization and auth notification overlap', async () => {

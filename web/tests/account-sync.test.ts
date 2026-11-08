@@ -156,6 +156,26 @@ void test('ACCOUNT-046: each paginated table read has a deterministic unique sor
   assert.deepEqual(accountReadOrder('pinned_chords'), ['chord_name']);
 });
 
+void test('ACCOUNT-091: transient account reads retry twice and permanent failures stop', async () => {
+  const { retryAccountRead } = await import('../lib/supabase-account.ts');
+  let attempts = 0;
+  const request = async () => {
+    attempts += 1;
+    return attempts < 3
+      ? { data: null, error: new TypeError('network unavailable'), status: 0 }
+      : { data: 'account', error: null, status: 200 };
+  };
+  assert.equal(await retryAccountRead(request), 'account');
+  assert.equal(attempts, 3);
+
+  attempts = 0;
+  await assert.rejects(() => retryAccountRead(async () => {
+    attempts += 1;
+    return { data: null, error: new Error('permission denied'), status: 403 };
+  }), /permission denied/);
+  assert.equal(attempts, 1);
+});
+
 void test('ACCOUNT-028: account snapshots use one atomic replacement operation', async () => {
   const calls: Array<{ name: string; args: unknown }> = [];
   const client = { rpc: async (name: string, args: unknown) => { calls.push({ name, args }); return { data: '2026-10-21T12:00:00.000Z', error: null }; } } as never;
