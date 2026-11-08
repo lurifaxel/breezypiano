@@ -3,6 +3,7 @@ import type { AccountData } from './account-persistence';
 import { normalizeAccountData, requireValidScoreGraph, type NormalizedAccountRows } from './account-sync.ts';
 import { createCoalescingSaveQueue } from './chat-persistence.ts';
 import { projectScoreToSongSections } from './score-song-storage.ts';
+import { logAppEvent } from './app-logger.ts';
 
 type Row = Record<string, unknown>;
 type Table = keyof NormalizedAccountRows;
@@ -29,18 +30,33 @@ export const accountReadOrder = (table: string) => readOrders[table] ?? ['id'];
 
 type AccountReadResult<T> = { data: T | null; error: { message: string } | null; status: number };
 
-export const retryAccountRead = async <T>(request: () => PromiseLike<AccountReadResult<T>>): Promise<T | null> => {
+export const retryAccountRead = async <T>(request: () => PromiseLike<AccountReadResult<T>>, resource: string): Promise<T | null> => {
+  const logFailure = (attempt: number, statusCode: number, errorName?: string) => logAppEvent('account.sync.read_failed', {
+    feature: 'account', operation: 'sync', stage: `read-${resource}`, count: attempt, statusCode,
+    ...(errorName ? { errorName } : {}),
+  }, 'warn');
   for (let attempt = 0; attempt < 3; attempt += 1) {
     let result: AccountReadResult<T>;
     try {
       result = await request();
     } catch (error) {
-      if (attempt === 2 || !(error instanceof TypeError)) throw error;
+      if (attempt === 2 || !(error instanceof TypeError)) {
+        logFailure(attempt + 1, 0, error instanceof Error ? error.name : 'Error');
+        throw error;
+      }
       await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
       continue;
     }
-    if (!result.error) return result.data;
-    if (attempt === 2 || !(result.error instanceof TypeError || result.status === 0 || result.status === 429 || result.status >= 500)) throw result.error;
+    if (!result.error) {
+      if (attempt > 0) logAppEvent('account.sync.read_recovered', {
+        feature: 'account', operation: 'sync', stage: `read-${resource}`, count: attempt, statusCode: result.status,
+      });
+      return result.data;
+    }
+    if (attempt === 2 || !(result.error instanceof TypeError || result.status === 0 || result.status === 429 || result.status >= 500)) {
+      logFailure(attempt + 1, result.status);
+      throw result.error;
+    }
     await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
   }
   throw new Error('Account read retry limit exceeded.');
@@ -58,7 +74,7 @@ export const readAllRows = async <T>(fetchPage: (from: number, to: number) => Pr
 const read = async (client: SupabaseClient, table: string, userId: string) => readAllRows(async (from, to) => {
   let query = client.from(table).select('*').eq('user_id', userId);
   for (const column of accountReadOrder(table)) query = query.order(column, { ascending: true });
-  const rows = await retryAccountRead(() => query.range(from, to));
+  const rows = await retryAccountRead(() => query.range(from, to), table);
   return (rows ?? []) as Row[];
 });
 
@@ -109,7 +125,7 @@ export const denormalizeAccountRows = (rows: NormalizedAccountRows): AccountData
 };
 
 export const loadAccountData = async (client: SupabaseClient, userId: string): Promise<AccountData | null> => {
-  const settings = await retryAccountRead(() => client.from('user_settings').select('*').eq('user_id', userId).maybeSingle()) as Row | null;
+  const settings = await retryAccountRead(() => client.from('user_settings').select('*').eq('user_id', userId).maybeSingle(), 'user-settings') as Row | null;
   if (!settings) {
     accountRevisionFor(userId).current = null;
     return null;
@@ -122,13 +138,13 @@ export const loadAccountData = async (client: SupabaseClient, userId: string): P
 };
 
 export const loadAccountEntitlement = async (client: SupabaseClient, userId: string) => {
-  return await retryAccountRead(() => client.from('account_entitlements').select('tier').eq('user_id', userId).maybeSingle()) as { tier?: unknown } | null;
+  return await retryAccountRead(() => client.from('account_entitlements').select('tier').eq('user_id', userId).maybeSingle(), 'account-entitlements') as { tier?: unknown } | null;
 };
 
 export type AccountCarryoverDecision = { decision: 'carry' | 'skip'; completed: boolean };
 
 export const loadAccountCarryoverDecision = async (client: SupabaseClient, userId: string): Promise<AccountCarryoverDecision | null> => {
-  const result = await retryAccountRead(() => client.from('account_data_carryover').select('decision,completed_at').eq('user_id', userId).maybeSingle()) as Row | null;
+  const result = await retryAccountRead(() => client.from('account_data_carryover').select('decision,completed_at').eq('user_id', userId).maybeSingle(), 'account-carryover') as Row | null;
   return result ? { decision: result.decision as 'carry' | 'skip', completed: Boolean(result.completed_at) } : null;
 };
 
