@@ -111,9 +111,9 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-30-OVERVIEW-012: Structured diagnostics record overview expand/collapse, accepted song-key edits with the normalized `songKey`, and invalid-key rejection reasons without raw invalid input.
 - PIA-30-OVERVIEW-013: The overview reflects saved chord changes and transposition after browser or account data reload.
 - PIA-30-OVERVIEW-014: One normalized chord analysis supplies each overview chord's identity, root spelling, quality, slash bass, inversion, piano notes, and Roman numeral.
-- PIA-30-OVERVIEW-015: Chord names align vertically and appear left of the leftmost keyboard, with consistent padding.
+- PIA-30-OVERVIEW-015: Chord names stay visible in a fixed far-left column while the overview keyboards scroll horizontally.
 - PIA-30-OVERVIEW-016: Each expanded chord keyboard fits within its overview row.
-- PIA-30-OVERVIEW-017: Narrow chord overviews scroll the shared key labels and chord rows together, keeping each chord name visible beside its keyboard.
+- PIA-30-OVERVIEW-017: Narrow chord overviews scroll keyboard rows and their note labels together while chord names stay fixed at the far left.
 - PIA-30-OVERVIEW-018: Every overview keyboard key has the same rendered width as the matching key on the global piano at the same viewport size.
 - PIA-30-OVERVIEW-020: Overview keys render at least 95% of the global piano's key height at each responsive breakpoint.
 - PIA-30-OVERVIEW-021: Overview keyboard rows have at most 8px of vertical gap, and the first keyboard begins within 8px of the song-key label.
@@ -535,7 +535,7 @@ Song view is the editable, playable representation of a song. A section contains
 - A saved voicing may change the octave or inversion, but if its pitch classes no longer match the chord name it is ignored and the named chord's default voicing is shown.
 - Theme primary outlines identify the current chord shard; following shards retain their usual appearance; held keys use separate keyboard-state styling.
 
-- SONG-LAYOUT-038: In the side-by-side Chords view, the chord overview and song sections scroll independently within their panes.
+- SONG-LAYOUT-038: In the side-by-side Chords view, the chord overview and song sections fill the space down to the global piano and scroll independently within their panes.
 - SONG-PLAY-035: Metronome on/off changes are recorded in guided-play diagnostics.
 - SONG-PLAY-036: Muting the audible metronome preserves the active guide's beat phase when sound is re-enabled.
 
