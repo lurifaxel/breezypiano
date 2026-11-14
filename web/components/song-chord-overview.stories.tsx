@@ -134,12 +134,14 @@ export const NarrowExtendedChord: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const scrollRegion = canvas.getByTestId('song-chord-overview-scroll');
-    const chordName = canvas.getByTestId('song-chord-label');
-    const nameBox = chordName.getBoundingClientRect();
-    const scrollBox = scrollRegion.getBoundingClientRect();
+    const labels = canvas.getByTestId('song-chord-overview-labels');
+    const chordName = canvas.getByTestId('song-chord-name');
+    const initialLeft = chordName.getBoundingClientRect().left;
     await expect(scrollRegion.scrollWidth).toBeGreaterThan(scrollRegion.clientWidth);
-    await expect(nameBox.left).toBeGreaterThanOrEqual(scrollBox.left);
-    await expect(nameBox.right).toBeLessThanOrEqual(scrollBox.right);
+    await expect(labels.nextElementSibling).toBe(scrollRegion);
+    scrollRegion.scrollLeft = scrollRegion.scrollWidth;
+    await expect(scrollRegion.scrollLeft).toBeGreaterThan(0);
+    await expect(chordName.getBoundingClientRect().left).toBe(initialLeft);
   },
 };
 

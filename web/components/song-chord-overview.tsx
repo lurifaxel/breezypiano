@@ -54,7 +54,6 @@ export function SongChordOverview({
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
   const songKeyAnchorUnits = keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
   const labelGutter = `${Math.max(0, ...chords.map(({ name }) => name.length))}ch + 1rem`;
-  const chordLabelLeft = 0;
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -113,13 +112,9 @@ export function SongChordOverview({
     const rowMidiKeys = midiKeys;
     const rowWhiteKeys = whiteKeys;
     const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
-    const left = '0%';
 
     return (
       <div data-testid="song-chord-keyboard-track" className="relative h-[92px] w-max sm:h-[124px] lg:h-[140px]">
-      <span data-testid="song-chord-label" className="absolute z-10 whitespace-nowrap font-mono text-sm font-medium leading-none text-foreground" style={{ left: `${chordLabelLeft}%`, top: '50%', transform: 'translate(-100%, -50%) translateX(-0.75rem)' }}>
-        <span data-testid="song-chord-name">{chord.name}</span>
-      </span>
         <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
           <figure
@@ -127,7 +122,7 @@ export function SongChordOverview({
             data-testid="song-chord-mini-keyboard"
             data-song-key-anchor={songKeyAnchor.toFixed(5)}
             className="absolute top-1 h-[88px] w-max overflow-hidden rounded-b border border-white/20 bg-zinc-950 sm:h-[120px] lg:h-[136px]"
-            style={{ left }}
+            style={{ left: '0%' }}
           >
             <div className="flex h-full">
             {rowWhiteKeys.map((midi) => {
@@ -201,20 +196,25 @@ export function SongChordOverview({
       </div>
     </div>
     {expanded ? <div className="space-y-0">
-      <div data-testid="song-chord-overview-scroll" className="min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x">
-      <div className="w-max space-y-0" style={{ paddingLeft: `calc(${labelGutter})` }}>
-      <div className="space-y-1">
-        {chords.map((chord) => <fieldset
-            key={chord.name}
-            data-testid="song-chord-overview-row"
-            className="relative w-max rounded-md bg-transparent text-left"
-          >
-            <legend className="sr-only">{chord.name} chord keyboard</legend>
-            {miniKeyboard(chord)}
-          </fieldset>)}
-      </div>
-      </div>
-      </div>
+        <div className="flex min-w-0">
+          <div data-testid="song-chord-overview-labels" className="flex-none space-y-1" style={{ width: `calc(${labelGutter})` }}>
+            {chords.map((chord) => <div key={chord.name} data-testid="song-chord-label" className="flex h-[92px] items-center justify-end pr-3 font-mono text-sm font-medium leading-none text-foreground sm:h-[124px] lg:h-[140px]">
+              <span data-testid="song-chord-name">{chord.name}</span>
+            </div>)}
+          </div>
+          <div data-testid="song-chord-overview-scroll" className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain touch-pan-x">
+            <div className="w-max space-y-1">
+              {chords.map((chord) => <fieldset
+                key={chord.name}
+                data-testid="song-chord-overview-row"
+                className="relative w-max rounded-md bg-transparent text-left"
+              >
+                <legend className="sr-only">{chord.name} chord keyboard</legend>
+                {miniKeyboard(chord)}
+              </fieldset>)}
+            </div>
+          </div>
+        </div>
     </div> : null}
     <Dialog open={editingKey} onOpenChange={(open) => { if (!open) { setEditingKey(false); setKeyError(false); } }}>
       <DialogContent data-testid="song-key-editor" showCloseButton={false}>

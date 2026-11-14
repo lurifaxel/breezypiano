@@ -652,9 +652,12 @@ export const IndependentChordPaneScrolling: Story = {
     for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-chord-layout"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const overview = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-overview-pane"]');
     const sections = canvasElement.querySelector<HTMLElement>('[data-testid="song-sections-pane"]');
+    const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]');
     if (sections!.getBoundingClientRect().top > overview!.getBoundingClientRect().top + 8) return;
     await expect(getComputedStyle(overview!).overflowY, 'SONG-LAYOUT-038: overview has its own vertical scroll').toBe('auto');
     await expect(getComputedStyle(sections!).overflowY, 'SONG-LAYOUT-038: song sections have their own vertical scroll').toBe('auto');
+    await expect(Math.abs(overview!.getBoundingClientRect().bottom - dock!.getBoundingClientRect().top), 'SONG-LAYOUT-038: overview reaches the global piano dock').toBeLessThanOrEqual(2);
+    await expect(Math.abs(sections!.getBoundingClientRect().bottom - dock!.getBoundingClientRect().top), 'SONG-LAYOUT-038: song sections reach the global piano dock').toBeLessThanOrEqual(2);
     await expect(overview!.scrollHeight, 'SONG-LAYOUT-038: overview content exceeds its pane').toBeGreaterThan(overview!.clientHeight);
     await expect(sections!.scrollHeight, 'SONG-LAYOUT-038: song content exceeds its pane').toBeGreaterThan(sections!.clientHeight);
     overview!.scrollTop = 80;

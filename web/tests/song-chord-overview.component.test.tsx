@@ -33,9 +33,8 @@ describe('PIA-30-OVERVIEW-001/003/004/010/015/018: stacked song chord overview',
 
   it('omits Roman numerals from chord names', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
-    const row = container.querySelector('[data-testid="song-chord-overview-row"]')!;
-    expect(row.querySelector('[data-testid="song-chord-name"]')?.textContent).toBe('C');
-    expect(row.querySelector('[data-testid="song-chord-roman-numeral"]')).toBeNull();
+    expect(container.querySelector('[data-testid="song-chord-name"]')?.textContent).toBe('C');
+    expect(container.querySelector('[data-testid="song-chord-roman-numeral"]')).toBeNull();
   });
 
   it('shows a uniform key count and aligns the song tonic across rows', () => {
@@ -65,13 +64,22 @@ describe('PIA-30-OVERVIEW-001/003/004/010/015/018: stacked song chord overview',
       { name: 'G7', midiNotes: [55, 59, 62, 65], romanNumeral: 'V7' },
     ];
     const { container } = render(<SongChordOverview songKey="C" chords={layoutChords} range={{ startMidi: 51, endMidi: 73, tonicMidi: 60 }} />);
-    const labels = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-label"]')];
     const names = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-name"]')];
-    const keyboards = [...container.querySelectorAll<HTMLElement>('[data-testid="song-chord-mini-keyboard"]')];
+    const labels = container.querySelector('[data-testid="song-chord-overview-labels"]');
+    const keyboards = container.querySelector('[data-testid="song-chord-overview-scroll"]');
     expect(names.map((label) => label.textContent)).toEqual(['C', 'G7']);
     expect(screen.queryByTestId('song-chord-roman-numeral')).toBeNull();
-    expect(new Set(labels.map((label) => label.style.left)).size).toBe(1);
-    expect(labels[0]?.style.left).toBe(keyboards.reduce((leftmost, keyboard) => Math.min(leftmost, Number.parseFloat(keyboard.style.left)), Infinity) + '%');
+    expect(labels?.nextElementSibling).toBe(keyboards);
+  });
+
+  it('PIA-30-OVERVIEW-015: keeps chord names in a fixed column outside the keyboard scroller', () => {
+    const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
+    const labels = container.querySelector('[data-testid="song-chord-overview-labels"]');
+    const keyboards = container.querySelector('[data-testid="song-chord-overview-scroll"]');
+    expect(labels?.parentElement).toBe(keyboards?.parentElement);
+    expect(labels?.contains(keyboards)).toBe(false);
+    expect(keyboards?.contains(labels)).toBe(false);
+    expect([...labels!.querySelectorAll('[data-testid="song-chord-name"]')].map((label) => label.textContent)).toEqual(['C', 'Dm']);
   });
 
   it('shows note names only when the global preference is enabled', () => {
