@@ -44,6 +44,13 @@ void test('PIA-30-OVERVIEW-002/003/009: overview preserves chord identities and 
   assert.ok(overview.chords.every((chord) => chord.midiNotes.every((note) => note >= overview.startMidi && note <= overview.endMidi)));
 });
 
+void test('PIA-30-OVERVIEW-003: saved chord voicings are used by the overview keyboard', () => {
+  const overview = buildSongChordOverview(['D', 'F#m', 'Bm', 'G'], 'C', new Map([
+    ['F#m', [61, 66, 69]],
+  ]));
+  assert.deepEqual(overview.chords[1]?.midiNotes, [61, 66, 69]);
+});
+
 void test('SONG-CHORD-OVERVIEW-022: overview keyboard bounds keep edge black keys fully visible', () => {
   const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(((midi % 12) + 12) % 12);
   for (const chord of buildSongChordOverview(['C', 'G', 'Am', 'F#dim7'], 'C').chords) {

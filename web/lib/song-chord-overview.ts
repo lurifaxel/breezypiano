@@ -130,7 +130,7 @@ const romanNumeralForChord = (chord: ParsedChord, key: SongKey): string => {
   return chordNumeral;
 };
 
-export const buildSongChordOverview = (chordNames: string[], songKey: string): SongChordOverview => {
+export const buildSongChordOverview = (chordNames: string[], songKey: string, voicings = new Map<string, number[]>()): SongChordOverview => {
   const key = parseSongKey(songKey) ?? parseSongKey('C')!;
   const tonicPitch = pitchClass(key.tonic)!;
   const tonicMidi = 60 + tonicPitch;
@@ -147,10 +147,10 @@ export const buildSongChordOverview = (chordNames: string[], songKey: string): S
     const rootPitch = pitchClass(chord.root);
     if (rootPitch === undefined) continue;
     const rootMidi = nearestMidi(rootPitch, tonicMidi);
-    const midiNotes = chord.intervals.map((interval) => rootMidi + interval);
+    const midiNotes = voicings.get(name) ?? chord.intervals.map((interval) => rootMidi + interval);
     const bass = chord.bass;
     const bassPitch = bass ? pitchClass(bass) : undefined;
-    if (bassPitch !== undefined && !chord.intervals.some((interval) => normalizePitch(rootPitch + interval) === bassPitch)) {
+    if (!voicings.has(name) && bassPitch !== undefined && !chord.intervals.some((interval) => normalizePitch(rootPitch + interval) === bassPitch)) {
       midiNotes.push(nearestMidi(bassPitch, rootMidi));
     }
     chords.push({

@@ -2429,14 +2429,16 @@ export function ChordExplorer({
     const signature = firstMeasure?.keySignature ?? { fifths: 0, mode: 'major' as const };
     const storedKey = song.songKey ?? songKeyFromSignature(signature.fifths, signature.mode);
     const displayedKey = transposeSongKey(storedKey, transposeOffset);
-    const chordNames = song.sections.flatMap((section) => parseProgression(
+    const chords = song.sections.flatMap((section) => parseProgression(
       section.progression,
       section.chordVoicings,
       section.midiSequences,
       transposeOffset,
       section.chordModes,
-    ).filter((chord) => chord.mode === 'chord').map((chord) => chord.name));
-    return { key: displayedKey, ...buildSongChordOverview(chordNames, displayedKey) };
+    ).filter((chord) => chord.mode === 'chord'));
+    const voicings = new Map<string, number[]>();
+    for (const chord of chords) if (chord.midiNotes?.length && !voicings.has(chord.name)) voicings.set(chord.name, chord.midiNotes);
+    return { key: displayedKey, ...buildSongChordOverview(chords.map((chord) => chord.name), displayedKey, voicings) };
   };
 
   const openSpotifyTrack = (song: Song) => {

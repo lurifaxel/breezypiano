@@ -6,14 +6,15 @@ import { buildSongChordOverview } from '@/lib/song-chord-overview';
 import { PianoKeyboard } from './piano-keyboard';
 import { SongChordOverview } from './song-chord-overview';
 
-function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[] }) {
+function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, narrow = false, chordNames = ['Am', 'C', 'G', 'D/F#'], savedVoicing = [] }: { showNoteNames?: boolean; showGlobalPiano?: boolean; narrow?: boolean; chordNames?: string[]; savedVoicing?: number[] }) {
   const [songKey, setSongKey] = useState('C');
-  const overview = buildSongChordOverview(chordNames, songKey);
+  const overview = buildSongChordOverview(chordNames, songKey, new Map(chordNames[1] && savedVoicing.length ? [[chordNames[1], savedVoicing]] : []));
+  const pianoNotes = showGlobalPiano ? overview.chords[1]?.midiNotes ?? [] : [];
   return <main data-app-shell data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
       <header className="mb-3"><h2 className="font-heading text-lg font-semibold">Autumn Leaves</h2><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></header>
         <SongChordOverview songKey={songKey} chords={overview.chords} range={overview} showNoteNames={showNoteNames} onSongKeyChange={setSongKey} />
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
-    {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] sm:px-3"><PianoKeyboard activeNotes={[]} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} interactive onToggleNote={() => {}} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
+    {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] sm:px-3"><PianoKeyboard activeNotes={pianoNotes} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} interactive onToggleNote={() => {}} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
   </main>;
 }
 
@@ -112,6 +113,19 @@ export const GlobalPianoKeyWidth: Story = {
         await expect(Math.abs(chordKey.getBoundingClientRect().width - globalKey!.getBoundingClientRect().width), 'PIA-30-OVERVIEW-018: overview and global piano keys must have identical rendered widths').toBeLessThan(0.05);
       }
     }
+  },
+};
+
+export const SavedVoicingMatchesGlobalPiano: Story = {
+  args: { showGlobalPiano: true, chordNames: ['D', 'F#m', 'Bm', 'G'], savedVoicing: [61, 66, 69] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const secondRow = canvas.getAllByTestId('song-chord-overview-row')[1]!;
+    const overviewNotes = [...secondRow.querySelectorAll<HTMLElement>('[data-active="true"]')].map((key) => Number(key.dataset.midi)).sort((a, b) => a - b);
+    const piano = canvas.getByRole('application', { name: 'Global piano keyboard scroll area' });
+    const pianoNotes = [...piano.querySelectorAll<HTMLElement>('[data-active="true"]')].map((key) => Number(key.dataset.midi)).sort((a, b) => a - b);
+    await expect(overviewNotes, 'PIA-30-OVERVIEW-003: overview notes match the saved voicing').toEqual([61, 66, 69]);
+    await expect(pianoNotes, 'PIA-30-OVERVIEW-003: bottom piano shows the same keys as the second chord').toEqual(overviewNotes);
   },
 };
 
