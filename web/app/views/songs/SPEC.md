@@ -84,7 +84,7 @@ Song view is the editable, playable representation of a song. A section contains
 - Chord and sequence creation use the same input and autocomplete behavior.
 - SONG-ADD-004: When Add chord parses a captured MIDI entry, its preview shows every recorded tone in played order.
 - SONG-ADD-005: The captured-entry preview shows simultaneous tones together and exposes each tone's relative start and duration.
-- SONG-ADD-006: When one MIDI tone is played while Add chord is focused, the shard is added as a lowercase scientific tone label with its octave.
+- SONG-ADD-006: When one MIDI tone or computer-keyboard key is played while Add chord is focused, the shard is added as a lowercase scientific tone label with its octave.
 - SONG-ADD-007: When MIDI tones are parsed as a chord, the shard also retains the captured sequence's starts and durations.
 - SONG-ADD-008: A chord parsed from captured MIDI can switch to Sequence mode and play its retained captured timing.
 - SONG-ADD-009: Two simultaneously held MIDI tones that form a power chord are added as that power chord, not as a single tone.
@@ -92,6 +92,9 @@ Song view is the editable, playable representation of a song. A section contains
 - SONG-ADD-011: Add chord accepts uppercase or lowercase scientific single tones and named power chords, and stores both in the section progression.
 - SONG-ADD-012: A captured MIDI shard in chord mode gives every chord tone one score onset; retained capture timing affects Notes view only when Sequence mode is selected.
 - SONG-ADD-013: A chord created from played MIDI keys stores those exact pitches, including the played octave and inversion.
+- SONG-ADD-014: Releasing MIDI or computer-keyboard notes while Add chord is focused adds the detected chord with its captured pitches after the 900 ms settle period.
+- SONG-ADD-015: While Add chord is focused, note-on immediately replaces any draft with the detected chord or latest key, highlights the input while notes are held, and retains the preview until commit.
+- SONG-ADD-016: Notes played without overlap inside the 900 ms settle period add as a sequence; overlapping notes can form a chord.
 
 ## Chords
 

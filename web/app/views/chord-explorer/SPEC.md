@@ -98,11 +98,12 @@ Selecting an inversion changes the selected voicing and keyboard highlights. Sla
 - CHORD-EXPLORER-PIANO-1: `Alt+A W S E D F T G Y H U J K` plays chromatic notes starting at C.
 - CHORD-EXPLORER-PIANO-2: Holding `Alt+Shift` raises a computer keyboard note by one semitone.
 - CHORD-EXPLORER-PIANO-3: Computer keyboard notes update selected notes, detected chord state, guide matching, audio, and visual feedback like MIDI notes.
-- CHORD-EXPLORER-PIANO-4: Typing in text inputs does not trigger computer keyboard notes.
-- CHORD-EXPLORER-PIANO-5: Repeated browser keydown events do not retrigger a held computer keyboard note.
+- CHORD-EXPLORER-PIANO-4: Typing in text inputs does not trigger computer keyboard notes, except mapped Option-key notes in chord-entry inputs.
+- CHORD-EXPLORER-PIANO-5: Repeated browser keydown events neither retrigger a held computer keyboard note nor type characters into chord-entry inputs.
 - CHORD-EXPLORER-PIANO-6: Releasing all played computer or MIDI notes clears held-note feedback but retains the last recognized chord and its theory.
 - CHORD-EXPLORER-PIANO-7: The computer keyboard can play at least four mapped notes at once.
 - CHORD-EXPLORER-PIANO-8: Releasing an unrecognized computer or MIDI note with no prior recognized chord clears transient selection and pending analysis.
+- CHORD-EXPLORER-PIANO-9: Mapped Option-key notes play while a chord-entry input is focused without inserting characters, and highlight on the global piano.
 - Preferences must remain usable when MIDI is unavailable or denied.
 - CHORD-EXPLORER-MIDI-3: The MIDI speaker output preference is visible, labelled Prefer connected MIDI piano for playback, enabled by default when an output is connected, and independent from app sound for incoming MIDI.
 

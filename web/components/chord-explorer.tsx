@@ -766,7 +766,7 @@ export function ChordExplorer({
     ? { notes: selectedKeys, name: initialSelectedChord.name, inversion: 0 }
     : null);
   const recordActivityRef = useRef<(input: Omit<PracticeActivityEvent, 'id' | 'occurredAt'>, occurredAt?: number) => void>(() => {});
-  const applyMidiNotesRef = useRef<(notes: Iterable<number>) => void>(() => undefined);
+  const applyMidiNotesRef = useRef<(notes: Iterable<number>, latestNote?: number) => void>(() => undefined);
   const [detectedNotes, setDetectedNotes] = useState<number[]>([]);
   const [midiAnalysis, setMidiAnalysis] = useState<ReturnType<typeof analyzeChord>>(null);
   const [recognitionStatus, setRecognitionStatus] = useState(
@@ -797,9 +797,11 @@ export function ChordExplorer({
   const lyricsFocusScrollRef = useRef<{ region: HTMLElement; top: number } | null>(null);
   const songChordEditMidiKeyRef = useRef<string | null>(null);
   const addChordNameToSectionRef = useRef<(songId: string, sectionId: string, chordNames: string, capturedSequence?: MidiSequenceNote[], mode?: ChordShardMode, rowBreakAfter?: boolean, insertAtIndex?: number) => void>(() => {});
+  const setChordInputPreviewRef = useRef<(sectionId: string, rowStartIndex: number, value: string) => void>(() => {});
   const midiAnalysisTimerRef = useRef<number | null>(null);
   const midiHighlightTimerRef = useRef<number | null>(null);
   const midiCaptureFinalizeTimerRef = useRef<number | null>(null);
+  const scheduleMidiCaptureFinalizeRef = useRef<() => void>(() => {});
   const midiHeldNotesRef = useRef<number[]>([]);
   const songGuideReleaseGateRef = useRef<Record<string, number[]>>({});
   const clearSongGuideReleaseNotesRef = useRef<(activeNotes: number[]) => void>(() => {});
@@ -995,7 +997,7 @@ export function ChordExplorer({
     await playChord(notes.map((note) => note.pitch), Math.max(1, ...notes.map((note) => note.duration)), overlap);
   };
 
-  const applyMidiNotes = (notes: Iterable<number>) => {
+  const applyMidiNotes = (notes: Iterable<number>, latestNote?: number) => {
     const nextKeys = [...new Set(notes)].sort((a, b) => a - b);
     setMidiActiveNotes(nextKeys);
     if (!nextKeys.length) {
@@ -1013,7 +1015,11 @@ export function ChordExplorer({
     const focusedInput = activeChordInputRef.current;
     const editingSongChord = editingSongChordLocationRef.current;
     const midiChordKey = nextKeys.join(',');
-    if (focusedInput) pendingMidiCaptureRef.current = { notes: nextKeys, key: midiChordKey };
+    if (focusedInput) {
+      pendingMidiCaptureRef.current = { notes: nextKeys, key: midiChordKey };
+      const preview = detected && detected.quality !== 'tone' ? detected.name : scientificToneLabel(latestNote ?? nextKeys.at(-1)!);
+      setChordInputPreviewRef.current(focusedInput.sectionId, focusedInput.rowStartIndex, preview);
+    }
     if (focusedInput && midiCaptureFinalizeTimerRef.current !== null) {
       window.clearTimeout(midiCaptureFinalizeTimerRef.current);
       midiCaptureFinalizeTimerRef.current = null;
@@ -1045,6 +1051,39 @@ export function ChordExplorer({
     applyMidiNotesRef.current = applyMidiNotes;
   });
 
+  const scheduleMidiCaptureFinalize = () => {
+    const pendingCapture = pendingMidiCaptureRef.current;
+    const focusedInput = activeChordInputRef.current;
+    if (!pendingCapture || !focusedInput || !midiSequenceRecordingRef.current) return;
+    if (midiCaptureFinalizeTimerRef.current !== null) window.clearTimeout(midiCaptureFinalizeTimerRef.current);
+    midiCaptureFinalizeTimerRef.current = window.setTimeout(() => {
+      const capturedSequence = captureMidiSequence(midiSequenceEventsRef.current);
+      const capturedNotes = [...new Set(pendingCapture.notes)].sort((a, b) => a - b);
+      const detected = identifyChord(capturedNotes);
+      const powerChord = capturedNotes.length === 2
+        ? (() => {
+            const root = capturedNotes.find((note) => capturedNotes.some((other) => (other - note + 12) % 12 === 7));
+            return root === undefined ? null : parseChord(`${noteNames([root])[0]}5`);
+          })()
+        : null;
+      const detectedChord = detected?.quality !== 'tone' ? detected : powerChord;
+      const parsedName = detectedChord?.name ?? (capturedSequence.length === 1 ? scientificToneLabel(capturedSequence[0]!.pitch) : sequenceName(capturedSequence));
+      const mode = detectedChord ? 'chord' : capturedSequence.length === 1 ? 'chord' : 'sequence';
+      const currentFocus = activeChordInputRef.current;
+      if (currentFocus && parsedName && capturedSequence.length) {
+        addChordNameToSectionRef.current(currentFocus.songId, currentFocus.sectionId, parsedName, capturedSequence, mode);
+        commitMidiChordAnalysis(pendingCapture.notes);
+        pendingMidiCaptureRef.current = null;
+        midiSequenceEventsRef.current = [];
+        setMidiAnalysisPending(false);
+      }
+      midiCaptureFinalizeTimerRef.current = null;
+    }, MIDI_CAPTURE_SETTLE_MS);
+  };
+  useEffect(() => {
+    scheduleMidiCaptureFinalizeRef.current = scheduleMidiCaptureFinalize;
+  });
+
   const handleMidiMessage = (event: MIDIMessageEvent) => {
     const message = parseMidiNoteMessage(event.data ?? []);
     if (!message) return;
@@ -1071,37 +1110,12 @@ export function ChordExplorer({
       // A repeated target can have the same MIDI signature as the previous
       // target. Allow its next press to advance the guide again.
       setSongGuideAdvanceKey(null);
-      if (!nextHeldNotes.length && midiSequenceRecordingRef.current) {
-        const pendingCapture = pendingMidiCaptureRef.current;
-        const focusedInput = activeChordInputRef.current;
-        if (pendingCapture && focusedInput) {
-          midiCaptureFinalizeTimerRef.current = window.setTimeout(() => {
-            const capturedSequence = captureMidiSequence(midiSequenceEventsRef.current);
-            const capturedNotes = [...new Set(pendingCapture.notes)].sort((a, b) => a - b);
-            const detected = identifyChord(capturedNotes) ?? (capturedNotes.length === 2
-              ? (() => {
-                  const root = capturedNotes.find((note) => capturedNotes.some((other) => (other - note + 12) % 12 === 7));
-                  return root === undefined ? null : parseChord(`${noteNames([root])[0]}5`);
-                })()
-              : null);
-            const parsedName = detected?.name ?? (pendingCapture.notes.length === 1 ? scientificToneLabel(pendingCapture.notes[0]!) : sequenceName(capturedSequence));
-            const currentFocus = activeChordInputRef.current;
-            if (currentFocus && parsedName && capturedSequence.length) {
-              addChordNameToSectionRef.current(currentFocus.songId, currentFocus.sectionId, parsedName, capturedSequence, detected ? 'chord' : 'sequence');
-              commitMidiChordAnalysis(pendingCapture.notes);
-              pendingMidiCaptureRef.current = null;
-              midiSequenceEventsRef.current = [];
-              setMidiAnalysisPending(false);
-            }
-            midiCaptureFinalizeTimerRef.current = null;
-          }, MIDI_CAPTURE_SETTLE_MS);
-        }
-      }
+      if (!nextHeldNotes.length && !computerHeldNotesRef.current.size) scheduleMidiCaptureFinalizeRef.current();
     }
     const nextNotes = midiChordLatchRef.current.handle(message);
     if (message.type === 'noteoff') {
       if (!nextHeldNotes.length && !computerHeldNotesRef.current.size) finishKeyboardNotes();
-    } else if (nextNotes) applyMidiNotes(nextNotes);
+    } else if (nextNotes) applyMidiNotes(nextNotes, message.note);
   };
 
   const attachFirstMidiInput = (access: MIDIAccess) => {
@@ -1271,30 +1285,36 @@ export function ChordExplorer({
       }
     };
     const handleComputerNoteDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.repeat) return;
+      if (event.ctrlKey || event.metaKey) return;
       const target = event.target;
-      if (isInteractiveShortcutTarget(target)) return;
+      const isChordInput = target instanceof HTMLInputElement && (target.id === 'chord-name' || target.getAttribute('aria-label')?.startsWith('Add chord to '));
+      if (isInteractiveShortcutTarget(target) && !isChordInput) return;
       const note = computerKeyboardNote(event.code, event.altKey, event.shiftKey);
       if (note === null) return;
       event.preventDefault();
+      if (event.repeat) return;
       computerHeldNotesRef.current.set(event.code, note);
       setMidiHeldNotes([...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
       const activityNote = { id: crypto.randomUUID(), pitch: note, velocity: 100 };
       computerActivityNotesRef.current.set(event.code, activityNote);
       recordActivityRef.current({ kind: 'note_on', source: 'computer-keyboard', noteId: activityNote.id, pitch: note, velocity: activityNote.velocity }, performance.timeOrigin + event.timeStamp);
-      applyMidiNotesRef.current(computerHeldNotesRef.current.values());
+      if (midiSequenceRecordingRef.current) midiSequenceEventsRef.current.push({ type: 'noteon', note, time: event.timeStamp });
+      applyMidiNotesRef.current(computerHeldNotesRef.current.values(), note);
     };
     const handleComputerNoteUp = (event: KeyboardEvent) => {
-      if (!computerHeldNotesRef.current.has(event.code)) return;
+      const note = computerHeldNotesRef.current.get(event.code);
+      if (note === undefined) return;
       computerHeldNotesRef.current.delete(event.code);
       setMidiHeldNotes([...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b));
       const activityNote = computerActivityNotesRef.current.get(event.code);
       if (activityNote) recordActivityRef.current({ kind: 'note_off', source: 'computer-keyboard', noteId: activityNote.id, pitch: activityNote.pitch, velocity: 0 }, performance.timeOrigin + event.timeStamp);
       computerActivityNotesRef.current.delete(event.code);
+      if (midiSequenceRecordingRef.current) midiSequenceEventsRef.current.push({ type: 'noteoff', note, time: event.timeStamp });
       const remainingNotes = [...new Set([...midiHeldNotesRef.current, ...computerHeldNotesRef.current.values()])].sort((a, b) => a - b);
       setMidiActiveNotes(remainingNotes);
       clearSongGuideReleaseNotesRef.current(remainingNotes);
       if (!remainingNotes.length) finishKeyboardNotes();
+      if (!remainingNotes.length) scheduleMidiCaptureFinalizeRef.current();
     };
     window.addEventListener('keydown', handleShortcut);
     window.addEventListener('keydown', handleComputerNoteDown);
@@ -1640,6 +1660,10 @@ export function ChordExplorer({
   const [spotifyPlaybackAccess, setSpotifyPlaybackAccess] = useState<Record<string, SpotifyPlaybackAccess>>({});
   const [spotifyEligibility, setSpotifyEligibility] = useState<'signed-out' | 'checking' | 'allowed' | 'breezy-plan-restricted'>('signed-out');
   const [newChordBySection, setNewChordBySection] = useState<Record<string, string>>({});
+  const [activeChordInput, setActiveChordInput] = useState<ActiveChordInput | null>(null);
+  useEffect(() => {
+    setChordInputPreviewRef.current = (sectionId, rowStartIndex, value) => setNewChordBySection((current) => ({ ...current, [`${sectionId}:${rowStartIndex}`]: value }));
+  });
   const [pendingChordRowBreakBySection, setPendingChordRowBreakBySection] = useState<Record<string, number | null>>({});
   const chordInputFocusRef = useRef<{ sectionId: string; rowStartIndex: number } | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -2786,6 +2810,7 @@ export function ChordExplorer({
     midiSequenceEventsRef.current = [];
     midiSequenceRecordingRef.current = false;
     activeChordInputRef.current = null;
+    setActiveChordInput(null);
     midiChordLatchRef.current.reset();
     if (midiAnalysisTimerRef.current !== null) {
       window.clearTimeout(midiAnalysisTimerRef.current);
@@ -2875,7 +2900,9 @@ export function ChordExplorer({
   });
 
   const focusChordInput = (songId: string, sectionId: string, rowStartIndex: number) => {
-    activeChordInputRef.current = { songId, sectionId, rowStartIndex };
+    const focusedInput = { songId, sectionId, rowStartIndex };
+    activeChordInputRef.current = focusedInput;
+    setActiveChordInput(focusedInput);
     focusedMidiChordKeyRef.current = null;
     midiChordLatchRef.current.reset();
     midiHeldNotesRef.current = [];
@@ -2889,6 +2916,7 @@ export function ChordExplorer({
   const blurChordInput = (songId: string, section: SongSection, rowStartIndex: number) => {
     if (activeChordInputRef.current?.songId === songId && activeChordInputRef.current.sectionId === section.id && activeChordInputRef.current.rowStartIndex === rowStartIndex) {
       activeChordInputRef.current = null;
+      setActiveChordInput(null);
     }
     pendingMidiCaptureRef.current = null;
     midiSequenceEventsRef.current = [];
@@ -3811,9 +3839,10 @@ export function ChordExplorer({
     const renderChordInput = (rowStartIndex: number, rowIndex: number, openOnFocus = false) => {
       const inputValue = newChordBySection[`${section.id}:${rowStartIndex}`] ?? '';
       const inputCompletion = getChordCompletion(inputValue);
+      const captureActive = activeChordInput?.songId === song.id && activeChordInput.sectionId === section.id && activeChordInput.rowStartIndex === rowStartIndex && midiHeldNotes.length > 0;
       return <div data-chord-input className={`relative w-24 shrink-0 ${chords.length ? 'opacity-0 group-hover/chord-row:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-2 font-mono text-sm text-muted-foreground/45">{inputValue}{inputCompletion?.slice(inputValue.trim().length)}</span>
-        <Input data-chord-row-start={rowStartIndex} aria-label={`Add chord to ${section.name || 'section'} line ${rowIndex + 1}`} placeholder="Add chord" value={inputValue} onChange={(event) => setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: event.target.value }))} onFocus={() => { focusChordInput(song.id, section.id, rowStartIndex); if (openOnFocus) openNextChordRow(song.id, section, rowStartIndex); }} onBlur={() => blurChordInput(song.id, section, rowStartIndex)} onKeyDown={(event) => handleSongChordInputKeyDown(event, song.id, section, rowStartIndex)} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${inputCompletion ? 'text-transparent caret-foreground' : ''}`} />
+        <Input data-chord-row-start={rowStartIndex} data-capture-active={captureActive ? 'true' : undefined} aria-label={`Add chord to ${section.name || 'section'} line ${rowIndex + 1}`} placeholder="Add chord" value={inputValue} onChange={(event) => setNewChordBySection((current) => ({ ...current, [`${section.id}:${rowStartIndex}`]: event.target.value }))} onFocus={() => { focusChordInput(song.id, section.id, rowStartIndex); if (openOnFocus) openNextChordRow(song.id, section, rowStartIndex); }} onBlur={() => blurChordInput(song.id, section, rowStartIndex)} onKeyDown={(event) => handleSongChordInputKeyDown(event, song.id, section, rowStartIndex)} className={`relative z-10 h-8 w-full border-dashed bg-transparent px-2 text-sm ${inputCompletion ? 'text-transparent caret-foreground' : ''} ${captureActive ? 'border-primary bg-primary/10 ring-2 ring-primary/50' : ''}`} />
       </div>;
     };
     const repeatEditor = <span className="relative block min-w-[3.5rem]">

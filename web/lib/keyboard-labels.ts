@@ -18,4 +18,4 @@ export const visibleKeyboardNoteLabel = (midi: number) => {
   return pitchName === 'C' ? `${pitchName}${Math.floor(midi / 12) - 1}` : pitchName;
 };
 
-export const scientificToneLabel = (midi: number) => visibleKeyboardNoteLabel(midi).toLowerCase();
+export const scientificToneLabel = (midi: number) => `${pitchNames[((midi % 12) + 12) % 12]!.toLowerCase()}${Math.floor(midi / 12) - 1}`;

@@ -130,13 +130,26 @@ it('SONG-ADD-013: saves the exact MIDI pitches used to create a chord', async ()
   window.sessionStorage.setItem('breezypiano-navigation', JSON.stringify({ activeView: 'songs', selectedSongId: 'voicing-song', settingsReturnView: 'songs' }));
   render(<ChordExplorer />);
   await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-  fireEvent.focus(screen.getByRole('textbox', { name: 'Add chord to Verse line 1' }));
+  const chordInput = screen.getByRole('textbox', { name: 'Add chord to Verse line 1' });
+  fireEvent.focus(chordInput);
   const send = (note: number, on: boolean, timeStamp: number) => midiInput.onmidimessage?.({ data: new Uint8Array([on ? 0x90 : 0x80, note, on ? 90 : 0]), timeStamp } as MIDIMessageEvent);
-  act(() => { send(64, true, 1); send(67, true, 2); send(72, true, 3); });
+  act(() => { send(64, true, 1); });
+  expect((chordInput as HTMLInputElement).value).toBe('e4');
+  expect(chordInput.getAttribute('data-capture-active')).toBe('true');
+  act(() => { send(67, true, 2); send(72, true, 3); });
+  expect((chordInput as HTMLInputElement).value).toBe('C');
   act(() => { send(64, false, 10); send(67, false, 11); send(72, false, 12); });
+  expect((chordInput as HTMLInputElement).value).toBe('C');
+  expect(chordInput.getAttribute('data-capture-active')).not.toBe('true');
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   const savedSong = JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]')[0];
   expect(projectScoreToSongSections(savedSong.score)[0]?.chordVoicings[0], 'SONG-ADD-013: retain the played E-G-C inversion and octave').toEqual([64, 67, 72]);
+  act(() => { send(60, true, 20); });
+  expect((chordInput as HTMLInputElement).value).toBe('c4');
+  act(() => { send(60, false, 30); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  const updatedSong = JSON.parse(window.localStorage.getItem('breezypiano-songs') ?? '[]')[0];
+  expect(projectScoreToSongSections(updatedSong.score)[0]?.chordVoicings[1], 'SONG-ADD-006: save a played single tone with its octave').toEqual([60]);
 });
 
 it('SONG-PLAY-037: clears a matched song release gate after switching songs', async () => {
