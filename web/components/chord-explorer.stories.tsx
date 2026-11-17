@@ -851,11 +851,28 @@ export const PlayedComputerChordHighlightsSongShard: Story = {
     assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord && !firstChord.className.includes('border-amber-200')), 'Releasing the final note clears temporary chord shard feedback.');
     const chordInput = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to Verse line 1"]');
     const initialCount = canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length;
+    await userEvent.type(chordInput!, 'Dm');
     chordInput?.focus();
-    for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyA', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 25));
+    assertRequirement('SONG-ADD-015', chordInput?.value === 'c4' && chordInput.getAttribute('data-capture-active') === 'true', 'The focused Add chord input previews and highlights a held computer-keyboard note immediately.');
+    chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyD', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 25));
+    chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyG', altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 25));
+    assertRequirement('SONG-ADD-015', chordInput?.value === 'C', 'The input preview updates to the detected chord as soon as it is recognized.');
     for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 25));
+    assertRequirement('SONG-ADD-015', chordInput?.value === 'C' && chordInput.getAttribute('data-capture-active') !== 'true', 'The preview remains while the held-note highlight clears.');
     for (let attempt = 0; attempt < 30 && canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length === initialCount; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
     assertRequirement('SONG-ADD-014', canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length === initialCount + 1 && canvasElement.querySelector('[aria-label="Add chord to Verse line 1"]')?.getAttribute('value') === '', 'Releasing computer-keyboard notes in Add chord inserts the detected chord.');
+    for (const code of ['KeyA', 'KeyD']) {
+      chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+      chordInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    }
+    for (let attempt = 0; attempt < 30 && canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length === initialCount + 1; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const addedSequence = [...canvasElement.querySelectorAll<HTMLElement>('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])')].at(-1)?.querySelector('button');
+    assertRequirement('SONG-ADD-016', canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length === initialCount + 2 && Boolean(addedSequence?.textContent?.includes('*')), 'Non-overlapping notes within the capture window add as a sequence.');
   },
 };
 
