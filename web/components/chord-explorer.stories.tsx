@@ -797,6 +797,17 @@ export const ChordExplorerWithoutPanels: Story = {
     for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
     pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyJ', altKey: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 450));
+    const inputTextBeforePlaying = chordInput?.value;
+    chordInput?.focus();
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    const repeatedNote = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, code: 'KeyG', altKey: true, repeat: true });
+    chordInput?.dispatchEvent(repeatedNote);
+    await new Promise((resolve) => window.setTimeout(resolve, 200));
+    assertRequirement('CHORD-EXPLORER-PIANO-9', ['60', '64', '67'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-played="true"]`)), 'Option-key notes play while editing a chord.');
+    assertRequirement('CHORD-EXPLORER-PIANO-9', repeatedNote.defaultPrevented, 'Repeated Option-key presses do not insert characters into a chord field.');
+    assertRequirement('CHORD-EXPLORER-PIANO-9', chordInput?.value === inputTextBeforePlaying, 'Option-key notes do not insert characters into the chord field.');
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
     assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && Boolean(chordInput?.value.trim()), 'Releasing played notes retains the recognized chord and its theory.');
     const recognizedChord = chordInput?.value;
     for (const code of ['KeyW']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
@@ -838,6 +849,13 @@ export const PlayedComputerChordHighlightsSongShard: Story = {
     for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 100));
     assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord && !firstChord.className.includes('border-amber-200')), 'Releasing the final note clears temporary chord shard feedback.');
+    const chordInput = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to Verse line 1"]');
+    const initialCount = canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length;
+    chordInput?.focus();
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+    for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+    for (let attempt = 0; attempt < 30 && canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length === initialCount; attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    assertRequirement('SONG-ADD-014', canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length === initialCount + 1 && canvasElement.querySelector('[aria-label="Add chord to Verse line 1"]')?.getAttribute('value') === '', 'Releasing computer-keyboard notes in Add chord inserts the detected chord.');
   },
 };
 
