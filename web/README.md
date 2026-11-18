@@ -15,6 +15,16 @@ npm run dev
 The local server tries port 3000 first, then chooses the next free port. Set
 `BREEZYPIANO_PORT` to override it. The marketing page is available at `/landing`.
 
+## Product analytics
+
+Create a PostHog project, then set `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and
+`NEXT_PUBLIC_POSTHOG_HOST` in local and Vercel environments. Analytics stay disabled
+without the project token. PostHog records page views, interaction events, and all session
+replays with visible app text and input values. Password inputs remain masked.
+Signed-in events use Supabase user IDs. Detailed practice events include note pitches and
+song content. Keep this collection scope in mind when configuring your PostHog project.
+Sentry remains responsible for errors and performance traces.
+
 Playwright is only needed for optional screenshots. Install its pinned browser with
 `npx --no-install playwright install chromium` when capturing images.
 

@@ -87,6 +87,7 @@ import { appendSequenceShardData } from '@/lib/ai-song-sequence';
 import { deleteMemory, readStoredMemories, writeStoredMemories, type AiMemory } from '@/lib/ai-memory';
 import { enabledSongViewModes, resolveSongViewMode, songViewFeatures } from '@/lib/song-view-features';
 import { appendPracticeActivity, readPracticeActivity, readPracticeActivitySummary, syncPracticeActivity, flushPracticeActivity, countPracticeActivity, clearAccountPracticeActivityCache } from '@/lib/practice-activity-store';
+import { capturePracticeAnalytics } from '@/lib/product-analytics';
 import type { PracticeActivityEvent } from '@/lib/practice-activity';
 import { includeActivitySummary, showActivitySummarySetting, ACTIVITY_SUMMARY_SETTING_KEY } from '@/lib/practice-activity-settings';
 import { getSupabase } from '@/lib/supabase';
@@ -1611,6 +1612,7 @@ export function ChordExplorer({
     };
     void appendPracticeActivity(event, activityUserIdRef.current)
       .then(() => {
+        capturePracticeAnalytics(event);
         if (!activityUserIdRef.current) setActivityEventCount((count) => count + 1);
         const client = getSupabase();
         const userId = activityUserIdRef.current;

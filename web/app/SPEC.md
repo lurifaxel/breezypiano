@@ -707,3 +707,10 @@ AI-CHAT-172 has queue-state assertions in `voice-turn.test.ts` and browser-recog
 component coverage in `components.test.tsx`; live microphone timing remains manual.
 AI-VOICE-008/009 archive, production exclusion, and retention behavior is asserted in
 `tests/dev-voice-clip-archive.test.ts`; the browser microphone-to-archive flow is manual.
+
+## Product analytics
+
+- ANALYTICS-001: When configured, PostHog records page views, interaction autocapture, and all session replays with visible app text and input values.
+- ANALYTICS-002: Signed-in analytics use the stable Supabase user ID and reset on sign-out; detailed practice events are recorded, while password inputs remain masked.
+- ANALYTICS-003: AI request outcomes record completion, empty response, content filtering, failure, or cancellation with duration and phase, without prompt content.
+- ANALYTICS-004: Newly created accounts emit one signup event with the authentication provider.

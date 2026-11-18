@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction, type AiAction } from '@/lib/ai-actions';
 import { appendVoiceCommandResult, chatVisualKey, chatVisualState, createVoiceReply, createVoiceTranscript, editChatFromMessage, getChatContextMessages, getChatScrollTop, getUnreferencedAttachmentIds, getVisibleChatMessages, getVoiceChatExamples, hasAiResponseOutput, hideChatMessage, isAttachmentUploadCurrent, isChatAtBottom, isImagePreviewReady, migrateLegacyBrowserChats, orderAiChatParts, persistableChats, removeChat, renameChat, resetEditAttachmentState, resizeChatPane, shouldCommitAttachmentBatch, showVoiceMessageInChat, transcriptionRetryMessage, updateChatMessages, type AiChatPart, type ChatConversation, type ChatMessage } from '@/lib/ai-chat';
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
+import { captureProductAnalyticsEvent } from '@/lib/product-analytics';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { describeAiHttpFailure } from '@/lib/ai-stream';
 import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
@@ -1742,6 +1743,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
     const requestContext = { ...addAiPracticeContext(context, recentPracticeRef.current), ...(activitySummary ? { practiceActivity: activitySummary } : {}), activeDialog: voiceDialogContext(document), voiceExamples: getVoiceChatExamples(messages), ...(voiceRouting ? { voiceCommandRouting: true } : {}) };
     let phase = 'request';
     let requestCompleted = false;
+    let requestOutcome: 'completed' | 'empty' | 'filtered' | 'failed' | 'cancelled' | null = null;
     logLocalAppEvent('ai.request.trace', { requestId, request: { messages: redactProviderMessages(requestMessages), context } });
     logAppEvent('ai.request.started', { requestId, ...(voiceRouting ? voiceCorrelation : {}), messageCount: nextMessages.length, messageLength: content.length, hasApiKey: Boolean(currentApiKey) });
     try {
@@ -1825,7 +1827,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         queueSpeech(answer, true);
         const visuals = payload.visuals?.map(validateAiVisual).filter((visual): visual is AiVisual => Boolean(visual)) ?? [];
         const action = validateAiAction(payload.action);
-        logAppEvent(hasAiResponseOutput({ text: answer, action, visuals }) ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0, visualCount: visuals.length, action: Boolean(action) });
+        const hasOutput = hasAiResponseOutput({ text: answer, action, visuals });
+        requestOutcome = hasOutput ? 'completed' : 'empty';
+        logAppEvent(hasOutput ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: answer.length, citationCount: payload.citations?.length ?? 0, visualCount: visuals.length, action: Boolean(action) });
         if (!voiceRouting) setMessages((current) => action && !answer
           ? current.filter((message) => message.id !== assistantId)
           : current.map((message) => message.id === assistantId ? { ...message, content: answer || (visuals.length ? '' : emptyResponseMessage), citations: payload.citations, visuals } : message));
@@ -2150,7 +2154,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         ? current.filter((message) => message.id !== assistantId)
         : current.map((message) => message.id === assistantId ? { ...message, content: finalAnswer || (finalVisuals.length ? '' : emptyResponseMessage), citations, visuals: finalVisuals, parts: finalParts } : message));
       if (!voiceRouting && !action) showRequestStatus('');
-      logAppEvent(hasAiResponseOutput({ text: finalAnswer, action, visuals: finalVisuals, parts: finalParts, preservedDictation }) ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, visualCount: finalVisuals.length, partCount: finalParts?.length ?? 0, preservedDictation: Boolean(preservedDictation), action: Boolean(actionName) });
+      const hasOutput = hasAiResponseOutput({ text: finalAnswer, action, visuals: finalVisuals, parts: finalParts, preservedDictation });
+      requestOutcome = hasOutput ? 'completed' : 'empty';
+      logAppEvent(hasOutput ? 'ai.response.completed' : 'ai.response.empty', { requestId, textChars: finalAnswer.length, citationCount: citations.length, visualCount: finalVisuals.length, partCount: finalParts?.length ?? 0, preservedDictation: Boolean(preservedDictation), action: Boolean(actionName) });
       requestCompleted = true;
     } catch (caught) {
       if (!isCurrentRequest()) return;
@@ -2173,6 +2179,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (voiceRouting) setError(errorMessage);
           else if (!fromQueue) restoreRequestToDraft(content);
           logAppEvent('ai.response.completed', { requestId, textChars: errorMessage.length, contentFilter: true });
+          requestOutcome = 'filtered';
           requestCompleted = true;
         } else {
           if (!voiceRouting) setMessages((current) => appendErrorMessage(current).map((message) => message.id === userMessage.id ? { ...message, failed: true } : message));
@@ -2194,9 +2201,11 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           }
           reportAppError(error, { feature: 'ai-coach', operation: 'chat', stage: phase, requestId });
           logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
+          requestOutcome = 'failed';
         }
       } else {
         logAppEvent('ai.request.cancelled', { requestId, phase }, 'warn');
+        requestOutcome = 'cancelled';
         if (voiceRouting) logLocalAppEvent('ai.voice.routing.cancelled_trace', { requestId, phase, transcript: content }, 'warn');
         if (!voiceRouting) {
           if (!fromQueue) failedUserIdRef.current = userMessage.id;
@@ -2239,6 +2248,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         voiceDraftDuringEditRef.current = '';
       }
       if (isCurrentRequest()) {
+        if (requestOutcome) captureProductAnalyticsEvent('ai_request_outcome', { outcome: requestOutcome, phase, durationMs: currentTime() - startedAt });
         if (requestCompleted && activityWindow && chatId) {
           setChats((current) => current.map((chat) => chat.id === chatId ? { ...chat, activityCursor: Math.max(chat.activityCursor ?? 0, activityWindow.through) } : chat));
         }

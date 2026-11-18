@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { TriangleAlert } from 'lucide-react';
@@ -10,6 +11,7 @@ import { normalizeAccountChats, normalizeAccountMemoryIds } from '@/lib/account-
 import { browserImportableChats } from '@/lib/ai-chat';
 import { clearBrowserPersistence, clearPendingAccountSnapshot, readBrowserData, readPendingAccountSnapshot, restoreBrowserData, writePendingAccountSnapshot } from '@/lib/browser-persistence';
 import { getSupabase } from '@/lib/supabase';
+import { captureProductAnalyticsEvent, identifyProductAnalyticsUser } from '@/lib/product-analytics';
 import { AccountSnapshotConflictError, accountRevisionFor, chooseAccountCarryover, completeAccountCarryover, discardPendingAccountDataSave, enqueueAccountDataSave, loadAccountCarryoverDecision, loadAccountData, loadAccountEntitlement, saveAccountData } from '@/lib/supabase-account';
 import { SpotifyConnection } from '@/components/spotify-connection';
 import { clearAccountPracticeActivity, clearLocalPracticeActivity, countPracticeActivity, syncPracticeActivity } from '@/lib/practice-activity-store';
@@ -482,13 +484,23 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         feature: 'account', operation: 'sign-in', stage: 'oauth-callback', provider: current.provider, requestId: current.flowId,
       });
     };
+    let signupReportedFor: string | null = null;
+    const reportSignup = (user: User) => {
+      if (user.created_at !== user.last_sign_in_at || signupReportedFor === user.id) return;
+      signupReportedFor = user.id;
+      captureProductAnalyticsEvent('account_signup_completed', {
+        provider: typeof user.app_metadata?.provider === 'string' ? user.app_metadata.provider : 'unknown',
+      });
+    };
     void supabase.auth.getUser().then(({ data: result }) => {
       if (active) {
         if (result.user) {
+          reportSignup(result.user);
           completeOAuthAttempt();
           latest.current.onSignInComplete?.();
         }
         currentUserId.current = result.user?.id ?? null;
+        identifyProductAnalyticsUser(result.user?.id ?? null);
         setUserId(result.user?.id ?? null);
         setAccountEmail(result.user?.email ?? '');
         const metadataName = result.user?.user_metadata?.full_name ?? result.user?.user_metadata?.name;
@@ -506,11 +518,13 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       const previousUserId = currentUserId.current;
       const signedOutUserId = event === 'SIGNED_OUT' ? currentUserId.current : null;
       currentUserId.current = session?.user.id ?? null;
+      identifyProductAnalyticsUser(session?.user.id ?? null);
       setUserId(session?.user.id ?? null);
       setAccountEmail(session?.user.email ?? '');
       const metadataName = session?.user.user_metadata?.full_name ?? session?.user.user_metadata?.name;
       setAccountName(typeof metadataName === 'string' ? metadataName : '');
       if (event === 'SIGNED_IN' && session?.user) {
+        reportSignup(session.user);
         completeOAuthAttempt();
         latest.current.onSignInComplete?.();
       }
