@@ -1,6 +1,11 @@
 import posthog from 'posthog-js';
 import type { PracticeActivityEvent } from './practice-activity.ts';
 
+export const isSignupCreatedDuringAttempt = (createdAt: string, startedAt: number) => {
+  const createdAtMs = Date.parse(createdAt);
+  return Number.isFinite(createdAtMs) && createdAtMs >= startedAt - 5000 && createdAtMs <= Date.now() + 5000;
+};
+
 export const identifyProductAnalyticsUser = (userId: string | null) => {
   if (!posthog.__loaded) return;
   if (userId) posthog.identify(userId);

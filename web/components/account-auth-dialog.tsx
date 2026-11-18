@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { Mail } from 'lucide-react';
 import { logAppEvent } from '@/lib/app-logger';
+import { captureProductAnalyticsEvent, isSignupCreatedDuringAttempt } from '@/lib/product-analytics';
 import { reportAppError } from '@/lib/app-diagnostics';
 import { clearOAuthAttempt, startOAuthAttempt } from '@/lib/oauth-diagnostics';
 import { getSupabase } from '@/lib/supabase';
@@ -35,6 +36,7 @@ export function AccountAuthDialog({
   const [isVerifying, setIsVerifying] = useState(false);
   const sendingRef = useRef(false);
   const verificationRef = useRef(false);
+  const emailAttemptStartedAt = useRef<number | null>(null);
   const flowGeneration = useRef(0);
   const [status, setStatus] = useState(initialStatus);
 
@@ -46,6 +48,7 @@ export function AccountAuthDialog({
     setEmailView(false);
     setCodeSent(false);
     setSubmittedEmail('');
+    emailAttemptStartedAt.current = null;
     setIsSending(false);
     verificationRef.current = false;
     setIsVerifying(false);
@@ -90,6 +93,7 @@ export function AccountAuthDialog({
     sendingRef.current = true;
     setIsSending(true);
     const generation = flowGeneration.current;
+    emailAttemptStartedAt.current = Date.now();
     logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'email-otp' });
     try {
       const { error } = await supabase.auth.signInWithOtp({ email: targetEmail, options: { emailRedirectTo: accountAuthRedirectUrl() } });
@@ -119,9 +123,14 @@ export function AccountAuthDialog({
     const generation = flowGeneration.current;
     logAppEvent('account.sign_in.started', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
     try {
-      const { error } = await supabase.auth.verifyOtp({ email: submittedEmail, token: code.trim(), type: 'email' });
+      const { data, error } = await supabase.auth.verifyOtp({ email: submittedEmail, token: code.trim(), type: 'email' });
       if (error) throw error;
       if (flowGeneration.current !== generation) return;
+      const verifiedUser = data?.user;
+      const emailAttemptStarted = emailAttemptStartedAt.current;
+      if (verifiedUser && emailAttemptStarted !== null && isSignupCreatedDuringAttempt(verifiedUser.created_at, emailAttemptStarted)) {
+        captureProductAnalyticsEvent('account_signup_completed', { provider: 'email' });
+      }
       logAppEvent('account.sign_in.completed', { feature: 'account', operation: 'sign-in', stage: 'email-otp-verify' });
       handleOpenChange(false);
     } catch (error) {

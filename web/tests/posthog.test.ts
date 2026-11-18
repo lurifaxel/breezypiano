@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { isSignupCreatedDuringAttempt } from '../lib/product-analytics.ts';
 
 void test('ANALYTICS-001/002: PostHog captures full replay and practice data with account identity lifecycle', async () => {
   const [client, analytics] = await Promise.all([
@@ -33,11 +34,17 @@ void test('ANALYTICS-003: AI requests report completion, empty, failure, and can
 });
 
 void test('ANALYTICS-004: newly created accounts emit a signup event once per auth lifecycle', async () => {
-  const [account, analytics] = await Promise.all([
+  const [account, authDialog, analytics] = await Promise.all([
     readFile(new URL('../app/components/account-settings.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/account-auth-dialog.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../lib/product-analytics.ts', import.meta.url), 'utf8'),
   ]);
   assert.match(account, /captureProductAnalyticsEvent\('account_signup_completed'/);
-  assert.match(account, /user\.created_at\s*!==\s*user\.last_sign_in_at/);
+  assert.match(account, /reportSignup\(result\.user,\s*attempt\?\.startedAt/);
+  assert.match(authDialog, /captureProductAnalyticsEvent\('account_signup_completed'/);
+  assert.match(authDialog, /emailAttemptStartedAt/);
   assert.match(analytics, /posthog\.capture\(event, properties\)/);
+  const now = Date.now();
+  assert.equal(isSignupCreatedDuringAttempt(new Date(now - 1000).toISOString(), now), true);
+  assert.equal(isSignupCreatedDuringAttempt(new Date(now - 6000).toISOString(), now), false);
 });
