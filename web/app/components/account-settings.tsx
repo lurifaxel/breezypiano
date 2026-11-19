@@ -500,11 +500,12 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
           latest.current.onSignInComplete?.();
         }
         currentUserId.current = result.user?.id ?? null;
-        identifyProductAnalyticsUser(result.user?.id ?? null);
+        const metadataName = result.user?.user_metadata?.full_name ?? result.user?.user_metadata?.name;
+        const profileName = typeof metadataName === 'string' ? metadataName : null;
+        identifyProductAnalyticsUser(result.user?.id ?? null, result.user?.email ?? null, profileName);
         setUserId(result.user?.id ?? null);
         setAccountEmail(result.user?.email ?? '');
-        const metadataName = result.user?.user_metadata?.full_name ?? result.user?.user_metadata?.name;
-        setAccountName(typeof metadataName === 'string' ? metadataName : '');
+        setAccountName(profileName ?? '');
         latest.current.onSpotifyEligibilityChange?.(result.user ? 'checking' : 'signed-out');
         if (result.user) void loadAccountRef.current(result.user.id);
       }
@@ -518,11 +519,12 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       const previousUserId = currentUserId.current;
       const signedOutUserId = event === 'SIGNED_OUT' ? currentUserId.current : null;
       currentUserId.current = session?.user.id ?? null;
-      identifyProductAnalyticsUser(session?.user.id ?? null);
+      const metadataName = session?.user.user_metadata?.full_name ?? session?.user.user_metadata?.name;
+      const profileName = typeof metadataName === 'string' ? metadataName : null;
+      identifyProductAnalyticsUser(session?.user.id ?? null, session?.user.email ?? null, profileName);
       setUserId(session?.user.id ?? null);
       setAccountEmail(session?.user.email ?? '');
-      const metadataName = session?.user.user_metadata?.full_name ?? session?.user.user_metadata?.name;
-      setAccountName(typeof metadataName === 'string' ? metadataName : '');
+      setAccountName(profileName ?? '');
       if (event === 'SIGNED_IN' && session?.user) {
         reportSignup(session.user, attempt?.startedAt);
         completeOAuthAttempt();

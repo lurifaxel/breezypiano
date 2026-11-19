@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { isSignupCreatedDuringAttempt } from '../lib/product-analytics.ts';
 
 void test('ANALYTICS-001/002: PostHog captures full replay and practice data with account identity lifecycle', async () => {
-  const [client, analytics] = await Promise.all([
+  const [client, analytics, account] = await Promise.all([
     readFile(new URL('../instrumentation-client.ts', import.meta.url), 'utf8'),
     readFile(new URL('../lib/product-analytics.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../app/components/account-settings.tsx', import.meta.url), 'utf8'),
   ]);
   assert.match(client, /posthog\.init\(/);
   assert.match(client, /autocapture:\s*true/);
@@ -15,7 +16,9 @@ void test('ANALYTICS-001/002: PostHog captures full replay and practice data wit
   assert.match(client, /maskInputOptions:\s*\{ password:\s*true \}/);
   assert.match(client, /sampleRate:\s*1/);
   assert.match(client, /NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN/);
-  assert.match(analytics, /posthog\.identify\(userId\)/);
+  assert.match(analytics, /posthog\.identify\(userId,\s*\{ email: email \?\? undefined, name: name \?\? undefined \}\)/);
+  assert.match(account, /identifyProductAnalyticsUser\(result\.user\?\.id \?\? null, result\.user\?\.email \?\? null,/);
+  assert.match(account, /identifyProductAnalyticsUser\(session\?\.user\.id \?\? null, session\?\.user\.email \?\? null,/);
   assert.match(analytics, /posthog\.reset\(\)/);
   assert.match(analytics, /posthog\.capture\('practice_activity', event\)/);
 });

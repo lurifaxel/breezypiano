@@ -6,9 +6,9 @@ export const isSignupCreatedDuringAttempt = (createdAt: string, startedAt: numbe
   return Number.isFinite(createdAtMs) && createdAtMs >= startedAt - 5000 && createdAtMs <= Date.now() + 5000;
 };
 
-export const identifyProductAnalyticsUser = (userId: string | null) => {
+export const identifyProductAnalyticsUser = (userId: string | null, email: string | null = null, name: string | null = null) => {
   if (!posthog.__loaded) return;
-  if (userId) posthog.identify(userId);
+  if (userId) posthog.identify(userId, { email: email ?? undefined, name: name ?? undefined });
   else posthog.reset();
 };
 

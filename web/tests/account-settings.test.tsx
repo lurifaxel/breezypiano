@@ -28,8 +28,17 @@ const mocks = vi.hoisted(() => ({
   clearAccountPracticeActivity: vi.fn(),
   reportAppError: vi.fn(),
   logAppEvent: vi.fn(),
+  posthogIdentify: vi.fn(),
+  posthogReset: vi.fn(),
+  posthogCapture: vi.fn(),
 }));
 
+vi.mock('posthog-js', () => ({ default: {
+  __loaded: true,
+  identify: mocks.posthogIdentify,
+  reset: mocks.posthogReset,
+  capture: mocks.posthogCapture,
+} }));
 vi.mock('@/lib/supabase', () => ({ getSupabase: mocks.getSupabase }));
 vi.mock('@/lib/supabase-account', () => ({
   AccountSnapshotConflictError: mocks.AccountSnapshotConflictError,
@@ -98,10 +107,12 @@ function Harness({ initial = emptyData(), onLoad = vi.fn(), onReady = vi.fn(), o
   />;
 }
 
+type TestAuthUser = { id: string; email?: string; user_metadata?: Record<string, unknown> };
+
 const supabase = {
   auth: {
-    getUser: vi.fn(async () => ({ data: { user: null as { id: string; email: string } | null } })),
-    onAuthStateChange: vi.fn((_callback?: (event: string, session: { user: { id: string } } | null) => void) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    getUser: vi.fn(async () => ({ data: { user: null as TestAuthUser | null } })),
+    onAuthStateChange: vi.fn((_callback?: (event: string, session: { user: TestAuthUser } | null) => void) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     signInWithOAuth: vi.fn(),
     signOut: vi.fn(),
   },
@@ -142,6 +153,29 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('ANALYTICS-002: identifies PostHog with the Supabase ID, email, and profile name', async () => {
+    let notifyAuthState: ((event: string, session: { user: TestAuthUser } | null) => void) | undefined;
+    supabase.auth.getUser.mockResolvedValue({ data: { user: {
+      id: 'user-1', email: 'pianist@example.com', user_metadata: { full_name: 'Piano Player' },
+    } } });
+    supabase.auth.onAuthStateChange.mockImplementation((callback) => {
+      notifyAuthState = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+
+    render(<Harness />);
+    await waitFor(() => expect(mocks.posthogIdentify).toHaveBeenCalledWith('user-1', {
+      email: 'pianist@example.com', name: 'Piano Player',
+    }));
+
+    await act(async () => notifyAuthState?.('SIGNED_IN', { user: {
+      id: 'user-2', email: 'second@example.com', user_metadata: { name: 'Second Player' },
+    } }));
+    await waitFor(() => expect(mocks.posthogIdentify).toHaveBeenCalledWith('user-2', {
+      email: 'second@example.com', name: 'Second Player',
+    }));
+  });
 
   it('PIA-32-SETTINGS-001/002: reports a correlated OAuth callback failure and removes its query details', async () => {
     window.sessionStorage.setItem('breezypiano-oauth-attempt', JSON.stringify({
