@@ -79,6 +79,17 @@ export const Expanded: Story = {
 
 export const WithNoteNames: Story = { args: { showNoteNames: true } };
 
+export const DefaultZoom: Story = {
+  args: { showGlobalPiano: true },
+  beforeEach: () => { window.localStorage.removeItem('breezypiano-chord-overview-zoom'); },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const overviewKey = canvas.getAllByTestId('song-chord-mini-keyboard')[0]!.querySelector<HTMLElement>('[data-midi="60"]')!;
+    const globalKey = canvas.getByRole('application', { name: 'Global piano keyboard scroll area' }).querySelector<HTMLElement>('[data-midi="60"]')!;
+    await expect(Math.abs(overviewKey.getBoundingClientRect().width / globalKey.getBoundingClientRect().width - 0.75), 'SONG-CHORD-OVERVIEW-029: default keys are 75% of the original width').toBeLessThan(0.03);
+  },
+};
+
 export const ZoomedOut: Story = {
   args: { showNoteNames: true },
   beforeEach: () => { setChordOverviewZoom(1); },
@@ -112,8 +123,10 @@ export const HoveredOverviewKeys: Story = {
 
 export const GlobalPianoKeyWidth: Story = {
   args: { showGlobalPiano: true },
+  beforeEach: () => { setChordOverviewZoom(1); },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe('1'));
     const miniKeyboards = canvas.getAllByTestId('song-chord-mini-keyboard');
     const globalPiano = canvas.getByRole('application', { name: 'Global piano keyboard scroll area' });
     const globalKeys = new Map([...globalPiano.querySelectorAll<HTMLElement>('[data-midi]')].map((key) => [key.dataset.midi, key]));

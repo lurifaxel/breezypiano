@@ -97,7 +97,7 @@ import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '@/lib/glo
 
 import { PianoKeyboard } from './piano-keyboard';
 import { SongChordOverview } from './song-chord-overview';
-import { readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
+import { defaultChordOverviewZoom, readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { PracticeActivitySetting } from './practice-activity-setting';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -3606,7 +3606,7 @@ export function ChordExplorer({
       setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }));
       setSongChordOverviewExpandedState(song.id, true);
       const current = readChordOverviewZoom();
-      setChordOverviewZoom(action.operation === 'reset' ? 1 : current * (action.operation === 'in' ? 1.2 : 1 / 1.2));
+      setChordOverviewZoom(action.operation === 'reset' ? defaultChordOverviewZoom : current * (action.operation === 'in' ? 1.2 : 1 / 1.2));
       logAppEvent('song.chord_overview.zoom_changed', { songId: song.id, source: 'voice' });
       return done();
     }

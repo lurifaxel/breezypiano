@@ -1,12 +1,13 @@
 const storageKey = 'breezypiano-chord-overview-zoom';
 const eventName = 'breezypiano-chord-overview-zoom';
+export const defaultChordOverviewZoom = 0.75;
 
 export function readChordOverviewZoom() {
   try {
     const stored = window.localStorage.getItem(storageKey);
-    const zoom = stored === null ? 1 : Number(stored);
-    return Number.isFinite(zoom) && zoom >= 0.5 && zoom <= 2 ? zoom : 1;
-  } catch { return 1; }
+    const zoom = stored === null ? defaultChordOverviewZoom : Number(stored);
+    return Number.isFinite(zoom) && zoom >= 0.5 && zoom <= 2 ? zoom : defaultChordOverviewZoom;
+  } catch { return defaultChordOverviewZoom; }
 }
 
 export function setChordOverviewZoom(zoom: number) {

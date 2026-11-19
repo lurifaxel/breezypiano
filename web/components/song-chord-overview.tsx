@@ -8,7 +8,7 @@ import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
 import { blackPianoKeyHover, blackPianoKeyLabelHover, primaryPianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
 import { cn } from '@/lib/utils';
-import { chordOverviewZoomEvent, readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
+import { chordOverviewZoomEvent, defaultChordOverviewZoom, readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -43,8 +43,8 @@ export function SongChordOverview({
   onKeyEditorCommandHandled,
 }: SongChordOverviewProps) {
   const [internalExpanded, setInternalExpanded] = useState(true);
-  const [zoom, setZoom] = useState(1);
-  const zoomRef = useRef(1);
+  const [zoom, setZoom] = useState(defaultChordOverviewZoom);
+  const zoomRef = useRef(defaultChordOverviewZoom);
   const overviewRef = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState(songKey);
