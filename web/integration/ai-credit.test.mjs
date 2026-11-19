@@ -8,7 +8,7 @@ const url = process.env.BREEZYPIANO_TEST_SUPABASE_URL;
 const anonKey = process.env.BREEZYPIANO_TEST_SUPABASE_ANON_KEY;
 const serviceKey = process.env.BREEZYPIANO_TEST_SUPABASE_SERVICE_ROLE_KEY;
 
-void test('ACCOUNT-016: real AI route enforces monthly credits under concurrent requests', async (t) => {
+void test('AI-CREDIT-002 / ACCOUNT-016: a free signed-in account can use managed AI and concurrent requests respect its balance', async (t) => {
   assert.ok(url && anonKey && serviceKey, 'ACCOUNT-016: isolated local Supabase credentials are required');
   const env = {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -51,6 +51,13 @@ void test('ACCOUNT-016: real AI route enforces monthly credits under concurrent 
   assert.equal(signInError, null, 'ACCOUNT-016: integration user receives a real access token');
   const accessToken = sessionData.session?.access_token;
   assert.ok(accessToken, 'ACCOUNT-016: sign-in returns an access token');
+  const { data: entitlement, error: entitlementError } = await admin
+    .from('account_entitlements')
+    .select('tier')
+    .eq('user_id', sessionData.user.id)
+    .maybeSingle();
+  assert.equal(entitlementError, null, 'AI-CREDIT-002: entitlement lookup succeeds');
+  assert.equal(entitlement, null, 'AI-CREDIT-002: a new free account has no paid entitlement');
 
   const activityEvent = {
     id: randomUUID(),

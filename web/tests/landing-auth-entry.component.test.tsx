@@ -41,4 +41,12 @@ describe('LANDING-017: marketing redesign', () => {
     expect(screen.getByRole('heading', { name: 'Pianista' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Virtuoso' })).toBeTruthy();
   });
+
+  it('AI-CREDIT-002: explains that free accounts receive managed AI usage credits', () => {
+    render(<LandingPage />);
+    expect(screen.getByText('Free accounts get 100 managed AI usage credits each month')).toBeTruthy();
+    expect(screen.getByText('The same managed AI credits are available across every signed-in tier')).toBeTruthy();
+    expect(screen.queryByText('No managed AI credits included')).toBeNull();
+    expect(screen.queryByText('Managed voice and realtime AI are not included')).toBeNull();
+  });
 });
