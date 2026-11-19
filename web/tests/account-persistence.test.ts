@@ -11,7 +11,7 @@ import {
   sanitizeSettings,
   isPaidEntitlement,
 } from '../lib/account-persistence.ts';
-import { matchesAiAllowlist, resolveAiAccess } from '../lib/server-ai-access.ts';
+import { matchesAiAllowlist, monthlyAiCreditGrant, resolveAiAccess } from '../lib/server-ai-access.ts';
 import { emailAuthDescription, emailAuthLabel } from '../lib/account-auth-copy.ts';
 
 void test('ACCOUNT-004: sync snapshots exclude the browser-local OpenAI API key', () => {
@@ -149,6 +149,17 @@ void test('ACCOUNT-015: allowlisted users match by email or Supabase user ID', (
   assert.equal(matchesAiAllowlist(user, 'other@example.com, friend@example.com'), true);
   assert.equal(matchesAiAllowlist(user, 'user-123'), true);
   assert.equal(matchesAiAllowlist(user, 'someone@example.com'), false);
+});
+
+void test('AI-CREDIT-002: managed AI grants 100 monthly usage credits by default', () => {
+  const original = process.env.BREEZYPIANO_AI_MONTHLY_CREDITS;
+  delete process.env.BREEZYPIANO_AI_MONTHLY_CREDITS;
+  try {
+    assert.equal(monthlyAiCreditGrant(), 100);
+  } finally {
+    if (original === undefined) delete process.env.BREEZYPIANO_AI_MONTHLY_CREDITS;
+    else process.env.BREEZYPIANO_AI_MONTHLY_CREDITS = original;
+  }
 });
 
 void test('AI-PROVIDER-009: localhost prefers the configured OpenAI key over the browser key', async () => {

@@ -15,14 +15,14 @@ import './marketing-page.css';
 const plans = [
   {
     title: 'Gratis',
-    description: 'Free forever. No account required.',
+    description: 'Free forever. Practice without an account, or sign in for managed AI.',
     features: [
       'Practice in your browser',
       'Your progress stays locally on your device',
-      'Bring your own OpenAI API key',
-      'Full AI features, including voice and realtime',
-      'Your API key stays local to your browser',
-      'No managed AI credits included',
+      'Free accounts get 100 managed AI usage credits each month',
+      'The AI coach works without your own OpenAI key after sign-in',
+      'Use your own OpenAI API key to access AI without an account',
+      'Your own API key stays in this browser',
     ],
   },
   {
@@ -31,10 +31,9 @@ const plans = [
     features: [
       'Account-backed progress and backup',
       'Sync non-secret data across devices',
-      '100 managed text-AI sessions each month',
+      'The same managed AI credits are available across every signed-in tier',
       'No API key required',
-      'Unused sessions expire monthly',
-      'Managed voice and realtime AI are not included',
+      'Unused credits expire monthly',
     ],
   },
   {
@@ -42,7 +41,6 @@ const plans = [
     description: 'For deeper coaching and more ambitious practice.',
     features: [
       'Much more managed AI usage',
-      'Managed voice and realtime AI',
       'Advanced practice insights',
       'Higher limits for regular learners',
       'Priority access to new AI features',

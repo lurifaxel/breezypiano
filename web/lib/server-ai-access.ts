@@ -19,6 +19,8 @@ export const matchesAiAllowlist = (user: { id: string; email?: string | null }, 
 const unlimitedAllowlisted = (user: { id: string; email?: string | null }) =>
   matchesAiAllowlist(user, process.env.BREEZYPIANO_AI_ALLOWLIST ?? '');
 
+export const monthlyAiCreditGrant = () => Math.max(1, Number(process.env.BREEZYPIANO_AI_MONTHLY_CREDITS ?? 100));
+
 export const resolveAiAccess = async (request: Request, browserKey?: string): Promise<{ access?: Access; error?: Response }> => {
   const hostname = new URL(request.url).hostname;
   const localOpenAiKey = process.env.OPENAI_API_KEY?.trim();
@@ -35,7 +37,7 @@ export const resolveAiAccess = async (request: Request, browserKey?: string): Pr
   if (error || !result.user) return { error: Response.json({ error: 'Sign in to use Breezy Piano AI access.' }, { status: 401 }) };
   if (unlimitedAllowlisted(result.user)) return { access: { apiKey: values.openAiKey, managed: true, userId: result.user.id } };
   if (!values.serviceKey) return { error: Response.json({ error: 'Managed AI access is temporarily unavailable.' }, { status: 503 }) };
-  const monthlyCredits = Math.max(1, Number(process.env.BREEZYPIANO_AI_MONTHLY_CREDITS ?? 100));
+  const monthlyCredits = monthlyAiCreditGrant();
   const adminClient = createClient(values.url, values.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: allowed, error: usageError } = await adminClient.rpc('consume_ai_credits', { p_user_id: result.user.id, p_monthly_credits: monthlyCredits, p_cost: 1 });
   if (usageError) return { error: Response.json({ error: 'Managed AI access is temporarily unavailable.' }, { status: 503 }) };

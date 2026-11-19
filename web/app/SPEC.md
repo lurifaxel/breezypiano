@@ -97,9 +97,10 @@
 - LANDING-005: Requests to `app.breezypiano.com` render the Breezy Piano app at its root path.
 - LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
 - LANDING-007: The pricing section presents Gratis, Pianista, and Virtuoso tiers.
-- LANDING-008: The Gratis tier explains browser-local persistence, local BYOK, full AI access, and no managed credits.
-- LANDING-009: The Pianista tier explains account sync, backup, 100 monthly managed text-AI sessions, and excluded managed voice and realtime AI.
+- LANDING-008: The Gratis tier explains that browser-local practice needs no account, while every signed-in Gratis account receives 100 monthly managed AI usage credits and can use AI without a personal API key; anonymous users can use their own OpenAI key.
+- LANDING-009: The Pianista tier explains account sync and backup and states that the same 100 monthly managed AI usage credits are available to every signed-in account, regardless of paid entitlement.
 - LANDING-010: The Virtuoso tier is marked coming soon and states that payment and checkout are unavailable.
+- AI-CREDIT-002: Authenticated accounts without a paid entitlement can use managed AI from their first request and receive the same 100 monthly credits as paid accounts.
 - LANDING-014: The pricing section presents the tiers as a progression from local practice to connected practice and advanced coaching.
 - LANDING-011: The marketing page identifies the product as Breezy Piano and does not show the former product name.
 - LANDING-012: The See plans action targets the plans section.
@@ -168,8 +169,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-008: Signing out returns the app to browser-local persistence without deleting account data.
 - ACCOUNT-009: Remote sync failures preserve the latest usable local state and show a retryable status.
 - ACCOUNT-010: Account data is isolated by the authenticated Supabase user through row-level security.
-- ACCOUNT-011: Registered authenticated users can use Breezy Piano-managed OpenAI access without entering a browser API key.
-- ACCOUNT-012: Each registered user receives 100 managed AI credits every month.
+- ACCOUNT-011: Every signed-in account, including Gratis accounts without a paid entitlement, can use Breezy Piano-managed OpenAI access without entering a browser API key.
+- ACCOUNT-012: Every signed-in account, regardless of paid entitlement, receives 100 managed AI usage credits each month.
 - ACCOUNT-013: Managed OpenAI access rejects requests after the user spends all available credits.
 - ACCOUNT-014: Users with browser API keys can continue using OpenAI routes without managed access.
 - ACCOUNT-015: Registered users on the managed allowlist receive unlimited free-tier AI access.
