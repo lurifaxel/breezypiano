@@ -97,6 +97,7 @@ import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '@/lib/glo
 
 import { PianoKeyboard } from './piano-keyboard';
 import { SongChordOverview } from './song-chord-overview';
+import { readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { PracticeActivitySetting } from './practice-activity-setting';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -3595,6 +3596,18 @@ export function ChordExplorer({
         setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }));
       }
       setSongChordOverviewExpandedState(song.id, action.expanded);
+      return done();
+    }
+    if (action.type === 'zoom_song_chord_overview') {
+      if (!song) return fail(`Song ${action.songId} was not found`);
+      setActiveView('songs');
+      setSelectedSongId(song.id);
+      setSidebarOpen(false);
+      setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }));
+      setSongChordOverviewExpandedState(song.id, true);
+      const current = readChordOverviewZoom();
+      setChordOverviewZoom(action.operation === 'reset' ? 1 : current * (action.operation === 'in' ? 1.2 : 1 / 1.2));
+      logAppEvent('song.chord_overview.zoom_changed', { songId: song.id, source: 'voice' });
       return done();
     }
     if (action.type === 'set_song_chord_pane_split') {

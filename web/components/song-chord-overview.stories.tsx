@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { buildSongChordOverview } from '@/lib/song-chord-overview';
+import { setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { PianoKeyboard } from './piano-keyboard';
 import { SongChordOverview } from './song-chord-overview';
 
@@ -77,6 +78,23 @@ export const Expanded: Story = {
 };
 
 export const WithNoteNames: Story = { args: { showNoteNames: true } };
+
+export const ZoomedOut: Story = {
+  args: { showNoteNames: true },
+  beforeEach: () => { setChordOverviewZoom(1); },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const overview = canvas.getByTestId('song-chord-overview');
+    const keyboard = canvas.getAllByTestId('song-chord-mini-keyboard')[0]!;
+    const label = canvas.getAllByTestId('song-chord-name')[0]!;
+    await userEvent.hover(overview);
+    const width = keyboard.getBoundingClientRect().width;
+    const fontSize = getComputedStyle(label).fontSize;
+    overview.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: 350, bubbles: true, cancelable: true }));
+    await waitFor(() => expect(keyboard.getBoundingClientRect().width, 'SONG-CHORD-OVERVIEW-025: keyboards shrink').toBeLessThan(width * 0.75));
+    await expect(getComputedStyle(label).fontSize, 'SONG-CHORD-OVERVIEW-025: chord labels retain their size').toBe(fontSize);
+  },
+};
 
 export const HoveredOverviewKeys: Story = {
   args: { showNoteNames: true },

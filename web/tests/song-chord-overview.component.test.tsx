@@ -12,6 +12,34 @@ const chords: SongChordOverviewItem[] = [
 ];
 const range = { startMidi: 58, endMidi: 71, tonicMidi: 60 };
 
+it('SONG-CHORD-OVERVIEW-025/026: ctrl-scroll scales keyboards and persists zoom without scaling labels', () => {
+  window.localStorage.clear();
+  const { unmount } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
+  const overview = screen.getByTestId('song-chord-overview');
+  fireEvent.wheel(overview, { ctrlKey: true, deltaY: 100 });
+  expect(Number(overview.style.getPropertyValue('--overview-zoom'))).toBeGreaterThanOrEqual(0.5);
+  expect(Number(overview.style.getPropertyValue('--overview-zoom'))).toBeLessThan(1);
+  expect(screen.getAllByTestId('song-chord-label')[0]?.style.getPropertyValue('zoom')).toBe('');
+  const zoom = overview.style.getPropertyValue('--overview-zoom');
+  unmount();
+  render(<SongChordOverview songKey="G" chords={chords} range={range} />);
+  expect(screen.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe(zoom);
+  window.localStorage.clear();
+});
+
+it('SONG-CHORD-OVERVIEW-025: pinch scales keyboards and preserves ordinary scrolling', () => {
+  window.localStorage.clear();
+  render(<SongChordOverview songKey="C" chords={chords} range={range} />);
+  const overview = screen.getByTestId('song-chord-overview');
+  fireEvent.wheel(overview, { deltaY: 100 });
+  expect(overview.style.getPropertyValue('--overview-zoom')).toBe('1');
+  fireEvent.touchStart(overview, { touches: [{ clientX: 0, clientY: 0 }, { clientX: 100, clientY: 0 }] });
+  fireEvent.touchMove(overview, { touches: [{ clientX: 0, clientY: 0 }, { clientX: 50, clientY: 0 }] });
+  expect(overview.style.getPropertyValue('--overview-zoom')).toBe('0.5');
+  fireEvent.touchEnd(overview, { touches: [] });
+  window.localStorage.clear();
+});
+
 describe('PIA-30-OVERVIEW-001/003/004/010/015/018: stacked song chord overview', () => {
   it('starts expanded with stacked keyboards and one tonic label aligned over every row', () => {
     const { container } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);

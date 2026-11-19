@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 import { parseSongKey, type SongChordOverviewItem } from '@/lib/song-chord-overview';
@@ -8,6 +8,7 @@ import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
 import { standardPianoWhiteKeyWidthClass } from '@/lib/piano-keyboard-layout';
 import { blackPianoKeyHover, blackPianoKeyLabelHover, primaryPianoKeyHover, whitePianoKeyHover, whitePianoKeyLabelHover } from '@/lib/piano-key-hover-styles';
 import { cn } from '@/lib/utils';
+import { chordOverviewZoomEvent, readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -42,6 +43,9 @@ export function SongChordOverview({
   onKeyEditorCommandHandled,
 }: SongChordOverviewProps) {
   const [internalExpanded, setInternalExpanded] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  const overviewRef = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState(songKey);
   const [keyError, setKeyError] = useState(false);
@@ -54,6 +58,54 @@ export function SongChordOverview({
   const keyPrecedingWhites = whiteKeys.filter((midi) => midi < range.tonicMidi).length;
   const songKeyAnchorUnits = keyPrecedingWhites + (isBlackKey(range.tonicMidi) ? 0 : 0.5);
   const labelGutter = `${Math.max(0, ...chords.map(({ name }) => name.length))}ch + 1rem`;
+
+  useEffect(() => {
+    const element = overviewRef.current;
+    if (!element) return;
+    const update = (next: number) => { zoomRef.current = next; setZoom(next); };
+    update(readChordOverviewZoom());
+    const onZoom = (event: Event) => update((event as CustomEvent<number>).detail);
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      setChordOverviewZoom(zoomRef.current * Math.exp(-event.deltaY * 0.002));
+    };
+    let pinch: { distance: number; zoom: number } | null = null;
+    const distance = (touches: TouchList) => Math.hypot(touches[0]!.clientX - touches[1]!.clientX, touches[0]!.clientY - touches[1]!.clientY);
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length === 2) pinch = { distance: distance(event.touches), zoom: zoomRef.current };
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (!pinch || event.touches.length !== 2 || !pinch.distance) return;
+      event.preventDefault();
+      setChordOverviewZoom(pinch.zoom * distance(event.touches) / pinch.distance);
+    };
+    const onTouchEnd = () => { pinch = null; };
+    let gestureZoom = 1;
+    const onGestureStart = (event: Event) => { event.preventDefault(); gestureZoom = zoomRef.current; };
+    const onGestureChange = (event: Event) => {
+      event.preventDefault();
+      if (!pinch) setChordOverviewZoom(gestureZoom * (event as Event & { scale: number }).scale);
+    };
+    window.addEventListener(chordOverviewZoomEvent, onZoom);
+    element.addEventListener('wheel', onWheel, { passive: false });
+    element.addEventListener('touchstart', onTouchStart, { passive: true });
+    element.addEventListener('touchmove', onTouchMove, { passive: false });
+    element.addEventListener('touchend', onTouchEnd);
+    element.addEventListener('touchcancel', onTouchEnd);
+    element.addEventListener('gesturestart', onGestureStart);
+    element.addEventListener('gesturechange', onGestureChange);
+    return () => {
+      window.removeEventListener(chordOverviewZoomEvent, onZoom);
+      element.removeEventListener('wheel', onWheel);
+      element.removeEventListener('touchstart', onTouchStart);
+      element.removeEventListener('touchmove', onTouchMove);
+      element.removeEventListener('touchend', onTouchEnd);
+      element.removeEventListener('touchcancel', onTouchEnd);
+      element.removeEventListener('gesturestart', onGestureStart);
+      element.removeEventListener('gesturechange', onGestureChange);
+    };
+  }, []);
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -114,7 +166,7 @@ export function SongChordOverview({
     const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
 
     return (
-      <div data-testid="song-chord-keyboard-track" className="relative h-[92px] w-max sm:h-[124px] lg:h-[140px]">
+      <div data-testid="song-chord-keyboard-track" className="relative h-[92px] w-max [zoom:var(--overview-zoom)] sm:h-[124px] lg:h-[140px]">
         <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
           <figure
@@ -183,7 +235,7 @@ export function SongChordOverview({
     );
   };
 
-  return <section data-testid="song-chord-overview" className="group/overview relative space-y-1">
+  return <section ref={overviewRef} data-testid="song-chord-overview" style={{ '--overview-zoom': zoom } as CSSProperties} className="group/overview relative space-y-1 touch-pan-x touch-pan-y">
     <div className="flex items-start justify-between gap-3">
       <div>
         <div data-testid="song-chord-overview-heading-row" className="flex items-center gap-2">
@@ -198,7 +250,7 @@ export function SongChordOverview({
     {expanded ? <div className="space-y-0">
         <div className="flex min-w-0">
           <div data-testid="song-chord-overview-labels" className="flex-none space-y-1" style={{ width: `calc(${labelGutter})` }}>
-            {chords.map((chord) => <div key={chord.name} data-testid="song-chord-label" className="flex h-[92px] items-center justify-end pr-3 font-mono text-sm font-medium leading-none text-foreground sm:h-[124px] lg:h-[140px]">
+            {chords.map((chord) => <div key={chord.name} data-testid="song-chord-label" className="flex h-[calc(92px*var(--overview-zoom))] items-center justify-end pr-3 font-mono text-sm font-medium leading-none text-foreground sm:h-[calc(124px*var(--overview-zoom))] lg:h-[calc(140px*var(--overview-zoom))]">
               <span data-testid="song-chord-name">{chord.name}</span>
             </div>)}
           </div>
