@@ -191,16 +191,36 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
     expect(window.location.pathname).toBe('/app');
     expect(window.location.search).toBe('?keep=yes');
     expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.failed', expect.objectContaining({
-      provider: 'google', stage: 'oauth-callback', requestId: 'flow-123', errorCode: 'oauth_failure',
+      provider: 'google', stage: 'oauth-callback', requestId: 'flow-123', errorCode: 'oauth_failure', oauthAttemptPresent: true,
     }), 'error');
     expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({
-      feature: 'account', operation: 'sign-in', stage: 'oauth-callback', provider: 'google', requestId: 'flow-123',
+      feature: 'account', operation: 'sign-in', stage: 'oauth-callback', provider: 'google', requestId: 'flow-123', errorCode: 'oauth_failure', oauthAttemptPresent: true,
     }));
     expect(window.sessionStorage.getItem('breezypiano-oauth-attempt')).toBeNull();
     expect(window.location.href).not.toContain('private-state');
     expect(window.location.href).not.toContain('private-token');
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('pianist@example.com');
     expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-token');
+    expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('Bad redirect');
+    const [reportedError, reportedContext] = mocks.reportAppError.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(reportedError.message).not.toContain('Bad redirect');
+    expect(reportedContext).not.toHaveProperty('errorMessage');
+  });
+
+  it('LOG-032: marks OAuth callback errors when the attempt marker is missing', async () => {
+    window.history.replaceState({}, '', '/app?error=server_error&error_code=access_denied&state=private-state');
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    render(<Harness />);
+
+    expect(await screen.findByText('Sign-in failed. Reference: event-123.')).toBeTruthy();
+    expect(mocks.logAppEvent).toHaveBeenCalledWith('account.sign_in.failed', expect.objectContaining({
+      provider: 'unknown', stage: 'oauth-callback', errorCode: 'access_denied', oauthAttemptPresent: false,
+    }), 'error');
+    expect(mocks.reportAppError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({
+      feature: 'account', operation: 'sign-in', stage: 'oauth-callback', provider: 'unknown', errorCode: 'access_denied', oauthAttemptPresent: false,
+    }));
+    expect(window.location.search).toBe('');
+    expect(mocks.logAppEvent.mock.calls.flat().join(' ')).not.toContain('private-state');
   });
 
   it('ACCOUNT-083: renders a sync conflict dialog outside a hidden settings tree', async () => {

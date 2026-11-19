@@ -40,15 +40,15 @@ type PendingChoice = { userId: string; browser: AccountData; account: AccountDat
 const emptyAccountData = (): AccountData => ({ pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} });
 const providerName: Record<OAuthProvider, string> = { google: 'Google', azure: 'Microsoft', apple: 'Apple' };
 
-const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCode: string, errorMessage: string) => {
+const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCode: string) => {
   const provider = attempt?.provider ?? 'unknown';
   const context = {
     feature: 'account', operation: 'sign-in', stage, provider, errorCode,
+    oauthAttemptPresent: Boolean(attempt),
     ...(attempt ? { requestId: attempt.flowId } : {}),
   };
-  const reference = reportAppError(new Error(errorMessage), { ...context, errorMessage });
-  logAppEvent('account.sign_in.failed', { ...context, errorMessage }, 'error');
-  return reference;
+  logAppEvent('account.sign_in.failed', context, 'error');
+  return reportAppError(new Error(`OAuth ${stage} failed.`), context);
 };
 
 export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError, onSignOut, onSignInComplete }: Props) {
@@ -458,7 +458,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const attempt = readOAuthAttempt();
     if (callbackError) {
       clearOAuthAttempt();
-      const reference = reportOAuthFailure(attempt, 'oauth-callback', callbackError.errorCode, callbackError.errorMessage);
+      const reference = reportOAuthFailure(attempt, 'oauth-callback', callbackError.errorCode);
       const message = `${attempt ? `${providerName[attempt.provider]} sign-in` : 'Sign-in'} failed.${reference ? ` Reference: ${reference}.` : ''}`;
       queueMicrotask(() => {
         if (!active) return;
@@ -467,7 +467,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       });
     } else if (attempt && Date.now() - attempt.startedAt > oauthAttemptMaxAgeMs) {
       clearOAuthAttempt();
-      const reference = reportOAuthFailure(attempt, 'oauth-timeout', 'attempt_expired', 'OAuth sign-in attempt expired.');
+      const reference = reportOAuthFailure(attempt, 'oauth-timeout', 'attempt_expired');
       const message = `${providerName[attempt.provider]} sign-in expired. Try again.${reference ? ` Reference: ${reference}.` : ''}`;
       queueMicrotask(() => {
         if (!active) return;

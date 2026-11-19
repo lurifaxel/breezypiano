@@ -10,8 +10,8 @@ import { appendVoiceCommandResult, chatVisualKey, chatVisualState, createVoiceRe
 import { logAppEvent, logLocalAppEvent } from '@/lib/app-logger';
 import { captureProductAnalyticsEvent } from '@/lib/product-analytics';
 import { reportAppError } from '@/lib/app-diagnostics';
-import { describeAiHttpFailure } from '@/lib/ai-stream';
-import { consumeSseBuffer, describeAiEmptyResponse, describeAiStreamFailure, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
+import { createAiChatFailureDiagnostic, createAiRequestFailureMetadata } from '@/lib/ai-diagnostics';
+import { consumeSseBuffer, createAiHttpError, describeAiEmptyResponse, describeAiHttpFailure, describeAiStreamFailure, getAiHttpErrorUserMessage, getAiResponseText, getAiStreamFailure } from '@/lib/ai-stream';
 import { Streamdown } from 'streamdown';
 import { AiVisualCard, stopActiveAiVisualPlayback } from './ai-visual-card';
 import { validateAiVisual, type AiVisual } from '@/lib/ai-visuals';
@@ -1753,6 +1753,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         body: JSON.stringify({ apiKey: currentApiKey, messages: requestMessages, context: requestContext, latestUserText: content }),
         signal: abortRef.current.signal,
       });
+      const responseHttpStatus = response.status;
       phase = 'response';
       showRequestStatus(voiceRouting ? 'Checking your request…' : 'Preparing a reply…');
       logAppEvent('ai.response.received', { requestId, status: response.status, contentType: response.headers.get('content-type') ?? 'unknown' });
@@ -1769,8 +1770,8 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         });
       }
       if (!response.ok) {
-        const payload = await response.json().catch(() => null) as { error?: string } | null;
-        throw new Error(payload?.error ?? 'The AI request failed.');
+        const body = await response.text();
+        throw createAiHttpError(response.status, body);
       }
       if (voiceRouting && response.headers.get('x-voice-routing-outcome') === 'discarded_noise') {
         setMessages((current) => current.map((message) => message.id === userMessage.id ? { ...message, excludedFromContext: true, showInChat: false } : message));
@@ -1874,9 +1875,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           if (type === '__done__') { streamStats.done = true; continue; }
           const failure = getAiStreamFailure(event);
           if (failure) {
-            logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-            const error = new Error(describeAiStreamFailure(failure, { hasImage: attachments.length > 0 })) as Error & { code?: string };
-            error.code = failure.code;
+            const error = Object.assign(new Error(describeAiStreamFailure(failure, { hasImage: attachments.length > 0 })), {
+              code: failure.code, type: failure.type, status: responseHttpStatus,
+            });
+            logAppEvent('ai.stream.provider_failed', { requestId, ...createAiRequestFailureMetadata(error) }, 'warn');
             throw error;
           }
           const delta = typeof event.delta === 'string' ? event.delta : '';
@@ -1961,9 +1963,10 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
         if (type === '__done__') { streamStats.done = true; continue; }
         const failure = getAiStreamFailure(event);
         if (failure) {
-          logAppEvent('ai.stream.provider_failed', { requestId, ...failure }, 'warn');
-          const error = new Error(describeAiStreamFailure(failure, { hasImage: attachments.length > 0 })) as Error & { code?: string };
-          error.code = failure.code;
+          const error = Object.assign(new Error(describeAiStreamFailure(failure, { hasImage: attachments.length > 0 })), {
+            code: failure.code, type: failure.type, status: responseHttpStatus,
+          });
+          logAppEvent('ai.stream.provider_failed', { requestId, ...createAiRequestFailureMetadata(error) }, 'warn');
           throw error;
         }
         const response = event.response as { id?: string; usage?: { input_tokens?: number; output_tokens?: number }; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> } | undefined;
@@ -2065,13 +2068,17 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           });
           if (!followupResponse.ok) {
             const body = await followupResponse.text();
+            const failure = describeAiHttpFailure(followupResponse.status, body);
+            const error = Object.assign(new Error('The AI context read failed.'), {
+              status: failure.status, code: failure.code ?? `http_${failure.status}`, type: failure.type,
+            });
             logAppEvent('ai.context_followup.failed', {
               requestId,
-              ...describeAiHttpFailure(followupResponse.status, body),
+              ...createAiRequestFailureMetadata(error),
               contentType: followupResponse.headers.get('content-type') ?? 'unknown',
               responseBodyLength: body.length,
             }, 'warn');
-            throw new Error('The AI context read failed.');
+            throw error;
           }
           logAppEvent('ai.context_followup.received', { requestId, round, status: followupResponse.status, contentType: followupResponse.headers.get('content-type') ?? 'unknown' });
           const followup = await collectAiResponse(followupResponse);
@@ -2164,7 +2171,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       if (error.name !== 'AbortError') {
         logLocalAppEvent('ai.response.error_trace', { requestId, phase, error: { name: error.name, message: error.message } }, 'warn');
         const errorCode = (error as Error & { code?: string }).code;
-        const errorMessage = error.message;
+        const errorMessage = getAiHttpErrorUserMessage(error) ?? error.message;
         const appendErrorMessage = (current: ChatMessage[]) => assistantId
           ? current.map((message) => message.id === assistantId ? { ...message, content: errorMessage, isError: true } : message)
           : [...current, { id: crypto.randomUUID(), role: 'assistant' as const, content: errorMessage, isError: true }];
@@ -2199,8 +2206,9 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             draftAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
             setDraftAttachments(attachments);
           }
-          reportAppError(error, { feature: 'ai-coach', operation: 'chat', stage: phase, requestId });
-          logAppEvent('ai.request.failed', { requestId, phase, errorName: error.name }, 'warn');
+          const diagnostic = createAiChatFailureDiagnostic(error, { requestId, phase });
+          reportAppError(error, diagnostic.context);
+          logAppEvent('ai.request.failed', diagnostic.event, 'warn');
           requestOutcome = 'failed';
         }
       } else {

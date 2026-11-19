@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addFunctionCallAlias, canonicalFunctionCallId, consumeSseBuffer, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
+import { addFunctionCallAlias, canonicalFunctionCallId, consumeSseBuffer, createAiHttpError, describeAiEmptyResponse, describeAiHttpError, describeAiHttpFailure, describeAiStreamFailure, getAiHttpErrorUserMessage, getAiResponseText, getAiStreamFailure, sanitizeAiStream } from '../lib/ai-stream.ts';
 
 void test('AI-TRANSCRIBE-021: streamed tool arguments resolve both item and call identifiers', () => {
   const aliases = new Map<string, string>();
@@ -52,6 +52,23 @@ void test('AI-CHAT-014/LOG-014: context follow-up errors expose safe HTTP/provid
   assert.deepEqual(describeAiHttpFailure(502, 'not json'), { status: 502 });
   assert.equal(describeAiHttpError(401, '{"error":{"code":"invalid_api_key","message":"private detail"}}'), 'Your OpenAI key was rejected. Replace it in Settings, then try again.');
   assert.equal(describeAiHttpError(401, '{"error":{"code":"invalid_api_key"}}', { managed: true }), 'Breezy Piano managed AI access is temporarily unavailable. Please try again or contact support.');
+});
+
+void test('LOG-033: HTTP errors retain safe status/provider code without retaining raw response bodies', () => {
+  const routeError = createAiHttpError(401, '{"error":"Sign in to use Breezy Piano AI access."}');
+  assert.equal(routeError.message, 'The AI request failed.');
+  assert.equal(routeError.status, 401);
+  assert.equal(routeError.code, 'http_401');
+  assert.equal(getAiHttpErrorUserMessage(routeError), 'Sign in to use Breezy Piano AI access.');
+  assert.doesNotMatch(routeError.stack ?? '', /Sign in to use Breezy Piano AI access/);
+  assert.doesNotMatch(JSON.stringify(routeError), /Sign in to use Breezy Piano AI access/);
+
+  const providerError = createAiHttpError(429, '{"error":{"type":"server_error","code":"rate_limit_exceeded","message":"private provider response"}}');
+  assert.equal(providerError.status, 429);
+  assert.equal(providerError.type, 'server_error');
+  assert.equal(providerError.code, 'rate_limit_exceeded');
+  assert.equal(providerError.message, 'The AI request failed.');
+  assert.doesNotMatch(JSON.stringify(providerError), /private provider response/);
 });
 
 void test('AI-CHAT-024: completed Responses API events expose assistant text', () => {

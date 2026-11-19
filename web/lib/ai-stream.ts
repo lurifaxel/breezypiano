@@ -35,6 +35,29 @@ export const describeAiHttpFailure = (status: number, body: string): AiHttpFailu
   return failure;
 };
 
+export type AiHttpError = Error & { status: number; code: string; type?: string };
+
+// Keep route/provider text out of Error.message so diagnostics capture only generic text.
+const aiHttpErrorMessages = new WeakMap<Error, string>();
+
+export const createAiHttpError = (status: number, body: string): AiHttpError => {
+  const failure = describeAiHttpFailure(status, body);
+  let userMessage: string | undefined;
+  try {
+    const payload = JSON.parse(body) as { error?: unknown };
+    if (typeof payload.error === 'string') userMessage = payload.error;
+  } catch { /* Use the generic message for non-JSON provider responses. */ }
+  const error = new Error('The AI request failed.') as AiHttpError;
+  error.status = failure.status;
+  error.code = failure.code ?? `http_${failure.status}`;
+  if (failure.type) error.type = failure.type;
+  if (userMessage !== undefined) aiHttpErrorMessages.set(error, userMessage);
+  return error;
+};
+
+export const getAiHttpErrorUserMessage = (error: unknown): string | undefined =>
+  error instanceof Error ? aiHttpErrorMessages.get(error) : undefined;
+
 export const getAiResponseText = (event: AiStreamEvent, currentAnswer = ''): string => {
   if (currentAnswer) return currentAnswer;
   if (event.type === 'response.output_text.done' && typeof event.text === 'string') return event.text;

@@ -7,6 +7,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import vinext from 'vinext';
 import { fixVinextBrowserProcessAccess } from './lib/vinext-browser-compat.ts';
 import { appendDevLogEntries } from './lib/dev-log-archive.ts';
+import { shouldWarnSentrySourceMapTokenMissing } from './lib/sentry-build-diagnostics.ts';
 import { defineConfig, loadEnv, type Plugin, type PluginOption, type UserConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json' with { type: 'json' };
 
@@ -104,8 +105,16 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       : {}),
   };
   const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN ?? fileEnv.SENTRY_AUTH_TOKEN;
+  const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN ?? fileEnv.NEXT_PUBLIC_SENTRY_DSN;
   const isVercelBuild =
     process.env.NITRO_PRESET === 'vercel' || process.env.VERCEL === '1' || fileEnv.NITRO_PRESET === 'vercel';
+  if (shouldWarnSentrySourceMapTokenMissing({
+    isVercelBuild,
+    sentryConfigured: Boolean(sentryDsn),
+    authTokenConfigured: Boolean(sentryAuthToken),
+  })) {
+    console.warn('[sentry] SENTRY_AUTH_TOKEN is missing; source maps will not be uploaded for this Vercel build.');
+  }
   const sentryPlugins: PluginOption[] =
     isVercelBuild && sentryAuthToken
       ? (sentryVitePlugin({
