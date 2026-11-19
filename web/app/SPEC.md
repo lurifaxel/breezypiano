@@ -714,3 +714,8 @@ AI-VOICE-008/009 archive, production exclusion, and retention behavior is assert
 - ANALYTICS-002: Signed-in analytics identify users by stable Supabase ID and include available email and profile name; identity resets on sign-out, detailed practice events are recorded, and password inputs remain masked.
 - ANALYTICS-003: AI request outcomes record completion, empty response, content filtering, failure, or cancellation with duration and phase, without prompt content.
 - ANALYTICS-004: Newly created accounts emit one signup event with the authentication provider.
+
+- NAV-SONG-GROUP-001: Dropping a grouped song on Songs or below the song list removes it from its group.
+- NAV-SONG-GROUP-002: Empty song groups remain visible until deleted.
+- NAV-SONG-GROUP-003: The AI coach can remove a song from its group.
+- NAV-SONG-GROUP-004: Renaming selects the full group name and preserves its normal appearance; blurring saves the edited name.

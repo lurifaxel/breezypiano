@@ -363,3 +363,39 @@ it.each([
   fireEvent.dragEnd(source);
   expect(image.isConnected).toBe(false);
 });
+
+
+it('NAV-SONG-GROUP-001/002: songs can leave an entirely grouped library and the empty group remains', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify(['a', 'b'].map((id) => ({ id, title: `Song ${id}`, artist: '', bpm: 120, sections: [] }))));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'group', name: 'Practice group', songIds: ['a', 'b'] }]));
+  const { container } = render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  const sidebar = container.querySelector('[data-testid="sidebar"]')!;
+  const heading = screen.getByText('Songs');
+  for (const [title, destination] of [['Song a', heading], ['Song b', screen.getByLabelText('Ungroup songs')]] as const) {
+    fireEvent.dragStart(screen.getByRole('button', { name: title }).parentElement!);
+    fireEvent.dragOver(destination);
+    fireEvent.drop(destination);
+  }
+  expect(sidebar.textContent).toContain('Practice group');
+  expect(JSON.parse(window.localStorage.getItem('breezypiano-song-groups')!)[0].songIds).toEqual([]);
+});
+
+
+it('NAV-SONG-GROUP-004: rename selects the name and saves on blur', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'a', title: 'Song a', artist: '', bpm: 120, sections: [] }]));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'group', name: 'Practice group', songIds: ['a'] }]));
+  render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  fireEvent.click(screen.getByRole('button', { name: 'Rename Practice group' }));
+  const input = screen.getByRole('textbox', { name: 'Rename Practice group' }) as HTMLInputElement;
+  expect(document.activeElement).toBe(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+  fireEvent.change(input, { target: { value: 'Favorites' } });
+  fireEvent.blur(input);
+  expect(screen.getByText('Favorites')).toBeTruthy();
+});

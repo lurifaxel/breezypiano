@@ -124,3 +124,8 @@ A labeled recording or audio composition with expected speech boundaries and cli
 
 **Reference transcript**:
 Reviewed words actually spoken in an audio scenario. A mocked transcription response is not a reference transcript.
+
+## Song organization
+
+**Song group**:
+A named collection of songs that can remain empty until deleted.

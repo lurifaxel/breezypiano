@@ -3265,7 +3265,7 @@ export function ChordExplorer({
 
   const deleteSong = (songId: string) => {
     setSongs((current) => current.filter((song) => song.id !== songId));
-    setSongGroups((current) => current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== songId) })).filter((group) => group.songIds.length));
+    setSongGroups((current) => current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== songId) })));
     if (selectedSongId === songId) setSelectedSongId(null);
     setSongMenuOpen(false);
   };
@@ -3653,6 +3653,11 @@ export function ChordExplorer({
       } else if (songGuidePlaying[action.songId]) toggleSongGuidePlayback(song);
       return done();
     }
+    if (action.type === 'remove_song_from_group') {
+      if (!songs.some((song) => song.id === action.songId)) return fail('The requested song was not found');
+      moveSongToGroup(action.songId, null);
+      return done();
+    }
     if (action.type === 'move_song_to_group') {
       if (!song || !songGroups.some((group) => group.id === action.groupId)) return fail('The requested song or group was not found');
       moveSongToGroup(action.songId, action.groupId);
@@ -3692,7 +3697,7 @@ export function ChordExplorer({
     return fail('Unsupported AI action');
   };
 
-  const moveSongToGroup = (songId: string, groupId: string) => {
+  const moveSongToGroup = (songId: string, groupId: string | null) => {
     setSongGroups((current) => current.map((group) => ({
       ...group,
       songIds: group.id === groupId
@@ -3711,7 +3716,7 @@ export function ChordExplorer({
     }
     const groupId = `group-${targetSongId}-${sourceSongId}`;
     setSongGroups((current) => [
-      ...current.filter((group) => !group.songIds.includes(sourceSongId)),
+      ...current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== sourceSongId) })),
       { id: groupId, name: 'New group', songIds: [targetSongId, sourceSongId] },
     ]);
     setDraggedSongId(null);
@@ -3783,10 +3788,9 @@ export function ChordExplorer({
 
   const renderSongGroup = (group: SongGroup) => {
     const groupedSongs = group.songIds.map((songId) => songs.find((song) => song.id === songId)).filter((song): song is Song => Boolean(song));
-    if (!groupedSongs.length) return null;
     return <div key={group.id} className="group/group rounded-md" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) moveSongToGroup(draggedSongId, group.id); }} onPointerDown={(event) => { if (event.pointerType === 'touch') { stopGroupLongPress(); groupLongPressTimerRef.current = window.setTimeout(() => setMobileGroupMenuId(group.id), 550); } }} onPointerUp={stopGroupLongPress} onPointerCancel={stopGroupLongPress} onPointerLeave={stopGroupLongPress}>
       <div className="relative flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-foreground hover:bg-white/5">
-        {editingGroupId === group.id ? <Input aria-label={`Rename ${group.name}`} value={groupDraftName} onChange={(event) => setGroupDraftName(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={() => commitGroupRename(group.id)} onKeyDown={(event) => { if (event.key === 'Enter') commitGroupRename(group.id); if (event.key === 'Escape') setEditingGroupId(null); }} className="h-6 border-white/10 bg-transparent px-1 text-xs" /> : <span className="min-w-0 flex-1 truncate">{group.name}</span>}
+        {editingGroupId === group.id ? <input ref={(input) => { if (input && document.activeElement !== input) input.focus(); }} aria-label={`Rename ${group.name}`} value={groupDraftName} onChange={(event) => setGroupDraftName(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={() => commitGroupRename(group.id)} onKeyDown={(event) => { if (event.key === 'Enter') commitGroupRename(group.id); if (event.key === 'Escape') setEditingGroupId(null); }} className="min-w-0 flex-1 bg-transparent p-0 text-inherit outline-none" /> : <span className="min-w-0 flex-1 truncate">{group.name}</span>}
         <div className="ml-auto hidden items-center gap-0.5 lg:flex lg:opacity-0 lg:transition-opacity lg:group-hover/group:opacity-100">
           <button type="button" aria-label={`Rename ${group.name}`} onClick={() => startGroupRename(group)} className="rounded p-1 text-muted-foreground hover:text-foreground"><Pencil className="size-3" /></button>
           <button type="button" aria-label={`Delete ${group.name}`} onClick={() => deleteSongGroup(group.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3" /></button>
@@ -3816,7 +3820,7 @@ export function ChordExplorer({
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
             <div className={`group flex w-full items-center rounded-lg transition-colors ${id !== 'songs' && displayedView === id ? 'bg-white/10 text-foreground' : id === 'songs' ? 'text-muted-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
-              {id === 'songs' ? <div className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
+              {id === 'songs' ? <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedSongId) moveSongToGroup(draggedSongId, null); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
                 <Icon className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
               </div> : <button type="button" aria-label={sidebarCollapsed ? label : undefined} title={sidebarCollapsed ? label : undefined} onClick={() => { setActiveView(id); setSidebarOpen(false); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
                 <Icon className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
@@ -3824,7 +3828,7 @@ export function ChordExplorer({
               </button>}
                 {id === 'songs' ? <button type="button" aria-label="Create song" className={`mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100 ${sidebarCollapsed ? 'lg:hidden' : ''}`} onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
-            {id === 'songs' && songs.length ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
+            {id === 'songs' && (songs.length > 0 || songGroups.length > 0) ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}<div aria-label="Ungroup songs" className={draggedSongId ? 'h-8' : 'h-1'} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedSongId) moveSongToGroup(draggedSongId, null); }} /></div> : null}
           </div>
         ))}
       </nav>
