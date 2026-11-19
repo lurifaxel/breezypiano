@@ -3816,7 +3816,7 @@ export function ChordExplorer({
         </div>
       </div>
       <>
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+      <nav className="flex min-h-0 flex-1 flex-col space-y-1 overflow-y-auto">
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
             <div className={`group flex w-full items-center rounded-lg transition-colors ${id !== 'songs' && displayedView === id ? 'bg-white/10 text-foreground' : id === 'songs' ? 'text-muted-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
@@ -3828,9 +3828,10 @@ export function ChordExplorer({
               </button>}
                 {id === 'songs' ? <button type="button" aria-label="Create song" className={`mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100 ${sidebarCollapsed ? 'lg:hidden' : ''}`} onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
-            {id === 'songs' && (songs.length > 0 || songGroups.length > 0) ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}<div aria-label="Ungroup songs" className={draggedSongId ? 'h-8' : 'h-1'} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedSongId) moveSongToGroup(draggedSongId, null); }} /></div> : null}
+            {id === 'songs' && (songs.length > 0 || songGroups.length > 0) ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
           </div>
         ))}
+        <div aria-label="Ungroup songs" className="min-h-1 flex-1" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedSongId) moveSongToGroup(draggedSongId, null); }} />
       </nav>
       </>
       <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={handleAccountSignOut} />
