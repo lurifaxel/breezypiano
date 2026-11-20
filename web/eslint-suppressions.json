@@ -1,0 +1,212 @@
+{
+  "scripts/supabase-local.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/app/api/ai/route.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/app/api/ai/transcribe/route.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/app/api/spotify/callback/route.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/app/components/account-settings.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 6
+    }
+  },
+  "web/components/ai-coach.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 12
+    }
+  },
+  "web/components/ai-visual-card.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/components/chord-explorer.stories.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    }
+  },
+  "web/components/chord-explorer.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 15
+    }
+  },
+  "web/components/piano-keyboard.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "web/components/settings-and-chat-layout.stories.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/components/song-note-timeline.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/components/song-playback-settings.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/components/spotify-track-controls.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/components/vexflow-song-staff.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "web/lib/ai-actions.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/lib/ai-capabilities.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/ai-chat.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/ai-stream.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/ai-visuals.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/app-diagnostics.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/lib/app-logger.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/lib/chord-audio.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/chords.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/lib/dev-voice-clip-archive.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/practice-activity-store.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "web/lib/practice-activity.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/score-commands.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/score-graph.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/score-musicxml.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/score-projections.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/song-chord-overview.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/song-edit.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/song-note-timeline.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/supabase-account.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/voice-clip.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/lib/voice-command.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/scripts/ai-inline-keyboard-eval.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/scripts/browser-harness.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/scripts/test-voice-browser.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/scripts/verification-lock.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "web/scripts/voice-scenarios.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  }
+}

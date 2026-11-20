@@ -4,6 +4,7 @@ import tsParser from '@typescript-eslint/parser';
 const config = [
   { ignores: ['**/node_modules/**', '**/dist/**'] },
   {
+    basePath: '..',
     files: ['**/*.{js,jsx,ts,tsx,mjs,cjs}'],
     languageOptions: {
       parser: tsParser,
