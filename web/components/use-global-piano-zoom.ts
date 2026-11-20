@@ -18,6 +18,7 @@ function hasStoredZoom() {
 export function useGlobalPianoZoom() {
   const dockRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(readStoredZoom);
+  const [ready, setReady] = useState(false);
   const zoomRef = useRef(zoom);
   const fitRef = useRef(1);
   const changeRef = useRef<(operation: 'in' | 'out' | 'reset') => void>(() => {});
@@ -88,6 +89,7 @@ export function useGlobalPianoZoom() {
     viewport.addEventListener('gesturestart', gestureStart);
     viewport.addEventListener('gesturechange', gestureChange);
     resize();
+    setReady(true);
     return () => {
       observer?.disconnect();
       cancelAnimationFrame(scrollFrame);
@@ -101,5 +103,5 @@ export function useGlobalPianoZoom() {
       viewport.removeEventListener('gesturechange', gestureChange);
     };
   }, []);
-  return { dockRef, zoom, changeZoom: (operation: 'in' | 'out' | 'reset') => changeRef.current(operation) };
+  return { dockRef, zoom, ready, changeZoom: (operation: 'in' | 'out' | 'reset') => changeRef.current(operation) };
 }

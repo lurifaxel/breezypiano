@@ -115,7 +115,7 @@
 
 [data-app-shell] {
   --global-piano-base-height: 6rem;
-  --global-piano-dock-height: calc(var(--global-piano-base-height) * var(--global-piano-zoom, 1) + 4px);
+  --global-piano-dock-height: calc(var(--global-piano-base-height) * var(--global-piano-zoom, 1) + 1rem + 1px);
 }
 
 @media (min-width: 640px) {
@@ -125,6 +125,7 @@
 
   [data-app-shell] {
     --global-piano-base-height: 8rem;
+    --global-piano-dock-height: calc(var(--global-piano-base-height) * var(--global-piano-zoom, 1) + 1.5rem + 1px);
   }
 }
 

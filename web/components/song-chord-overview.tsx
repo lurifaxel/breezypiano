@@ -46,6 +46,7 @@ export function SongChordOverview({
 }: SongChordOverviewProps) {
   const [internalExpanded, setInternalExpanded] = useState(true);
   const [zoom, setZoom] = useState(defaultZoom);
+  const [zoomReady, setZoomReady] = useState(false);
   const zoomRef = useRef(defaultZoom);
   const overviewRef = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState(false);
@@ -66,6 +67,7 @@ export function SongChordOverview({
     if (!element) return;
     const update = (next: number) => { zoomRef.current = next; setZoom(next); };
     update(readChordOverviewZoom(defaultZoom));
+    setZoomReady(true);
     const onZoom = (event: Event) => update((event as CustomEvent<number>).detail);
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
@@ -237,7 +239,7 @@ export function SongChordOverview({
     );
   };
 
-  return <section ref={overviewRef} data-testid="song-chord-overview" style={{ '--overview-zoom': zoom } as CSSProperties} className="group/overview relative space-y-1 touch-pan-x touch-pan-y">
+  return <section ref={overviewRef} data-testid="song-chord-overview" style={{ '--overview-zoom': zoom, visibility: zoomReady ? 'visible' : 'hidden' } as CSSProperties} className="group/overview relative space-y-1 touch-pan-x touch-pan-y">
     <div className="flex items-start justify-between gap-3">
       <div>
         <div data-testid="song-chord-overview-heading-row" className="flex items-center gap-2">

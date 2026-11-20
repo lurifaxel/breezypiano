@@ -1679,7 +1679,7 @@ export function ChordExplorer({
   const [songKeyEditorCommand, setSongKeyEditorCommand] = useState<{ songId: string; id: number; operation: 'open' | 'fill' | 'save' | 'cancel'; songKey?: string | null } | null>(null);
   const songKeyEditorCommandIdRef = useRef(0);
   const [globalKeyboardScrollLeft, setGlobalKeyboardScrollLeft] = useState<number>();
-  const { dockRef: globalPianoDockRef, zoom: globalPianoZoom, changeZoom: changeGlobalPianoZoom } = useGlobalPianoZoom();
+  const { dockRef: globalPianoDockRef, zoom: globalPianoZoom, ready: globalPianoReady, changeZoom: changeGlobalPianoZoom } = useGlobalPianoZoom();
   const [songPlaybackCursorMs, setSongPlaybackCursorMs] = useState<Record<string, number>>({});
   const [songGuideTargetIndexes, setSongGuideTargetIndexes] = useState<Record<string, number>>({});
   const [songWaitForNotes, setSongWaitForNotes] = useState<Record<string, boolean>>({});
@@ -4927,7 +4927,7 @@ export function ChordExplorer({
         activityUserId={activityUserId}
         onReadCapability={readCapability}
       />
-      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-foreground/15 bg-[var(--piano-dock-background,var(--background))] p-2 sm:p-3">
+      <div ref={globalPianoDockRef} data-testid="global-piano-dock" style={{ visibility: globalPianoReady ? "visible" : "hidden" }} className="fixed inset-x-0 bottom-0 z-50 border-t border-foreground/15 bg-[var(--piano-dock-background,var(--background))] p-2 sm:p-3">
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} keyboardZoom={globalPianoZoom} /> : null}
         <PianoKeyboard
           zoom={globalPianoZoom}
