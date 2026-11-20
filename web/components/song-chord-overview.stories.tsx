@@ -13,7 +13,7 @@ function SongOverviewStory({ showNoteNames = false, showGlobalPiano = false, nar
   const pianoNotes = showGlobalPiano ? overview.chords[1]?.midiNotes ?? [] : [];
   return <main data-app-shell data-testid="song-view-frame" className={`min-h-96 bg-background p-5 text-foreground sm:p-8 ${showGlobalPiano ? 'min-h-[1100px] pb-44' : ''} ${narrow ? 'w-[375px]' : showGlobalPiano ? 'w-full max-w-none' : 'w-full max-w-4xl'}`}>
       <header className="mb-3"><h2 className="font-heading text-lg font-semibold">Autumn Leaves</h2><p className="text-xs text-muted-foreground">By Cannonball Adderley</p></header>
-        <SongChordOverview songKey={songKey} chords={overview.chords} range={overview} showNoteNames={showNoteNames} onSongKeyChange={setSongKey} />
+        <SongChordOverview songKey={songKey} chords={overview.chords} range={overview} defaultZoom={1} showNoteNames={showNoteNames} onSongKeyChange={setSongKey} />
         <div className="rounded-lg border border-white/8 bg-black/10 p-4 text-sm text-muted-foreground">Verse · Am · D7 · G · C</div>
     {showGlobalPiano ? <div className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-2 pb-0 shadow-[0_-20px_60px_rgb(0_0_0/45%)] sm:px-3"><PianoKeyboard activeNotes={pianoNotes} centerActiveNotes={false} ariaLabel="Global piano keyboard" showNoteNames={false} interactive onToggleNote={() => {}} className="h-24 rounded-lg sm:h-32 lg:h-36" /></div> : null}
   </main>;
@@ -86,7 +86,7 @@ export const DefaultZoom: Story = {
     const canvas = within(canvasElement);
     const overviewKey = canvas.getAllByTestId('song-chord-mini-keyboard')[0]!.querySelector<HTMLElement>('[data-midi="60"]')!;
     const globalKey = canvas.getByRole('application', { name: 'Global piano keyboard scroll area' }).querySelector<HTMLElement>('[data-midi="60"]')!;
-    await expect(Math.abs(overviewKey.getBoundingClientRect().width / globalKey.getBoundingClientRect().width - 0.75), 'SONG-CHORD-OVERVIEW-029: default keys are 75% of the original width').toBeLessThan(0.03);
+    await expect(Math.abs(overviewKey.getBoundingClientRect().width / globalKey.getBoundingClientRect().width - 1), 'SONG-CHORD-OVERVIEW-029: default keys match the global piano').toBeLessThan(0.03);
   },
 };
 
@@ -136,7 +136,7 @@ export const GlobalPianoKeyWidth: Story = {
     for (const keyboard of miniKeyboards) {
       const chordKeys = [...keyboard.querySelectorAll<HTMLElement>('[data-midi]')];
       const whiteKeyWidth = chordKeys.filter((key) => ![1, 3, 6, 8, 10].includes(Number(key.dataset.midi) % 12)).reduce((total, key) => total + key.getBoundingClientRect().width, 0);
-      await expect(Math.abs(keyboard.getBoundingClientRect().width - whiteKeyWidth - 2)).toBeLessThan(1);
+      await expect(Math.abs(keyboard.getBoundingClientRect().width - whiteKeyWidth)).toBeLessThan(1);
       await expect(keyboard.getBoundingClientRect().height / globalKey!.getBoundingClientRect().height, 'PIA-30-OVERVIEW-020: overview keys must retain at least 95% of global piano key height').toBeGreaterThanOrEqual(0.95);
       for (const chordKey of chordKeys) {
         const globalKey = globalKeys.get(chordKey.dataset.midi);

@@ -44,7 +44,7 @@
 - GLOBAL-KEYBOARD-009: The visible keyboard range can be both horizontally scrolled and recentered around selected notes.
 - GLOBAL-KEYBOARD-010: The keyboard starts with the full A0–C8 range visible, unless a saved zoom is available.
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
-- GLOBAL-KEYBOARD-012: The global piano fills its dock edge to edge without padding or a rounded outer frame. It does not display a played chord or key label.
+- GLOBAL-KEYBOARD-012: The global piano has a small themed surround and a square outer frame. It does not display a played chord or key label.
 - GLOBAL-KEYBOARD-013: The sidebar Settings button has equal small spacing above its divider and below the global piano dock.
 - GLOBAL-KEYBOARD-014: The open AI coach panel ends flush with the top edge of the global piano dock.
 - GLOBAL-KEYBOARD-015: The sidebar account control sits just above the global piano dock with only a small gap.

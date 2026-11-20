@@ -98,7 +98,7 @@ import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '@/lib/glo
 import { PianoKeyboard } from './piano-keyboard';
 import { useGlobalPianoZoom } from './use-global-piano-zoom';
 import { SongChordOverview } from './song-chord-overview';
-import { defaultChordOverviewZoom, readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
+import { readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { PracticeActivitySetting } from './practice-activity-setting';
 import { computerKeyboardNote } from '@/lib/computer-keyboard';
 import { scientificToneLabel } from '@/lib/keyboard-labels';
@@ -3613,8 +3613,8 @@ export function ChordExplorer({
       setSidebarOpen(false);
       setSongVisualModes((current) => ({ ...current, [song.id]: 'chords' }));
       setSongChordOverviewExpandedState(song.id, true);
-      const current = readChordOverviewZoom();
-      setChordOverviewZoom(action.operation === 'reset' ? defaultChordOverviewZoom : current * (action.operation === 'in' ? 1.2 : 1 / 1.2));
+      const current = readChordOverviewZoom(globalPianoZoom);
+      setChordOverviewZoom(action.operation === 'reset' ? globalPianoZoom : current * (action.operation === 'in' ? 1.2 : 1 / 1.2), Math.min(0.5, globalPianoZoom, current));
       logAppEvent('song.chord_overview.zoom_changed', { songId: song.id, source: 'voice' });
       return done();
     }
@@ -4510,6 +4510,7 @@ export function ChordExplorer({
                     {!isFallingNotesView ? chordOverview ? <div data-testid="song-chord-layout" data-overview-expanded={songChordOverviewExpanded[song.id] ?? true} style={{ '--song-overview-pane-fr': `${songOverviewShare}fr`, '--song-sections-pane-fr': `${1 - songOverviewShare}fr` } as CSSProperties} className="song-chord-layout">
                       <div data-testid="song-chord-overview-pane" className="song-chord-overview-pane">
                         <SongChordOverview
+                        defaultZoom={globalPianoZoom}
                         songKey={chordOverview.key}
                         chords={chordOverview.chords}
                         range={chordOverview}
@@ -4926,7 +4927,7 @@ export function ChordExplorer({
         activityUserId={activityUserId}
         onReadCapability={readCapability}
       />
-      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 bg-zinc-950">
+      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 bg-[var(--piano-dock-background,var(--background))] px-2 pt-1 sm:px-3">
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} keyboardZoom={globalPianoZoom} /> : null}
         <PianoKeyboard
           zoom={globalPianoZoom}

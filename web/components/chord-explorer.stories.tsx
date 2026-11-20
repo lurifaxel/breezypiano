@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { CSSProperties } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { normalizeScoreDraft, SCORE_TICKS_PER_QUARTER } from '../lib/score-graph';
@@ -168,6 +169,40 @@ const assertRequirement = (id: string, condition: boolean, message: string) => {
   if (!condition) throw new Error(`${id}: ${message}`);
 };
 
+export const MatchingGlobalPiano: Story = {
+  beforeEach: async () => {
+    await resetStoryData(song('C G Am F'));
+    window.localStorage.setItem('breezypiano-global-piano-zoom', '0.6');
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      const overviewKey = canvasElement.querySelector<HTMLElement>('[data-testid="song-chord-mini-keyboard"] [data-midi="60"]');
+      const globalKey = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"] [data-midi="60"]');
+      await expect(overviewKey).not.toBeNull();
+      await expect(globalKey).not.toBeNull();
+      await expect(Math.abs(overviewKey!.getBoundingClientRect().width - globalKey!.getBoundingClientRect().width), 'SONG-CHORD-OVERVIEW-029: key widths match').toBeLessThan(1);
+      await expect(Math.abs(overviewKey!.getBoundingClientRect().height - globalKey!.getBoundingClientRect().height), 'SONG-CHORD-OVERVIEW-029: key heights match').toBeLessThan(1);
+    });
+  },
+};
+
+const pianoSurroundStory = (color: string): Story => ({
+  beforeEach: async () => {
+    await resetStoryData(undefined, 'chord-explorer');
+    window.localStorage.setItem('breezypiano-global-piano-zoom', '1');
+  },
+  render: () => <div style={{ '--piano-dock-background': color } as CSSProperties}><ChordExplorer /></div>,
+  play: async ({ canvasElement }) => {
+    const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]')!;
+    await waitFor(() => expect(getComputedStyle(dock).backgroundColor).toBe(color));
+    await expect(getComputedStyle(dock).paddingTop).toBe('4px');
+  },
+});
+
+export const PianoSurroundWhite = pianoSurroundStory('rgb(250, 250, 250)');
+export const PianoSurroundBlack = pianoSurroundStory('rgb(24, 24, 27)');
+export const PianoSurroundBlue = pianoSurroundStory('rgb(37, 99, 235)');
+
 export const GlobalPianoFit: Story = {
   beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
   play: async ({ canvasElement }) => {
@@ -176,9 +211,10 @@ export const GlobalPianoFit: Story = {
     await waitFor(() => expect(last.getBoundingClientRect().right, 'GLOBAL-KEYBOARD-010: all 88 keys fit').toBeLessThanOrEqual(viewport.getBoundingClientRect().right));
     const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]')!;
     const first = viewport.querySelector<HTMLElement>('[data-midi="21"]')!;
-    await expect(Math.abs(first.getBoundingClientRect().left - dock.getBoundingClientRect().left), 'GLOBAL-KEYBOARD-012: piano starts at the dock edge').toBeLessThan(1);
-    await expect(Math.abs(last.getBoundingClientRect().right - dock.getBoundingClientRect().right), 'GLOBAL-KEYBOARD-012: fitted piano ends at the dock edge').toBeLessThan(1);
-    await expect(Math.abs(first.getBoundingClientRect().top - dock.getBoundingClientRect().top), 'GLOBAL-KEYBOARD-012: piano fills the dock vertically').toBeLessThan(1);
+    const inset = parseFloat(getComputedStyle(dock).paddingLeft);
+    await expect(Math.abs(first.getBoundingClientRect().left - dock.getBoundingClientRect().left - inset), 'GLOBAL-KEYBOARD-012: piano has the themed inset').toBeLessThan(1);
+    await expect(Math.abs(dock.getBoundingClientRect().right - last.getBoundingClientRect().right - inset), 'GLOBAL-KEYBOARD-012: fitted piano has equal side insets').toBeLessThan(1);
+    await expect(Math.abs(first.getBoundingClientRect().top - dock.getBoundingClientRect().top - 4), 'GLOBAL-KEYBOARD-012: piano has a small top inset').toBeLessThan(1);
     const width = viewport.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().width;
     const height = dock.getBoundingClientRect().height;
     viewport.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -200, clientX: viewport.getBoundingClientRect().left + viewport.clientWidth / 2, bubbles: true, cancelable: true }));
