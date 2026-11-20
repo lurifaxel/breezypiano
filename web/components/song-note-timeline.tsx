@@ -14,6 +14,7 @@ type SongNoteTimelineProps = {
   playbackFrame?: SongPlaybackFrame;
   keyboardAligned?: boolean;
   keyboardScrollLeft?: number;
+  keyboardZoom?: number;
   targetPitches?: number[];
   countInStartedAt?: number;
   countInDurationMs?: number;
@@ -38,7 +39,7 @@ const pitchLabel = (pitch: number) => {
   return names[pitch % 12] + (Math.floor(pitch / 12) - 1);
 };
 
-export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame, keyboardAligned = false, keyboardScrollLeft = 0 }: SongNoteTimelineProps) {
+export function SongNoteTimeline({ song, section, playing = false, guided = false, playedNotes = [], playbackFrame, keyboardAligned = false, keyboardScrollLeft = 0, keyboardZoom }: SongNoteTimelineProps) {
   const songNotes = useMemo(() => buildSongNoteTimeline(section ? { ...song, sections: song.sections.some((item) => item.id === section.id) ? song.sections : [section] } : song), [section, song]);
   const sectionStart = useMemo(() => section ? songSectionStartMs(song, section.id, songNotes) : 0, [section, song, songNotes]);
   const notes = useMemo(() => section ? songNotes.filter((note) => note.sectionId === section.id).map((note) => ({ ...note, start: note.start - sectionStart })) : songNotes, [section, sectionStart, songNotes]);
@@ -65,10 +66,10 @@ export function SongNoteTimeline({ song, section, playing = false, guided = fals
   useLayoutEffect(() => {
     if (scrollableNotes && timelineRef.current) timelineRef.current.scrollTop = timelineRef.current.scrollHeight - timelineRef.current.clientHeight;
   }, [scrollableNotes, song, section, fallingRunwayPx]);
-  return <div ref={timelineRef} className={(keyboardAligned ? 'h-[calc(100dvh_-_27rem)] min-h-56 flex-none bg-zinc-950/70 sm:h-[calc(100dvh_-_26rem)] sm:min-h-64 lg:min-h-72' : 'mt-3 bg-zinc-950/70 py-3') + (scrollableNotes ? ' overflow-x-hidden overflow-y-auto' : fallsThrough ? ' overflow-x-clip overflow-y-visible' : ' overflow-hidden')} data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-scrollable={scrollableNotes ? 'true' : undefined} data-falls-through={fallsThrough ? 'true' : undefined} data-cursor-ms={scrollableNotes ? undefined : playbackFrame?.cursorMs} data-count-in={!scrollableNotes && playbackFrame && playbackFrame.cursorMs < 0 ? 'true' : undefined} data-keyboard-aligned={keyboardAligned ? 'true' : 'false'} role={scrollableNotes ? 'region' : undefined} aria-label={scrollableNotes ? 'Falling notes timeline' : undefined} tabIndex={scrollableNotes ? 0 : undefined}>
+  return <div ref={timelineRef} className={(keyboardAligned ? 'h-[max(0px,calc(100dvh_-_var(--global-piano-dock-height)_-_18rem))] flex-none bg-zinc-950/70' : 'mt-3 bg-zinc-950/70 py-3') + (scrollableNotes ? ' overflow-x-hidden overflow-y-auto' : fallsThrough ? ' overflow-x-clip overflow-y-visible' : ' overflow-hidden')} data-testid="song-note-timeline" data-guided={guided ? 'true' : 'false'} data-scrollable={scrollableNotes ? 'true' : undefined} data-falls-through={fallsThrough ? 'true' : undefined} data-cursor-ms={scrollableNotes ? undefined : playbackFrame?.cursorMs} data-count-in={!scrollableNotes && playbackFrame && playbackFrame.cursorMs < 0 ? 'true' : undefined} data-keyboard-aligned={keyboardAligned ? 'true' : 'false'} role={scrollableNotes ? 'region' : undefined} aria-label={scrollableNotes ? 'Falling notes timeline' : undefined} tabIndex={scrollableNotes ? 0 : undefined}>
     <div className={(keyboardAligned ? scrollableNotes ? 'relative min-h-full' : 'h-full relative' : 'h-64 relative') + (fallsThrough ? ' overflow-x-clip overflow-y-visible' : ' overflow-x-hidden ' + (scrollableNotes ? '' : 'overflow-y-hidden')) + ' bg-[linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:100%_32px]'} style={scrollableNotes ? { minHeight: `max(100%, ${scrollHeightPx}px)` } : undefined}>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-amber-300/20 via-teal-300/10 to-transparent" aria-hidden="true" />
-      {keyboardAligned ? <div className="absolute inset-y-0 left-[5px] w-[calc(100%-10px)] min-w-[1392px] sm:min-w-[2192px]" style={{ transform: `translateX(-${keyboardScrollLeft}px)` }}>
+      {keyboardAligned ? <div className="absolute inset-y-0 left-[5px] w-[calc(100%-10px)] min-w-[1392px] sm:min-w-[2192px]" style={{ transform: `translateX(-${keyboardScrollLeft}px)`, ...(keyboardZoom === undefined ? {} : { left: 0, width: `calc(52 * var(--base-piano-white-key-width) * ${keyboardZoom})`, minWidth: 0 }) }}>
       {visibleNotes.length ? visibleNotes.map((note, index) => {
         const geometry = fallingKeyGeometry(Math.max(pianoStart, Math.min(pianoEnd, note.pitch)));
         const noteHeight = scrollableNotes ? Math.max(14, note.duration / fallWindowMs * fallingRunwayPx) : Math.max(3, note.duration / fallWindowMs * 100);

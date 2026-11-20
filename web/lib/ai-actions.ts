@@ -37,6 +37,7 @@ export type AiAction =
   | { type: 'set_song_metronome'; songId: string; enabled: boolean }
   | { type: 'set_song_chord_overview'; songId: string; expanded: boolean }
   | { type: 'zoom_song_chord_overview'; songId: string; operation: 'in' | 'out' | 'reset' }
+  | { type: 'zoom_global_piano'; operation: 'in' | 'out' | 'reset' }
   | { type: 'set_song_chord_pane_split'; songId: string; overviewPercent: number }
   | { type: 'set_song_key_editor'; songId: string; operation: 'open' | 'fill' | 'save' | 'cancel'; songKey?: string | null }
   | { type: 'set_midi_device'; kind: 'input' | 'output'; deviceId: string }
@@ -69,7 +70,7 @@ const destructiveActions = new Set<AiAction['type']>([
   'delete_song', 'delete_section', 'delete_chord', 'delete_song_group', 'delete_guided_result',
 ]);
 
-const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'manage_chat', 'interact_with_dialog', 'select_chord', 'play_chord', 'set_song_playback', 'set_song_playing', 'set_song_wait_for_notes', 'set_song_metronome', 'set_song_chord_overview', 'zoom_song_chord_overview', 'set_song_chord_pane_split', 'set_song_key_editor']);
+const immediatelySafeActions = new Set<AiAction['type']>(['navigate', 'manage_chat', 'interact_with_dialog', 'select_chord', 'play_chord', 'set_song_playback', 'set_song_playing', 'set_song_wait_for_notes', 'set_song_metronome', 'set_song_chord_overview', 'zoom_song_chord_overview', 'zoom_global_piano', 'set_song_chord_pane_split', 'set_song_key_editor']);
 
 const isValidSequenceNotes = (value: unknown): value is Array<{ pitch: number; start: number; duration: number }> =>
   Array.isArray(value) && value.length > 0 && value.length <= 128 && value.every((note) => {
@@ -143,6 +144,7 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'set_song_visual_mode': return `Show ${named(action.songId, 'song')} in ${action.mode} mode`;
     case 'set_song_chord_overview': return `${action.expanded ? 'Expand' : 'Collapse'} chord overview`;
     case 'zoom_song_chord_overview': return `${action.operation === 'reset' ? 'Reset' : `Zoom ${action.operation}`} chord overview`;
+    case 'zoom_global_piano': return `${action.operation === 'reset' ? 'Reset' : `Zoom ${action.operation}`} global piano`;
     case 'set_song_chord_pane_split': return `Set song overview width to ${action.overviewPercent}%`;
     case 'set_song_key_editor': return `${action.operation} song key editor`;
     case 'reorder_song_in_group': return `Move ${named(action.songId, 'song')} ${action.position} ${named(action.targetSongId, 'song')}`;
@@ -234,6 +236,7 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'notes', 'falling-notes'].includes(action.mode)) return value as AiAction;
   if (action.type === 'set_song_chord_overview' && typeof action.songId === 'string' && typeof action.expanded === 'boolean') return value as AiAction;
   if (action.type === 'zoom_song_chord_overview' && typeof action.songId === 'string' && ['in', 'out', 'reset'].includes(String(action.operation))) return value as AiAction;
+  if (action.type === 'zoom_global_piano' && ['in', 'out', 'reset'].includes(String(action.operation))) return value as AiAction;
   if (action.type === 'set_song_chord_pane_split' && typeof action.songId === 'string' && Number.isInteger(action.overviewPercent) && (action.overviewPercent as number) >= 30 && (action.overviewPercent as number) <= 70) return value as AiAction;
   if (action.type === 'set_song_key_editor' && typeof action.songId === 'string' && ['open', 'fill', 'save', 'cancel'].includes(action.operation as string) && (action.songKey === undefined || action.songKey === null || typeof action.songKey === 'string') && (action.operation !== 'save' || action.songKey == null || parseSongKey(action.songKey) !== null)) return value as AiAction;
   if (action.type === 'reorder_song_in_group' && typeof action.songId === 'string' && typeof action.targetSongId === 'string' && (action.position === 'before' || action.position === 'after')) return value as AiAction;

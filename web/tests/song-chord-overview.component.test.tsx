@@ -12,13 +12,15 @@ const chords: SongChordOverviewItem[] = [
 ];
 const range = { startMidi: 58, endMidi: 71, tonicMidi: 60 };
 
-it('SONG-CHORD-OVERVIEW-029: starts at 75% and preserves a saved zoom', () => {
+it('SONG-CHORD-OVERVIEW-029: follows global piano size until an overview zoom is saved', () => {
   window.localStorage.clear();
-  const { unmount } = render(<SongChordOverview songKey="C" chords={chords} range={range} />);
-  expect(screen.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe('0.75');
+  const { unmount, rerender } = render(<SongChordOverview songKey="C" chords={chords} range={range} defaultZoom={0.3} />);
+  expect(screen.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe('0.3');
+  rerender(<SongChordOverview songKey="C" chords={chords} range={range} defaultZoom={0.4} />);
+  expect(screen.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe('0.4');
   unmount();
   window.localStorage.setItem('breezypiano-chord-overview-zoom', '1.2');
-  render(<SongChordOverview songKey="C" chords={chords} range={range} />);
+  render(<SongChordOverview songKey="C" chords={chords} range={range} defaultZoom={0.3} />);
   expect(screen.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe('1.2');
   window.localStorage.clear();
 });
@@ -35,6 +37,20 @@ it('SONG-CHORD-OVERVIEW-025/026: ctrl-scroll scales keyboards and persists zoom 
   unmount();
   render(<SongChordOverview songKey="G" chords={chords} range={range} />);
   expect(screen.getByTestId('song-chord-overview').style.getPropertyValue('--overview-zoom')).toBe(zoom);
+  window.localStorage.clear();
+});
+
+it('SONG-CHORD-OVERVIEW-025/029: zooms smoothly from a global piano size below 50%', () => {
+  window.localStorage.clear();
+  const { rerender } = render(<SongChordOverview songKey="C" chords={chords} range={range} defaultZoom={0.3} />);
+  const overview = screen.getByTestId('song-chord-overview');
+  fireEvent.wheel(overview, { ctrlKey: true, deltaY: -100 });
+  const zoom = Number(overview.style.getPropertyValue('--overview-zoom'));
+  expect(zoom).toBeGreaterThan(0.3);
+  expect(zoom).toBeLessThan(0.5);
+  rerender(<SongChordOverview songKey="C" chords={chords} range={range} defaultZoom={1} />);
+  fireEvent.wheel(overview, { ctrlKey: true, deltaY: -50 });
+  expect(Number(overview.style.getPropertyValue('--overview-zoom'))).toBeLessThan(0.5);
   window.localStorage.clear();
 });
 

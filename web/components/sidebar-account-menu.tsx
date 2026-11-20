@@ -50,15 +50,15 @@ export function SidebarAccountMenu({
   };
 
   return (
-    <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-3 pb-2">
+    <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-1 pb-1">
       <DropdownMenu defaultOpen={defaultOpen}>
         {signedIn ? (
-          <DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} title={`${label} · ${plan}`} className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />}>
+          <DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} title={`${label} · ${plan}`} className={`h-11 w-full justify-start gap-2 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />}>
             <AccountTriggerContents collapsed={collapsed} label={label} plan={plan} firstName={firstName} signedIn />
           </DropdownMenuTrigger>
         ) : (
           <Tooltip>
-            <TooltipTrigger render={<DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} aria-describedby="account-backup-warning-tooltip" className={`h-12 w-full justify-start gap-3 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />} />}>
+          <TooltipTrigger render={<DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} aria-describedby="account-backup-warning-tooltip" className={`h-11 w-full justify-start gap-2 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />} />}>
               <AccountTriggerContents collapsed={collapsed} label={label} plan={plan} firstName={firstName} signedIn={false} />
             </TooltipTrigger>
             <TooltipContent id="account-backup-warning-tooltip" role="tooltip" side="top" className="max-w-64 whitespace-normal text-left">{browserBackupWarning}</TooltipContent>
@@ -88,7 +88,7 @@ export function SidebarAccountMenu({
 
 function AccountTriggerContents({ collapsed, label, plan, firstName, signedIn }: { collapsed: boolean; label: string; plan: string; firstName: string; signedIn: boolean }) {
   return <>
-    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-medium text-foreground">
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-medium text-foreground">
       {signedIn ? firstName[0]?.toLocaleUpperCase() : <TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="size-4 text-red-400" />}
     </span>
     <span data-sidebar-label className={`min-w-0 flex-1 truncate text-sm ${collapsed ? 'lg:sr-only' : ''}`}>

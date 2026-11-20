@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 
 import { cn } from '@/lib/utils';
 import { visibleKeyboardNoteLabel } from '@/lib/keyboard-labels';
@@ -25,6 +25,7 @@ type PianoKeyboardProps = {
   playedNotesStrong?: boolean;
   scrollLeft?: number;
   showNoteNames?: boolean;
+  zoom?: number;
 };
 
 // Standard piano range: A0 through C8.
@@ -109,6 +110,7 @@ export function PianoKeyboard({
   playedNotesStrong = false,
   scrollLeft,
   showNoteNames = true,
+  zoom,
 }: PianoKeyboardProps) {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const hasCenteredRef = useRef(false);
@@ -176,6 +178,7 @@ export function PianoKeyboard({
   return (
     <div
       aria-label={ariaLabel}
+      style={zoom === undefined ? undefined : { '--piano-white-key-width': `calc(var(--base-piano-white-key-width) * ${zoom})`, '--piano-black-key-width': 'calc(var(--piano-white-key-width) * 0.66)', height: 'calc(var(--global-piano-base-height) * var(--global-piano-zoom))' } as CSSProperties}
       className={cn(
         'relative h-32 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-950 shadow-[0_22px_55px_rgb(0_0_0/35%)] sm:h-48',
         className,
@@ -188,9 +191,9 @@ export function PianoKeyboard({
         role="application"
         aria-label={`${ariaLabel} scroll area`}
         onScroll={(event) => onScrollLeftChange?.(event.currentTarget.scrollLeft)}
-        className="h-full min-w-0 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x"
+        className={cn('h-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x', zoom === undefined ? 'scroll-smooth snap-x snap-proximity' : 'scroll-auto snap-none')}
       >
-        <div className={cn('relative box-border h-full p-1', fitToWidth ? 'w-full' : 'min-w-[1400px] sm:min-w-[2200px]')}>
+        <div style={zoom === undefined ? undefined : { width: 'calc(52 * var(--piano-white-key-width))', minWidth: 0 }} className={cn('relative box-border h-full', zoom === undefined ? 'p-1' : 'p-0', fitToWidth ? 'w-full' : 'min-w-[1400px] sm:min-w-[2200px]')}>
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
@@ -200,7 +203,7 @@ export function PianoKeyboard({
               const center = centerNotes.includes(midi);
               const greyed = !active && (preview || (hint && guided) || played);
               const content = showNoteNames ? (
-                <small className={cn('pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80', whitePianoKeyLabelHover)}>
+                <small style={zoom === undefined ? undefined : { fontSize: `${10 * zoom}px`, bottom: `${8 * zoom}px` }} className={cn('pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-medium leading-none text-stone-500/80', whitePianoKeyLabelHover)}>
                   {visibleKeyboardNoteLabel(midi)}
                 </small>
               ) : null;
@@ -269,7 +272,7 @@ export function PianoKeyboard({
             const center = centerNotes.includes(midi);
             const greyed = !active && (preview || (hint && guided) || played);
             const classNames = cn(
-              cn('group/piano-key absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-linear-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]', active ? primaryPianoKeyHover : greyed ? greyBlackPianoKeyHover : blackPianoKeyHover),
+              cn('group/piano-key absolute z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-linear-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]', zoom === undefined ? 'top-1' : 'top-0', active ? primaryPianoKeyHover : greyed ? greyBlackPianoKeyHover : blackPianoKeyHover),
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&
@@ -297,7 +300,7 @@ export function PianoKeyboard({
               style: { left: `${left}%`, width: fitToWidth ? `${(0.66 / whiteKeys.length) * 100}%` : 'var(--piano-black-key-width)' },
             };
             const content = showNoteNames ? (
-              <small className={cn('pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80', blackPianoKeyLabelHover)}>
+              <small style={zoom === undefined ? undefined : { fontSize: `${8 * zoom}px`, bottom: `${8 * zoom}px` }} className={cn('pointer-events-none absolute inset-x-0 bottom-2 text-center text-[8px] font-medium leading-none text-zinc-400/80', blackPianoKeyLabelHover)}>
                 {visibleKeyboardNoteLabel(midi)}
               </small>
             ) : null;

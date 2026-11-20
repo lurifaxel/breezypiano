@@ -17,6 +17,7 @@ type SongChordOverviewProps = {
   songKey: string;
   chords: SongChordOverviewItem[];
   range: { startMidi: number; endMidi: number; tonicMidi: number };
+  defaultZoom?: number;
   showNoteNames?: boolean;
   showSongKey?: boolean;
   expanded?: boolean;
@@ -33,6 +34,7 @@ export function SongChordOverview({
   songKey,
   chords,
   range,
+  defaultZoom = defaultChordOverviewZoom,
   showNoteNames = false,
   showSongKey = true,
   expanded: controlledExpanded,
@@ -43,8 +45,9 @@ export function SongChordOverview({
   onKeyEditorCommandHandled,
 }: SongChordOverviewProps) {
   const [internalExpanded, setInternalExpanded] = useState(true);
-  const [zoom, setZoom] = useState(defaultChordOverviewZoom);
-  const zoomRef = useRef(defaultChordOverviewZoom);
+  const [zoom, setZoom] = useState(defaultZoom);
+  const [zoomReady, setZoomReady] = useState(false);
+  const zoomRef = useRef(defaultZoom);
   const overviewRef = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState(songKey);
@@ -63,12 +66,13 @@ export function SongChordOverview({
     const element = overviewRef.current;
     if (!element) return;
     const update = (next: number) => { zoomRef.current = next; setZoom(next); };
-    update(readChordOverviewZoom());
+    update(readChordOverviewZoom(defaultZoom));
+    setZoomReady(true);
     const onZoom = (event: Event) => update((event as CustomEvent<number>).detail);
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
-      setChordOverviewZoom(zoomRef.current * Math.exp(-event.deltaY * 0.002));
+      setChordOverviewZoom(zoomRef.current * Math.exp(-event.deltaY * 0.002), Math.min(0.5, defaultZoom, zoomRef.current));
     };
     let pinch: { distance: number; zoom: number } | null = null;
     const distance = (touches: TouchList) => Math.hypot(touches[0]!.clientX - touches[1]!.clientX, touches[0]!.clientY - touches[1]!.clientY);
@@ -78,14 +82,14 @@ export function SongChordOverview({
     const onTouchMove = (event: TouchEvent) => {
       if (!pinch || event.touches.length !== 2 || !pinch.distance) return;
       event.preventDefault();
-      setChordOverviewZoom(pinch.zoom * distance(event.touches) / pinch.distance);
+      setChordOverviewZoom(pinch.zoom * distance(event.touches) / pinch.distance, Math.min(0.5, defaultZoom, zoomRef.current));
     };
     const onTouchEnd = () => { pinch = null; };
     let gestureZoom = 1;
     const onGestureStart = (event: Event) => { event.preventDefault(); gestureZoom = zoomRef.current; };
     const onGestureChange = (event: Event) => {
       event.preventDefault();
-      if (!pinch) setChordOverviewZoom(gestureZoom * (event as Event & { scale: number }).scale);
+      if (!pinch) setChordOverviewZoom(gestureZoom * (event as Event & { scale: number }).scale, Math.min(0.5, defaultZoom, zoomRef.current));
     };
     window.addEventListener(chordOverviewZoomEvent, onZoom);
     element.addEventListener('wheel', onWheel, { passive: false });
@@ -105,7 +109,7 @@ export function SongChordOverview({
       element.removeEventListener('gesturestart', onGestureStart);
       element.removeEventListener('gesturechange', onGestureChange);
     };
-  }, []);
+  }, [defaultZoom]);
 
   const setExpanded = (next: boolean) => {
     setInternalExpanded(next);
@@ -166,14 +170,14 @@ export function SongChordOverview({
     const songKeyAnchor = songKeyAnchorUnits / whiteKeys.length;
 
     return (
-      <div data-testid="song-chord-keyboard-track" className="relative h-[92px] w-max [zoom:var(--overview-zoom)] sm:h-[124px] lg:h-[140px]">
+      <div data-testid="song-chord-keyboard-track" className="relative h-[96px] w-max [zoom:var(--overview-zoom)] sm:h-[128px] lg:h-[144px]">
         <div data-testid="song-chord-pitch-grid" className="relative flex h-full w-max">
           {whiteKeys.map((midi) => <span key={midi} aria-hidden="true" data-pitch-slot={midi} className={`h-full flex-none ${standardPianoWhiteKeyWidthClass}`} />)}
           <figure
             aria-label={`${chord.name} piano keys`}
             data-testid="song-chord-mini-keyboard"
             data-song-key-anchor={songKeyAnchor.toFixed(5)}
-            className="absolute top-1 h-[88px] w-max overflow-hidden rounded-b border border-white/20 bg-zinc-950 sm:h-[120px] lg:h-[136px]"
+            className="absolute top-0 h-full w-max overflow-hidden rounded-b bg-zinc-950"
             style={{ left: '0%' }}
           >
             <div className="flex h-full">
@@ -235,7 +239,7 @@ export function SongChordOverview({
     );
   };
 
-  return <section ref={overviewRef} data-testid="song-chord-overview" style={{ '--overview-zoom': zoom } as CSSProperties} className="group/overview relative space-y-1 touch-pan-x touch-pan-y">
+  return <section ref={overviewRef} data-testid="song-chord-overview" style={{ '--overview-zoom': zoom, visibility: zoomReady ? 'visible' : 'hidden' } as CSSProperties} className="group/overview relative space-y-1 touch-pan-x touch-pan-y">
     <div className="flex items-start justify-between gap-3">
       <div>
         <div data-testid="song-chord-overview-heading-row" className="flex items-center gap-2">
@@ -250,11 +254,11 @@ export function SongChordOverview({
     {expanded ? <div className="space-y-0">
         <div className="flex min-w-0">
           <div data-testid="song-chord-overview-labels" className="flex-none space-y-1" style={{ width: `calc(${labelGutter})` }}>
-            {chords.map((chord) => <div key={chord.name} data-testid="song-chord-label" className="flex h-[calc(92px*var(--overview-zoom))] items-center justify-end pr-3 font-mono text-sm font-medium leading-none text-foreground sm:h-[calc(124px*var(--overview-zoom))] lg:h-[calc(140px*var(--overview-zoom))]">
+            {chords.map((chord) => <div key={chord.name} data-testid="song-chord-label" className="flex h-[calc(96px*var(--overview-zoom))] items-center justify-end pr-3 font-mono text-sm font-medium leading-none text-foreground sm:h-[calc(128px*var(--overview-zoom))] lg:h-[calc(144px*var(--overview-zoom))]">
               <span data-testid="song-chord-name">{chord.name}</span>
             </div>)}
           </div>
-          <div data-testid="song-chord-overview-scroll" className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain touch-pan-x">
+          <div data-testid="song-chord-overview-scroll" className="ml-1 min-w-0 flex-1 overflow-x-auto overscroll-x-contain touch-pan-x">
             <div className="w-max space-y-1">
               {chords.map((chord) => <fieldset
                 key={chord.name}
