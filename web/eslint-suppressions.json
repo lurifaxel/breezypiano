@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "web/app/api/ai/route.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "web/app/api/ai/transcribe/route.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -17,16 +12,6 @@
   "web/app/api/spotify/callback/route.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "web/app/components/account-settings.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 6
-    }
-  },
-  "web/components/ai-coach.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 12
     }
   },
   "web/components/ai-visual-card.tsx": {
@@ -89,19 +74,9 @@
       "count": 1
     }
   },
-  "web/lib/ai-stream.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "web/lib/ai-visuals.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "web/lib/app-diagnostics.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "web/lib/app-logger.ts": {

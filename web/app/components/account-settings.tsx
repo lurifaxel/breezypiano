@@ -305,12 +305,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setStatus(`Your carryover choice could not be saved. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
       return;
     }
-    logAppEvent('account.sync.carryover_choice', { feature: 'account', operation: 'sync', stage: 'carryover-choice', decision: savedChoice.decision });
+    const choiceResult = savedChoice;
+    const selectedBrowser = freshBrowser;
+    logAppEvent('account.sync.carryover_choice', { feature: 'account', operation: 'sync', stage: 'carryover-choice', decision: choiceResult.decision });
     const activateExistingChoice = async () => {
       try {
-        const account = savedChoice.completed ? await loadAccountData(supabase, id) : pending.account;
+        const account = choiceResult.completed ? await loadAccountData(supabase, id) : pending.account;
         if (currentUserId.current !== id) return;
-        await activateAccount(id, account ?? emptyAccountData(), false, freshBrowser, false);
+        await activateAccount(id, account ?? emptyAccountData(), false, selectedBrowser, false);
         if (currentUserId.current !== id) return;
         setPending(null);
         setStatus('Account data loaded.');
@@ -321,9 +323,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       }
     };
     const carryBrowserData = async () => {
-      const selected = mergeAccountData(freshBrowser, pending.account, 'account');
+      const selected = mergeAccountData(selectedBrowser, pending.account, 'account');
       try {
-        await syncLocalActivity(id, freshBrowser.activityEventCount ?? 0);
+        await syncLocalActivity(id, selectedBrowser.activityEventCount ?? 0);
         if (currentUserId.current !== id) return;
       } catch (error) {
         if (currentUserId.current !== id) return;
@@ -333,12 +335,12 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         return;
       }
       try {
-        await saveAndActivate(id, selected, 'Your browser data was carried over.', false, freshBrowser, true, true);
+        await saveAndActivate(id, selected, 'Your browser data was carried over.', false, selectedBrowser, true, true);
         setPending(null);
         logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage: 'carryover' });
       } catch { /* saveAndActivate records the sync failure and keeps the choice open. */ }
     };
-    if (savedChoice.decision === 'skip' || savedChoice.completed) return activateExistingChoice();
+    if (choiceResult.decision === 'skip' || choiceResult.completed) return activateExistingChoice();
     return carryBrowserData();
   }, [activateAccount, browserSnapshot, pending, saveAndActivate, supabase, syncLocalActivity]);
 
@@ -629,7 +631,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     return () => window.clearTimeout(timer);
   }, [accountReady, data, pending, supabase, userId]);
 
-  const renderPaidAccount = (userId: string) => <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountConflict ? createPortal(<dialog ref={accountConflictDialog} aria-label="Account sync conflict" onCancel={(event) => event.preventDefault()} className="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg border bg-zinc-950 p-4 text-foreground shadow-2xl backdrop:bg-black/70"><p className="text-sm font-medium">Choose which account data to keep</p><p className="mt-1 text-xs text-muted-foreground">The saved account data changed since this device last synced. Choose which version to keep.</p><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void loadLatestAccountData().catch(() => setStatus('Could not load the latest account data. Try again.'))}>Use latest account data</Button><Button type="button" size="sm" onClick={() => void replaceWithThisDevice().catch(() => setStatus('Could not replace account data. Try again.'))}>Replace account with this device’s data</Button></div></dialog>, document.body) : hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  const conflictDialog = supabase && !pending && userId && paidAccount && accountConflict ? createPortal(<dialog ref={accountConflictDialog} aria-label="Account sync conflict" onCancel={(event) => event.preventDefault()} className="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg border bg-zinc-950 p-4 text-foreground shadow-2xl backdrop:bg-black/70"><p className="text-sm font-medium">Choose which account data to keep</p><p className="mt-1 text-xs text-muted-foreground">The saved account data changed since this device last synced. Choose which version to keep.</p><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void loadLatestAccountData().catch(() => setStatus('Could not load the latest account data. Try again.'))}>Use latest account data</Button><Button type="button" size="sm" onClick={() => void replaceWithThisDevice().catch(() => setStatus('Could not replace account data. Try again.'))}>Replace account with this device’s data</Button></div></dialog>, document.body) : null;
+  const renderPaidAccount = (userId: string) => <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountConflict ? conflictDialog : hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
   const renderSignedIn = (userId: string) => <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
   const renderSignedOut = () => <div data-testid="account-settings-card">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Sign in to back up your songs and chats.</p><Button type="button" variant="outline" size="sm" className="mt-4" onClick={onRequestSignIn}>Sign in or create an account</Button>{hasImportableData(data) ? <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground"><TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-400" />{browserBackupWarning}</p> : null}{status ? <output aria-live="polite" className="mt-3 block text-xs text-muted-foreground">{status}</output> : null}</div>;
   if (!supabase) return <div data-testid="account-settings-card">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
