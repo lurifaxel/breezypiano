@@ -74,6 +74,15 @@ void test('SONG-PLAY-033: voice can set the audible metronome without confirmati
   assert.equal(validateAiAction({ type: 'set_song_metronome', songId: 'song-1', enabled: 'yes' }), null);
 });
 
+void test('GLOBAL-KEYBOARD-021: voice can zoom the global piano without confirmation', () => {
+  for (const operation of ['in', 'out', 'reset'] as const) {
+    const action = { type: 'zoom_global_piano', operation } as const;
+    assert.deepEqual(validateAiAction(action), action);
+    assert.equal(requiresAiConfirmation(action), false);
+  }
+  assert.equal(validateAiAction({ type: 'zoom_global_piano', operation: 'invalid' }), null);
+});
+
 void test('SONG-CHORD-OVERVIEW-027: voice can zoom the chord overview without confirmation', () => {
   for (const operation of ['in', 'out', 'reset'] as const) {
     const action = { type: 'zoom_song_chord_overview', songId: 'song-1', operation } as const;

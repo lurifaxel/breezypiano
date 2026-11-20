@@ -96,6 +96,7 @@ import { isOpenAiTranscriptionEnabled } from '@/lib/voice-activity';
 import { isInteractiveShortcutTarget, shouldClearChordOnEscape } from '@/lib/global-keyboard-shortcuts';
 
 import { PianoKeyboard } from './piano-keyboard';
+import { useGlobalPianoZoom } from './use-global-piano-zoom';
 import { SongChordOverview } from './song-chord-overview';
 import { defaultChordOverviewZoom, readChordOverviewZoom, setChordOverviewZoom } from '@/lib/chord-overview-zoom';
 import { PracticeActivitySetting } from './practice-activity-setting';
@@ -1678,6 +1679,7 @@ export function ChordExplorer({
   const [songKeyEditorCommand, setSongKeyEditorCommand] = useState<{ songId: string; id: number; operation: 'open' | 'fill' | 'save' | 'cancel'; songKey?: string | null } | null>(null);
   const songKeyEditorCommandIdRef = useRef(0);
   const [globalKeyboardScrollLeft, setGlobalKeyboardScrollLeft] = useState<number>();
+  const { dockRef: globalPianoDockRef, zoom: globalPianoZoom, changeZoom: changeGlobalPianoZoom } = useGlobalPianoZoom();
   const [songPlaybackCursorMs, setSongPlaybackCursorMs] = useState<Record<string, number>>({});
   const [songGuideTargetIndexes, setSongGuideTargetIndexes] = useState<Record<string, number>>({});
   const [songWaitForNotes, setSongWaitForNotes] = useState<Record<string, boolean>>({});
@@ -3599,6 +3601,11 @@ export function ChordExplorer({
       setSongChordOverviewExpandedState(song.id, action.expanded);
       return done();
     }
+    if (action.type === 'zoom_global_piano') {
+      changeGlobalPianoZoom(action.operation);
+      logAppEvent('global_piano.zoom_changed', { source: 'voice', operation: action.operation });
+      return done();
+    }
     if (action.type === 'zoom_song_chord_overview') {
       if (!song) return fail(`Song ${action.songId} was not found`);
       setActiveView('songs');
@@ -4423,6 +4430,7 @@ export function ChordExplorer({
   return (
     <main
       data-app-shell
+      style={{ '--global-piano-zoom': globalPianoZoom } as CSSProperties}
       className="min-h-screen overflow-hidden bg-background text-foreground"
       onKeyDownCapture={(event) => {
         if (event.key !== 'Tab' || !(event.target instanceof HTMLElement) || !event.target.closest('[data-testid="song-card"]')) return;
@@ -4444,7 +4452,7 @@ export function ChordExplorer({
       <div className="relative flex min-h-screen">
         {sidebar}
         {sidebarOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} /> : null}
-        <div data-testid="main-scroll-region" className={'min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto ' + (isFallingNotesView ? 'pb-[calc(100dvh_-_247px)] sm:pb-[calc(100dvh_-_191px)] lg:pb-[calc(100dvh_-_175px)]' : 'pb-52 sm:pb-60')}>
+        <div data-testid="main-scroll-region" className={'min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto ' + (isFallingNotesView ? 'pb-[calc(100dvh_-_247px)] sm:pb-[calc(100dvh_-_191px)] lg:pb-[calc(100dvh_-_175px)]' : 'pb-[calc(var(--global-piano-dock-height)_+_4rem)]')}>
           <header data-testid="app-page-header" className="app-input-surface border-b border-white/8 backdrop-blur-xl">
             <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-8">
               <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></Button>
@@ -4918,9 +4926,10 @@ export function ChordExplorer({
         activityUserId={activityUserId}
         onReadCapability={readCapability}
       />
-      <div data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-1 pb-0 backdrop-blur-xl sm:px-3 sm:pt-1 sm:pb-0">
-        {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} /> : null}
+      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-1 pb-0 backdrop-blur-xl sm:px-3 sm:pt-1 sm:pb-0">
+        {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} keyboardZoom={globalPianoZoom} /> : null}
         <PianoKeyboard
+          zoom={globalPianoZoom}
           activeNotes={globalKeyboardActiveNotes}
           previewNotes={isGuideMode && Boolean(selectedSongId && songGuidePlaying[selectedSongId]) ? [] : selectedKeys}
           centerPreviewNotesWithActive

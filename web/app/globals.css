@@ -107,28 +107,30 @@
 
 :root {
   --page-gutter: clamp(0.75rem, 1vw, 1rem);
-  --piano-white-key-width: max(26.77px, calc((100vw - 24px) / 52));
+  --base-piano-white-key-width: max(26.77px, calc((100vw - 24px) / 52));
+  --piano-white-key-width: var(--base-piano-white-key-width);
   --piano-black-key-width: calc(var(--piano-white-key-width) * 0.66);
   --radius: 0.75rem;
 }
 
 [data-app-shell] {
-  --global-piano-dock-height: calc(6rem + 5px);
+  --global-piano-base-height: 6rem;
+  --global-piano-dock-height: calc(var(--global-piano-base-height) * var(--global-piano-zoom, 1) + 5px);
 }
 
 @media (min-width: 640px) {
   :root {
-    --piano-white-key-width: max(42.15px, calc((100vw - 32px) / 52));
+    --base-piano-white-key-width: max(42.15px, calc((100vw - 32px) / 52));
   }
 
   [data-app-shell] {
-    --global-piano-dock-height: calc(8rem + 5px);
+    --global-piano-base-height: 8rem;
   }
 }
 
 @media (min-width: 1024px) {
   [data-app-shell] {
-    --global-piano-dock-height: calc(9rem + 5px);
+    --global-piano-base-height: 9rem;
   }
 }
 

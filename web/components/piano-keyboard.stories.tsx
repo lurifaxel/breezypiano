@@ -1,7 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { PianoKeyboard } from './piano-keyboard';
+import { useGlobalPianoZoom } from './use-global-piano-zoom';
+import type { CSSProperties } from 'react';
+
+function ZoomableGlobalPiano() {
+  const { dockRef, zoom } = useGlobalPianoZoom();
+  return <div data-app-shell className="min-h-96" style={{ '--global-piano-zoom': zoom } as CSSProperties}>
+    <div ref={dockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 px-2 sm:px-3">
+      <PianoKeyboard activeNotes={[]} interactive onToggleNote={() => {}} ariaLabel="Global piano keyboard" zoom={zoom} />
+    </div>
+  </div>;
+}
 
 const meta = {
   title: 'Piano/PianoKeyboard',
@@ -14,6 +25,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ActiveChord: Story = {};
+
+export const GlobalPianoFit: Story = {
+  render: () => <ZoomableGlobalPiano />,
+  beforeEach: () => { window.localStorage.removeItem('breezypiano-global-piano-zoom'); },
+  play: async ({ canvasElement }) => {
+    const viewport = within(canvasElement).getByRole('application', { name: 'Global piano keyboard scroll area' });
+    const last = viewport.querySelector<HTMLElement>('[data-midi="108"]')!;
+    await waitFor(() => expect(last.getBoundingClientRect().right, 'GLOBAL-KEYBOARD-010: all keys fit initially').toBeLessThanOrEqual(viewport.getBoundingClientRect().right));
+  },
+};
+
+export const GlobalPianoZoom: Story = {
+  render: () => <ZoomableGlobalPiano />,
+  beforeEach: () => { window.localStorage.removeItem('breezypiano-global-piano-zoom'); },
+  play: async ({ canvasElement }) => {
+    const viewport = within(canvasElement).getByRole('application', { name: 'Global piano keyboard scroll area' });
+    const first = viewport.querySelector<HTMLElement>('[data-midi="21"]')!;
+    const last = viewport.querySelector<HTMLElement>('[data-midi="108"]')!;
+    await waitFor(() => expect(last.getBoundingClientRect().right, 'GLOBAL-KEYBOARD-010: all keys fit initially').toBeLessThanOrEqual(viewport.getBoundingClientRect().right));
+    const width = first.getBoundingClientRect().width;
+    const anchoredKey = viewport.querySelector<HTMLElement>('[data-midi="60"]')!;
+    const anchor = anchoredKey.getBoundingClientRect().left + anchoredKey.getBoundingClientRect().width / 2;
+    for (let index = 0; index < 2; index++) viewport.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -125, clientX: anchor, bubbles: true, cancelable: true }));
+    await waitFor(() => expect(first.getBoundingClientRect().width, 'GLOBAL-KEYBOARD-018: gesture enlarges keys').toBeGreaterThan(width));
+    await waitFor(() => expect(Math.abs(anchoredKey.getBoundingClientRect().left + anchoredKey.getBoundingClientRect().width / 2 - anchor), 'GLOBAL-KEYBOARD-018: note under gesture stays in place').toBeLessThan(3));
+    await expect(Number(window.localStorage.getItem('breezypiano-global-piano-zoom')), 'GLOBAL-KEYBOARD-020: zoom is saved').toBeGreaterThan(0);
+  },
+};
 
 export const PrimaryHighlightedKeys: Story = {
   args: { activeNotes: [60, 61, 64] },

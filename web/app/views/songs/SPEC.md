@@ -117,8 +117,8 @@ Song view is the editable, playable representation of a song. A section contains
 - PIA-30-OVERVIEW-015: Chord names stay visible in a fixed far-left column while the overview keyboards scroll horizontally.
 - PIA-30-OVERVIEW-016: Each expanded chord keyboard fits within its overview row.
 - PIA-30-OVERVIEW-017: Narrow chord overviews scroll keyboard rows and their note labels together while chord names stay fixed at the far left.
-- PIA-30-OVERVIEW-018: At 100% zoom, every overview key matches the global piano key width at the same viewport size.
-- PIA-30-OVERVIEW-020: At 100% zoom, overview keys retain at least 95% of the global piano key height at each breakpoint.
+- PIA-30-OVERVIEW-018: At 100% zoom on both pianos, every overview key matches the global piano key width at the same viewport size.
+- PIA-30-OVERVIEW-020: At 100% zoom on both pianos, overview keys retain at least 95% of the global piano key height at each breakpoint.
 - PIA-30-OVERVIEW-021: Overview keyboard rows have at most 8px of vertical gap, and the first keyboard begins within 8px of the song-key label.
 - SONG-CHORD-OVERVIEW-022: Each overview keyboard starts and ends on a white key so its edge black keys are fully visible.
 - SONG-CHORD-OVERVIEW-023: Every chord keyboard in one overview displays the same number of keys, aligned to the song key.

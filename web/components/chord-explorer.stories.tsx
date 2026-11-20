@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 import { applyAppearanceTheme } from '../lib/appearance-theme';
 import { normalizeScoreDraft, SCORE_TICKS_PER_QUARTER } from '../lib/score-graph';
 import { enabledSongViewModes, songViewFeatures } from '../lib/song-view-features';
@@ -166,6 +166,21 @@ type Story = StoryObj<typeof meta>;
 
 const assertRequirement = (id: string, condition: boolean, message: string) => {
   if (!condition) throw new Error(`${id}: ${message}`);
+};
+
+export const GlobalPianoFit: Story = {
+  beforeEach: () => resetStoryData(undefined, 'chord-explorer'),
+  play: async ({ canvasElement }) => {
+    const viewport = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard scroll area"]')!;
+    const last = viewport.querySelector<HTMLElement>('[data-midi="108"]')!;
+    await waitFor(() => expect(last.getBoundingClientRect().right, 'GLOBAL-KEYBOARD-010: all 88 keys fit').toBeLessThanOrEqual(viewport.getBoundingClientRect().right));
+    const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]')!;
+    const width = viewport.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().width;
+    const height = dock.getBoundingClientRect().height;
+    viewport.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -200, clientX: viewport.getBoundingClientRect().left + viewport.clientWidth / 2, bubbles: true, cancelable: true }));
+    await waitFor(() => expect(dock.getBoundingClientRect().height, 'GLOBAL-KEYBOARD-022: dock grows with keys').toBeGreaterThan(height));
+    await expect(viewport.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().width, 'GLOBAL-KEYBOARD-018: keyboard grows').toBeGreaterThan(width);
+  },
 };
 
 export const SelectedSongHeaderControls: Story = {

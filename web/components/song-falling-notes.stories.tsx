@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { buildSongNoteTimeline } from '@/lib/song-note-timeline';
@@ -34,10 +34,10 @@ const countInSong = { bpm: 96, sections: [{ id: 'count-in-chord', progression: '
   { id: 'count-in-g', pitch: 31, start: 0, duration: 2, hand: 'left' as const },
 ] }] };
 
-function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
+function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline> & { pianoZoom?: number }) {
   const [keyboardScrollLeft, setKeyboardScrollLeft] = useState(0);
   const centerNotes = useMemo(() => [...new Set(buildSongNoteTimeline(props.song).map((note) => Math.max(21, Math.min(108, note.pitch))))], [props.song]);
-  return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+  return <div data-app-shell style={props.pianoZoom === undefined ? undefined : { '--global-piano-zoom': props.pianoZoom } as CSSProperties} className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <header className="shrink-0 border-b border-white/8 bg-black/20 px-5 py-4 sm:px-8">
       <h1 className="font-heading text-lg font-semibold tracking-tight">Autumn practice</h1>
       <p className="text-xs text-muted-foreground">By Breezy Piano</p>
@@ -56,8 +56,9 @@ function FallingNotesFrame(props: ComponentProps<typeof SongNoteTimeline>) {
         <span className="text-[0.6rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Playing</span>
         <strong className="font-heading text-amber-200">C</strong>
       </div>
-      <SongNoteTimeline {...props} keyboardAligned keyboardScrollLeft={keyboardScrollLeft} />
+      <SongNoteTimeline {...props} keyboardAligned keyboardScrollLeft={keyboardScrollLeft} keyboardZoom={props.pianoZoom} />
       <PianoKeyboard
+        zoom={props.pianoZoom}
         activeNotes={props.playedNotes ?? []}
         centerNotes={centerNotes}
         playedNotes={props.playedNotes}
@@ -99,6 +100,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Resting: Story = {};
+
+export const ZoomedPianoAlignment: Story = {
+  render: (args) => <FallingNotesFrame {...args} pianoZoom={0.5} />,
+  play: async ({ canvasElement }) => {
+    const note = canvasElement.querySelector<HTMLElement>('[aria-label="Note C3"]')!;
+    const key = canvasElement.querySelector<HTMLElement>('[data-midi="48"]')!;
+    const center = (element: HTMLElement) => element.getBoundingClientRect().left + element.getBoundingClientRect().width / 2;
+    await expect(Math.abs(center(note) - center(key)), 'GLOBAL-KEYBOARD-022: falling notes align with zoomed keys').toBeLessThan(3);
+  },
+};
 
 export const NotesBeingPlayed: Story = {
   args: { playedNotes: [48, 55] },
