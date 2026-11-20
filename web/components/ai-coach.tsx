@@ -836,6 +836,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
           setChatSaveFailed(true);
           void writeBrowserChats(savedChats);
           if (error instanceof AccountSnapshotConflictError) reportAccountChatConflict(result.user.id, savedChats);
+          else reportAppError(error, { feature: 'persistence', operation: 'save', stage: 'chat-save' });
           logAppEvent('ai.chat.persistence_failed', {}, 'warn');
         });
       });
@@ -2565,7 +2566,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
 
     return <>
      <aside className="fixed inset-x-0 top-0 bottom-[var(--global-piano-dock-height)] z-40 flex w-full flex-col border-l border-teal-300/20 bg-zinc-950/98 shadow-2xl lg:top-0 lg:right-0 lg:left-auto lg:w-[var(--ai-pane-width)] lg:max-w-[var(--ai-pane-max-width)] lg:rounded-none" style={{ '--ai-pane-width': `${paneWidth}px`, '--ai-pane-max-width': `calc(100vw - ${leftBoundary}px)` } as CSSProperties} aria-label="AI coach" data-chat-hydrated={storageHydrated ? 'true' : 'false'} aria-busy={!storageHydrated || busy}>
-       {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); const savedChats = persistableChats(chats); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, savedChats).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch((error: unknown) => { if (error instanceof AccountSnapshotConflictError) reportAccountChatConflict(result.user!.id, savedChats); }) : undefined); }}>Retry chat sync</Button></div> : null}
+       {chatSaveFailed ? <div role="alert" className="flex items-center justify-between gap-2 border-b border-amber-300/20 px-3 py-2 text-xs text-amber-100"><span>Your latest chat changes could not sync.</span><Button type="button" size="sm" variant="outline" onClick={() => { const client = getSupabase(); const savedChats = persistableChats(chats); void client?.auth.getUser().then(({ data: result }) => result.user ? enqueueAccountChatSave(client, result.user.id, savedChats).then(() => { setChatSaveFailed(false); void writeBrowserChats([]); }).catch((error: unknown) => { if (error instanceof AccountSnapshotConflictError) reportAccountChatConflict(result.user!.id, savedChats); else reportAppError(error, { feature: 'persistence', operation: 'save', stage: 'chat-retry' }); }) : undefined); }}>Retry chat sync</Button></div> : null}
       {renderHeader()}
       <button type="button" aria-label="Resize AI coach" className="pointer-events-none absolute bottom-0 left-0 top-0 z-50 block w-2 cursor-col-resize border-0 bg-transparent lg:pointer-events-auto" onPointerDown={startResize} />
       {renderMessages()}

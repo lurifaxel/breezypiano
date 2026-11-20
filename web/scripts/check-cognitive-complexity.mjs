@@ -30,7 +30,7 @@ addPaths(runGit(['ls-files', '--others', '--exclude-standard', '-z']));
 const eslint = resolve(repoRoot, 'web/node_modules/eslint/bin/eslint.js');
 const config = resolve(repoRoot, 'web/eslint.config.js');
 const baseline = spawnSync(process.execPath, [
-  eslint, '--config', config, 'web', 'scripts', '--suppressions-location', 'web/eslint-suppressions.json',
+  eslint, '--config', config, '--ignore-pattern', 'web/.vercel/**', 'web', 'scripts', '--suppressions-location', 'web/eslint-suppressions.json',
 ], { cwd: repoRoot, stdio: 'inherit' });
 if (baseline.error) throw baseline.error;
 if (baseline.status !== 0) process.exit(baseline.status ?? 1);

@@ -241,6 +241,8 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
 
       const dialog = await screen.findByRole('dialog', { name: 'Account sync conflict' });
       expect(dialog.parentElement).toBe(document.body);
+      expect(dialog.className, 'PIA-33-APPEARANCE-020').toContain('bg-background');
+      expect(dialog.className, 'PIA-33-APPEARANCE-020').toContain('border-border');
       expect(screen.getByText('The saved account data changed since this device last synced. Choose which version to keep.')).toBeTruthy();
     } finally {
       if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
@@ -265,6 +267,7 @@ describe('ACCOUNT-050/051: account snapshot recovery', () => {
       expect(mocks.saveAccountData.mock.calls.at(-1)?.[3]).toBe(true);
       expect(mocks.saveAccountData.mock.calls.at(-1)?.[2].chats).toEqual([remoteChat]);
       expect(onChats).toHaveBeenLastCalledWith([remoteChat]);
+      expect(mocks.reportAppError).not.toHaveBeenCalled();
     } finally {
       if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
       else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');

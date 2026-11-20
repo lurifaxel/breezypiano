@@ -10,6 +10,8 @@ const sentryContextKeys = new Set([
   'errorCode', 'oauthAttemptPresent', 'reason', 'requestId', 'count', 'length', 'durationMs', 'decisionLatencyMs', 'providerLatencyMs', 'inputTokens', 'outputTokens', 'method', 'route',
   'issueKind', 'area',
   'errorStatus', 'errorConstraint', 'errorMessage', 'errorDetails', 'errorHint', 'errorCause',
+  'saveType', 'writeId', 'writerId', 'currentWriterId', 'expectedRevision', 'currentRevision',
+  'expectedRevisionAgeMs', 'currentRevisionAgeMs', 'writeDurationMs', 'sameWriter',
 ]);
 const errorTextKeys = new Set(['errorMessage', 'errorDetails', 'errorHint', 'errorCause']);
 
@@ -56,7 +58,7 @@ export const sanitizeSentryContext = (context: Record<string, unknown>) => Objec
 );
 
 const sentryDiagnosticTagKeys = [
-  'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'errorType', 'errorStatus', 'oauthAttemptPresent',
+  'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'errorType', 'errorStatus', 'oauthAttemptPresent', 'saveType',
 ] as const;
 
 export const createSentryDiagnosticTags = (context: Record<string, unknown>): Record<string, string> => {
@@ -68,6 +70,21 @@ export const createSentryDiagnosticTags = (context: Record<string, unknown>): Re
     return [];
   }));
 };
+
+export const createAppWarningReporter = (capture: (context: Record<string, unknown>) => string | undefined) =>
+  (context: Record<string, unknown>) => capture(sanitizeSentryContext(context));
+
+const captureAppWarning = createAppWarningReporter((context) => {
+  let reference: string | undefined;
+  sentry.withScope((scope) => {
+    for (const [key, value] of Object.entries(createSentryDiagnosticTags(context))) scope.setTag(key, value);
+    scope.setContext('diagnostics', context);
+    reference = sentry.captureMessage('Application warning', 'warning');
+  });
+  return reference;
+});
+
+export const reportAppWarning = (context: Record<string, unknown>) => captureAppWarning(context);
 
 type SentryEventRecord = {
   user?: unknown;
@@ -100,7 +117,7 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
   if (record.message) record.message = 'Application error details redacted';
   if (record.transaction) record.transaction = record.transaction.split(/[?#]/, 1)[0];
   if (record.tags) record.tags = Object.fromEntries(Object.entries(record.tags).filter(([key, value]) =>
-    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'errorType', 'errorStatus', 'oauthAttemptPresent', 'issueKind', 'area'].includes(key)
+    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'errorType', 'errorStatus', 'oauthAttemptPresent', 'issueKind', 'area', 'saveType'].includes(key)
     && (typeof value !== 'string' || (value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value)))));
   const exceptionType = record.exception?.values?.[0]?.type;
   const errorName = exceptionType && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(exceptionType) ? exceptionType : 'Error';
