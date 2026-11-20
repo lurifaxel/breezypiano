@@ -87,7 +87,7 @@ const keyed = (store: StoreName, value: unknown, index: number) => {
   const id = value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string'
     ? (value as { id: string }).id
     : `${store}-${index}`;
-  return { id, value };
+  return { id, value, ...(store === 'songs' ? { position: index } : {}) };
 };
 
 export const readBrowserData = async (): Promise<AccountData> => {
@@ -98,7 +98,11 @@ export const readBrowserData = async (): Promise<AccountData> => {
     const transaction = database.transaction([...stores, initializedCollectionStore], 'readonly');
     const read = (store: StoreName) => new Promise<unknown[]>((resolve, reject) => {
       const request = transaction.objectStore(store).getAll();
-      request.onsuccess = () => resolve(request.result.map((record: { value: unknown }) => record.value));
+      request.onsuccess = () => {
+        const records = request.result as Array<{ value: unknown; position?: number }>;
+        if (store === 'songs') records.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+        resolve(records.map((record) => record.value));
+      };
       request.onerror = () => reject(request.error ?? new Error(`Could not read ${store}.`));
     });
     const initializedRead = new Promise<string[]>((resolve, reject) => {

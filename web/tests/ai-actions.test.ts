@@ -236,3 +236,17 @@ void test('AI-TRANSCRIBE-011/AI-CHAT-139: validates voice chat and dialog comman
   assert.deepEqual(validateAiAction({ ...dialogAction, value: null }), { ...dialogAction, value: undefined });
   assert.equal(validateAiAction({ ...dialogAction, label: '' }), null);
 });
+
+void test('NAV-SONG-GROUP-003: AI can remove a song from its group', () => {
+  const action = { type: 'remove_song_from_group', songId: 'song-1' } as const;
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(validateAiAction({ type: 'remove_song_from_group' }), null);
+  assert.equal(describeAiAction(action), 'Remove song from its group');
+});
+
+void test('NAV-SONG-GROUP-006: AI can reorder a song relative to another group member', () => {
+  const action = { type: 'reorder_song_in_group', songId: 'a', targetSongId: 'b', position: 'after' } as const;
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(validateAiAction({ ...action, position: 'inside' }), null);
+  assert.equal(describeAiAction(action), 'Move song after song');
+});

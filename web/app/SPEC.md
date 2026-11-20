@@ -714,3 +714,15 @@ AI-VOICE-008/009 archive, production exclusion, and retention behavior is assert
 - ANALYTICS-002: Signed-in analytics identify users by stable Supabase ID and include available email and profile name; identity resets on sign-out, detailed practice events are recorded, and password inputs remain masked.
 - ANALYTICS-003: AI request outcomes record completion, empty response, content filtering, failure, or cancellation with duration and phase, without prompt content.
 - ANALYTICS-004: Newly created accounts emit one signup event with the authentication provider.
+
+- NAV-SONG-GROUP-001: Dropping a grouped song on Songs or anywhere below the song list and above the account divider removes it from its group.
+- NAV-SONG-GROUP-002: Empty song groups remain visible until deleted.
+- NAV-SONG-GROUP-003: The AI coach can remove a song from its group.
+- NAV-SONG-GROUP-004: Renaming selects the full group name and preserves its normal appearance; blurring saves the edited name.
+- NAV-SONG-GROUP-005: Dragging any song above or below a grouped song shows an insertion marker and places it at that position.
+- NAV-SONG-GROUP-006: The AI coach can move a song before or after any grouped or ungrouped song.
+- NAV-SONG-GROUP-007: A single insertion marker stays centered between adjacent songs.
+- NAV-SONG-GROUP-008: Ungrouped songs can be reordered, including songs dragged out of groups.
+- NAV-SONG-GROUP-009: Dropping onto the center of an ungrouped song creates a group.
+- NAV-SONG-GROUP-010: Ungrouped song order persists in browser and account data.
+- NAV-SONG-GROUP-011: Creating a group gives it a distinct identity, even when the same songs were grouped before.

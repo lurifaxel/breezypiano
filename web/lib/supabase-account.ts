@@ -21,7 +21,7 @@ const tables: Record<Table, string> = {
 };
 
 const readOrders: Record<string, string[]> = {
-  songs: ['id'], song_groups: ['id'], song_group_members: ['group_id', 'position', 'song_id'],
+  songs: ['position', 'id'], song_groups: ['id'], song_group_members: ['group_id', 'position', 'song_id'],
   pinned_chords: ['chord_name'], practice_results: ['id'], conversations: ['id'],
   messages: ['conversation_id', 'sequence_number', 'id'], ai_memories: ['id'],
 };

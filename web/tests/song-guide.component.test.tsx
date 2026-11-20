@@ -363,3 +363,126 @@ it.each([
   fireEvent.dragEnd(source);
   expect(image.isConnected).toBe(false);
 });
+
+
+it('NAV-SONG-GROUP-001/002: songs can leave an entirely grouped library and the empty group remains', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify(['a', 'b'].map((id) => ({ id, title: `Song ${id}`, artist: '', bpm: 120, sections: [] }))));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'group', name: 'Practice group', songIds: ['a', 'b'] }]));
+  const { container } = render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  const sidebar = container.querySelector('[data-testid="sidebar"]')!;
+  const heading = screen.getByText('Songs');
+  for (const [title, destination] of [['Song a', heading], ['Song b', screen.getByLabelText('Ungroup songs')]] as const) {
+    fireEvent.dragStart(screen.getByRole('button', { name: title }).parentElement!);
+    fireEvent.dragOver(destination);
+    fireEvent.drop(destination);
+  }
+  expect(sidebar.textContent).toContain('Practice group');
+  expect(JSON.parse(window.localStorage.getItem('breezypiano-song-groups')!)[0].songIds).toEqual([]);
+});
+
+
+it('NAV-SONG-GROUP-004: rename selects the name and saves on blur', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify([{ id: 'a', title: 'Song a', artist: '', bpm: 120, sections: [] }]));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'group', name: 'Practice group', songIds: ['a'] }]));
+  render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  fireEvent.click(screen.getByRole('button', { name: 'Rename Practice group' }));
+  const input = screen.getByRole('textbox', { name: 'Rename Practice group' }) as HTMLInputElement;
+  expect(document.activeElement).toBe(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+  fireEvent.change(input, { target: { value: 'Favorites' } });
+  fireEvent.blur(input);
+  expect(screen.getByText('Favorites')).toBeTruthy();
+});
+
+
+it('NAV-SONG-GROUP-005: songs reorder before and after any group member', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify(['a', 'b', 'c', 'd'].map((id) => ({ id, title: `Song ${id}`, artist: '', bpm: 120, sections: [] }))));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'group', name: 'Practice group', songIds: ['a', 'b', 'c', 'd'] }]));
+  render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  const drop = (source: string, target: string, y: number) => {
+    const from = screen.getByRole('button', { name: `Song ${source}` }).parentElement!;
+    const to = screen.getByRole('button', { name: `Song ${target}` }).parentElement!;
+    vi.spyOn(to, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 40, height: 40 } as DOMRect);
+    fireEvent.dragStart(from);
+    fireEvent(to, new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY: y }));
+    expect(to.className).toContain(y < 20 ? 'after:-top-px' : 'after:-bottom-px');
+    fireEvent(to, new MouseEvent('drop', { bubbles: true, cancelable: true, clientY: y }));
+  };
+  const order = () => JSON.parse(window.localStorage.getItem('breezypiano-song-groups')!)[0].songIds;
+  drop('d', 'b', 5);
+  expect(order()).toEqual(['a', 'd', 'b', 'c']);
+  drop('a', 'b', 35);
+  expect(order()).toEqual(['d', 'b', 'a', 'c']);
+});
+
+
+it('NAV-SONG-GROUP-005: inserts ungrouped and other-group songs at the indicated position', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, title: `Song ${id}`, artist: '', bpm: 120, sections: [] }))));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'target', name: 'Target', songIds: ['a', 'b', 'c'] }, { id: 'source', name: 'Source', songIds: ['d', 'e'] }]));
+  render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  const drop = (source: string, target: string, y: number) => {
+    const from = screen.getByRole('button', { name: `Song ${source}` }).parentElement!;
+    const to = screen.getByRole('button', { name: `Song ${target}` }).parentElement!;
+    vi.spyOn(to, 'getBoundingClientRect').mockReturnValue({ top: 0, height: 40 } as DOMRect);
+    fireEvent.dragStart(from);
+    fireEvent(to, new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY: y }));
+    expect(to.className).toContain(y < 20 ? 'after:-top-px' : 'after:-bottom-px');
+    fireEvent(to, new MouseEvent('drop', { bubbles: true, cancelable: true, clientY: y }));
+  };
+  drop('d', 'b', 5);
+  const groups = () => JSON.parse(window.localStorage.getItem('breezypiano-song-groups')!);
+  expect(groups()[0].songIds).toEqual(['a', 'd', 'b', 'c']);
+  expect(groups()[1].songIds).toEqual(['e']);
+  drop('f', 'b', 35);
+  expect(groups()[0].songIds).toEqual(['a', 'd', 'b', 'f', 'c']);
+  drop('e', 'b', 35);
+  expect(groups()[0].songIds).toEqual(['a', 'd', 'b', 'e', 'f', 'c']);
+  expect(groups()[1].songIds).toEqual([]);
+});
+
+
+it('NAV-SONG-GROUP-008/009: orders ungrouped songs and groups only on center drop', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.localStorage.setItem('breezypiano-songs', JSON.stringify(['a', 'b', 'c', 'd'].map((id) => ({ id, title: `Song ${id}`, artist: '', bpm: 120, sections: [] }))));
+  window.localStorage.setItem('breezypiano-song-groups', JSON.stringify([{ id: 'group', name: 'Group', songIds: ['d'] }]));
+  render(<ChordExplorer />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  const drop = (source: string, target: string, y: number) => {
+    const from = screen.getByRole('button', { name: `Song ${source}` }).parentElement!;
+    const to = screen.getByRole('button', { name: `Song ${target}` }).parentElement!;
+    vi.spyOn(to, 'getBoundingClientRect').mockReturnValue({ top: 0, height: 40 } as DOMRect);
+    fireEvent.dragStart(from);
+    fireEvent(to, new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY: y }));
+    fireEvent(to, new MouseEvent('drop', { bubbles: true, cancelable: true, clientY: y }));
+  };
+  const songs = () => JSON.parse(window.localStorage.getItem('breezypiano-songs')!).map((song: { id: string }) => song.id);
+  const groups = () => JSON.parse(window.localStorage.getItem('breezypiano-song-groups')!);
+  drop('c', 'a', 3);
+  expect(songs()).toEqual(['c', 'a', 'b', 'd']);
+  expect(groups()).toHaveLength(1);
+  drop('d', 'a', 37);
+  expect(songs()).toEqual(['c', 'a', 'd', 'b']);
+  expect(groups()[0].songIds).toEqual([]);
+  drop('d', 'b', 20);
+  expect(groups().find((group: { songIds: string[] }) => group.songIds.includes('b')).songIds).toEqual(['b', 'd']);
+  for (const song of ['b', 'd']) {
+    fireEvent.dragStart(screen.getByRole('button', { name: `Song ${song}` }).parentElement!);
+    fireEvent.drop(screen.getByText('Songs'));
+  }
+  drop('d', 'b', 20);
+  const ids = groups().map((group: { id: string }) => group.id);
+  expect(new Set(ids).size, 'NAV-SONG-GROUP-011: each recreated group has its own identity').toBe(ids.length);
+});

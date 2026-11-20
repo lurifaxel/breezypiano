@@ -42,6 +42,8 @@ export type AiAction =
   | { type: 'set_midi_device'; kind: 'input' | 'output'; deviceId: string }
   | { type: 'refresh_midi' }
   | { type: 'set_song_visual_mode'; songId: string; mode: 'chords' | 'notes' | 'falling-notes' }
+  | { type: 'reorder_song_in_group'; songId: string; targetSongId: string; position: 'before' | 'after' }
+  | { type: 'remove_song_from_group'; songId: string }
   | { type: 'move_song_to_group'; songId: string; groupId: string }
   | { type: 'group_songs'; firstSongId: string; secondSongId: string }
   | { type: 'delete_song'; songId: string }
@@ -143,6 +145,8 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'zoom_song_chord_overview': return `${action.operation === 'reset' ? 'Reset' : `Zoom ${action.operation}`} chord overview`;
     case 'set_song_chord_pane_split': return `Set song overview width to ${action.overviewPercent}%`;
     case 'set_song_key_editor': return `${action.operation} song key editor`;
+    case 'reorder_song_in_group': return `Move ${named(action.songId, 'song')} ${action.position} ${named(action.targetSongId, 'song')}`;
+    case 'remove_song_from_group': return `Remove ${named(action.songId, 'song')} from its group`;
     case 'move_song_to_group': return `Move ${named(action.songId, 'song')} to ${named(action.groupId, 'song group')}`;
     case 'group_songs': return `Group ${named(action.firstSongId, 'song')} and ${named(action.secondSongId, 'song')}`;
     case 'delete_song': return `Delete ${named(action.songId, 'song')}`;
@@ -232,6 +236,8 @@ export const validateAiAction = (value: unknown): AiAction | null => {
   if (action.type === 'zoom_song_chord_overview' && typeof action.songId === 'string' && ['in', 'out', 'reset'].includes(String(action.operation))) return value as AiAction;
   if (action.type === 'set_song_chord_pane_split' && typeof action.songId === 'string' && Number.isInteger(action.overviewPercent) && (action.overviewPercent as number) >= 30 && (action.overviewPercent as number) <= 70) return value as AiAction;
   if (action.type === 'set_song_key_editor' && typeof action.songId === 'string' && ['open', 'fill', 'save', 'cancel'].includes(action.operation as string) && (action.songKey === undefined || action.songKey === null || typeof action.songKey === 'string') && (action.operation !== 'save' || action.songKey == null || parseSongKey(action.songKey) !== null)) return value as AiAction;
+  if (action.type === 'reorder_song_in_group' && typeof action.songId === 'string' && typeof action.targetSongId === 'string' && (action.position === 'before' || action.position === 'after')) return value as AiAction;
+  if (action.type === 'remove_song_from_group' && typeof action.songId === 'string') return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
   const actionType = action.type as string;

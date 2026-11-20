@@ -1649,6 +1649,7 @@ export function ChordExplorer({
   }, []);
   const [songMenuOpen, setSongMenuOpen] = useState(false);
   const [draggedSongId, setDraggedSongId] = useState<string | null>(null);
+  const [songDropPreview, setSongDropPreview] = useState<{ songId: string; after: boolean; group?: boolean } | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [groupDraftName, setGroupDraftName] = useState('');
   const [mobileGroupMenuId, setMobileGroupMenuId] = useState<string | null>(null);
@@ -3265,7 +3266,7 @@ export function ChordExplorer({
 
   const deleteSong = (songId: string) => {
     setSongs((current) => current.filter((song) => song.id !== songId));
-    setSongGroups((current) => current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== songId) })).filter((group) => group.songIds.length));
+    setSongGroups((current) => current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== songId) })));
     if (selectedSongId === songId) setSelectedSongId(null);
     setSongMenuOpen(false);
   };
@@ -3653,6 +3654,16 @@ export function ChordExplorer({
       } else if (songGuidePlaying[action.songId]) toggleSongGuidePlayback(song);
       return done();
     }
+    if (action.type === 'reorder_song_in_group') {
+      if (!songs.some((item) => item.id === action.songId) || !songs.some((item) => item.id === action.targetSongId)) return fail('The requested song was not found');
+      groupSongs(action.songId, action.targetSongId, action.position === 'after');
+      return done();
+    }
+    if (action.type === 'remove_song_from_group') {
+      if (!songs.some((song) => song.id === action.songId)) return fail('The requested song was not found');
+      moveSongToGroup(action.songId, null);
+      return done();
+    }
     if (action.type === 'move_song_to_group') {
       if (!song || !songGroups.some((group) => group.id === action.groupId)) return fail('The requested song or group was not found');
       moveSongToGroup(action.songId, action.groupId);
@@ -3692,7 +3703,7 @@ export function ChordExplorer({
     return fail('Unsupported AI action');
   };
 
-  const moveSongToGroup = (songId: string, groupId: string) => {
+  const moveSongToGroup = (songId: string, groupId: string | null) => {
     setSongGroups((current) => current.map((group) => ({
       ...group,
       songIds: group.id === groupId
@@ -3702,16 +3713,38 @@ export function ChordExplorer({
     setDraggedSongId(null);
   };
 
-  const groupSongs = (sourceSongId: string, targetSongId: string) => {
+  const groupSongs = (sourceSongId: string, targetSongId: string, after?: boolean) => {
     if (sourceSongId === targetSongId) return;
     const targetGroup = songGroups.find((group) => group.songIds.includes(targetSongId));
+    if (targetGroup && after !== undefined) {
+      setSongGroups((current) => current.map((group) => {
+        const songIds = group.songIds.filter((id) => id !== sourceSongId);
+        if (group.id !== targetGroup.id) return { ...group, songIds };
+        songIds.splice(songIds.indexOf(targetSongId) + (after ? 1 : 0), 0, sourceSongId);
+        return { ...group, songIds };
+      }));
+      setDraggedSongId(null);
+      return;
+    }
+    if (!targetGroup && after !== undefined) {
+      setSongGroups((current) => current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== sourceSongId) })));
+      setSongs((current) => {
+        const source = current.find((song) => song.id === sourceSongId);
+        if (!source) return current;
+        const reordered = current.filter((song) => song.id !== sourceSongId);
+        reordered.splice(reordered.findIndex((song) => song.id === targetSongId) + (after ? 1 : 0), 0, source);
+        return reordered;
+      });
+      setDraggedSongId(null);
+      return;
+    }
     if (targetGroup) {
       moveSongToGroup(sourceSongId, targetGroup.id);
       return;
     }
-    const groupId = `group-${targetSongId}-${sourceSongId}`;
+    const groupId = `group-${crypto.randomUUID()}`;
     setSongGroups((current) => [
-      ...current.filter((group) => !group.songIds.includes(sourceSongId)),
+      ...current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== sourceSongId) })),
       { id: groupId, name: 'New group', songIds: [targetSongId, sourceSongId] },
     ]);
     setDraggedSongId(null);
@@ -3776,24 +3809,23 @@ export function ChordExplorer({
   ];
 
   const displayedView = activeView === 'settings' ? settingsReturnView : activeView;
-  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song flex w-full items-center rounded-lg ${displayedView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => setDraggedSongId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) groupSongs(draggedSongId, song.id); }}>
+  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song relative flex w-full items-center rounded-lg py-px ${songDropPreview?.songId === song.id ? songDropPreview.group ? 'bg-primary/15' : songDropPreview.after ? 'after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-primary' : 'after:absolute after:inset-x-0 after:-top-px after:h-0.5 after:bg-primary' : ''} ${displayedView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => { setDraggedSongId(null); setSongDropPreview(null); }} onDragOver={(event) => { event.preventDefault(); const group = songGroups.find((item) => item.songIds.includes(song.id)); if (draggedSongId && draggedSongId !== song.id) { const bounds = event.currentTarget.getBoundingClientRect(); const offset = (event.clientY - bounds.top) / bounds.height; setSongDropPreview({ songId: song.id, after: offset >= 0.5, group: !group && offset > 0.25 && offset < 0.75 }); } else setSongDropPreview(null); }} onDragLeave={() => setSongDropPreview(null)} onDrop={(event) => { event.stopPropagation(); const bounds = event.currentTarget.getBoundingClientRect(); const offset = (event.clientY - bounds.top) / bounds.height; const targetGroup = songGroups.some((group) => group.songIds.includes(song.id)); if (draggedSongId) groupSongs(draggedSongId, song.id, !targetGroup && offset > 0.25 && offset < 0.75 ? undefined : offset >= 0.5); setSongDropPreview(null); }}>
     <button type="button" aria-current={displayedView === 'songs' && selectedSongId === song.id ? 'page' : undefined} onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className={`min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-xs ${displayedView === 'songs' && selectedSongId === song.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
     <button type="button" aria-label={`Delete ${song.title}`} onClick={() => requestSongDeletion(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
   </div>;
 
   const renderSongGroup = (group: SongGroup) => {
     const groupedSongs = group.songIds.map((songId) => songs.find((song) => song.id === songId)).filter((song): song is Song => Boolean(song));
-    if (!groupedSongs.length) return null;
     return <div key={group.id} className="group/group rounded-md" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.stopPropagation(); if (draggedSongId) moveSongToGroup(draggedSongId, group.id); }} onPointerDown={(event) => { if (event.pointerType === 'touch') { stopGroupLongPress(); groupLongPressTimerRef.current = window.setTimeout(() => setMobileGroupMenuId(group.id), 550); } }} onPointerUp={stopGroupLongPress} onPointerCancel={stopGroupLongPress} onPointerLeave={stopGroupLongPress}>
       <div className="relative flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-foreground hover:bg-white/5">
-        {editingGroupId === group.id ? <Input aria-label={`Rename ${group.name}`} value={groupDraftName} onChange={(event) => setGroupDraftName(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={() => commitGroupRename(group.id)} onKeyDown={(event) => { if (event.key === 'Enter') commitGroupRename(group.id); if (event.key === 'Escape') setEditingGroupId(null); }} className="h-6 border-white/10 bg-transparent px-1 text-xs" /> : <span className="min-w-0 flex-1 truncate">{group.name}</span>}
+        {editingGroupId === group.id ? <input ref={(input) => { if (input && document.activeElement !== input) input.focus(); }} aria-label={`Rename ${group.name}`} value={groupDraftName} onChange={(event) => setGroupDraftName(event.target.value)} onFocus={(event) => event.currentTarget.select()} onBlur={() => commitGroupRename(group.id)} onKeyDown={(event) => { if (event.key === 'Enter') commitGroupRename(group.id); if (event.key === 'Escape') setEditingGroupId(null); }} className="min-w-0 flex-1 bg-transparent p-0 text-inherit outline-none" /> : <span className="min-w-0 flex-1 truncate">{group.name}</span>}
         <div className="ml-auto hidden items-center gap-0.5 lg:flex lg:opacity-0 lg:transition-opacity lg:group-hover/group:opacity-100">
           <button type="button" aria-label={`Rename ${group.name}`} onClick={() => startGroupRename(group)} className="rounded p-1 text-muted-foreground hover:text-foreground"><Pencil className="size-3" /></button>
           <button type="button" aria-label={`Delete ${group.name}`} onClick={() => deleteSongGroup(group.id)} className="rounded p-1 text-muted-foreground hover:text-red-300"><Trash2 className="size-3" /></button>
         </div>
         {mobileGroupMenuId === group.id ? <div className="absolute right-1 top-full z-40 mt-1 w-32 rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-xl lg:hidden"><button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-white/10" onClick={() => startGroupRename(group)}><Pencil className="size-3" /> Rename</button><button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-red-300 hover:bg-white/10" onClick={() => deleteSongGroup(group.id)}><Trash2 className="size-3" /> Delete</button></div> : null}
       </div>
-      <div className="ml-2 space-y-0.5">{groupedSongs.map(renderSongMenuItem)}</div>
+      <div className="ml-2">{groupedSongs.map(renderSongMenuItem)}</div>
     </div>;
   };
 
@@ -3812,11 +3844,11 @@ export function ChordExplorer({
         </div>
       </div>
       <>
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+      <nav className="flex min-h-0 flex-1 flex-col space-y-1 overflow-y-auto">
         {navItems.map(({ id, label, icon: Icon }) => (
           <div key={id}>
             <div className={`group flex w-full items-center rounded-lg transition-colors ${id !== 'songs' && displayedView === id ? 'bg-white/10 text-foreground' : id === 'songs' ? 'text-muted-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'}`}>
-              {id === 'songs' ? <div className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
+              {id === 'songs' ? <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedSongId) moveSongToGroup(draggedSongId, null); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
                 <Icon className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
               </div> : <button type="button" aria-label={sidebarCollapsed ? label : undefined} title={sidebarCollapsed ? label : undefined} onClick={() => { setActiveView(id); setSidebarOpen(false); }} className={`flex min-w-0 flex-1 items-center px-3 py-2.5 text-sm ${sidebarCollapsed ? 'gap-3 lg:justify-center lg:gap-0' : 'gap-3'}`}>
                 <Icon className="size-4 shrink-0" /> <span data-sidebar-label className={sidebarCollapsed ? 'lg:sr-only' : ''}>{label}</span>
@@ -3824,9 +3856,10 @@ export function ChordExplorer({
               </button>}
                 {id === 'songs' ? <button type="button" aria-label="Create song" className={`mr-2 rounded p-1 opacity-0 transition-opacity hover:bg-white/10 focus-visible:opacity-100 group-hover:opacity-100 ${sidebarCollapsed ? 'lg:hidden' : ''}`} onClick={() => { setActiveView('songs-create'); setSelectedSongId(null); setSidebarOpen(false); }}><Plus className="size-3.5" /></button> : null}
             </div>
-            {id === 'songs' && songs.length ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div className="space-y-0.5">{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
+            {id === 'songs' && (songs.length > 0 || songGroups.length > 0) ? <div data-sidebar-expanded className={`ml-7 mt-1 space-y-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{songGroups.map(renderSongGroup)}{ungroupedSongs.length ? <div>{ungroupedSongs.map(renderSongMenuItem)}</div> : null}</div> : null}
           </div>
         ))}
+        <div aria-label="Ungroup songs" className="min-h-1 flex-1" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (draggedSongId) moveSongToGroup(draggedSongId, null); }} />
       </nav>
       </>
       <SidebarAccountMenu {...sidebarAccount} collapsed={sidebarCollapsed} onAccountClick={openSettings} onLogin={() => setAuthDialogOpen(true)} onLogout={handleAccountSignOut} />
