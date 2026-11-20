@@ -11,6 +11,7 @@ type AiRequest = {
 import { createAiStream, type AiFunctionCall, type AiFunctionCallOutput } from '../../../lib/ai-provider.ts';
 import { resolveAiAccess } from '../../../lib/server-ai-access.ts';
 import { describeAiHttpError, describeAiHttpFailure, sanitizeAiStream } from '../../../lib/ai-stream.ts';
+import { createAiRequestFailureMetadata } from '../../../lib/ai-diagnostics.ts';
 import { reportAppError, reportCapabilityGap } from '../../../lib/app-diagnostics.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -71,14 +72,15 @@ export async function POST(request: Request) {
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text();
+    const failure = describeAiHttpFailure(upstream.status, detail);
+    const metadata = createAiRequestFailureMetadata(failure);
     let reference: string | undefined;
     if (upstream.status >= 500) {
-      const failure = describeAiHttpFailure(upstream.status, detail);
       reference = reportAppError(new Error('AI provider request failed.'), { feature: 'ai', operation: 'chat', stage: 'provider', status: upstream.status, errorCode: failure.code, reason: failure.type });
     }
     const hasImage = body.messages?.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')) ?? false;
     const message = describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed, hasImage });
-    return Response.json({ error: `${message}${reference ? ` Reference: ${reference}.` : ''}` }, { status: upstream.status || 502 });
+    return Response.json({ error: `${message}${reference ? ` Reference: ${reference}.` : ''}`, code: metadata.errorCode, type: metadata.errorType }, { status: upstream.status || 502 });
   }
 
   if (upstream.headers.get('x-voice-routing-capability-gap') === 'missing_capability') {

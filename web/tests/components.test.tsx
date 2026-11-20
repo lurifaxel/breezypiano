@@ -389,6 +389,26 @@ describe('AI-CHAT-148: busy composer send and stop controls', () => {
 });
 
 describe('SONG-DELETE-003: active voice input uses current confirmation callbacks', () => {
+  it('AI-TRANSCRIBE-027: shows the actionable HTTP error for a voice request', async () => {
+    class FakeRecognition {
+      static instance: FakeRecognition;
+      continuous = false;
+      interimResults = false;
+      onresult: ((event: { resultIndex: number; results: Array<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() { FakeRecognition.instance = this; }
+    }
+    vi.stubGlobal('SpeechRecognition', FakeRecognition);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ error: 'Sign in to use Breezy Piano AI access.' }, { status: 401 }))));
+    render(<AiCoach context={{}} apiKey="test-key" aiVoiceEnabled={false} aiTranscriptionEnabled={false} autoSendEnabled={false} aiRealtimeEnabled={false} midiActive={false} inputNotes={[]} onAction={() => ({ ok: true, summary: '' })} onReadCapability={() => ({})} memories={[]} onMemoriesChange={() => {}} open />);
+    await waitFor(() => expect(screen.getByLabelText('AI coach').getAttribute('data-chat-hydrated')).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start transcription' }));
+    act(() => FakeRecognition.instance.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'open settings' } }] }));
+    expect(await screen.findByText('Sign in to use Breezy Piano AI access.')).toBeTruthy();
+  });
+
   it('routes a transcript through the latest deletion callback after the dialog context changes', async () => {
     class FakeRecognition {
       static instance: FakeRecognition | undefined;

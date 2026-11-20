@@ -2195,7 +2195,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
             failedUserIdRef.current = userMessage.id;
             failedAttachmentIdsRef.current = new Set(attachments.map(({ id }) => id));
           }
-          setError(error.message || 'The AI request failed.');
+          setError(errorMessage || 'The AI request failed.');
           if (voiceRouting) {
             setOpen(true);
             showRequestStatus('I couldn’t complete that voice request. Its transcript is shown in chat.', 5000);
