@@ -12,7 +12,7 @@
     "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "wrangler dev --config dist/server/wrangler.json",
     "lint": "oxlint && npm run lint:complexity",
-    "lint:complexity": "cd .. && web/node_modules/.bin/eslint --config web/eslint.config.js web scripts --suppressions-location web/eslint-suppressions.json",
+    "lint:complexity": "cd .. && node web/scripts/check-cognitive-complexity.mjs",
     "format": "oxfmt",
     "test": "npm run test:unit && npm run test:integration",
     "test:view-specs": "node scripts/check-view-specs.mjs",
