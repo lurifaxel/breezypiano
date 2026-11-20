@@ -109,7 +109,7 @@ try {
   const { error: snapshotError } = await clients[0].rpc('replace_account_snapshot', {
     p_snapshot: {
       userSettings: [{ user_id: created[0], show_note_names: true }],
-      songs: [{ ...song, transpose_offset: 0, bpm: 100 }],
+      songs: [{ ...song, transpose_offset: 0, bpm: 100, position: 7 }],
       songGroups: [{ user_id: created[0], id: groupId, name: 'Local group' }],
       songGroupMembers: [{ user_id: created[0], group_id: groupId, song_id: song.id, position: 0 }],
       pinnedChords: [], practiceResults: [],
@@ -117,8 +117,9 @@ try {
     },
   });
   assert.equal(snapshotError, null, 'ACCOUNT-028: paid account replacement is atomic');
-  const { data: snapshotSong, error: snapshotSongError } = await clients[0].from('songs').select('song_key').eq('id', song.id).single();
+  const { data: snapshotSong, error: snapshotSongError } = await clients[0].from('songs').select('song_key,position').eq('id', song.id).single();
   assert.equal(snapshotSongError, null, 'PIA-30-OVERVIEW-013: account snapshot restores a song key');
+  assert.equal(snapshotSong.position, 7, 'NAV-SONG-GROUP-010: snapshot preserves song order');
   assert.equal(snapshotSong.song_key, 'F#m', 'PIA-30-OVERVIEW-013: account snapshot preserves the edited song key');
   const { data: accountRevision, error: accountRevisionError } = await clients[0]
     .from('user_settings').select('updated_at').eq('user_id', created[0]).single();

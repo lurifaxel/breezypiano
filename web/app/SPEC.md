@@ -720,4 +720,8 @@ AI-VOICE-008/009 archive, production exclusion, and retention behavior is assert
 - NAV-SONG-GROUP-003: The AI coach can remove a song from its group.
 - NAV-SONG-GROUP-004: Renaming selects the full group name and preserves its normal appearance; blurring saves the edited name.
 - NAV-SONG-GROUP-005: Dragging any song above or below a grouped song shows an insertion marker and places it at that position.
-- NAV-SONG-GROUP-006: The AI coach can move a song before or after any grouped song.
+- NAV-SONG-GROUP-006: The AI coach can move a song before or after any grouped or ungrouped song.
+- NAV-SONG-GROUP-007: A single insertion marker stays centered between adjacent songs.
+- NAV-SONG-GROUP-008: Ungrouped songs can be reordered, including songs dragged out of groups.
+- NAV-SONG-GROUP-009: Dropping onto the center of an ungrouped song creates a group.
+- NAV-SONG-GROUP-010: Ungrouped song order persists in browser and account data.

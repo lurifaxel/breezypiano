@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 
 import { normalizeAccountData } from '../lib/account-sync.ts';
-import { AccountSnapshotConflictError, accountRevisionFor, denormalizeAccountRows, enqueueAccountDataSave, saveAccountChats, saveAccountData } from '../lib/supabase-account.ts';
+import { AccountSnapshotConflictError, accountReadOrder, accountRevisionFor, denormalizeAccountRows, enqueueAccountDataSave, saveAccountChats, saveAccountData } from '../lib/supabase-account.ts';
 import { normalizeScoreDraft } from '../lib/score-graph.ts';
 import { projectScoreToSongSections } from '../lib/score-song-storage.ts';
 
@@ -35,7 +35,7 @@ void test('ACCOUNT-003/017/018: account data becomes normalized domain rows', ()
 
   assert.equal(rows.userSettings[0]?.show_note_names, true);
   assert.deepEqual(rows.userSettings[0]?.pinned_chord_voicings, { 'Am/C': [72, 76, 81] });
-  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 0, song_key: null, score: scoreResult.value, spotify_track_url: null }]);
+  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', position: 0, title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 0, song_key: null, score: scoreResult.value, spotify_track_url: null }]);
   assert.deepEqual(rows.songGroups, [{ user_id: 'user-1', id: 'group-1', name: 'Favorites' }]);
   assert.deepEqual(rows.songGroupMembers, [{ user_id: 'user-1', group_id: 'group-1', song_id: 'song-1', position: 0 }]);
   assert.equal(rows.conversations[0]?.id, 'chat-1');
@@ -117,7 +117,7 @@ void test('ACCOUNT-035: account persistence round-trips the canonical score and 
   };
 
   const rows = normalizeAccountData('user-1', data);
-  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 2, song_key: null, score, spotify_track_url: 'https://open.spotify.com/track/abc123' }]);
+  assert.deepEqual(rows.songs, [{ user_id: 'user-1', id: 'song-1', position: 0, title: 'Autumn Leaves', artist: 'Joseph Kosma', bpm: 90, transpose_offset: 2, song_key: null, score, spotify_track_url: 'https://open.spotify.com/track/abc123' }]);
   assert.equal('songSections' in rows, false, 'canonical persistence must not write legacy section projections');
 
   const databaseRows = JSON.parse(JSON.stringify(rows)) as typeof rows;
@@ -239,4 +239,13 @@ void test('ACCOUNT-096: known PT409 snapshot and chat conflicts use the conflict
   await assert.rejects(() => saveAccountData({ rpc: async () => ({ data: null, error: unrelated }) } as never, 'user-unrelated-conflict', {
     pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
   }), (error) => error === unrelated);
+});
+
+void test('NAV-SONG-GROUP-010: account snapshots preserve song order', () => {
+  const score = normalizeScoreDraft({ title: 'Song', artist: '', sections: [] });
+  assert.equal(score.ok, true);
+  if (!score.ok) return;
+  const rows = normalizeAccountData('user-1', { pinnedChords: [], songs: ['z', 'a'].map((id) => ({ id, title: id, score: score.value })), songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} });
+  assert.deepEqual(rows.songs.map((song) => song.position), [0, 1]);
+  assert.deepEqual(accountReadOrder('songs'), ['position', 'id']);
 });
