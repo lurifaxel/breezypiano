@@ -3742,7 +3742,7 @@ export function ChordExplorer({
       moveSongToGroup(sourceSongId, targetGroup.id);
       return;
     }
-    const groupId = `group-${targetSongId}-${sourceSongId}`;
+    const groupId = `group-${crypto.randomUUID()}`;
     setSongGroups((current) => [
       ...current.map((group) => ({ ...group, songIds: group.songIds.filter((id) => id !== sourceSongId) })),
       { id: groupId, name: 'New group', songIds: [targetSongId, sourceSongId] },

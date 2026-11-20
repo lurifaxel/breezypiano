@@ -725,3 +725,4 @@ AI-VOICE-008/009 archive, production exclusion, and retention behavior is assert
 - NAV-SONG-GROUP-008: Ungrouped songs can be reordered, including songs dragged out of groups.
 - NAV-SONG-GROUP-009: Dropping onto the center of an ungrouped song creates a group.
 - NAV-SONG-GROUP-010: Ungrouped song order persists in browser and account data.
+- NAV-SONG-GROUP-011: Creating a group gives it a distinct identity, even when the same songs were grouped before.

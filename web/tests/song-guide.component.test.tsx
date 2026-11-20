@@ -478,4 +478,11 @@ it('NAV-SONG-GROUP-008/009: orders ungrouped songs and groups only on center dro
   expect(groups()[0].songIds).toEqual([]);
   drop('d', 'b', 20);
   expect(groups().find((group: { songIds: string[] }) => group.songIds.includes('b')).songIds).toEqual(['b', 'd']);
+  for (const song of ['b', 'd']) {
+    fireEvent.dragStart(screen.getByRole('button', { name: `Song ${song}` }).parentElement!);
+    fireEvent.drop(screen.getByText('Songs'));
+  }
+  drop('d', 'b', 20);
+  const ids = groups().map((group: { id: string }) => group.id);
+  expect(new Set(ids).size, 'NAV-SONG-GROUP-011: each recreated group has its own identity').toBe(ids.length);
 });
