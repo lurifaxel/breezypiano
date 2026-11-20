@@ -43,16 +43,7 @@ Every status report includes the current directory and the active git branch or 
 
 ## Verification contract
 
-Finding production issues should be done using the Sentry CLI. Example:
-
-```sh
-cd web
-node_modules/.bin/sentry-cli issues list \
-  -o axel-norell -p breezypiano \
-  --query 'feature:ai-coach environment:production'
-```
-
-Always inspect Sentry through the CLI; do not use the Sentry browser UI for issue investigation.
+Use Sentry to investigate production issues and verify diagnostics. Use an authorized Sentry access method appropriate to the task, and keep queries scoped to the relevant project and environment.
 
 `npm run verify` runs harness/spec checks, logic and jsdom component tests, real
 database integration against an isolated local Supabase project, type-aware lint,
