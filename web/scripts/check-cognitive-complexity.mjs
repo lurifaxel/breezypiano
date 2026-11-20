@@ -1,5 +1,4 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,16 +13,15 @@ function addPaths(output) {
   }
 }
 
-if (process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_EVENT_PATH) {
-  const { commits = [] } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  addPaths(Buffer.from(commits.flatMap(({ added = [], modified = [] }) => [...added, ...modified]).join('\0')));
+if (process.env.BREEZYPIANO_DIFF_BASE) {
+  addPaths(runGit(['diff', '--name-only', '-z', '--diff-filter=ACMRT', process.env.BREEZYPIANO_DIFF_BASE, 'HEAD']));
 } else {
   const branch = execFileSync('git', ['branch', '--show-current'], { cwd: repoRoot, encoding: 'utf8' }).trim();
-  const base = process.env.GITHUB_BASE_REF ? 'HEAD^1' : branch === 'main' ? 'HEAD^' : 'main';
+  const range = process.env.GITHUB_BASE_REF ? 'HEAD^1..HEAD' : branch === 'main' ? 'HEAD^..HEAD' : 'main...HEAD';
   try {
-    addPaths(runGit(['diff', '--name-only', '-z', '--diff-filter=ACMRT', `${base}...HEAD`]));
+    addPaths(runGit(['diff', '--name-only', '-z', '--diff-filter=ACMRT', range]));
   } catch {
-    addPaths(runGit(['diff', '--name-only', '-z', '--diff-filter=ACMRT', 'HEAD^...HEAD']));
+    addPaths(runGit(['diff', '--name-only', '-z', '--diff-filter=ACMRT', 'HEAD^..HEAD']));
   }
 }
 addPaths(runGit(['diff', '--name-only', '-z', '--diff-filter=ACMRT', 'HEAD']));
