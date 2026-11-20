@@ -193,7 +193,7 @@ export function PianoKeyboard({
         onScroll={(event) => onScrollLeftChange?.(event.currentTarget.scrollLeft)}
         className={cn('h-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-color:rgb(120_113_108/60%)_transparent] [scrollbar-width:thin] touch-pan-x', zoom === undefined ? 'scroll-smooth snap-x snap-proximity' : 'scroll-auto snap-none')}
       >
-        <div style={zoom === undefined ? undefined : { width: 'calc(52 * var(--piano-white-key-width) + 8px)', minWidth: 0 }} className={cn('relative box-border h-full p-1', fitToWidth ? 'w-full' : 'min-w-[1400px] sm:min-w-[2200px]')}>
+        <div style={zoom === undefined ? undefined : { width: 'calc(52 * var(--piano-white-key-width))', minWidth: 0 }} className={cn('relative box-border h-full', zoom === undefined ? 'p-1' : 'p-0', fitToWidth ? 'w-full' : 'min-w-[1400px] sm:min-w-[2200px]')}>
           <div className="flex h-full">
             {whiteKeys.map((midi) => {
               const active = isActive(midi);
@@ -272,7 +272,7 @@ export function PianoKeyboard({
             const center = centerNotes.includes(midi);
             const greyed = !active && (preview || (hint && guided) || played);
             const classNames = cn(
-              cn('group/piano-key absolute top-1 z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-linear-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]', active ? primaryPianoKeyHover : greyed ? greyBlackPianoKeyHover : blackPianoKeyHover),
+              cn('group/piano-key absolute z-10 h-[61%] -translate-x-1/2 rounded-b-[2px] border border-black bg-linear-to-b from-zinc-700 via-zinc-900 to-black shadow-lg transition-none sm:rounded-b-[3px]', zoom === undefined ? 'top-1' : 'top-0', active ? primaryPianoKeyHover : greyed ? greyBlackPianoKeyHover : blackPianoKeyHover),
               interactive &&
                 'cursor-pointer p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300',
               preview && !active &&

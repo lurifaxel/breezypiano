@@ -8,8 +8,8 @@ import type { CSSProperties } from 'react';
 function ZoomableGlobalPiano() {
   const { dockRef, zoom } = useGlobalPianoZoom();
   return <div data-app-shell className="min-h-96" style={{ '--global-piano-zoom': zoom } as CSSProperties}>
-    <div ref={dockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 px-2 sm:px-3">
-      <PianoKeyboard activeNotes={[]} interactive onToggleNote={() => {}} ariaLabel="Global piano keyboard" zoom={zoom} />
+    <div ref={dockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0">
+      <PianoKeyboard activeNotes={[]} interactive onToggleNote={() => {}} ariaLabel="Global piano keyboard" className="rounded-none border-0 shadow-none" zoom={zoom} />
     </div>
   </div>;
 }

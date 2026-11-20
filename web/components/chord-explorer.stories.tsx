@@ -175,6 +175,10 @@ export const GlobalPianoFit: Story = {
     const last = viewport.querySelector<HTMLElement>('[data-midi="108"]')!;
     await waitFor(() => expect(last.getBoundingClientRect().right, 'GLOBAL-KEYBOARD-010: all 88 keys fit').toBeLessThanOrEqual(viewport.getBoundingClientRect().right));
     const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]')!;
+    const first = viewport.querySelector<HTMLElement>('[data-midi="21"]')!;
+    await expect(Math.abs(first.getBoundingClientRect().left - dock.getBoundingClientRect().left), 'GLOBAL-KEYBOARD-012: piano starts at the dock edge').toBeLessThan(1);
+    await expect(Math.abs(last.getBoundingClientRect().right - dock.getBoundingClientRect().right), 'GLOBAL-KEYBOARD-012: fitted piano ends at the dock edge').toBeLessThan(1);
+    await expect(Math.abs(first.getBoundingClientRect().top - dock.getBoundingClientRect().top), 'GLOBAL-KEYBOARD-012: piano fills the dock vertically').toBeLessThan(1);
     const width = viewport.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().width;
     const height = dock.getBoundingClientRect().height;
     viewport.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -200, clientX: viewport.getBoundingClientRect().left + viewport.clientWidth / 2, bubbles: true, cancelable: true }));

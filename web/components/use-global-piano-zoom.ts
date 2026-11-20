@@ -24,7 +24,7 @@ export function useGlobalPianoZoom() {
       const parsed = stored === null ? null : Number(stored);
       if (parsed !== null && Number.isFinite(parsed) && parsed > 0) saved = parsed;
     } catch { /* Storage is optional. */ }
-    const dimensions = () => ({ width: Math.max(1, viewport.clientWidth - 10), keyWidth: key.getBoundingClientRect().width / (Number(getComputedStyle(key).getPropertyValue('--global-piano-zoom')) || 1) });
+    const dimensions = () => ({ width: Math.max(1, viewport.clientWidth), keyWidth: key.getBoundingClientRect().width / (Number(getComputedStyle(key).getPropertyValue('--global-piano-zoom')) || 1) });
     const apply = (value: number, anchor: number, persist: boolean) => {
       const { width, keyWidth } = dimensions();
       if (!width || !keyWidth) return;

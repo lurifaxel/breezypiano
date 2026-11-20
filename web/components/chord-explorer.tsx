@@ -4926,7 +4926,7 @@ export function ChordExplorer({
         activityUserId={activityUserId}
         onReadCapability={readCapability}
       />
-      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-teal-300/20 bg-zinc-950 px-2 pt-1 pb-0 backdrop-blur-xl sm:px-3 sm:pt-1 sm:pb-0">
+      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 bg-zinc-950">
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} keyboardZoom={globalPianoZoom} /> : null}
         <PianoKeyboard
           zoom={globalPianoZoom}
@@ -4946,7 +4946,7 @@ export function ChordExplorer({
           interactive
           onToggleNote={toggleSelectedKey}
           showNoteNames={showNoteNames}
-          className="h-24 rounded-lg sm:h-32 lg:h-36"
+          className="h-24 rounded-none border-0 shadow-none sm:h-32 lg:h-36"
         />
       </div>
       {shouldShowNewSongShortcut(activeView) ? <Button type="button" className={`fixed bottom-52 left-5 z-40 rounded-full bg-amber-400 px-4 text-zinc-950 shadow-[0_8px_28px_rgb(245_158_11/30%)] transition-all duration-300 ease-out hover:bg-amber-300 lg:hidden ${sidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-24 pointer-events-none opacity-0'}`} onClick={() => { setActiveView('songs-create'); setSidebarOpen(false); }}><Plus /> New song</Button> : null}
