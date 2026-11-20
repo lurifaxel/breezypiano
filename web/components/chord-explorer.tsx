@@ -3655,7 +3655,7 @@ export function ChordExplorer({
       return done();
     }
     if (action.type === 'reorder_song_in_group') {
-      if (!songGroups.some((group) => group.songIds.includes(action.songId) && group.songIds.includes(action.targetSongId))) return fail('Both songs must be in the same group');
+      if (!songs.some((item) => item.id === action.songId) || !songs.some((item) => item.id === action.targetSongId) || !songGroups.some((group) => group.songIds.includes(action.targetSongId))) return fail('The requested song or target group was not found');
       groupSongs(action.songId, action.targetSongId, action.position === 'after');
       return done();
     }
@@ -3716,10 +3716,10 @@ export function ChordExplorer({
   const groupSongs = (sourceSongId: string, targetSongId: string, after?: boolean) => {
     if (sourceSongId === targetSongId) return;
     const targetGroup = songGroups.find((group) => group.songIds.includes(targetSongId));
-    if (targetGroup && targetGroup.songIds.includes(sourceSongId) && after !== undefined) {
+    if (targetGroup && after !== undefined) {
       setSongGroups((current) => current.map((group) => {
-        if (group.id !== targetGroup.id) return group;
         const songIds = group.songIds.filter((id) => id !== sourceSongId);
+        if (group.id !== targetGroup.id) return { ...group, songIds };
         songIds.splice(songIds.indexOf(targetSongId) + (after ? 1 : 0), 0, sourceSongId);
         return { ...group, songIds };
       }));
@@ -3797,7 +3797,7 @@ export function ChordExplorer({
   ];
 
   const displayedView = activeView === 'settings' ? settingsReturnView : activeView;
-  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song relative flex w-full items-center rounded-lg ${songDropPreview?.songId === song.id ? songDropPreview.after ? 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary' : 'after:absolute after:inset-x-0 after:top-0 after:h-0.5 after:bg-primary' : ''} ${displayedView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => { setDraggedSongId(null); setSongDropPreview(null); }} onDragOver={(event) => { event.preventDefault(); const group = songGroups.find((item) => item.songIds.includes(song.id)); if (draggedSongId && draggedSongId !== song.id && group?.songIds.includes(draggedSongId)) { const bounds = event.currentTarget.getBoundingClientRect(); setSongDropPreview({ songId: song.id, after: event.clientY >= bounds.top + bounds.height / 2 }); } else setSongDropPreview(null); }} onDragLeave={() => setSongDropPreview(null)} onDrop={(event) => { event.stopPropagation(); const bounds = event.currentTarget.getBoundingClientRect(); if (draggedSongId) groupSongs(draggedSongId, song.id, event.clientY >= bounds.top + bounds.height / 2); setSongDropPreview(null); }}>
+  const renderSongMenuItem = (song: Song) => <div key={song.id} className={`group/song relative flex w-full items-center rounded-lg ${songDropPreview?.songId === song.id ? songDropPreview.after ? 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary' : 'after:absolute after:inset-x-0 after:top-0 after:h-0.5 after:bg-primary' : ''} ${displayedView === 'songs' && selectedSongId === song.id ? 'bg-white/10' : 'hover:bg-white/5'}`} draggable onPointerDown={(event) => event.stopPropagation()} onDragStart={() => setDraggedSongId(song.id)} onDragEnd={() => { setDraggedSongId(null); setSongDropPreview(null); }} onDragOver={(event) => { event.preventDefault(); const group = songGroups.find((item) => item.songIds.includes(song.id)); if (draggedSongId && draggedSongId !== song.id && group) { const bounds = event.currentTarget.getBoundingClientRect(); setSongDropPreview({ songId: song.id, after: event.clientY >= bounds.top + bounds.height / 2 }); } else setSongDropPreview(null); }} onDragLeave={() => setSongDropPreview(null)} onDrop={(event) => { event.stopPropagation(); const bounds = event.currentTarget.getBoundingClientRect(); if (draggedSongId) groupSongs(draggedSongId, song.id, event.clientY >= bounds.top + bounds.height / 2); setSongDropPreview(null); }}>
     <button type="button" aria-current={displayedView === 'songs' && selectedSongId === song.id ? 'page' : undefined} onClick={() => { setActiveView('songs'); setSelectedSongId(song.id); setSidebarOpen(false); }} className={`min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-xs ${displayedView === 'songs' && selectedSongId === song.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}><span className="block truncate">{song.title}</span>{song.artist ? <span className="block truncate text-[0.7rem] text-muted-foreground/70">By {song.artist}</span> : null}</button>
     <button type="button" aria-label={`Delete ${song.title}`} onClick={() => requestSongDeletion(song.id)} className="mr-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-red-300 focus-visible:opacity-100 group-hover/song:opacity-100"><Trash2 className="size-3.5" /></button>
   </div>;

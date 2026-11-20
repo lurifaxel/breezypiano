@@ -719,5 +719,5 @@ AI-VOICE-008/009 archive, production exclusion, and retention behavior is assert
 - NAV-SONG-GROUP-002: Empty song groups remain visible until deleted.
 - NAV-SONG-GROUP-003: The AI coach can remove a song from its group.
 - NAV-SONG-GROUP-004: Renaming selects the full group name and preserves its normal appearance; blurring saves the edited name.
-- NAV-SONG-GROUP-005: Dragging a song above or below another song in the same group shows an insertion marker and places it at that position.
-- NAV-SONG-GROUP-006: The AI coach can move a song before or after another song in the same group.
+- NAV-SONG-GROUP-005: Dragging any song above or below a grouped song shows an insertion marker and places it at that position.
+- NAV-SONG-GROUP-006: The AI coach can move a song before or after any grouped song.
