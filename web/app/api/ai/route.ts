@@ -43,6 +43,18 @@ const isAiRequest = (value: unknown): value is AiRequest => {
   return hasMessages || hasToolOutputs;
 };
 
+const providerFailureResponse = async (upstream: Response, body: AiRequest, managed: boolean) => {
+  const detail = await upstream.text();
+  const failure = describeAiHttpFailure(upstream.status, detail);
+  const metadata = createAiRequestFailureMetadata(failure);
+  const reference = upstream.status >= 500
+    ? reportAppError(new Error('AI provider request failed.'), { feature: 'ai', operation: 'chat', stage: 'provider', status: upstream.status, errorCode: failure.code, reason: failure.type })
+    : undefined;
+  const hasImage = body.messages?.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')) ?? false;
+  const message = describeAiHttpError(upstream.status || 502, detail, { managed, hasImage });
+  return Response.json({ error: `${message}${reference ? ` Reference: ${reference}.` : ''}`, code: metadata.errorCode, type: metadata.errorType }, { status: upstream.status || 502 });
+};
+
 export async function POST(request: Request) {
   let body: unknown;
   try {
@@ -71,16 +83,7 @@ export async function POST(request: Request) {
   }
 
   if (!upstream.ok || !upstream.body) {
-    const detail = await upstream.text();
-    const failure = describeAiHttpFailure(upstream.status, detail);
-    const metadata = createAiRequestFailureMetadata(failure);
-    let reference: string | undefined;
-    if (upstream.status >= 500) {
-      reference = reportAppError(new Error('AI provider request failed.'), { feature: 'ai', operation: 'chat', stage: 'provider', status: upstream.status, errorCode: failure.code, reason: failure.type });
-    }
-    const hasImage = body.messages?.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'input_image')) ?? false;
-    const message = describeAiHttpError(upstream.status || 502, detail, { managed: resolved.access!.managed, hasImage });
-    return Response.json({ error: `${message}${reference ? ` Reference: ${reference}.` : ''}`, code: metadata.errorCode, type: metadata.errorType }, { status: upstream.status || 502 });
+    return providerFailureResponse(upstream, body, resolved.access!.managed);
   }
 
   if (upstream.headers.get('x-voice-routing-capability-gap') === 'missing_capability') {

@@ -192,22 +192,36 @@ const field = (error: object, key: string) => {
 
 const errorObject = (error: unknown): object | null => error !== null && typeof error === 'object' ? error : null;
 
+const formatErrorCause = (cause: object) => {
+  const name = field(cause, 'name');
+  const code = field(cause, 'code');
+  const message = safeErrorText(field(cause, 'message'));
+  const status = field(cause, 'status') ?? field(cause, 'statusCode');
+  const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
+  const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
+  return `${label}${message ? `: ${message}` : ''}${safeCode ? ` (${safeCode}${typeof status === 'number' ? `, ${status}` : ''})` : ''}`;
+};
+
 const errorCauseSummary = (error: unknown) => {
   const causes: string[] = [];
   const root = errorObject(error);
   let cause = root ? field(root, 'cause') : undefined;
   for (let depth = 0; depth < 3 && cause && typeof cause === 'object'; depth += 1) {
-    const name = field(cause, 'name');
-    const code = field(cause, 'code');
-    const message = safeErrorText(field(cause, 'message'));
-    const status = field(cause, 'status') ?? field(cause, 'statusCode');
-    const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
-    const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
-    causes.push(`${label}${message ? `: ${message}` : ''}${safeCode ? ` (${safeCode}${typeof status === 'number' ? `, ${status}` : ''})` : ''}`);
+    causes.push(formatErrorCause(cause));
     cause = field(cause, 'cause');
   }
   return causes.length ? safeErrorText(causes.join(' <- ')) : undefined;
 };
+
+const accountErrorDetails = (original: object | null, code: unknown) => ({
+  errorConstraint: code === '23505' && original
+    ? field(original, 'message')?.toString().match(/violates unique constraint "([A-Za-z_][A-Za-z0-9_]{0,62})"/)?.[1]
+    : undefined,
+  errorMessage: original ? safeErrorText(field(original, 'message')) : undefined,
+  errorDetails: original ? safeErrorText(field(original, 'details')) : undefined,
+  errorHint: original ? safeErrorText(field(original, 'hint')) : undefined,
+  errorCause: errorCauseSummary(original),
+});
 
 export const createAppErrorReporter = (capture: (error: Error, context: Record<string, unknown>) => string | undefined) =>
   (error: unknown, context: Record<string, unknown>) => {
@@ -221,20 +235,13 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
     const errorStatus = typeof status === 'number' ? status : contextStatus;
     const includeDetails = context.feature === 'account' && context.operation === 'sync';
     const includeStatus = includeDetails || (context.feature === 'ai-coach' && context.operation === 'chat');
-    const constraint = code === '23505' && original
-      ? field(original, 'message')?.toString().match(/violates unique constraint "([A-Za-z_][A-Za-z0-9_]{0,62})"/)?.[1]
-      : undefined;
     const safeContext = sanitizeSentryContext({
       feature: 'app', operation: 'operation', stage: 'handled',
       ...context,
       errorName: name,
       errorCode: typeof code === 'string' ? code : typeof contextCode === 'string' ? contextCode : undefined,
       errorStatus: includeStatus && typeof errorStatus === 'number' ? errorStatus : undefined,
-      errorConstraint: includeDetails ? constraint : undefined,
-      errorMessage: includeDetails && original ? safeErrorText(field(original, 'message')) : undefined,
-      errorDetails: includeDetails && original ? safeErrorText(field(original, 'details')) : undefined,
-      errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
-      errorCause: includeDetails ? errorCauseSummary(error) : undefined,
+      ...(includeDetails ? accountErrorDetails(original, code) : {}),
     });
     return capture(sanitizedError(error, safeContext), safeContext);
   };

@@ -118,26 +118,28 @@ export const sanitizeAiStream = (body: ReadableStream<Uint8Array>, onCapabilityG
   let buffer = '';
   const capabilityCalls = new Set<string>();
   const capabilityCallAliases = new Map<string, string>();
+  const recordCapabilityCall = (event: AiStreamEvent) => {
+    const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
+    const callId = item?.call_id ?? item?.id;
+    if (item?.type === 'function_call' && item.name === 'report_capability_gap' && callId) {
+      capabilityCalls.add(callId);
+      if (item.id && item.call_id) capabilityCallAliases.set(item.id, item.call_id);
+    }
+  };
+  const reportCapabilityCall = (event: AiStreamEvent) => {
+    const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : '';
+    const callId = capabilityCallAliases.get(eventCallId) ?? eventCallId;
+    if (capabilityCalls.has(callId) && typeof event.arguments === 'string') {
+      try { onCapabilityGap?.(JSON.parse(event.arguments)); } catch { /* malformed model output is not a report */ }
+    }
+  };
   const sanitizeFrame = (frame: string) => {
     const data = frame.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n').trim();
     if (!data || data === '[DONE]') return `${frame}\n\n`;
     try {
       const event = JSON.parse(data) as AiStreamEvent;
-      if (event.type === 'response.output_item.added') {
-        const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
-        const callId = item?.call_id ?? item?.id;
-        if (item?.type === 'function_call' && item.name === 'report_capability_gap' && callId) {
-          capabilityCalls.add(callId);
-          if (item.id && item.call_id) capabilityCallAliases.set(item.id, item.call_id);
-        }
-      }
-      if (event.type === 'response.function_call_arguments.done') {
-        const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : '';
-        const callId = capabilityCallAliases.get(eventCallId) ?? eventCallId;
-        if (capabilityCalls.has(callId) && typeof event.arguments === 'string') {
-          try { onCapabilityGap?.(JSON.parse(event.arguments)); } catch { /* malformed model output is not a report */ }
-        }
-      }
+      if (event.type === 'response.output_item.added') recordCapabilityCall(event);
+      if (event.type === 'response.function_call_arguments.done') reportCapabilityCall(event);
       return `data: ${JSON.stringify(sanitizeAiStreamEvent(event))}\n\n`;
     } catch {
       return `${frame}\n\n`;
