@@ -53,12 +53,12 @@ export function SidebarAccountMenu({
     <div data-testid="sidebar-account-menu" className="mt-auto border-t border-white/8 pt-1 pb-1">
       <DropdownMenu defaultOpen={defaultOpen}>
         {signedIn ? (
-          <DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} title={`${label} · ${plan}`} className={`h-11 w-full justify-start gap-2 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />}>
+          <DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} title={`${label} · ${plan}`} className={`relative top-3 h-11 w-full justify-start gap-2 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />}>
             <AccountTriggerContents collapsed={collapsed} label={label} plan={plan} firstName={firstName} signedIn />
           </DropdownMenuTrigger>
         ) : (
           <Tooltip>
-            <TooltipTrigger render={<DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} aria-describedby="account-backup-warning-tooltip" className={`h-11 w-full justify-start gap-2 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />} />}>
+          <TooltipTrigger render={<DropdownMenuTrigger render={<Button type="button" variant="ghost" aria-label={`Account: ${label}, ${plan}`} aria-describedby="account-backup-warning-tooltip" className={`relative top-3 h-11 w-full justify-start gap-2 rounded-xl px-2 text-left hover:bg-white/[0.06] aria-expanded:bg-white/10 aria-expanded:text-foreground ${collapsed ? 'lg:justify-center' : ''}`} data-testid="sidebar-account-trigger" />} />}>
               <AccountTriggerContents collapsed={collapsed} label={label} plan={plan} firstName={firstName} signedIn={false} />
             </TooltipTrigger>
             <TooltipContent id="account-backup-warning-tooltip" role="tooltip" side="top" className="max-w-64 whitespace-normal text-left">{browserBackupWarning}</TooltipContent>

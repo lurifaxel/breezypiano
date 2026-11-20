@@ -44,7 +44,7 @@
 - GLOBAL-KEYBOARD-009: The visible keyboard range can be both horizontally scrolled and recentered around selected notes.
 - GLOBAL-KEYBOARD-010: The keyboard starts with the full A0–C8 range visible, unless a saved zoom is available.
 - GLOBAL-KEYBOARD-011: The landing page does not display the authenticated app keyboard.
-- GLOBAL-KEYBOARD-012: The global piano has a small themed surround and a square outer frame. It does not display a played chord or key label.
+- GLOBAL-KEYBOARD-012: The global piano has an even themed surround, a visible top border, and a square outer frame. It does not display a played chord or key label.
 - GLOBAL-KEYBOARD-013: The sidebar Settings button has equal small spacing above its divider and below the global piano dock.
 - GLOBAL-KEYBOARD-014: The open AI coach panel ends flush with the top edge of the global piano dock.
 - GLOBAL-KEYBOARD-015: The sidebar account control sits just above the global piano dock with only a small gap.
@@ -52,7 +52,7 @@
 - GLOBAL-KEYBOARD-017: Hovering a primary highlighted white or black key strengthens its primary color in global, AI chat, and chord overview pianos.
 - GLOBAL-KEYBOARD-018: Pinching or Ctrl-scrolling scales key width and height up to 200%, preserving notes under the gesture.
 - GLOBAL-KEYBOARD-019: The minimum zoom fits the entire piano at the current viewport width; resizing clamps smaller zooms to this minimum.
-- GLOBAL-KEYBOARD-020: Global piano zoom persists in the browser independently from chords overview zoom.
+- GLOBAL-KEYBOARD-020: Global piano zoom persists in browser storage independently from chords overview zoom and is restored without a full-size flash.
 - GLOBAL-KEYBOARD-021: Voice can enlarge, shrink, or reset global piano zoom; reset fits the whole piano.
 - GLOBAL-KEYBOARD-022: The piano dock and surrounding content resize with the piano, and falling notes remain aligned with their piano keys.
 - GLOBAL-KEYBOARD-023: [manual] Pinch gestures work on Mac and Windows trackpads and mobile touchscreens without zooming the page.

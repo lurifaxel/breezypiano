@@ -4927,7 +4927,7 @@ export function ChordExplorer({
         activityUserId={activityUserId}
         onReadCapability={readCapability}
       />
-      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 bg-[var(--piano-dock-background,var(--background))] px-2 pt-1 sm:px-3">
+      <div ref={globalPianoDockRef} data-testid="global-piano-dock" className="fixed inset-x-0 bottom-0 z-50 border-t border-foreground/15 bg-[var(--piano-dock-background,var(--background))] p-2 sm:p-3">
         {isFallingNotesView && selectedSong ? <SongNoteTimeline song={selectedSong} playing={Boolean(songGuidePlaying[selectedSong.id])} guided={Boolean(songGuidePlaying[selectedSong.id])} playedNotes={midiHeldNotes} playbackFrame={songGuidePlaying[selectedSong.id] ? selectedSongPlaybackFrame : undefined} keyboardAligned keyboardScrollLeft={globalKeyboardScrollLeft} keyboardZoom={globalPianoZoom} /> : null}
         <PianoKeyboard
           zoom={globalPianoZoom}

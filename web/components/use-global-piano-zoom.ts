@@ -3,11 +3,23 @@ import { clampPianoZoom, pianoFitZoom, pianoZoomAfterResize, pianoZoomScrollLeft
 
 const storageKey = 'breezypiano-global-piano-zoom';
 
+function readStoredZoom() {
+  try {
+    const stored = typeof window === 'undefined' ? null : window.localStorage.getItem(storageKey);
+    const zoom = stored === null ? 1 : Number(stored);
+    return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  } catch { return 1; }
+}
+
+function hasStoredZoom() {
+  try { return window.localStorage.getItem(storageKey) !== null; } catch { return false; }
+}
+
 export function useGlobalPianoZoom() {
   const dockRef = useRef<HTMLDivElement>(null);
-  const zoomRef = useRef(1);
+  const [zoom, setZoom] = useState(readStoredZoom);
+  const zoomRef = useRef(zoom);
   const fitRef = useRef(1);
-  const [zoom, setZoom] = useState(1);
   const changeRef = useRef<(operation: 'in' | 'out' | 'reset') => void>(() => {});
 
   useEffect(() => {
@@ -18,12 +30,7 @@ export function useGlobalPianoZoom() {
     let initialized = false;
     let pendingScroll: number | null = null;
     let scrollFrame = 0;
-    let saved: number | null = null;
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      const parsed = stored === null ? null : Number(stored);
-      if (parsed !== null && Number.isFinite(parsed) && parsed > 0) saved = parsed;
-    } catch { /* Storage is optional. */ }
+    const saved = readStoredZoom();
     const dimensions = () => ({ width: Math.max(1, viewport.clientWidth), keyWidth: key.getBoundingClientRect().width / (Number(getComputedStyle(key).getPropertyValue('--global-piano-zoom')) || 1) });
     const apply = (value: number, anchor: number, persist: boolean) => {
       const { width, keyWidth } = dimensions();
@@ -41,7 +48,7 @@ export function useGlobalPianoZoom() {
       const { width, keyWidth } = dimensions();
       if (!width || !keyWidth) return;
       const nextFit = pianoFitZoom(width, keyWidth);
-      const next = initialized ? pianoZoomAfterResize(zoomRef.current, fitRef.current, nextFit) : saved ?? nextFit;
+      const next = initialized ? pianoZoomAfterResize(zoomRef.current, fitRef.current, nextFit) : (hasStoredZoom() ? saved : nextFit);
       fitRef.current = nextFit;
       initialized = true;
       apply(next, viewport.clientWidth / 2, false);
