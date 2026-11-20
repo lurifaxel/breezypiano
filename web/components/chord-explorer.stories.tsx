@@ -195,7 +195,7 @@ const pianoSurroundStory = (color: string): Story => ({
   play: async ({ canvasElement }) => {
     const dock = canvasElement.querySelector<HTMLElement>('[data-testid="global-piano-dock"]')!;
     await waitFor(() => expect(getComputedStyle(dock).backgroundColor).toBe(color));
-    await expect(getComputedStyle(dock).paddingTop).toBe('4px');
+    await expect(getComputedStyle(dock).paddingTop).toBe(getComputedStyle(dock).paddingLeft);
   },
 });
 
@@ -214,7 +214,7 @@ export const GlobalPianoFit: Story = {
     const inset = parseFloat(getComputedStyle(dock).paddingLeft);
     await expect(Math.abs(first.getBoundingClientRect().left - dock.getBoundingClientRect().left - inset), 'GLOBAL-KEYBOARD-012: piano has the themed inset').toBeLessThan(1);
     await expect(Math.abs(dock.getBoundingClientRect().right - last.getBoundingClientRect().right - inset), 'GLOBAL-KEYBOARD-012: fitted piano has equal side insets').toBeLessThan(1);
-    await expect(Math.abs(first.getBoundingClientRect().top - dock.getBoundingClientRect().top - 4), 'GLOBAL-KEYBOARD-012: piano has a small top inset').toBeLessThan(1);
+    await expect(Math.abs(first.getBoundingClientRect().top - dock.getBoundingClientRect().top - inset - parseFloat(getComputedStyle(dock).borderTopWidth)), 'GLOBAL-KEYBOARD-012: piano has a small top inset').toBeLessThan(1);
     const width = viewport.querySelector<HTMLElement>('[data-midi="60"]')!.getBoundingClientRect().width;
     const height = dock.getBoundingClientRect().height;
     viewport.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -200, clientX: viewport.getBoundingClientRect().left + viewport.clientWidth / 2, bubbles: true, cancelable: true }));

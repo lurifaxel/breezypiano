@@ -56,9 +56,9 @@ export const GlobalPianoZoom: Story = {
 
 export const GlobalPianoRestoresSavedZoom: Story = {
   render: () => <ZoomableGlobalPiano />,
-  beforeEach: () => { window.localStorage.setItem('breezypiano-global-piano-zoom', '0.5'); },
+  beforeEach: () => { window.localStorage.setItem('breezypiano-global-piano-zoom', '1.2'); },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-app-shell]')?.getAttribute('style'), 'GLOBAL-KEYBOARD-020: saved zoom is applied on initial render').toContain('--global-piano-zoom: 0.5'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-app-shell]')?.getAttribute('style'), 'GLOBAL-KEYBOARD-020: saved zoom is applied on initial render').toContain('--global-piano-zoom: 1.2'));
   },
 };
 

@@ -2392,7 +2392,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   };
 
   if (!open) return <>
-    <Button type="button" variant="outline" size="icon" className="fixed bottom-52 right-5 z-40 size-12 rounded-full border-primary/40 !bg-primary !text-primary-foreground shadow-xl hover:!bg-primary/90" onClick={() => setOpen(true)} aria-label={`${listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}${busy ? ' AI coach is working.' : ''}`} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}{busy ? <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3 animate-spin rounded-full border-2 border-amber-200 border-t-transparent" /> : null}</Button>
+    <Button type="button" variant="outline" size="icon" className="fixed bottom-[calc(var(--global-piano-dock-height)_+_1rem)] right-5 z-40 size-12 rounded-full border-primary/40 !bg-primary !text-primary-foreground shadow-xl hover:!bg-primary/90" onClick={() => setOpen(true)} aria-label={`${listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}${busy ? ' AI coach is working.' : ''}`} title={listening ? 'Open AI coach. Dictation is active.' : 'Open AI coach'}><MessageCircle className={listening ? 'size-4' : undefined} />{listening ? <Mic className="size-3.5" aria-hidden="true" /> : null}{busy ? <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3 animate-spin rounded-full border-2 border-amber-200 border-t-transparent" /> : null}</Button>
   </>;
 
   return <>

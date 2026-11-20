@@ -54,7 +54,7 @@
 - GLOBAL-KEYBOARD-019: The minimum zoom fits the entire piano at the current viewport width; resizing clamps smaller zooms to this minimum.
 - GLOBAL-KEYBOARD-020: Global piano zoom persists in browser storage independently from chords overview zoom and is restored without a full-size flash.
 - GLOBAL-KEYBOARD-021: Voice can enlarge, shrink, or reset global piano zoom; reset fits the whole piano.
-- GLOBAL-KEYBOARD-022: The piano dock and surrounding content resize with the piano, and falling notes remain aligned with their piano keys.
+- GLOBAL-KEYBOARD-022: The piano dock and surrounding content resize with the piano, falling notes remain aligned with their piano keys, and the runway leaves room for song controls.
 - GLOBAL-KEYBOARD-023: [manual] Pinch gestures work on Mac and Windows trackpads and mobile touchscreens without zooming the page.
 
 ## Theme surfaces

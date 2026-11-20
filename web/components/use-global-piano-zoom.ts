@@ -17,7 +17,7 @@ function hasStoredZoom() {
 
 export function useGlobalPianoZoom() {
   const dockRef = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(readStoredZoom);
+  const [zoom, setZoom] = useState(1);
   const [ready, setReady] = useState(false);
   const zoomRef = useRef(zoom);
   const fitRef = useRef(1);
