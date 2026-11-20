@@ -40,15 +40,15 @@ type PendingChoice = { userId: string; browser: AccountData; account: AccountDat
 const emptyAccountData = (): AccountData => ({ pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {} });
 const providerName: Record<OAuthProvider, string> = { google: 'Google', azure: 'Microsoft', apple: 'Apple' };
 
-const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCode: string, errorMessage: string) => {
+const reportOAuthFailure = (attempt: OAuthAttempt | null, stage: string, errorCode: string) => {
   const provider = attempt?.provider ?? 'unknown';
   const context = {
     feature: 'account', operation: 'sign-in', stage, provider, errorCode,
+    oauthAttemptPresent: Boolean(attempt),
     ...(attempt ? { requestId: attempt.flowId } : {}),
   };
-  const reference = reportAppError(new Error(errorMessage), { ...context, errorMessage });
-  logAppEvent('account.sign_in.failed', { ...context, errorMessage }, 'error');
-  return reference;
+  logAppEvent('account.sign_in.failed', context, 'error');
+  return reportAppError(new Error(`OAuth ${stage} failed.`), context);
 };
 
 export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats, onAccountModeChange, persistenceMode = 'browser', onAccountReadyChange, onSpotifyEligibilityChange, onReset, onRequestSignIn, onAccountSummaryChange, onOAuthCallbackError, onSignOut, onSignInComplete }: Props) {
@@ -141,22 +141,16 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
   const activateAccount = useCallback(async (userId: string, account: AccountData, discardLocalActivity = true, browserBackup = account, clearBrowserData = true, afterCleanup?: () => Promise<void>) => {
     if (currentUserId.current !== userId) return;
     latest.current.onAccountModeChange?.('account');
+    const restoreBrowserBackup = async () => {
+      if (clearBrowserData) await restoreBrowserData(browserBackup);
+    };
     try {
       if (clearBrowserData) await clearBrowserPersistence();
-      if (currentUserId.current !== userId) {
-        if (clearBrowserData) await restoreBrowserData(browserBackup);
-        return;
-      }
+      if (currentUserId.current !== userId) { await restoreBrowserBackup(); return; }
       if (discardLocalActivity) await clearLocalPracticeActivity();
-      if (currentUserId.current !== userId) {
-        if (clearBrowserData) await restoreBrowserData(browserBackup);
-        return;
-      }
+      if (currentUserId.current !== userId) { await restoreBrowserBackup(); return; }
       await afterCleanup?.();
-      if (currentUserId.current !== userId) {
-        if (clearBrowserData) await restoreBrowserData(browserBackup);
-        return;
-      }
+      if (currentUserId.current !== userId) { await restoreBrowserBackup(); return; }
     } catch (error) {
       if (currentUserId.current !== userId) {
         if (clearBrowserData) await restoreBrowserData(browserBackup).catch((restoreError) => reportAppError(restoreError, { feature: 'account', operation: 'sync', stage: 'browser-restore' }));
@@ -185,6 +179,27 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
 
   const saveAndActivate = useCallback(async (id: string, account: AccountData, message: string, discardLocalActivity = true, browserBackup = account, completeCarryover = false, clearBrowserData = false, preserveExistingChats = false) => {
     if (!supabase || currentUserId.current !== id) return;
+    const recordFailure = async (error: unknown) => {
+      if (currentUserId.current !== id) return;
+      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'save' });
+      failedSnapshot.current = { userId: id, data: account, preserveExistingChatsOnReplace: preserveExistingChats };
+      setHasFailedSnapshot(true);
+      setAccountSyncFailed(true);
+      if (error instanceof AccountSnapshotConflictError) {
+        setAccountConflict(true);
+        setStatus('Account data changed since this device last synced. Choose which version to keep.');
+        logAppEvent('account.sync.conflict_detected', { feature: 'account', operation: 'sync', stage: 'save' }, 'warn');
+        await writePendingAccountSnapshot(id, buildSyncSnapshot(account));
+        latest.current.onAccountModeChange?.('browser');
+        throw error;
+      }
+      const saved = await writePendingAccountSnapshot(id, buildSyncSnapshot(account));
+      latest.current.onAccountModeChange?.('browser');
+      setStatus(`${saved
+        ? 'Account sync failed. Your browser data remains available. Retry when connected.'
+        : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.'}${reference ? ` Reference: ${reference}.` : ''}`);
+      throw error;
+    };
     try {
       const normalized = await saveAccountData(supabase, id, buildSyncSnapshot(account), preserveExistingChats);
       if (currentUserId.current !== id) return;
@@ -207,25 +222,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setAccountSyncFailed(false);
       setStatus(message);
     } catch (error) {
-      if (currentUserId.current !== id) return;
-      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'save' });
-      failedSnapshot.current = { userId: id, data: account, preserveExistingChatsOnReplace: preserveExistingChats };
-      setHasFailedSnapshot(true);
-      setAccountSyncFailed(true);
-      if (error instanceof AccountSnapshotConflictError) {
-        setAccountConflict(true);
-        setStatus('Account data changed since this device last synced. Choose which version to keep.');
-        logAppEvent('account.sync.conflict_detected', { feature: 'account', operation: 'sync', stage: 'save' }, 'warn');
-        await writePendingAccountSnapshot(id, buildSyncSnapshot(account));
-        latest.current.onAccountModeChange?.('browser');
-        throw error;
-      }
-      const saved = await writePendingAccountSnapshot(id, buildSyncSnapshot(account));
-      latest.current.onAccountModeChange?.('browser');
-      setStatus(`${saved
-        ? 'Account sync failed. Your browser data remains available. Retry when connected.'
-        : 'Account sync failed, and a recovery copy could not be saved. Your existing browser data remains available.'}${reference ? ` Reference: ${reference}.` : ''}`);
-      throw error;
+      await recordFailure(error);
     }
   }, [activateAccount, supabase]);
 
@@ -308,12 +305,14 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setStatus(`Your carryover choice could not be saved. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
       return;
     }
-    logAppEvent('account.sync.carryover_choice', { feature: 'account', operation: 'sync', stage: 'carryover-choice', decision: savedChoice.decision });
-    if (savedChoice.decision === 'skip' || savedChoice.completed) {
+    const choiceResult = savedChoice;
+    const selectedBrowser = freshBrowser;
+    logAppEvent('account.sync.carryover_choice', { feature: 'account', operation: 'sync', stage: 'carryover-choice', decision: choiceResult.decision });
+    const activateExistingChoice = async () => {
       try {
-        const account = savedChoice.completed ? await loadAccountData(supabase, pending.userId) : pending.account;
+        const account = choiceResult.completed ? await loadAccountData(supabase, id) : pending.account;
         if (currentUserId.current !== id) return;
-        await activateAccount(id, account ?? emptyAccountData(), false, freshBrowser, false);
+        await activateAccount(id, account ?? emptyAccountData(), false, selectedBrowser, false);
         if (currentUserId.current !== id) return;
         setPending(null);
         setStatus('Account data loaded.');
@@ -322,24 +321,27 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'activate' });
         setStatus(`Account data could not be loaded. Retry the choice.${reference ? ` Reference: ${reference}.` : ''}`);
       }
-      return;
-    }
-    const selected = mergeAccountData(freshBrowser, pending.account, 'account');
-    try {
-      await syncLocalActivity(pending.userId, freshBrowser.activityEventCount ?? 0);
-      if (currentUserId.current !== id) return;
-    } catch (error) {
-      if (currentUserId.current !== id) return;
-      const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'activity-import' });
-      setAccountSyncFailed(true);
-      setStatus(`Practice activity could not be synced. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
-      return;
-    }
-    try {
-      await saveAndActivate(pending.userId, selected, 'Your browser data was carried over.', false, freshBrowser, true, true);
-      setPending(null);
-      logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage: 'carryover' });
-    } catch { /* saveAndActivate records the sync failure and keeps the choice open. */ }
+    };
+    const carryBrowserData = async () => {
+      const selected = mergeAccountData(selectedBrowser, pending.account, 'account');
+      try {
+        await syncLocalActivity(id, selectedBrowser.activityEventCount ?? 0);
+        if (currentUserId.current !== id) return;
+      } catch (error) {
+        if (currentUserId.current !== id) return;
+        const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage: 'activity-import' });
+        setAccountSyncFailed(true);
+        setStatus(`Practice activity could not be synced. Your browser data remains available.${reference ? ` Reference: ${reference}.` : ''}`);
+        return;
+      }
+      try {
+        await saveAndActivate(id, selected, 'Your browser data was carried over.', false, selectedBrowser, true, true);
+        setPending(null);
+        logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage: 'carryover' });
+      } catch { /* saveAndActivate records the sync failure and keeps the choice open. */ }
+    };
+    if (choiceResult.decision === 'skip' || choiceResult.completed) return activateExistingChoice();
+    return carryBrowserData();
   }, [activateAccount, browserSnapshot, pending, saveAndActivate, supabase, syncLocalActivity]);
 
   const loadAccount = useCallback(async (id: string) => {
@@ -350,59 +352,43 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     setAccountPlan('Checking plan');
     let stage = 'entitlement';
     logAppEvent('account.sync.started', { feature: 'account', operation: 'sync', stage });
-    try {
-      const entitlement = await loadAccountEntitlement(supabase, id);
+    const recoverInterrupted = async (interrupted: NonNullable<Awaited<ReturnType<typeof readPendingAccountSnapshot>>>) => {
+      stage = 'load-account';
+      const [account, browser, carryover] = await Promise.all([
+        loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
+      ]);
       if (currentUserId.current !== id) return;
-      const eligible = isPaidEntitlement(entitlement);
-      setPaidAccount(eligible);
-      setAccountPlan(entitlement?.tier === 'virtuoso' ? 'Virtuoso' : eligible ? 'Pianista' : 'Gratis');
-      latest.current.onSpotifyEligibilityChange?.(eligible ? 'allowed' : 'breezy-plan-restricted');
-      if (!eligible) {
-        latest.current.onAccountModeChange?.('browser');
-        setAccountSyncFailed(false);
-        setStatus('Account sync is available for paid accounts. Your browser data remains local.');
-        logAppEvent('account.sync.not_eligible', { feature: 'account', operation: 'sync', stage: 'entitlement' });
-        return;
-      }
-      stage = 'pending-snapshot';
-      const interrupted = await readPendingAccountSnapshot(id);
-      if (currentUserId.current !== id) return;
-      if (interrupted) {
-        stage = 'load-account';
-        const [account, browser, carryover] = await Promise.all([
-          loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
-        ]);
+      accountRevisionFor(id).current = account?.accountRevision ?? null;
+      const memoryIds = normalizeAccountMemoryIds(interrupted.memories);
+      const recovered = {
+        ...interrupted,
+        chats: account?.chats ?? browser.chats,
+        memories: interrupted.memories.map((memory, index) => memory && typeof memory === 'object' && !Array.isArray(memory)
+          ? { ...memory, id: memoryIds[index] }
+          : memory),
+      };
+      failedSnapshot.current = { userId: id, data: recovered };
+      setHasFailedSnapshot(true);
+      setPaidAccount(true);
+      stage = 'activity-import';
+      const finishingCarryover = carryover?.decision === 'carry' && !carryover.completed;
+      if (finishingCarryover) {
+        await syncLocalActivity(id, browser.activityEventCount ?? 0);
         if (currentUserId.current !== id) return;
-        accountRevisionFor(id).current = account?.accountRevision ?? null;
-        const memoryIds = normalizeAccountMemoryIds(interrupted.memories);
-        const recovered = {
-          ...interrupted,
-          chats: account?.chats ?? browser.chats,
-          memories: interrupted.memories.map((memory, index) => memory && typeof memory === 'object' && !Array.isArray(memory)
-            ? { ...memory, id: memoryIds[index] }
-            : memory),
-        };
-        failedSnapshot.current = { userId: id, data: recovered };
-        setHasFailedSnapshot(true);
-        setPaidAccount(true);
-        stage = 'activity-import';
-        const finishingCarryover = carryover?.decision === 'carry' && !carryover.completed;
-        if (finishingCarryover) {
-          await syncLocalActivity(id, browser.activityEventCount ?? 0);
-          if (currentUserId.current !== id) return;
-        }
-        if (finishingCarryover) {
-          stage = 'carryover-recovery';
-          await saveAndActivate(id, recovered, 'Your browser data was carried over.', false, browser, true, true);
-          logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage });
-          return;
-        }
-        stage = 'activate';
-        await activateAccount(id, recovered, false, browser, false);
-        setStatus('Some recent changes still need to sync. Retry to finish saving them.');
-        logAppEvent('account.sync.recovered', { feature: 'account', operation: 'sync', stage: 'activate' });
+      }
+      if (finishingCarryover) {
+        stage = 'carryover-recovery';
+        await saveAndActivate(id, recovered, 'Your browser data was carried over.', false, browser, true, true);
+        logAppEvent('account.sync.carryover_completed', { feature: 'account', operation: 'sync', stage });
         return;
       }
+      stage = 'activate';
+      await activateAccount(id, recovered, false, browser, false);
+      setStatus('Some recent changes still need to sync. Retry to finish saving them.');
+      logAppEvent('account.sync.recovered', { feature: 'account', operation: 'sync', stage: 'activate' });
+      return;
+    };
+    const loadCurrentAccount = async () => {
       stage = 'load-account';
       const [accountData, browser, carryover] = await Promise.all([
         loadAccountData(supabase, id), browserSnapshot(), loadAccountCarryoverDecision(supabase, id),
@@ -433,7 +419,8 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       await activateAccount(id, account, false, browser, false);
       setStatus('Account data loaded.');
       logAppEvent('account.sync.completed', { feature: 'account', operation: 'sync', stage: 'activate' });
-    } catch (error) {
+    };
+    const reportLoadFailure = (error: unknown) => {
       if (currentUserId.current !== id) return;
       const reference = reportAppError(error, { feature: 'account', operation: 'sync', stage });
       if (stage === 'entitlement') setAccountPlan('Plan unavailable');
@@ -441,6 +428,28 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       setAccountSyncFailed(true);
       logAppEvent('account.sync.failed', { feature: 'account', operation: 'sync', stage, errorName: error instanceof Error ? error.name : 'Error' }, 'error');
       setStatus(`Account sync failed. Your browser data remains available. Retry when connected.${reference ? ` Reference: ${reference}.` : ''}`);
+    };
+    try {
+      const entitlement = await loadAccountEntitlement(supabase, id);
+      if (currentUserId.current !== id) return;
+      const eligible = isPaidEntitlement(entitlement);
+      setPaidAccount(eligible);
+      setAccountPlan(entitlement?.tier === 'virtuoso' ? 'Virtuoso' : eligible ? 'Pianista' : 'Gratis');
+      latest.current.onSpotifyEligibilityChange?.(eligible ? 'allowed' : 'breezy-plan-restricted');
+      if (!eligible) {
+        latest.current.onAccountModeChange?.('browser');
+        setAccountSyncFailed(false);
+        setStatus('Account sync is available for paid accounts. Your browser data remains local.');
+        logAppEvent('account.sync.not_eligible', { feature: 'account', operation: 'sync', stage: 'entitlement' });
+        return;
+      }
+      stage = 'pending-snapshot';
+      const interrupted = await readPendingAccountSnapshot(id);
+      if (currentUserId.current !== id) return;
+      if (interrupted) { await recoverInterrupted(interrupted); return; }
+      await loadCurrentAccount();
+    } catch (error) {
+      reportLoadFailure(error);
     } finally {
       activeSyncs.current.delete(id);
     }
@@ -458,7 +467,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     const attempt = readOAuthAttempt();
     if (callbackError) {
       clearOAuthAttempt();
-      const reference = reportOAuthFailure(attempt, 'oauth-callback', callbackError.errorCode, callbackError.errorMessage);
+      const reference = reportOAuthFailure(attempt, 'oauth-callback', callbackError.errorCode);
       const message = `${attempt ? `${providerName[attempt.provider]} sign-in` : 'Sign-in'} failed.${reference ? ` Reference: ${reference}.` : ''}`;
       queueMicrotask(() => {
         if (!active) return;
@@ -467,7 +476,7 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       });
     } else if (attempt && Date.now() - attempt.startedAt > oauthAttemptMaxAgeMs) {
       clearOAuthAttempt();
-      const reference = reportOAuthFailure(attempt, 'oauth-timeout', 'attempt_expired', 'OAuth sign-in attempt expired.');
+      const reference = reportOAuthFailure(attempt, 'oauth-timeout', 'attempt_expired');
       const message = `${providerName[attempt.provider]} sign-in expired. Try again.${reference ? ` Reference: ${reference}.` : ''}`;
       queueMicrotask(() => {
         if (!active) return;
@@ -514,6 +523,49 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
       const reference = reportAppError(error, { feature: 'account', operation: 'session', stage: 'initialize' });
       setStatus(`Could not check your sign-in session.${reference ? ` Reference: ${reference}.` : ''}`);
     });
+    const handleSignOut = (signedOutUserId: string | null) => {
+      setPending(null);
+      setAccountReady(false);
+      failedSnapshot.current = null;
+      setHasFailedSnapshot(false);
+      setAccountSyncFailed(false);
+      setAccountConflict(false);
+      setStatus('');
+      latest.current.onAccountReadyChange?.(false);
+      if (signedOutUserId) {
+        discardPendingAccountDataSave(signedOutUserId);
+        void Promise.all([
+          clearPendingAccountSnapshot(signedOutUserId),
+          clearAccountPracticeActivity(signedOutUserId),
+        ]).catch((error: unknown) => {
+          reportAppError(error, { feature: 'account', operation: 'sign-out', stage: 'browser-cleanup' });
+          logAppEvent('account.sign_out.cleanup_failed', { feature: 'account', operation: 'sign-out', stage: 'browser-cleanup' }, 'error');
+        });
+      }
+      void readBrowserData().then((browser) => {
+        if (!active || currentUserId.current !== null) return;
+        latest.current.onAccountModeChange?.('browser');
+        latest.current.onLoad(browser);
+        latest.current.onLoadChats?.(browser.chats);
+      }).catch((error: unknown) => {
+        reportAppError(error, { feature: 'account', operation: 'sync', stage: 'signed-out-browser-load' });
+        latest.current.onReset?.();
+        latest.current.onLoadChats?.([]);
+        latest.current.onAccountModeChange?.('browser');
+      });
+    };
+    const resetForAccountSwitch = () => {
+      setPending(null);
+      failedSnapshot.current = null;
+      setHasFailedSnapshot(false);
+      setAccountSyncFailed(false);
+      setAccountConflict(false);
+      setStatus('');
+      if (latest.current.persistenceMode === 'account') {
+        latest.current.onReset?.();
+        latest.current.onLoadChats?.([]);
+      }
+    };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       const previousUserId = currentUserId.current;
@@ -541,50 +593,9 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
         setAccountReady(false);
         latest.current.onAccountReadyChange?.(false);
       }
-      if (switchingAccounts) {
-        setPending(null);
-        failedSnapshot.current = null;
-        setHasFailedSnapshot(false);
-        setAccountSyncFailed(false);
-        setAccountConflict(false);
-        setStatus('');
-        if (latest.current.persistenceMode === 'account') {
-          latest.current.onReset?.();
-          latest.current.onLoadChats?.([]);
-        }
-      }
+      if (switchingAccounts) resetForAccountSwitch();
       if (event === 'SIGNED_IN' && session?.user) void loadAccountRef.current(session.user.id);
-      if (event === 'SIGNED_OUT') {
-        setPending(null);
-        setAccountReady(false);
-        failedSnapshot.current = null;
-        setHasFailedSnapshot(false);
-        setAccountSyncFailed(false);
-        setAccountConflict(false);
-        setStatus('');
-        latest.current.onAccountReadyChange?.(false);
-        if (signedOutUserId) {
-          discardPendingAccountDataSave(signedOutUserId);
-          void Promise.all([
-            clearPendingAccountSnapshot(signedOutUserId),
-            clearAccountPracticeActivity(signedOutUserId),
-          ]).catch((error: unknown) => {
-            reportAppError(error, { feature: 'account', operation: 'sign-out', stage: 'browser-cleanup' });
-            logAppEvent('account.sign_out.cleanup_failed', { feature: 'account', operation: 'sign-out', stage: 'browser-cleanup' }, 'error');
-          });
-        }
-        void readBrowserData().then((browser) => {
-          if (!active || currentUserId.current !== null) return;
-          latest.current.onAccountModeChange?.('browser');
-          latest.current.onLoad(browser);
-          latest.current.onLoadChats?.(browser.chats);
-        }).catch((error: unknown) => {
-          reportAppError(error, { feature: 'account', operation: 'sync', stage: 'signed-out-browser-load' });
-          latest.current.onReset?.();
-          latest.current.onLoadChats?.([]);
-          latest.current.onAccountModeChange?.('browser');
-        });
-      }
+      if (event === 'SIGNED_OUT') handleSignOut(signedOutUserId);
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [supabase]);
@@ -620,9 +631,13 @@ export function AccountSettings({ data, onLoad, showHeading = true, onLoadChats,
     return () => window.clearTimeout(timer);
   }, [accountReady, data, pending, supabase, userId]);
 
+  const conflictDialog = supabase && !pending && userId && paidAccount && accountConflict ? createPortal(<dialog ref={accountConflictDialog} aria-label="Account sync conflict" onCancel={(event) => event.preventDefault()} className="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg border bg-zinc-950 p-4 text-foreground shadow-2xl backdrop:bg-black/70"><p className="text-sm font-medium">Choose which account data to keep</p><p className="mt-1 text-xs text-muted-foreground">The saved account data changed since this device last synced. Choose which version to keep.</p><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void loadLatestAccountData().catch(() => setStatus('Could not load the latest account data. Try again.'))}>Use latest account data</Button><Button type="button" size="sm" onClick={() => void replaceWithThisDevice().catch(() => setStatus('Could not replace account data. Try again.'))}>Replace account with this device’s data</Button></div></dialog>, document.body) : null;
+  const renderPaidAccount = (userId: string) => <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountConflict ? conflictDialog : hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
+  const renderSignedIn = (userId: string) => <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
+  const renderSignedOut = () => <div data-testid="account-settings-card">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Sign in to back up your songs and chats.</p><Button type="button" variant="outline" size="sm" className="mt-4" onClick={onRequestSignIn}>Sign in or create an account</Button>{hasImportableData(data) ? <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground"><TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-400" />{browserBackupWarning}</p> : null}{status ? <output aria-live="polite" className="mt-3 block text-xs text-muted-foreground">{status}</output> : null}</div>;
   if (!supabase) return <div data-testid="account-settings-card">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Supabase is not configured. The app is using browser-local persistence.</p></div>;
   if (pending) return <div data-testid="account-settings-card"><p className="font-medium">Move your browser data to your account?</p><p className="mt-1 text-sm text-muted-foreground">This is a one-time choice for your account. Account data wins if records conflict.</p>{status ? <output aria-live="polite" className="mt-2 block text-xs text-muted-foreground">{status}</output> : null}<div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={() => void finishChoice('carry')}>Carry over data</Button><Button type="button" variant="outline" onClick={() => void finishChoice('skip')}>Keep browser data separate</Button></div></div>;
-  if (userId && paidAccount) return <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3 pb-3"><div><p className="font-medium">Account connected</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed || hasFailedSnapshot ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountConflict ? createPortal(<dialog ref={accountConflictDialog} aria-label="Account sync conflict" onCancel={(event) => event.preventDefault()} className="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg border bg-zinc-950 p-4 text-foreground shadow-2xl backdrop:bg-black/70"><p className="text-sm font-medium">Choose which account data to keep</p><p className="mt-1 text-xs text-muted-foreground">The saved account data changed since this device last synced. Choose which version to keep.</p><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void loadLatestAccountData().catch(() => setStatus('Could not load the latest account data. Try again.'))}>Use latest account data</Button><Button type="button" size="sm" onClick={() => void replaceWithThisDevice().catch(() => setStatus('Could not replace account data. Try again.'))}>Replace account with this device’s data</Button></div></dialog>, document.body) : hasFailedSnapshot ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => { void retryFailedSnapshot().catch(() => {}); }}>Retry sync</Button> : accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}<SpotifyConnection /></div>;
-  if (userId) return <div data-testid="account-settings-card"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">Signed in</p>{accountEmail ? <p className="mt-1 text-sm text-muted-foreground">{accountEmail}</p> : null}</div><Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>Sign out</Button></div>{signOutError ? <output className="text-xs text-red-300">{signOutError}</output> : null}{accountSyncFailed ? <p className="mt-3 text-xs text-muted-foreground">{status}</p> : null}{accountSyncFailed ? <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void loadAccount(userId)}>Retry sync</Button> : null}</div>;
-  return <div data-testid="account-settings-card">{showHeading ? <p className="font-medium">Account sync</p> : null}<p className="mt-1 text-sm text-muted-foreground">Sign in to back up your songs and chats.</p><Button type="button" variant="outline" size="sm" className="mt-4" onClick={onRequestSignIn}>Sign in or create an account</Button>{hasImportableData(data) ? <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground"><TriangleAlert data-testid="account-backup-warning-icon" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-400" />{browserBackupWarning}</p> : null}{status ? <output aria-live="polite" className="mt-3 block text-xs text-muted-foreground">{status}</output> : null}</div>;
+  if (userId && paidAccount) return renderPaidAccount(userId);
+  if (userId) return renderSignedIn(userId);
+  return renderSignedOut();
 }

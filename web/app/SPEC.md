@@ -370,7 +370,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-TRANSCRIBE-010: While continuous dictation is active, finalized speech is routed for app commands or replies and never enters the composer draft.
 - AI-TRANSCRIBE-022: Every finalized continuous voice transcript is saved as a user chat message, including app commands; Jev-classified noise stays out of later AI context.
 - AI-TRANSCRIBE-023: Voice transcripts that produce an assistant reply or invoke an app command are visible in normal chat; noise and no-response transcripts appear greyed out only when the local development visibility setting is enabled.
-- AI-TRANSCRIBE-027: Voice app commands appear as user messages in chat, followed by their assistant reply, action result, failure, or cancellation outcome.
+- AI-TRANSCRIBE-027: Voice app commands appear as user messages in chat, followed by their assistant reply, action result, failure, or cancellation outcome. HTTP failures show the actionable server message.
 - AI-TRANSCRIBE-024: Transcription requests use the browser's preferred language as an ISO-639-1 hint when available and omit unsupported language tags.
 - AI-TRANSCRIBE-026: Ordinary-level microphone activity must persist for 200 ms before starting a recording; clear high-level speech starts immediately.
 - AI-TRANSCRIBE-028: Local transcription failure traces include clip duration and the safe server error reason; standard telemetry omits response details, transcripts, and audio payloads.
@@ -694,6 +694,9 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-023: Browser Sentry envelopes use a same-origin tunnel restricted to the configured project; Sentry rate-limit headers return to the browser.
 - LOG-024: Account sync failures retain backend error messages, details, codes, statuses, hints, constraints, and causes; credential-like values, URLs, emails, and UUIDs are redacted.
 - LOG-031: Account data save failures preserve both persistence-queue and account-sync context so Sentry records database diagnostics at the responsible operation.
+- LOG-032: OAuth callback failures retain a sanitized provider error code and whether a matching attempt marker was recovered, with flow correlation when available; authorization codes, state values, callback URLs, emails, and raw descriptions remain excluded.
+- LOG-033: AI chat failures reported to Sentry include safe HTTP status and provider error code/type with phase and request ID, without raw response bodies, prompts, transcripts, or credentials.
+- LOG-034: Vercel builds warn when Sentry is configured but source-map upload is skipped because `SENTRY_AUTH_TOKEN` is missing; the token value is never logged.
 - LOG-029: Account import-choice diagnostics report per-domain counts without logging user data or credentials.
 - LOG-030: Browser Sentry session replays are sampled at 10%, and sessions with errors are sampled at 100%.
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.
@@ -702,7 +705,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-030: Local traces redact sensitive values in completed dialog-fill argument events, including split streamed tool calls.
 - LOG-023: Capability gaps, unsupported actions, blocking tool failures, and meaningful user frustration can be reported to Sentry with fixed categories, stable grouping, and no user content.
 
-The diagnostics change requires focused assertions for redaction, correlation, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-025 and LOG-027 require manual checks for shutdown retry and credential-header redaction. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
+The diagnostics change requires focused assertions for redaction, correlation, OAuth callback error codes, AI HTTP/provider status, source-map configuration warnings, persistence, automatic archiving, and AI failure visibility, plus the full verification suite. LOG-025 and LOG-027 require manual checks for shutdown retry and credential-header redaction. LOG-022 also requires a Preview Sentry canary to confirm original server file and line mappings. LOG-023 is covered by `tests/sentry-tunnel.test.ts`; delivery through the deployed Vercel route remains a manual check.
 
 Voice route behavior remains covered by `tests/ai-transcription.test.ts`; microphone
 capture and cleanup run through `npm run test:voice-browser`, which covers

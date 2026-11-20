@@ -35,6 +35,29 @@ export const describeAiHttpFailure = (status: number, body: string): AiHttpFailu
   return failure;
 };
 
+export type AiHttpError = Error & { status: number; code: string; type?: string };
+
+// Keep route/provider text out of Error.message so diagnostics capture only generic text.
+const aiHttpErrorMessages = new WeakMap<Error, string>();
+
+export const createAiHttpError = (status: number, body: string): AiHttpError => {
+  const failure = describeAiHttpFailure(status, body);
+  let userMessage: string | undefined;
+  try {
+    const payload = JSON.parse(body) as { error?: unknown };
+    if (typeof payload.error === 'string') userMessage = payload.error;
+  } catch { /* Use the generic message for non-JSON provider responses. */ }
+  const error = new Error('The AI request failed.') as AiHttpError;
+  error.status = failure.status;
+  error.code = failure.code ?? `http_${failure.status}`;
+  if (failure.type) error.type = failure.type;
+  if (userMessage !== undefined) aiHttpErrorMessages.set(error, userMessage);
+  return error;
+};
+
+export const getAiHttpErrorUserMessage = (error: unknown): string | undefined =>
+  error instanceof Error ? aiHttpErrorMessages.get(error) : undefined;
+
 export const getAiResponseText = (event: AiStreamEvent, currentAnswer = ''): string => {
   if (currentAnswer) return currentAnswer;
   if (event.type === 'response.output_text.done' && typeof event.text === 'string') return event.text;
@@ -95,26 +118,28 @@ export const sanitizeAiStream = (body: ReadableStream<Uint8Array>, onCapabilityG
   let buffer = '';
   const capabilityCalls = new Set<string>();
   const capabilityCallAliases = new Map<string, string>();
+  const recordCapabilityCall = (event: AiStreamEvent) => {
+    const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
+    const callId = item?.call_id ?? item?.id;
+    if (item?.type === 'function_call' && item.name === 'report_capability_gap' && callId) {
+      capabilityCalls.add(callId);
+      if (item.id && item.call_id) capabilityCallAliases.set(item.id, item.call_id);
+    }
+  };
+  const reportCapabilityCall = (event: AiStreamEvent) => {
+    const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : '';
+    const callId = capabilityCallAliases.get(eventCallId) ?? eventCallId;
+    if (capabilityCalls.has(callId) && typeof event.arguments === 'string') {
+      try { onCapabilityGap?.(JSON.parse(event.arguments)); } catch { /* malformed model output is not a report */ }
+    }
+  };
   const sanitizeFrame = (frame: string) => {
     const data = frame.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n').trim();
     if (!data || data === '[DONE]') return `${frame}\n\n`;
     try {
       const event = JSON.parse(data) as AiStreamEvent;
-      if (event.type === 'response.output_item.added') {
-        const item = event.item as { type?: string; name?: string; id?: string; call_id?: string } | undefined;
-        const callId = item?.call_id ?? item?.id;
-        if (item?.type === 'function_call' && item.name === 'report_capability_gap' && callId) {
-          capabilityCalls.add(callId);
-          if (item.id && item.call_id) capabilityCallAliases.set(item.id, item.call_id);
-        }
-      }
-      if (event.type === 'response.function_call_arguments.done') {
-        const eventCallId = typeof event.call_id === 'string' ? event.call_id : typeof event.item_id === 'string' ? event.item_id : '';
-        const callId = capabilityCallAliases.get(eventCallId) ?? eventCallId;
-        if (capabilityCalls.has(callId) && typeof event.arguments === 'string') {
-          try { onCapabilityGap?.(JSON.parse(event.arguments)); } catch { /* malformed model output is not a report */ }
-        }
-      }
+      if (event.type === 'response.output_item.added') recordCapabilityCall(event);
+      if (event.type === 'response.function_call_arguments.done') reportCapabilityCall(event);
       return `data: ${JSON.stringify(sanitizeAiStreamEvent(event))}\n\n`;
     } catch {
       return `${frame}\n\n`;

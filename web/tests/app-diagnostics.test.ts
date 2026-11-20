@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAppErrorReporter, createCapabilityGapReporter, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
+import { createAppErrorReporter, createCapabilityGapReporter, createSentryDiagnosticTags, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
 
 void test('LOG-021: configured deployment environment takes precedence over the production build mode', () => {
   assert.equal(resolveSentryEnvironment('preview', 'production'), 'preview');
@@ -41,6 +41,44 @@ void test('LOG-016/017/019/020: reports safe failure metadata, preserves stack f
   assert.equal('songs' in first.context, false);
   assert.doesNotMatch(first.error.message, /axel@example\.com|secret/);
   assert.match(first.error.stack ?? '', /at /);
+});
+
+void test('LOG-032: preserves safe OAuth error code and attempt availability without raw descriptions', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+  report(new Error('Google sign-in failed for private@example.com'), {
+    feature: 'account', operation: 'sign-in', stage: 'oauth-callback', provider: 'google',
+    requestId: 'flow-123', errorCode: 'access_denied', oauthAttemptPresent: false,
+  });
+
+  assert.equal(reported?.errorCode, 'access_denied');
+  assert.equal(reported?.oauthAttemptPresent, false);
+  assert.equal('errorMessage' in (reported ?? {}), false);
+  assert.doesNotMatch(JSON.stringify(reported), /private@example\.com|Google sign-in failed/);
+});
+
+void test('LOG-033: reports AI chat status and safe provider code without raw error text', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppErrorReporter((_error, context) => { reported = context; return undefined; });
+  const failure = Object.assign(new Error('private response body'), { status: 401, code: 'http_401' });
+  report(failure, { feature: 'ai-coach', operation: 'chat', stage: 'response', requestId: 'request-401' });
+
+  assert.equal(reported?.errorStatus, 401);
+  assert.equal(reported?.errorCode, 'http_401');
+  assert.equal(reported?.requestId, 'request-401');
+  assert.equal('errorMessage' in (reported ?? {}), false);
+  assert.doesNotMatch(JSON.stringify(reported), /private response body/);
+});
+
+void test('LOG-033: indexes only safe Sentry failure tags for diagnostic search', () => {
+  assert.deepEqual(createSentryDiagnosticTags({
+    feature: 'ai-coach', operation: 'chat', stage: 'response', provider: 'openai',
+    requestId: 'request-401', errorCode: 'http_401', errorStatus: 401, oauthAttemptPresent: false,
+    email: 'private@example.com', userId: 'private-account',
+  }), {
+    feature: 'ai-coach', operation: 'chat', stage: 'response', provider: 'openai',
+    errorCode: 'http_401', errorStatus: '401', oauthAttemptPresent: 'false',
+  });
 });
 
 void test('LOG-024: reports structured error details and nested causes with sensitive values redacted', () => {
@@ -155,11 +193,11 @@ void test('LOG-020: normalizes every Sentry exception and preserves safe stack f
         context_line: 'email value', vars: { email: 'axel@example.com' },
       }] },
     }] },
-    tags: { feature: 'account', operation: 'sync', stage: 'save', userId: 'account-123' },
+    tags: { feature: 'account', operation: 'sync', stage: 'save', errorCode: 'oauth_error', errorType: 'authentication_error', errorStatus: 401, oauthAttemptPresent: false, userId: 'account-123' },
   });
 
   assert.deepEqual(event.tags, {
-    feature: 'account', operation: 'sync', stage: 'save', errorName: 'TypeError',
+    feature: 'account', operation: 'sync', stage: 'save', errorCode: 'oauth_error', errorType: 'authentication_error', errorStatus: 401, oauthAttemptPresent: false, errorName: 'TypeError',
   });
   assert.equal(event.exception?.values?.[0]?.value, 'account.sync failed (TypeError)');
   assert.deepEqual(event.exception?.values?.[0]?.stacktrace?.frames?.[0], {

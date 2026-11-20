@@ -6,8 +6,8 @@ export const resolveSentryEnvironment = (deploymentEnvironment?: string, nodeEnv
   deploymentEnvironment || nodeEnvironment || 'production';
 
 const sentryContextKeys = new Set([
-  'feature', 'operation', 'stage', 'provider', 'phase', 'status', 'statusCode', 'errorName',
-  'errorCode', 'reason', 'requestId', 'count', 'length', 'durationMs', 'decisionLatencyMs', 'providerLatencyMs', 'inputTokens', 'outputTokens', 'method', 'route',
+  'feature', 'operation', 'stage', 'provider', 'phase', 'status', 'statusCode', 'errorName', 'errorType',
+  'errorCode', 'oauthAttemptPresent', 'reason', 'requestId', 'count', 'length', 'durationMs', 'decisionLatencyMs', 'providerLatencyMs', 'inputTokens', 'outputTokens', 'method', 'route',
   'issueKind', 'area',
   'errorStatus', 'errorConstraint', 'errorMessage', 'errorDetails', 'errorHint', 'errorCause',
 ]);
@@ -55,6 +55,20 @@ export const sanitizeSentryContext = (context: Record<string, unknown>) => Objec
         : value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value))))),
 );
 
+const sentryDiagnosticTagKeys = [
+  'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'errorType', 'errorStatus', 'oauthAttemptPresent',
+] as const;
+
+export const createSentryDiagnosticTags = (context: Record<string, unknown>): Record<string, string> => {
+  const safe = sanitizeSentryContext(context);
+  return Object.fromEntries(sentryDiagnosticTagKeys.flatMap((key) => {
+    const value = safe[key];
+    if (typeof value === 'string') return [[key, value]];
+    if (typeof value === 'number' || typeof value === 'boolean') return [[key, String(value)]];
+    return [];
+  }));
+};
+
 type SentryEventRecord = {
   user?: unknown;
   extra?: unknown;
@@ -86,7 +100,7 @@ export const sanitizeSentryEvent = <T extends object>(event: T): T => {
   if (record.message) record.message = 'Application error details redacted';
   if (record.transaction) record.transaction = record.transaction.split(/[?#]/, 1)[0];
   if (record.tags) record.tags = Object.fromEntries(Object.entries(record.tags).filter(([key, value]) =>
-    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'issueKind', 'area'].includes(key)
+    ['environment', 'release', 'feature', 'operation', 'stage', 'provider', 'errorName', 'errorCode', 'errorType', 'errorStatus', 'oauthAttemptPresent', 'issueKind', 'area'].includes(key)
     && (typeof value !== 'string' || (value.length <= 100 && /^[A-Za-z0-9_.:/-]*$/.test(value)))));
   const exceptionType = record.exception?.values?.[0]?.type;
   const errorName = exceptionType && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(exceptionType) ? exceptionType : 'Error';
@@ -178,22 +192,36 @@ const field = (error: object, key: string) => {
 
 const errorObject = (error: unknown): object | null => error !== null && typeof error === 'object' ? error : null;
 
+const formatErrorCause = (cause: object) => {
+  const name = field(cause, 'name');
+  const code = field(cause, 'code');
+  const message = safeErrorText(field(cause, 'message'));
+  const status = field(cause, 'status') ?? field(cause, 'statusCode');
+  const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
+  const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
+  return `${label}${message ? `: ${message}` : ''}${safeCode ? ` (${safeCode}${typeof status === 'number' ? `, ${status}` : ''})` : ''}`;
+};
+
 const errorCauseSummary = (error: unknown) => {
   const causes: string[] = [];
   const root = errorObject(error);
   let cause = root ? field(root, 'cause') : undefined;
   for (let depth = 0; depth < 3 && cause && typeof cause === 'object'; depth += 1) {
-    const name = field(cause, 'name');
-    const code = field(cause, 'code');
-    const message = safeErrorText(field(cause, 'message'));
-    const status = field(cause, 'status') ?? field(cause, 'statusCode');
-    const safeCode = typeof code === 'string' ? safeErrorText(code) : undefined;
-    const label = typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(name) ? name : 'Error';
-    causes.push(`${label}${message ? `: ${message}` : ''}${safeCode ? ` (${safeCode}${typeof status === 'number' ? `, ${status}` : ''})` : ''}`);
+    causes.push(formatErrorCause(cause));
     cause = field(cause, 'cause');
   }
   return causes.length ? safeErrorText(causes.join(' <- ')) : undefined;
 };
+
+const accountErrorDetails = (original: object | null, code: unknown) => ({
+  errorConstraint: code === '23505' && original
+    ? field(original, 'message')?.toString().match(/violates unique constraint "([A-Za-z_][A-Za-z0-9_]{0,62})"/)?.[1]
+    : undefined,
+  errorMessage: original ? safeErrorText(field(original, 'message')) : undefined,
+  errorDetails: original ? safeErrorText(field(original, 'details')) : undefined,
+  errorHint: original ? safeErrorText(field(original, 'hint')) : undefined,
+  errorCause: errorCauseSummary(original),
+});
 
 export const createAppErrorReporter = (capture: (error: Error, context: Record<string, unknown>) => string | undefined) =>
   (error: unknown, context: Record<string, unknown>) => {
@@ -201,22 +229,19 @@ export const createAppErrorReporter = (capture: (error: Error, context: Record<s
     const rawName = original ? field(original, 'name') : undefined;
     const name = typeof rawName === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(rawName) ? rawName : 'Error';
     const code = original ? field(original, 'code') : undefined;
+    const contextCode = context.errorCode;
     const status = original ? field(original, 'status') ?? field(original, 'statusCode') : undefined;
+    const contextStatus = context.status ?? context.statusCode;
+    const errorStatus = typeof status === 'number' ? status : contextStatus;
     const includeDetails = context.feature === 'account' && context.operation === 'sync';
-    const constraint = code === '23505' && original
-      ? field(original, 'message')?.toString().match(/violates unique constraint "([A-Za-z_][A-Za-z0-9_]{0,62})"/)?.[1]
-      : undefined;
+    const includeStatus = includeDetails || (context.feature === 'ai-coach' && context.operation === 'chat');
     const safeContext = sanitizeSentryContext({
       feature: 'app', operation: 'operation', stage: 'handled',
       ...context,
       errorName: name,
-      errorCode: typeof code === 'string' ? code : undefined,
-      errorStatus: includeDetails && typeof status === 'number' ? status : undefined,
-      errorConstraint: includeDetails ? constraint : undefined,
-      errorMessage: includeDetails && original ? safeErrorText(field(original, 'message')) : undefined,
-      errorDetails: includeDetails && original ? safeErrorText(field(original, 'details')) : undefined,
-      errorHint: includeDetails && original ? safeErrorText(field(original, 'hint')) : undefined,
-      errorCause: includeDetails ? errorCauseSummary(error) : undefined,
+      errorCode: typeof code === 'string' ? code : typeof contextCode === 'string' ? contextCode : undefined,
+      errorStatus: includeStatus && typeof errorStatus === 'number' ? errorStatus : undefined,
+      ...(includeDetails ? accountErrorDetails(original, code) : {}),
     });
     return capture(sanitizedError(error, safeContext), safeContext);
   };
@@ -226,10 +251,7 @@ export const addAppBreadcrumb = (breadcrumb: Parameters<typeof Sentry.addBreadcr
 const captureSanitizedError = createAppErrorReporter((error, context) => {
   let reference: string | undefined;
   sentry.withScope((scope) => {
-    for (const key of ['feature', 'operation', 'stage', 'provider'] as const) {
-      const value = context[key];
-      if (typeof value === 'string') scope.setTag(key, value);
-    }
+    for (const [key, value] of Object.entries(createSentryDiagnosticTags(context))) scope.setTag(key, value);
     scope.setContext('diagnostics', context);
     reference = sentry.captureException(error);
   });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { POST } from '../app/api/ai/route.ts';
+import { createAiHttpError } from '../lib/ai-stream.ts';
+import { createAiRequestFailureMetadata } from '../lib/ai-diagnostics.ts';
 
 void test('AI-PROVIDER-011/012: voice routing uses Jev on the server without changing regular chat routing', async (t) => {
   const original = { openAi: process.env.OPENAI_API_KEY, provider: process.env.VOICE_ROUTING_PROVIDER, typesafe: process.env.TYPESAFE_API_KEY };
@@ -116,6 +118,9 @@ void test('AI-PROVIDER-010: chat route hides raw provider credential errors', as
   assert.equal(response.status, 401);
   const body = await response.json() as { error: string };
   assert.equal(body.error, 'Your OpenAI key was rejected. Replace it in Settings, then try again.');
+  assert.deepEqual(createAiRequestFailureMetadata(createAiHttpError(response.status, JSON.stringify(body))), {
+    status: 401, errorCode: 'invalid_api_key', errorType: 'invalid_request_error',
+  });
   assert.doesNotMatch(JSON.stringify(body), /private-key-detail|Incorrect API key/);
 });
 
