@@ -268,6 +268,23 @@ void test('registered product specs contain acceptance statements and verificati
   }
 });
 
+void test('HARNESS-QUALITY-001: lint enforces SonarJS cognitive complexity on changed source files', async () => {
+  const packageJson = JSON.parse(await read('package.json'));
+  const config = await read('eslint.config.js');
+  const checker = await read('scripts/check-cognitive-complexity.mjs');
+  const workflow = await read('../.github/workflows/web-verify.yml');
+  const suppressions = JSON.parse(await read('eslint-suppressions.json'));
+
+  assert.match(packageJson.scripts.lint, /lint:complexity/);
+  assert.match(packageJson.scripts['lint:complexity'], /check-cognitive-complexity/);
+  assert.match(config, /sonarjs\/cognitive-complexity.*15/);
+  assert.match(checker, /GITHUB_BASE_REF/);
+  assert.match(checker, /BREEZYPIANO_DIFF_BASE/);
+  assert.match(workflow, /Fetch push comparison base/);
+  assert.match(checker, /suppressions-location/);
+  assert.ok(Object.values(suppressions).some((rules) => rules['sonarjs/cognitive-complexity']));
+});
+
 void test('TEST-ARCH-002: routine UI behavior runs through rendered component tests', async () => {
   const config = await read('vitest.config.ts');
   const tests = await read('tests/components.test.tsx');

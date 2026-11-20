@@ -24,6 +24,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -33,6 +35,11 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 2.117.0
+      - name: Fetch push comparison base
+        if: github.event_name == 'push'
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.before }}
       - name: Authenticate Docker to GHCR
         run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
@@ -40,6 +47,8 @@ jobs:
       - run: npm ci
       - name: Verify
         run: npm run verify
+        env:
+          BREEZYPIANO_DIFF_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
       - name: Publish verification summary
         if: always()
         run: node scripts/verification-summary.mjs

@@ -25,6 +25,11 @@ Create or update an ADR when a decision is difficult to reverse and affects syst
 For implementation tasks, use `.codex/skills/spec-driven-tdd/SKILL.md`.
 It owns the generic specification review, TDD loop, verification, and completion gate.
 
+Before refactoring a JavaScript or TypeScript file, outline its main steps. When touching
+that file, reduce every function's SonarJS cognitive complexity to 15 or less. Keep the
+main function as a readable sequence of those steps and extract focused helpers where
+they clarify the outline. Run `npm run lint:complexity` from `web/` before completion.
+
 Always ask whether a new user-facing feature should be voice-controllable.
 When the user says yes, include voice interaction in its specification and implementation.
 
