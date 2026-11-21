@@ -242,7 +242,9 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-093: Duplicate sign-in notifications during active account loading preserve the resolved entitlement.
 - ACCOUNT-094: Switching signed-in users in browser mode preserves browser-local songs, settings, and chats.
 - ACCOUNT-095: Queued account data saves use the latest successful revision when they run, even when their app snapshot carries an older revision.
-- ACCOUNT-096: Known PostgREST PT409 account snapshot and chat conflicts use existing conflict handling; unrelated PT409 errors remain errors.
+- ACCOUNT-096: Expected account snapshot and chat revision conflicts are recognized only by their known SQLSTATE (legacy 40001 or PT409) and exact conflict message; unrelated errors, including unrelated 40001 or PT409 errors, remain ordinary failures.
+- ACCOUNT-097: Stale snapshot/chat revisions, including legacy calls without a revision, return PostgREST HTTP 409/PT409, preserve the latest committed data, and do not trigger serialization-failure retries.
+- ACCOUNT-098: Concurrent first account snapshot and chat replacements serialize per user; exactly one initial write succeeds, the other returns HTTP 409/PT409, and later successful revisions strictly advance.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
