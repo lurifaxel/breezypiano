@@ -144,11 +144,6 @@
       "count": 1
     }
   },
-  "web/lib/supabase-account.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "web/lib/voice-clip.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

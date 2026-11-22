@@ -224,7 +224,7 @@ void test('ACCOUNT-095: queued account saves use the latest successful revision,
   assert.deepEqual(expectedRevisions, ['revision-0', 'revision-1']);
 });
 
-void test('ACCOUNT-096: known PT409 snapshot and chat conflicts use the conflict error', async () => {
+void test('ACCOUNT-096: expected account conflicts use conflict error and unrelated errors remain ordinary failures', async () => {
   const snapshotConflict = { code: 'PT409', message: 'Account snapshot changed on another device' };
   const chatConflict = { code: 'PT409', message: 'Account data changed on another device' };
   const client = { rpc: async (name: string) => ({ data: null, error: name === 'replace_account_snapshot' ? snapshotConflict : chatConflict }) } as never;
@@ -235,10 +235,22 @@ void test('ACCOUNT-096: known PT409 snapshot and chat conflicts use the conflict
   await assert.rejects(() => saveAccountChats(client, 'user-chat-conflict', []),
     (error) => error instanceof AccountSnapshotConflictError && error.cause === chatConflict);
 
-  const unrelated = { code: 'PT409', message: 'Different conflict' };
-  await assert.rejects(() => saveAccountData({ rpc: async () => ({ data: null, error: unrelated }) } as never, 'user-unrelated-conflict', {
+  const legacySnapshotConflict = { code: '40001', message: 'Account snapshot changed on another device' };
+  await assert.rejects(() => saveAccountData({ rpc: async () => ({ data: null, error: legacySnapshotConflict }) } as never, 'user-legacy-conflict', {
     pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
-  }), (error) => error === unrelated);
+  }), (error: unknown) => error instanceof AccountSnapshotConflictError && error.cause === legacySnapshotConflict);
+  const legacyChatConflict = { code: '40001', message: 'Account data changed on another device' };
+  await assert.rejects(() => saveAccountChats({ rpc: async () => ({ data: null, error: legacyChatConflict }) } as never, 'user-legacy-chat-conflict', []),
+    (error: unknown) => error instanceof AccountSnapshotConflictError && error.cause === legacyChatConflict);
+
+  const unrelatedConflict = { code: 'PT409', message: 'Different conflict' };
+  await assert.rejects(() => saveAccountData({ rpc: async () => ({ data: null, error: unrelatedConflict }) } as never, 'user-unrelated-conflict', {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+  }), (error: unknown) => error === unrelatedConflict);
+  const unrelatedSerialization = { code: '40001', message: 'could not serialize access due to a concurrent update' };
+  await assert.rejects(() => saveAccountData({ rpc: async () => ({ data: null, error: unrelatedSerialization }) } as never, 'user-unrelated-serialization', {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {},
+  }), (error: unknown) => error === unrelatedSerialization);
 });
 
 void test('NAV-SONG-GROUP-010: account snapshots preserve song order', () => {
