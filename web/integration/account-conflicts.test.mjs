@@ -665,6 +665,18 @@ void test(
       .abortSignal(conflictTimeout());
     const afterEmpty = await readState();
 
+    const legacyMissing = snapshotWithPins(userId, true, [
+      'Unversioned legacy',
+    ]);
+    delete legacyMissing.userSettings;
+    const legacyResult = await client
+      .rpc('replace_account_snapshot', {
+        p_snapshot: legacyMissing,
+        p_preserve_chats: false,
+      })
+      .abortSignal(conflictTimeout());
+    const afterLegacy = await readState();
+
     const valid = await client.rpc('replace_account_snapshot', {
       p_snapshot: snapshotWithPins(userId, true, ['Valid first write']),
       p_preserve_chats: false,
@@ -703,6 +715,21 @@ void test(
       'ACCOUNT-099: empty settings writes nothing',
     );
     assert.equal(
+      legacyResult.status,
+      400,
+      'ACCOUNT-099: legacy missing settings is HTTP 400',
+    );
+    assert.equal(
+      legacyResult.error?.code,
+      'PT400',
+      'ACCOUNT-099: legacy wrapper validates settings anchors',
+    );
+    assert.deepEqual(
+      afterLegacy,
+      { settings: null, pins: [] },
+      'ACCOUNT-099: legacy invalid snapshot writes nothing',
+    );
+    assert.equal(
       valid.error,
       null,
       'ACCOUNT-099: a valid null-revision first write still succeeds',
@@ -712,5 +739,83 @@ void test(
       'ACCOUNT-099: valid first write creates its revision row',
     );
     assert.deepEqual(finalState.pins, [{ chord_name: 'Valid first write' }]);
+  },
+);
+
+void test(
+  'ACCOUNT-100: rejected first chat writes do not leave a phantom revision row',
+  { timeout: 20_000 },
+  async (t) => {
+    const { client, userId } = await createPaidAccount(
+      t,
+      'first-chat-rollback',
+    );
+    const readSettings = async () => {
+      const { data, error } = await client
+        .from('user_settings')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+      assert.equal(error, null, 'ACCOUNT-100: revision lookup succeeds');
+      return data;
+    };
+
+    const staleFirstWrite = await client
+      .rpc('replace_account_chats', {
+        p_snapshot: { conversations: [], messages: [] },
+        p_expected_revision: '2000-01-01T00:00:00.000Z',
+      })
+      .abortSignal(conflictTimeout());
+    assert.equal(
+      staleFirstWrite.status,
+      409,
+      'ACCOUNT-100: stale initial revision is HTTP 409',
+    );
+    assert.equal(
+      staleFirstWrite.error?.code,
+      'PT409',
+      'ACCOUNT-100: stale initial revision is PT409',
+    );
+    assert.equal(
+      await readSettings(),
+      null,
+      'ACCOUNT-100: rejected stale first write rolls back its anchor',
+    );
+
+    const malformedFirstWrite = await client
+      .rpc('replace_account_chats', {
+        p_snapshot: { conversations: { not: 'an array' }, messages: [] },
+        p_expected_revision: null,
+      })
+      .abortSignal(conflictTimeout());
+    assert.ok(
+      malformedFirstWrite.error,
+      'ACCOUNT-100: malformed first chat snapshot fails',
+    );
+    assert.ok(
+      malformedFirstWrite.status >= 400,
+      'ACCOUNT-100: malformed snapshot is an HTTP error',
+    );
+    assert.equal(
+      await readSettings(),
+      null,
+      'ACCOUNT-100: failed malformed write rolls back its anchor',
+    );
+
+    const validFirstWrite = await client.rpc('replace_account_chats', {
+      p_snapshot: { conversations: [], messages: [] },
+      p_expected_revision: null,
+    });
+    assert.equal(
+      validFirstWrite.error,
+      null,
+      'ACCOUNT-100: valid null-revision chat save succeeds afterward',
+    );
+    const settingsAfterValidWrite = await readSettings();
+    assert.equal(
+      settingsAfterValidWrite?.user_id,
+      userId,
+      'ACCOUNT-100: valid first chat save creates the revision row',
+    );
   },
 );

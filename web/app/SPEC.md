@@ -246,6 +246,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-097: Stale snapshot/chat revisions, including legacy calls without a revision, return PostgREST HTTP 409/PT409, preserve the latest committed data, and do not trigger serialization-failure retries.
 - ACCOUNT-098: Concurrent first account snapshot and chat replacements serialize per user; exactly one initial write succeeds, the other returns HTTP 409/PT409, and later successful revisions strictly advance.
 - ACCOUNT-099: Snapshot replacement rejects missing, empty, duplicate, or foreign-user settings anchors before deleting account data; a first write cannot succeed without creating exactly one revision row for the authenticated user.
+- ACCOUNT-100: A rejected first chat replacement leaves no revision row, so malformed writes cannot create a phantom revision and a valid null-revision first save can still initialize the account.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.

@@ -28,6 +28,16 @@ begin
     raise sqlstate 'PT409' using message = 'Account snapshot changed on another device';
   end if;
 
+  -- Require the revision anchor before deleting any account rows.
+  if jsonb_typeof(p_snapshot->'userSettings') is distinct from 'array' then
+    raise sqlstate 'PT400' using message = 'Account snapshot must contain exactly one settings row for the signed-in user';
+  end if;
+  if jsonb_array_length(p_snapshot->'userSettings') <> 1
+    or auth.uid() is null
+    or (p_snapshot->'userSettings'->0->>'user_id') is distinct from auth.uid()::text then
+    raise sqlstate 'PT400' using message = 'Account snapshot must contain exactly one settings row for the signed-in user';
+  end if;
+
   next_revision := clock_timestamp();
   if current_revision is not null then
     next_revision := greatest(
@@ -74,6 +84,25 @@ $$;
 
 revoke execute on function public.replace_account_snapshot(jsonb, boolean, timestamptz) from public, anon;
 grant execute on function public.replace_account_snapshot(jsonb, boolean, timestamptz) to authenticated, service_role;
+
+-- Keep the legacy overload on the same validation and lock path; it supplies no revision,
+-- so updates to an existing account continue to fail closed instead of silently rebasing.
+create or replace function public.replace_account_snapshot(
+  p_snapshot jsonb,
+  p_preserve_chats boolean default false
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  perform public.replace_account_snapshot(p_snapshot, p_preserve_chats, null);
+end;
+$$;
+
+revoke execute on function public.replace_account_snapshot(jsonb, boolean) from public, anon;
+grant execute on function public.replace_account_snapshot(jsonb, boolean) to authenticated, service_role;
 
 create or replace function public.replace_account_chats(p_snapshot jsonb, p_expected_revision timestamptz)
 returns timestamptz
