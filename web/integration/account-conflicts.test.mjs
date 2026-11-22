@@ -22,6 +22,14 @@ const snapshotFor = (userId, showNoteNames) => ({
   memories: [],
 });
 
+const snapshotWithPins = (userId, showNoteNames, chordNames) => ({
+  ...snapshotFor(userId, showNoteNames),
+  pinnedChords: chordNames.map((chord_name) => ({
+    user_id: userId,
+    chord_name,
+  })),
+});
+
 async function createPaidAccount(t, label) {
   assert.ok(
     url && anonKey && serviceKey,
@@ -507,5 +515,202 @@ void test(
       [{ id: messageId, payload: { content: 'Keep this message' } }],
       'ACCOUNT-097: legacy conflict preserves messages',
     );
+  },
+);
+
+void test(
+  'ACCOUNT-099: invalid settings anchors are rejected before deleting existing account data',
+  { timeout: 20_000 },
+  async (t) => {
+    const { client, userId } = await createPaidAccount(
+      t,
+      'invalid-existing-anchor',
+    );
+    const initial = await client.rpc('replace_account_snapshot', {
+      p_snapshot: snapshotWithPins(userId, true, ['Cmaj7']),
+      p_preserve_chats: false,
+      p_expected_revision: null,
+    });
+    assert.equal(
+      initial.error,
+      null,
+      'ACCOUNT-099: valid initial snapshot saves',
+    );
+
+    const readState = async () => {
+      const [settings, pins] = await Promise.all([
+        client
+          .from('user_settings')
+          .select('updated_at,show_note_names')
+          .eq('user_id', userId)
+          .single(),
+        client.from('pinned_chords').select('chord_name').eq('user_id', userId),
+      ]);
+      assert.equal(
+        settings.error,
+        null,
+        'ACCOUNT-099: settings remain readable',
+      );
+      assert.equal(
+        pins.error,
+        null,
+        'ACCOUNT-099: pinned chords remain readable',
+      );
+      return { settings: settings.data, pins: pins.data };
+    };
+    const baseline = await readState();
+    assert.equal(
+      baseline.settings.show_note_names,
+      true,
+      'ACCOUNT-099: initial snapshot settings are stored',
+    );
+    assert.deepEqual(
+      baseline.pins,
+      [{ chord_name: 'Cmaj7' }],
+      'ACCOUNT-099: initial snapshot pinned chord is stored',
+    );
+    const baseSettings = snapshotFor(userId, false).userSettings[0];
+    const missing = snapshotWithPins(userId, false, ['Ignored missing']);
+    delete missing.userSettings;
+    const empty = snapshotWithPins(userId, false, ['Ignored empty']);
+    empty.userSettings = [];
+    const duplicate = snapshotWithPins(userId, false, ['Ignored duplicate']);
+    duplicate.userSettings = [
+      baseSettings,
+      { ...baseSettings, show_note_names: true },
+    ];
+    const foreign = snapshotWithPins(userId, false, ['Ignored foreign']);
+    foreign.userSettings = [{ user_id: randomUUID(), show_note_names: false }];
+
+    for (const { label, snapshot } of [
+      { label: 'missing', snapshot: missing },
+      { label: 'empty', snapshot: empty },
+      { label: 'duplicate', snapshot: duplicate },
+      { label: 'foreign-user', snapshot: foreign },
+    ]) {
+      const result = await client
+        .rpc('replace_account_snapshot', {
+          p_snapshot: snapshot,
+          p_preserve_chats: false,
+          p_expected_revision: baseline.settings.updated_at,
+        })
+        .abortSignal(conflictTimeout());
+      assert.equal(
+        result.status,
+        400,
+        `ACCOUNT-099: ${label} settings anchor is HTTP 400`,
+      );
+      assert.equal(
+        result.error?.code,
+        'PT400',
+        `ACCOUNT-099: ${label} settings anchor is rejected`,
+      );
+      assert.deepEqual(
+        await readState(),
+        baseline,
+        `ACCOUNT-099: ${label} settings anchor cannot delete or replace stored data`,
+      );
+    }
+  },
+);
+
+void test(
+  'ACCOUNT-099: missing or empty first-write settings anchors cannot leave unversioned data',
+  { timeout: 20_000 },
+  async (t) => {
+    const { client, userId } = await createPaidAccount(
+      t,
+      'invalid-first-anchor',
+    );
+    const readState = async () => {
+      const [settings, pins] = await Promise.all([
+        client
+          .from('user_settings')
+          .select('user_id')
+          .eq('user_id', userId)
+          .maybeSingle(),
+        client.from('pinned_chords').select('chord_name').eq('user_id', userId),
+      ]);
+      assert.equal(
+        settings.error,
+        null,
+        'ACCOUNT-099: first-write settings lookup succeeds',
+      );
+      assert.equal(
+        pins.error,
+        null,
+        'ACCOUNT-099: first-write pin lookup succeeds',
+      );
+      return { settings: settings.data, pins: pins.data };
+    };
+    const missing = snapshotWithPins(userId, true, ['Unversioned missing']);
+    delete missing.userSettings;
+    const missingResult = await client
+      .rpc('replace_account_snapshot', {
+        p_snapshot: missing,
+        p_preserve_chats: false,
+        p_expected_revision: null,
+      })
+      .abortSignal(conflictTimeout());
+    const afterMissing = await readState();
+
+    const empty = snapshotWithPins(userId, true, ['Unversioned empty']);
+    empty.userSettings = [];
+    const emptyResult = await client
+      .rpc('replace_account_snapshot', {
+        p_snapshot: empty,
+        p_preserve_chats: false,
+        p_expected_revision: null,
+      })
+      .abortSignal(conflictTimeout());
+    const afterEmpty = await readState();
+
+    const valid = await client.rpc('replace_account_snapshot', {
+      p_snapshot: snapshotWithPins(userId, true, ['Valid first write']),
+      p_preserve_chats: false,
+      p_expected_revision: null,
+    });
+    const finalState = await readState();
+
+    assert.equal(
+      missingResult.status,
+      400,
+      'ACCOUNT-099: missing settings is HTTP 400',
+    );
+    assert.equal(
+      missingResult.error?.code,
+      'PT400',
+      'ACCOUNT-099: missing settings is rejected',
+    );
+    assert.deepEqual(
+      afterMissing,
+      { settings: null, pins: [] },
+      'ACCOUNT-099: missing settings writes nothing',
+    );
+    assert.equal(
+      emptyResult.status,
+      400,
+      'ACCOUNT-099: empty settings is HTTP 400',
+    );
+    assert.equal(
+      emptyResult.error?.code,
+      'PT400',
+      'ACCOUNT-099: empty settings is rejected',
+    );
+    assert.deepEqual(
+      afterEmpty,
+      { settings: null, pins: [] },
+      'ACCOUNT-099: empty settings writes nothing',
+    );
+    assert.equal(
+      valid.error,
+      null,
+      'ACCOUNT-099: a valid null-revision first write still succeeds',
+    );
+    assert.ok(
+      finalState.settings?.user_id === userId,
+      'ACCOUNT-099: valid first write creates its revision row',
+    );
+    assert.deepEqual(finalState.pins, [{ chord_name: 'Valid first write' }]);
   },
 );
