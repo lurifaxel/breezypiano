@@ -8,7 +8,7 @@ export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
   | { type: 'manage_chat'; command: 'open' | 'close' | 'top' | 'up' | 'down' | 'bottom' | 'first-example' | 'example'; exampleIndex?: number }
   | { type: 'interact_with_dialog'; operation: 'activate' | 'fill' | 'select' | 'dismiss'; label: string; value?: string }
-  | { type: 'create_song'; title: string; artist: string; spotifyTrackUrl?: string; sections?: AiCreatedSongSection[] }
+  | { type: 'create_song'; title: string; artist: string; groupId?: string; spotifyTrackUrl?: string; sections?: AiCreatedSongSection[] }
   | { type: 'set_song_spotify'; songId: string; spotifyTrackUrl: string }
   | { type: 'rename_song'; songId: string; title?: string; artist?: string }
   | { type: 'add_section'; songId: string; name: string; progression?: string; lyrics?: string }
@@ -90,7 +90,16 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     const name = nameForId(id, songId);
     return name ? `${kind} “${name}”` : kind;
   };
-  switch (action.type) {
+  const describeRename = (item: Extract<AiAction, { type: 'rename_song' }>) => {
+    const changes = [
+      ...(item.title === undefined ? [] : [item.title ? `set title to “${item.title}”` : 'clear the title']),
+      ...(item.artist === undefined ? [] : [item.artist ? `set artist to “${item.artist}”` : 'clear the artist']),
+    ];
+    return `Update ${named(item.songId, 'song')}: ${changes.join(' and ')}`;
+  };
+  const describeZoom = (operation: string, target: string) => `${operation === 'reset' ? 'Reset' : `Zoom ${operation}`} ${target}`;
+  const describeSongEditing = () => {
+    switch (action.type) {
     case 'navigate': return `Open ${action.view}${action.songId ? ` for ${named(action.songId, 'song')}` : ''}`;
     case 'manage_chat': return `Chat ${action.command}`;
     case 'interact_with_dialog': return `${action.operation} ${action.label} in the open dialog`;
@@ -99,14 +108,7 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
       return `Create song “${action.title}” by ${action.artist}${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''}`;
     }
     case 'set_song_spotify': return `Set Spotify track for ${named(action.songId, 'song')}`;
-    case 'rename_song': {
-      const song = named(action.songId, 'song');
-      const changes = [
-        ...(action.title === undefined ? [] : [action.title ? `set title to “${action.title}”` : 'clear the title']),
-        ...(action.artist === undefined ? [] : [action.artist ? `set artist to “${action.artist}”` : 'clear the artist']),
-      ];
-      return `Update ${song}: ${changes.join(' and ')}`;
-    }
+    case 'rename_song': return describeRename(action);
     case 'add_section': {
       const chordCount = progressionChordCount(action.progression);
       return `Add section “${action.name}”${chordCount ? ` with ${chordCountCopy(chordCount)}` : ''} to ${named(action.songId, 'song')}`;
@@ -115,6 +117,11 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'set_chord_groups': return `Set chord groups in ${named(action.sectionId, 'section', action.songId)}`;
     case 'clone_section': return `Copy ${named(action.sectionId, 'section', action.songId)}`;
     case 'edit_song_chord': return `Change chord ${action.chordIndex + 1} in ${named(action.sectionId, 'section', action.songId)} to ${action.chord}`;
+    }
+    return undefined;
+  };
+  const describeChordEditing = () => {
+    switch (action.type) {
     case 'add_chord': return `Add ${action.chord} to ${named(action.sectionId, 'section', action.songId)}`;
     case 'add_sequence': return `Add a ${action.notes.length}-note sequence to ${named(action.sectionId, 'section', action.songId)}`;
     case 'pin_chord': return `Pin chord ${action.chord}`;
@@ -134,6 +141,11 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'select_chord': return `Show chord ${action.chord}`;
     case 'play_chord': return `Play chord ${action.chord}`;
     case 'set_preference': return `Set ${action.name} to ${action.value ? 'on' : 'off'}`;
+    }
+    return undefined;
+  };
+  const describePlaybackAndDisplay = () => {
+    switch (action.type) {
     case 'set_song_bpm': return `Set ${named(action.songId, 'song')} tempo to ${action.bpm} BPM`;
     case 'set_song_playback': return `${action.playing ? 'Start' : 'Stop'} song playback`;
     case 'set_song_playing': return `${action.playing ? 'Start' : 'Stop'} song playback`;
@@ -143,8 +155,13 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'refresh_midi': return 'Refresh MIDI devices';
     case 'set_song_visual_mode': return `Show ${named(action.songId, 'song')} in ${action.mode} mode`;
     case 'set_song_chord_overview': return `${action.expanded ? 'Expand' : 'Collapse'} chord overview`;
-    case 'zoom_song_chord_overview': return `${action.operation === 'reset' ? 'Reset' : `Zoom ${action.operation}`} chord overview`;
-    case 'zoom_global_piano': return `${action.operation === 'reset' ? 'Reset' : `Zoom ${action.operation}`} global piano`;
+    case 'zoom_song_chord_overview': return describeZoom(action.operation, 'chord overview');
+    case 'zoom_global_piano': return describeZoom(action.operation, 'global piano');
+    }
+    return undefined;
+  };
+  const describeOrganization = () => {
+    switch (action.type) {
     case 'set_song_chord_pane_split': return `Set song overview width to ${action.overviewPercent}%`;
     case 'set_song_key_editor': return `${action.operation} song key editor`;
     case 'reorder_song_in_group': return `Move ${named(action.songId, 'song')} ${action.position} ${named(action.targetSongId, 'song')}`;
@@ -156,17 +173,22 @@ export const describeAiAction = (action: AiAction, nameForId: (id: string, songI
     case 'delete_chord': return `Delete chord ${action.chordIndex + 1} from ${named(action.sectionId, 'section', action.songId)}`;
     case 'delete_song_group': return `Delete ${named(action.groupId, 'song group')}`;
     case 'delete_guided_result': return `Delete ${named(action.resultId, 'practice result')}`;
-  }
+    }
+    return undefined;
+  };
+  return describeSongEditing() ?? describeChordEditing() ?? describePlaybackAndDisplay() ?? describeOrganization() ?? 'Perform action';
 };
 
-export const validateAiAction = (value: unknown): AiAction | null => {
-  if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return null;
-  const action = value as Record<string, unknown>;
+const validateNavigationAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'navigate' && typeof action.view === 'string') return value as AiAction;
   if (action.type === 'manage_chat' && ['open', 'close', 'top', 'up', 'down', 'bottom', 'first-example'].includes(action.command as string)) return value as AiAction;
   if (action.type === 'manage_chat' && action.command === 'example' && Number.isInteger(action.exampleIndex) && (action.exampleIndex as number) >= 0) return value as AiAction;
   if (action.type === 'interact_with_dialog' && ['activate', 'fill', 'select', 'dismiss'].includes(action.operation as string) && typeof action.label === 'string' && action.label.length > 0 && (action.value === undefined || action.value === null || typeof action.value === 'string') && (action.operation !== 'fill' || typeof action.value === 'string')) return { ...value, ...(action.value === null ? { value: undefined } : {}) } as AiAction;
-  if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string' && (action.spotifyTrackUrl === undefined || normalizeSpotifyTrackUrl(action.spotifyTrackUrl) !== null) && (action.sections === undefined || (Array.isArray(action.sections) && action.sections.every((section) => {
+  return null;
+};
+
+const validateCreatedSong = (value: object, action: Record<string, unknown>): AiAction | null => {
+  if (action.type === 'create_song' && typeof action.title === 'string' && typeof action.artist === 'string' && (action.groupId === undefined || (typeof action.groupId === 'string' && action.groupId.trim().length > 0)) && (action.spotifyTrackUrl === undefined || normalizeSpotifyTrackUrl(action.spotifyTrackUrl) !== null) && (action.sections === undefined || (Array.isArray(action.sections) && action.sections.every((section) => {
     if (!section || typeof section !== 'object') return false;
     const candidate = section as Record<string, unknown>;
     const repeats = candidate.repeats;
@@ -206,46 +228,98 @@ export const validateAiAction = (value: unknown): AiAction | null => {
           && Number.isInteger(item.times) && (item.times as number) >= 2 && (item.times as number) <= 8;
       })));
   })))) return value as AiAction;
+  return null;
+};
+
+const validateSongEditAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'set_song_spotify' && typeof action.songId === 'string' && normalizeSpotifyTrackUrl(action.spotifyTrackUrl) !== null) return value as AiAction;
   if (action.type === 'rename_song' && typeof action.songId === 'string' && (typeof action.title === 'string' || typeof action.artist === 'string')) return value as AiAction;
   if (action.type === 'add_section' && typeof action.songId === 'string' && typeof action.name === 'string' && (action.progression === undefined || typeof action.progression === 'string') && (action.lyrics === undefined || typeof action.lyrics === 'string')) return value as AiAction;
   if (action.type === 'set_section_lyrics' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.lyrics === 'string') return value as AiAction;
+  return null;
+};
+
+const validateSectionContentAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'set_chord_groups' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Array.isArray(action.left) && Array.isArray(action.right) && action.left.every((index) => Number.isInteger(index)) && action.right.every((index) => Number.isInteger(index))) return value as AiAction;
   if (action.type === 'clone_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
   if (action.type === 'edit_song_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'add_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'add_sequence' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && isValidSequenceNotes(action.notes)) return value as AiAction;
+  return null;
+};
+
+const validateChordAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'pin_chord' && typeof action.chord === 'string') return value as AiAction;
   if (action.type === 'transpose_song' && typeof action.songId === 'string' && Number.isInteger(action.semitones)) return value as AiAction;
   if (action.type === 'set_section_repeats' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.repeats) && (action.repeats as number) >= 1 && (action.repeats as number) <= 8) return value as AiAction;
   if (action.type === 'set_repeat_region' && typeof action.songId === 'string' && typeof action.repeatId === 'string' && typeof action.startMeasureId === 'string' && typeof action.endMeasureId === 'string' && Number.isInteger(action.times) && (action.times as number) >= 2 && (action.times as number) <= 8) return value as AiAction;
+  return null;
+};
+
+const validateSectionStructureAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'set_chord_mode' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex) && (action.mode === 'chord' || action.mode === 'sequence')) return value as AiAction;
   if (action.type === 'rename_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && typeof action.name === 'string') return value as AiAction;
   if (action.type === 'rename_song_group' && typeof action.groupId === 'string' && typeof action.name === 'string') return value as AiAction;
   if (action.type === 'reorder_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.sourceIndex) && Number.isInteger(action.targetIndex) && (action.position === undefined || action.position === 'before' || action.position === 'after')) return value as AiAction;
   if (action.type === 'group_chords' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.firstIndex) && Number.isInteger(action.secondIndex)) return value as AiAction;
   if ((action.type === 'select_chord' || action.type === 'play_chord') && typeof action.chord === 'string') return value as AiAction;
+  return null;
+};
+
+const validatePlaybackAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'set_preference' && ['showNoteNames', 'playMidiSounds', 'playSpeakerThroughMidi', 'lenientMidiMatching', 'verboseGuideLogging', 'aiVoiceEnabled', 'aiTranscriptionEnabled', 'sidebarCollapsed'].includes(action.name as string) && typeof action.value === 'boolean') return value as AiAction;
   if (action.type === 'set_song_bpm' && typeof action.songId === 'string' && Number.isInteger(action.bpm) && (action.bpm as number) >= 40 && (action.bpm as number) <= 240) return value as AiAction;
   if (action.type === 'set_song_playback' && typeof action.songId === 'string' && typeof action.playing === 'boolean') return value as AiAction;
   if (action.type === 'set_song_playing' && typeof action.songId === 'string' && typeof action.playing === 'boolean') return value as AiAction;
   if (action.type === 'set_song_wait_for_notes' && typeof action.songId === 'string' && typeof action.waitForNotes === 'boolean') return value as AiAction;
   if (action.type === 'set_song_metronome' && typeof action.songId === 'string' && typeof action.enabled === 'boolean') return value as AiAction;
+  return null;
+};
+
+const validateMidiAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'set_midi_device' && (action.kind === 'input' || action.kind === 'output') && typeof action.deviceId === 'string') return value as AiAction;
   if (action.type === 'refresh_midi') return value as AiAction;
+  return null;
+};
+
+const validateDisplayAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'set_song_visual_mode' && typeof action.songId === 'string' && typeof action.mode === 'string' && ['chords', 'notes', 'falling-notes'].includes(action.mode)) return value as AiAction;
   if (action.type === 'set_song_chord_overview' && typeof action.songId === 'string' && typeof action.expanded === 'boolean') return value as AiAction;
   if (action.type === 'zoom_song_chord_overview' && typeof action.songId === 'string' && ['in', 'out', 'reset'].includes(String(action.operation))) return value as AiAction;
   if (action.type === 'zoom_global_piano' && ['in', 'out', 'reset'].includes(String(action.operation))) return value as AiAction;
   if (action.type === 'set_song_chord_pane_split' && typeof action.songId === 'string' && Number.isInteger(action.overviewPercent) && (action.overviewPercent as number) >= 30 && (action.overviewPercent as number) <= 70) return value as AiAction;
   if (action.type === 'set_song_key_editor' && typeof action.songId === 'string' && ['open', 'fill', 'save', 'cancel'].includes(action.operation as string) && (action.songKey === undefined || action.songKey === null || typeof action.songKey === 'string') && (action.operation !== 'save' || action.songKey == null || parseSongKey(action.songKey) !== null)) return value as AiAction;
+  return null;
+};
+
+const validateSongOrganizationAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   if (action.type === 'reorder_song_in_group' && typeof action.songId === 'string' && typeof action.targetSongId === 'string' && (action.position === 'before' || action.position === 'after')) return value as AiAction;
   if (action.type === 'remove_song_from_group' && typeof action.songId === 'string') return value as AiAction;
   if (action.type === 'move_song_to_group' && typeof action.songId === 'string' && typeof action.groupId === 'string') return value as AiAction;
   if (action.type === 'group_songs' && typeof action.firstSongId === 'string' && typeof action.secondSongId === 'string') return value as AiAction;
+  return null;
+};
+
+const validateDeletionAction = (value: object, action: Record<string, unknown>): AiAction | null => {
   const actionType = action.type as string;
   if (['delete_song', 'delete_song_group', 'delete_guided_result'].includes(actionType) && typeof action[`${actionType === 'delete_song' ? 'song' : actionType === 'delete_song_group' ? 'group' : 'result'}Id`] === 'string') return value as AiAction;
   if (action.type === 'delete_section' && typeof action.songId === 'string' && typeof action.sectionId === 'string') return value as AiAction;
   if (action.type === 'delete_chord' && typeof action.songId === 'string' && typeof action.sectionId === 'string' && Number.isInteger(action.chordIndex)) return value as AiAction;
   return null;
+};
+
+export const validateAiAction = (value: unknown): AiAction | null => {
+  if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return null;
+  const action = value as Record<string, unknown>;
+  return validateNavigationAction(value, action) ??
+    validateCreatedSong(value, action) ??
+    validateSongEditAction(value, action) ??
+    validateSectionContentAction(value, action) ??
+    validateChordAction(value, action) ??
+    validateSectionStructureAction(value, action) ??
+    validatePlaybackAction(value, action) ??
+    validateMidiAction(value, action) ??
+    validateDisplayAction(value, action) ??
+    validateSongOrganizationAction(value, action) ??
+    validateDeletionAction(value, action);
 };

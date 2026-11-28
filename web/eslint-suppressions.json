@@ -19,16 +19,6 @@
       "count": 1
     }
   },
-  "web/components/chord-explorer.stories.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 4
-    }
-  },
-  "web/components/chord-explorer.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 15
-    }
-  },
   "web/components/piano-keyboard.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 3
@@ -57,11 +47,6 @@
   "web/components/vexflow-song-staff.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 3
-    }
-  },
-  "web/lib/ai-actions.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "web/lib/ai-capabilities.ts": {

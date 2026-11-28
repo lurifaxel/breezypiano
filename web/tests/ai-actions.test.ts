@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction } from '../lib/ai-actions.ts';
 import { appendSequenceShardData } from '../lib/ai-song-sequence.ts';
 
+void test('AI-COACH-033: grouped song creation requires a valid group identifier', () => {
+  const action = { type: 'create_song', title: 'Sand', artist: 'Molly Sandén', groupId: 'group-1' };
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(validateAiAction({ ...action, groupId: 42 }), null);
+  assert.equal(validateAiAction({ ...action, groupId: '' }), null);
+});
+
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
   const deletion = { type: 'delete_song', songId: 'song-1' } as const;
