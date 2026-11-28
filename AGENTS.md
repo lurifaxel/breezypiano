@@ -28,7 +28,8 @@ It owns the generic specification review, TDD loop, verification, and completion
 Before refactoring a JavaScript or TypeScript file, outline its main steps. When touching
 that file, reduce every function's SonarJS cognitive complexity to 15 or less. Keep the
 main function as a readable sequence of those steps and extract focused helpers where
-they clarify the outline. Run `npm run lint:complexity` from `web/` before completion.
+they clarify the outline. Refactor complexity violations until the check passes; continue the task.
+Run `npm run lint:complexity` from `web/` before completion.
 
 Always ask whether a new user-facing feature should be voice-controllable.
 When the user says yes, include voice interaction in its specification and implementation.
