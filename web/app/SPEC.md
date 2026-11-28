@@ -541,6 +541,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-EVAL-007: The evaluation rejects incomplete, malformed, or out-of-range LLM judge results.
 - AI-EVAL-008: The live song-sequence eval supplies the song read result before checking that the model adds the exact requested note sequence.
 - AI-EVAL-009: The live voice-routing eval reports Jev command-intent and action confidence for each case, including fallback cases.
+- AI-EVAL-010: The opt-in Sand eval checks group lookup, placement, and compact verse and chorus progressions for the original Swedish request.
+- AI-EVAL-011: The Sand eval rejects repeated sections, chord sequences, playback repeats, and arrangements exceeding 64 chord events.
 - AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
 - AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.
 - AI-COACH-025: When the AI creates chord-based song content, it may provide visual chordRowBreaks after source lines, lyric lines, or short phrases without changing canonical musical timing.

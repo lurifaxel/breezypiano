@@ -42,6 +42,7 @@
     "verify": "node scripts/verify.mjs",
     "verify:all": "npm run verify",
     "eval:ai-memory-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-memory-live.mjs",
+    "eval:ai-compact-song-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-compact-song-live.mjs",
     "eval:ai-song-source-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-song-source-live.mjs",
     "eval:ai-inline-keyboard-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-inline-keyboard-live.mjs",
     "eval:ai-song-sequence-live": "unset npm_config_prefix; . \"${NVM_DIR:-$HOME/.nvm}/nvm.sh\" && nvm use && node --env-file-if-exists=../.env --env-file-if-exists=.env scripts/eval-ai-song-sequence-live.mjs",
