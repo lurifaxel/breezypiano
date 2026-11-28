@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { renderVerificationSummary } from '../scripts/verification-summary.mjs';
 
 const webRoot = new URL('../', import.meta.url);
@@ -278,6 +279,9 @@ void test('HARNESS-QUALITY-001: lint enforces SonarJS cognitive complexity on ch
   assert.match(packageJson.scripts.lint, /lint:complexity/);
   assert.match(packageJson.scripts['lint:complexity'], /check-cognitive-complexity/);
   assert.match(config, /sonarjs\/cognitive-complexity.*15/);
+  const { ESLint } = await import('eslint');
+  const lint = new ESLint({ cwd: fileURLToPath(new URL('../..', import.meta.url)), overrideConfigFile: 'web/eslint.config.js' });
+  assert.equal(await lint.isPathIgnored('web/.vercel/output/functions/app.func/index.js'), true);
   assert.match(checker, /GITHUB_BASE_REF/);
   assert.match(checker, /BREEZYPIANO_DIFF_BASE/);
   assert.match(workflow, /Fetch push comparison base/);

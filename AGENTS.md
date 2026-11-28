@@ -23,19 +23,28 @@ Create or update an ADR when a decision is difficult to reverse and affects syst
 ## Work sequence
 
 For implementation tasks, use `.codex/skills/spec-driven-tdd/SKILL.md`.
-It owns the generic specification review, TDD loop, verification, and completion gate.
+It covers specification review, regression tests, and implementation. This file owns checkout selection, verification, and delivery.
 
 Before refactoring a JavaScript or TypeScript file, outline its main steps. When touching
 that file, reduce every function's SonarJS cognitive complexity to 15 or less. Keep the
 main function as a readable sequence of those steps and extract focused helpers where
-they clarify the outline. Run `npm run lint:complexity` from `web/` before completion.
+they clarify the outline. Before substantial edits, check planned files from the repository root:
+`web/node_modules/.bin/eslint --config web/eslint.config.js <paths>`.
+Run `npm run lint:complexity` from `web/` after rebasing and before completion.
+Refactor violations and continue through full verification.
 
 Always ask whether a new user-facing feature should be voice-controllable.
 When the user says yes, include voice interaction in its specification and implementation.
 
-Use a task branch from current `main`. If asked to use worktrees, set one up immediately.
-Creating and setting up a new task worktree is always authorized and encouraged; do not ask for approval.
+For new tasks, fetch `origin/main` and branch from that commit. Use a separate worktree when requested or when the checkout is dirty, detached, or shared.
+For an existing PR, inspect its head repository, branch, and commit with `gh pr view`.
+Base the worktree on that commit and push to that PR’s head branch.
+Creating and setting up a task worktree is already authorized.
+Use the environment setup to check Node, Docker, the worktree project identity, and local migration history.
+If applied migrations are absent from this checkout, preserve the database and retry from a fresh worktree on the intended commit.
 Keep generated evidence and large assets out of Git. Commit coherent changes and open every PR ready for review.
+After pushing, inspect the PR diff and confirm `gh pr view <PR> --json headRefOid --jq .headRefOid` matches `git rev-parse HEAD`.
+Resolve recoverable failures and resume the requested work within the same task.
 
 ## Status reporting
 
@@ -49,6 +58,9 @@ Use Sentry to investigate production issues and verify diagnostics. Use an autho
 database integration against an isolated local Supabase project, type-aware lint,
 and a build. Docker is required. `verify:all` is an alias. Keep AI quality
 evaluations opt-in through `eval:*` commands.
+
+For UI bugs, reproduce the reported interaction in the app and repeat it after the fix.
+Match the original focus, input method, and reload state where relevant. Record the observed outcome.
 
 Storybook is the component-level UI harness. When changing a reusable component, update
 its stories with important states and accessibility checks. Keep screenshot capture
@@ -104,9 +116,16 @@ The local Supabase stack is required for backend and account verification.
 - HARNESS-SUPABASE-023: Local Supabase start and status output show the exact Google OAuth callback URI without exposing credentials.
 - HARNESS-SUPABASE-024: Codex worktree setup prints the development Google OAuth client Console URL.
 - HARNESS-SUPABASE-025: Worktree setup persistently grants the local development account a Pianista entitlement without affecting remote databases.
+- HARNESS-SUPABASE-026: Retiring a merged task worktree removes its labelled Docker containers, networks, and volumes before worktree deletion.
+
 - HARNESS-CI-001: CI appends a readable verification summary to the GitHub Actions job summary, including stage times and available Supabase resource metrics.
 - HARNESS-DEPLOY-001: Production app deployment follows successful migrations and builds checked-out source through Vercel's remote builder.
 - HARNESS-DEPLOY-002: Production deployment is accepted only after the marketing and app root routes return successful responses.
+
+After confirming the PR merged, match its branch to the retiring linked worktree.
+Before removing that worktree, read its project ID with `npm run supabase:status` from its `web/` directory.
+A stopped stack still reports its project ID. Run `npm run supabase:retire -- <projectId>` there and check for success.
+Preserve the database when keeping a worktree. Keep the worktree available for retry if cleanup fails.
 
 Before local backend work, run `npm run supabase:start`, `npm run supabase:migrate`, and
 `npm run supabase:check` from `web/`. Keep `web/.env.local` local and use values from

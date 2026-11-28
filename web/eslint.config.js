@@ -2,7 +2,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import tsParser from '@typescript-eslint/parser';
 
 const config = [
-  { ignores: ['**/node_modules/**', '**/dist/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/.vercel/**'] },
   {
     basePath: '..',
     files: ['**/*.{js,jsx,ts,tsx,mjs,cjs}'],
