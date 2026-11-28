@@ -8,6 +8,7 @@ set -eu
 cd "$CODEX_WORKTREE_PATH"
 . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
 nvm use
+docker info --format 'Docker server {{.ServerVersion}}'
 cd web
 npm ci
 npx --no-install playwright install chromium
@@ -19,6 +20,8 @@ fi
 node "$CODEX_WORKTREE_PATH/scripts/setup-storybook-mcp.mjs"
 
 npm run supabase:start
+instance=$(node --input-type=module -e 'import { repoRoot, supabaseInstanceDirectory } from "../scripts/supabase-local.mjs"; console.log(supabaseInstanceDirectory(repoRoot))')
+supabase migration list --local --workdir "$instance"
 npm run supabase:migrate
 npm run supabase:seed-local-account
 npm run supabase:check

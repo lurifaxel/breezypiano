@@ -30,6 +30,7 @@
     "benchmark:falling-notes": "node scripts/benchmark-falling-notes.mjs",
     "verify:quick": "npm run test:unit && npm run lint",
     "supabase:start": "node ../scripts/supabase-local.mjs start",
+    "supabase:retire": "node ../scripts/retire-worktree.mjs",
     "supabase:stop": "node ../scripts/supabase-local.mjs stop",
     "supabase:reset": "node ../scripts/supabase-local.mjs reset",
     "supabase:migrate": "node ../scripts/supabase-local.mjs migrate",
