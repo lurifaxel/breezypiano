@@ -8,7 +8,7 @@ import { supabaseContext } from '../../scripts/supabase-local.mjs';
 const exec = promisify(execFile);
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const { projectId, values } = await supabaseContext(resolve(webRoot, '..'));
-const testFiles = ['integration/ai-credit.test.mjs', 'integration/spotify-routes.test.mjs'];
+const testFiles = ['integration/ai-credit.test.mjs', 'integration/spotify-routes.test.mjs', 'integration/account-conflicts.test.mjs'];
 
 console.log(`Running database integration tests against worktree Supabase ${projectId}...`);
 for (const file of testFiles) {

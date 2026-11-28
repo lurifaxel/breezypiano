@@ -30,34 +30,49 @@ export const accountReadOrder = (table: string) => readOrders[table] ?? ['id'];
 
 type AccountReadResult<T> = { data: T | null; error: { message: string } | null; status: number };
 
-export const retryAccountRead = async <T>(request: () => PromiseLike<AccountReadResult<T>>, resource: string): Promise<T | null> => {
-  const logFailure = (attempt: number, statusCode: number, errorName?: string) => logAppEvent('account.sync.read_failed', {
+const accountReadMaxAttempts = 3;
+const isRetryableAccountReadStatus = (statusCode: number) =>
+  statusCode === 0 || statusCode === 429 || statusCode >= 500;
+const canRetryAccountRead = (attempt: number, error: unknown, statusCode: number | null) =>
+  attempt < accountReadMaxAttempts - 1 && (error instanceof TypeError || (statusCode !== null && isRetryableAccountReadStatus(statusCode)));
+const waitBeforeAccountReadRetry = (attempt: number) =>
+  new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
+const logAccountReadFailure = (resource: string, attempt: number, statusCode: number, errorName?: string) =>
+  logAppEvent('account.sync.read_failed', {
     feature: 'account', operation: 'sync', stage: `read-${resource}`, count: attempt, statusCode,
     ...(errorName ? { errorName } : {}),
   }, 'warn');
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+const logAccountReadRecovery = (resource: string, attempt: number, statusCode: number) =>
+  logAppEvent('account.sync.read_recovered', {
+    feature: 'account', operation: 'sync', stage: `read-${resource}`, count: attempt, statusCode,
+  });
+const logAccountReadRecoveryIfNeeded = (resource: string, attempt: number, statusCode: number) => {
+  if (attempt === 0) return;
+  logAccountReadRecovery(resource, attempt, statusCode);
+};
+
+export const retryAccountRead = async <T>(request: () => PromiseLike<AccountReadResult<T>>, resource: string): Promise<T | null> => {
+  for (let attempt = 0; attempt < accountReadMaxAttempts; attempt += 1) {
     let result: AccountReadResult<T>;
     try {
       result = await request();
     } catch (error) {
-      if (attempt === 2 || !(error instanceof TypeError)) {
-        logFailure(attempt + 1, 0, error instanceof Error ? error.name : 'Error');
-        throw error;
+      if (canRetryAccountRead(attempt, error, null)) {
+        await waitBeforeAccountReadRetry(attempt);
+        continue;
       }
-      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
-      continue;
+      logAccountReadFailure(resource, attempt + 1, 0, error instanceof Error ? error.name : 'Error');
+      throw error;
     }
     if (!result.error) {
-      if (attempt > 0) logAppEvent('account.sync.read_recovered', {
-        feature: 'account', operation: 'sync', stage: `read-${resource}`, count: attempt, statusCode: result.status,
-      });
+      logAccountReadRecoveryIfNeeded(resource, attempt, result.status);
       return result.data;
     }
-    if (attempt === 2 || !(result.error instanceof TypeError || result.status === 0 || result.status === 429 || result.status >= 500)) {
-      logFailure(attempt + 1, result.status);
+    if (!canRetryAccountRead(attempt, result.error, result.status)) {
+      logAccountReadFailure(resource, attempt + 1, result.status);
       throw result.error;
     }
-    await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
+    await waitBeforeAccountReadRetry(attempt);
   }
   throw new Error('Account read retry limit exceeded.');
 };
@@ -86,7 +101,7 @@ export class AccountSnapshotConflictError extends Error {
 }
 
 const isAccountSnapshotConflict = (error: { code?: string; message?: string } | null, message: string) =>
-  error?.code === '40001' || (error?.code === 'PT409' && error.message === message);
+  (error?.code === '40001' || error?.code === 'PT409') && error.message === message;
 
 const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows, expectedRevision: string | null, preserveChats = false) => {
   const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats, p_expected_revision: expectedRevision });
