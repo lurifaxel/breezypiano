@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readAiCapability, buildAiContextPulse } from '../lib/ai-capabilities.ts';
+import { validateAiAction } from '../lib/ai-actions.ts';
 import { evaluateCompactSong } from './ai-compact-song-eval.mjs';
 import { completedToolExchange, functionCalls, requestLiveAiResponse } from './ai-live-eval.mjs';
 
@@ -21,7 +22,9 @@ for (let round = 0; round < 5; round += 1) {
   const creation = calls.find((call) => call.name === 'create_song');
   if (creation) {
     assert.ok(groupRead, 'AI-EVAL-010: read groups before creating the song');
-    created = JSON.parse(creation.arguments);
+    const draft = JSON.parse(creation.arguments);
+    assert.notEqual(draft.arrangement, 'full', 'AI-EVAL-010: the default request must not select a full arrangement');
+    created = validateAiAction({ type: 'create_song', ...draft });
     break;
   }
   const contextCalls = calls.filter((call) => ['read_app', 'remember_memory', 'recall_memory', 'report_capability_gap'].includes(call.name));

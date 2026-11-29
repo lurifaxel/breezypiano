@@ -1,6 +1,7 @@
 import { normalizeSpotifyTrackUrl } from './spotify.ts';
 import { parseSongKey } from './song-chord-overview.ts';
 import { progressionChordCount } from './song-edit.ts';
+import { compactAiSongSections } from './compact-ai-song.ts';
 
 export type AiPreferenceName = 'showNoteNames' | 'playMidiSounds' | 'playSpeakerThroughMidi' | 'lenientMidiMatching' | 'verboseGuideLogging' | 'aiVoiceEnabled' | 'aiTranscriptionEnabled' | 'sidebarCollapsed';
 
@@ -8,7 +9,7 @@ export type AiAction =
   | { type: 'navigate'; view: string; songId?: string }
   | { type: 'manage_chat'; command: 'open' | 'close' | 'top' | 'up' | 'down' | 'bottom' | 'first-example' | 'example'; exampleIndex?: number }
   | { type: 'interact_with_dialog'; operation: 'activate' | 'fill' | 'select' | 'dismiss'; label: string; value?: string }
-  | { type: 'create_song'; title: string; artist: string; groupId?: string; spotifyTrackUrl?: string; sections?: AiCreatedSongSection[] }
+  | { type: 'create_song'; title: string; artist: string; groupId?: string; spotifyTrackUrl?: string; arrangement?: 'compact' | 'full'; sections?: AiCreatedSongSection[] }
   | { type: 'set_song_spotify'; songId: string; spotifyTrackUrl: string }
   | { type: 'rename_song'; songId: string; title?: string; artist?: string }
   | { type: 'add_section'; songId: string; name: string; progression?: string; lyrics?: string }
@@ -227,7 +228,10 @@ const validateCreatedSong = (value: object, action: Record<string, unknown>): Ai
           && (item.startMeasureIndex as number) >= 0 && (item.endMeasureIndex as number) >= (item.startMeasureIndex as number)
           && Number.isInteger(item.times) && (item.times as number) >= 2 && (item.times as number) <= 8;
       })));
-  })))) return value as AiAction;
+  }))) && (action.arrangement === undefined || action.arrangement === 'compact' || action.arrangement === 'full')) {
+    const song = value as Extract<AiAction, { type: 'create_song' }>;
+    return song.arrangement === 'full' || !song.sections ? song : { ...song, sections: compactAiSongSections(song.sections) };
+  }
   return null;
 };
 

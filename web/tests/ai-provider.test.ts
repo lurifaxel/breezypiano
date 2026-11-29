@@ -46,11 +46,17 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
 });
 
 void test('AI-COACH-007/030/031/032: song creation defaults to compact sections with explicit overrides', () => {
-  assert.match(aiCoachInstructions, /each named section once/i);
-  assert.match(aiCoachInstructions, /identical progressions/i);
+  assert.match(aiCoachInstructions, /keep section variants when their chord changes differ/i);
+  assert.match(aiCoachInstructions, /separate sections even when they have the same progression/i);
   assert.match(aiCoachInstructions, /distinct chord changes/i);
   assert.match(aiCoachInstructions, /full arrangement or exact transcription/i);
   assert.match(aiCoachInstructions, /play each section once/i);
+});
+
+void test('AI-COACH-036: creation guidance distinguishes repeated sections from distinct section types', () => {
+  assert.match(aiCoachInstructions, /verse 1 and verse 2.*same progression.*one verse/i);
+  assert.match(aiCoachInstructions, /verse and chorus.*even when.*same progression/i);
+  assert.match(aiCoachInstructions, /C G Am F C G Am F.*C G Am F/i);
 });
 
 void test('AI-COACH-033/034/035: grouped creation resolves the group and reports placement accurately', () => {

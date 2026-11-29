@@ -632,6 +632,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-COACH-023: The AI chooses chord input for simple harmonic requests and note-event input for melodies, rhythms, and exact arrangements.
 - AI-COACH-007: AI song creation defaults to a compact arrangement, with each named section played once and distinct chord changes preserved.
 - AI-COACH-030: Compact arrangements retain separately named sections with identical progressions and omit repeated progressions within sections.
+- AI-COACH-036: Repeated numbered appearances of the same section and progression are saved once in a compact arrangement.
 - AI-COACH-031: Explicit requests for full arrangements or exact transcriptions override the compact default.
 - AI-COACH-032: Compact source-based songs preserve the source key, chord spelling, section names, and distinct changes.
 - AI-COACH-033: AI song creation in a named group resolves one matching group before creation and saves the song in it.
