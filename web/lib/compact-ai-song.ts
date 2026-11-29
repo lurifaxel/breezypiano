@@ -19,7 +19,7 @@ const findLoop = (tokens: ChordToken[]) => {
 
 const compactSection = (section: AiCreatedSongSection): AiCreatedSongSection => {
   if (!section.progression || section.noteEvents || section.lyrics || section.chordModes || section.midiSequences || section.chordGroups || section.repeatRegions?.length) return section;
-  const parts = section.progression.trim().split(/\s+/);
+  const parts = section.progression.trim().split(/[\s|,]+/).filter(Boolean);
   if (parts.some((part) => !/^[A-Ga-g][#♯b♭]?(?:[^\s|,]*)$/.test(part))) return section;
   const tokens = parts.map((value, index) => ({ value, index }));
   let loop = findLoop(tokens);

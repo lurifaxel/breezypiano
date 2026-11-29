@@ -56,6 +56,14 @@ void test('AI-COACH-036: compact creation preserves case-sensitive chord qualiti
   assert.deepEqual(variantResult.sections, variants);
 });
 
+void test('AI-COACH-036: compact creation handles supported bar and comma separators', () => {
+  for (const progression of ['C G Am F | C G Am F', 'C, G, Am, F, C, G, Am, F']) {
+    const result = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections: [{ name: 'Verse', progression, repeats: 2 }] });
+    assert.ok(result && result.type === 'create_song');
+    assert.deepEqual(result.sections, [{ name: 'Verse', progression: 'C G Am F', repeats: 1 }]);
+  }
+});
+
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
   const deletion = { type: 'delete_song', songId: 'song-1' } as const;
