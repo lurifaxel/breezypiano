@@ -44,7 +44,6 @@ export const createCoalescingSaveQueue = () => {
       try { await save(); } catch (error) {
         if ((generations.get(key) ?? 0) === generation) pending.set(key, save);
         failure = error;
-        reportAppError(error, { feature: 'persistence', operation: 'save', stage: 'queue' });
         break;
       }
     }

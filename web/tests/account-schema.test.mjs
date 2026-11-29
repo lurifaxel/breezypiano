@@ -5,6 +5,8 @@ import test from 'node:test';
 const migration = await readFile(new URL('../../supabase/migrations/20260917000000_normalized_account_data.sql', import.meta.url), 'utf8');
 const songKeyMigration = await readFile(new URL('../../supabase/migrations/20261006000000_song_key.sql', import.meta.url), 'utf8').catch(() => '');
 const pinnedVoicingMigration = await readFile(new URL('../../supabase/migrations/20261015000000_pinned_chord_voicings.sql', import.meta.url), 'utf8');
+const conflictBaseMigration = await readFile(new URL('../../supabase/migrations/20261121000000_nonretryable_account_revision_conflicts.sql', import.meta.url), 'utf8');
+const conflictDiagnosticsMigration = await readFile(new URL('../../supabase/migrations/20261121000002_account_sync_writer_diagnostics.sql', import.meta.url), 'utf8');
 
 const tables = [
   'user_settings', 'account_entitlements', 'songs', 'song_groups', 'song_group_members', 'pinned_chords',
@@ -52,6 +54,19 @@ void test('ACCOUNT-022/028: paid entitlement gates normalized writes and replace
   assert.match(migration, /create or replace function public\.replace_account_snapshot/);
   assert.match(migration, /create or replace function public\.replace_account_chats/);
   assert.match(migration, /jsonb_populate_recordset/);
+});
+
+void test('ACCOUNT-097: account conflict metadata is returned by both save RPCs', () => {
+  assert.match(conflictDiagnosticsMigration, /alter table public\.user_settings add column last_writer_id uuid/);
+  assert.equal((conflictDiagnosticsMigration.match(/currentWriterId/g) ?? []).length, 2);
+  assert.match(conflictDiagnosticsMigration, /replace_account_snapshot\([\s\S]+p_writer_id uuid/);
+  assert.match(conflictDiagnosticsMigration, /replace_account_chats\([\s\S]+p_writer_id uuid/);
+  assert.match(conflictDiagnosticsMigration, /return public\.replace_account_snapshot\(p_snapshot, p_preserve_chats, p_expected_revision, null\)/);
+  assert.match(conflictDiagnosticsMigration, /'expectedRevision', p_expected_revision, 'currentRevision', current_revision, 'currentWriterId', current_writer_id/);
+  assert.match(conflictDiagnosticsMigration, /pg_advisory_xact_lock/);
+  assert.match(conflictDiagnosticsMigration, /raise sqlstate 'PT409'/);
+  assert.match(conflictDiagnosticsMigration, /Account snapshot must contain exactly one settings row/);
+  assert.match(conflictBaseMigration, /pg_advisory_xact_lock/);
 });
 
 void test('ACCOUNT-056/057/ACTIVITY-009: authenticated clients have privileges required by account sync', async () => {

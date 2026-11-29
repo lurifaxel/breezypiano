@@ -4,10 +4,12 @@ import { normalizeAccountData, requireValidScoreGraph, type NormalizedAccountRow
 import { createCoalescingSaveQueue } from './chat-persistence.ts';
 import { projectScoreToSongSections } from './score-song-storage.ts';
 import { logAppEvent } from './app-logger.ts';
+import { reportAppWarning } from './app-diagnostics.ts';
 
 type Row = Record<string, unknown>;
 type Table = keyof NormalizedAccountRows;
 const accountRevisions = new Map<string, { current: string | null }>();
+const accountWriterId = crypto.randomUUID();
 export const accountRevisionFor = (userId: string) => {
   let revision = accountRevisions.get(userId);
   if (!revision) { revision = { current: null }; accountRevisions.set(userId, revision); }
@@ -29,7 +31,6 @@ const readOrders: Record<string, string[]> = {
 export const accountReadOrder = (table: string) => readOrders[table] ?? ['id'];
 
 type AccountReadResult<T> = { data: T | null; error: { message: string } | null; status: number };
-
 const accountReadMaxAttempts = 3;
 const isRetryableAccountReadStatus = (statusCode: number) =>
   statusCode === 0 || statusCode === 429 || statusCode >= 500;
@@ -100,12 +101,60 @@ export class AccountSnapshotConflictError extends Error {
   }
 }
 
+type ConflictDetails = { expectedRevision?: string | null; currentRevision?: string | null; currentWriterId?: string | null };
+
+const parseRevision = (value: unknown) => {
+  if (typeof value !== 'string') return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+};
+
+const parseConflictDetails = (details: unknown): ConflictDetails => {
+  if (typeof details !== 'string') return {};
+  try {
+    const parsed = JSON.parse(details) as Record<string, unknown>;
+    return {
+      expectedRevision: parseRevision(parsed.expectedRevision),
+      currentRevision: parseRevision(parsed.currentRevision),
+      currentWriterId: typeof parsed.currentWriterId === 'string' && /^[0-9a-f-]{36}$/i.test(parsed.currentWriterId) ? parsed.currentWriterId : null,
+    };
+  } catch { return {}; }
+};
+
+const ageMs = (revision: string | null) => {
+  if (!revision) return undefined;
+  const age = Date.now() - Date.parse(revision);
+  return Number.isFinite(age) ? Math.max(0, age) : undefined;
+};
+
+const optionalContext = (key: string, value: unknown) => value === undefined || value === null ? {} : { [key]: value };
+const revisionAgeContext = (key: string, revision: string | null) => optionalContext(key, ageMs(revision));
+
+const recordRevisionConflict = (error: { code?: string; details?: unknown }, saveType: 'snapshot' | 'chats', writeId: string, startedAt: number) => {
+  const details = parseConflictDetails(error.details);
+  const context = {
+    feature: 'account', operation: 'sync', stage: 'revision-conflict', saveType, errorCode: error.code ?? '40001',
+    writeId, writerId: accountWriterId, ...details,
+    ...revisionAgeContext('expectedRevisionAgeMs', details.expectedRevision ?? null),
+    ...revisionAgeContext('currentRevisionAgeMs', details.currentRevision ?? null),
+    writeDurationMs: Math.max(0, Date.now() - startedAt),
+    ...optionalContext('sameWriter', details.currentWriterId ? details.currentWriterId === accountWriterId : undefined),
+  };
+  logAppEvent('account.sync.conflict_detected', context, 'warn');
+  reportAppWarning(context);
+};
+
 const isAccountSnapshotConflict = (error: { code?: string; message?: string } | null, message: string) =>
   (error?.code === '40001' || error?.code === 'PT409') && error.message === message;
 
-const replace = async (client: SupabaseClient, _userId: string, normalized: NormalizedAccountRows, expectedRevision: string | null, preserveChats = false) => {
-  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats, p_expected_revision: expectedRevision });
-  if (isAccountSnapshotConflict(result.error, 'Account snapshot changed on another device')) throw new AccountSnapshotConflictError(result.error);
+const replace = async (client: SupabaseClient, normalized: NormalizedAccountRows, expectedRevision: string | null, preserveChats = false) => {
+  const writeId = crypto.randomUUID();
+  const startedAt = Date.now();
+  const result = await client.rpc('replace_account_snapshot', { p_snapshot: normalized, p_preserve_chats: preserveChats, p_expected_revision: expectedRevision, p_writer_id: accountWriterId });
+  if (isAccountSnapshotConflict(result.error, 'Account snapshot changed on another device')) {
+    recordRevisionConflict(result.error!, 'snapshot', writeId, startedAt);
+    throw new AccountSnapshotConflictError(result.error);
+  }
   if (result.error) throw result.error;
   if (typeof result.data !== 'string') throw new Error('Account save did not return its new revision.');
   return result.data;
@@ -207,18 +256,24 @@ export const loadAccountChats = async (client: SupabaseClient, userId: string) =
 export const saveAccountData = async (client: SupabaseClient, userId: string, data: AccountData, preserveExistingChats = false) => {
   const normalized = normalizeAccountData(userId, data);
   const expectedRevision = Object.hasOwn(data, 'accountRevision') ? data.accountRevision ?? null : accountRevisionFor(userId).current;
-  const accountRevision = await replace(client, userId, normalized, expectedRevision, preserveExistingChats);
+  const accountRevision = await replace(client, normalized, expectedRevision, preserveExistingChats);
   accountRevisionFor(userId).current = accountRevision;
   return { ...normalized, accountRevision };
 };
 
 export const saveAccountChats = async (client: SupabaseClient, userId: string, chats: unknown[]) => {
   const normalized = normalizeAccountData(userId, { pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats, memories: [], settings: {} });
+  const writeId = crypto.randomUUID();
+  const startedAt = Date.now();
   const result = await client.rpc('replace_account_chats', {
     p_snapshot: { conversations: normalized.conversations, messages: normalized.messages },
     p_expected_revision: accountRevisionFor(userId).current,
+    p_writer_id: accountWriterId,
   });
-  if (isAccountSnapshotConflict(result.error, 'Account data changed on another device')) throw new AccountSnapshotConflictError(result.error);
+  if (isAccountSnapshotConflict(result.error, 'Account data changed on another device')) {
+    recordRevisionConflict(result.error!, 'chats', writeId, startedAt);
+    throw new AccountSnapshotConflictError(result.error);
+  }
   if (result.error) throw result.error;
   if (typeof result.data !== 'string') throw new Error('Chat save did not return the account revision.');
   accountRevisionFor(userId).current = result.data;

@@ -253,6 +253,46 @@ void test('ACCOUNT-096: expected account conflicts use conflict error and unrela
   }), (error: unknown) => error === unrelatedSerialization);
 });
 
+void test('ACCOUNT-097: snapshot conflicts log the writer and both revisions without account data', async () => {
+  const { getAppLogs } = await import('../lib/app-logger.ts');
+  const expectedRevision = '2026-11-20T21:22:29.900Z';
+  const currentRevision = '2026-11-20T21:22:30.650Z';
+  const currentWriterId = 'b6f85a18-71c1-49c0-a9ad-69a30f24af06';
+  accountRevisionFor('user-conflict-diagnostics').current = expectedRevision;
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const initialLogCount = getAppLogs().length;
+  const client = { rpc: async (name: string, args: Record<string, unknown>) => {
+    calls.push({ name, args });
+    return { data: null, error: {
+      code: 'PT409', message: 'Account snapshot changed on another device',
+      details: JSON.stringify({
+        expectedRevision: expectedRevision.replace('Z', '+00:00'),
+        currentRevision: currentRevision.replace('Z', '+00:00'),
+        currentWriterId,
+      }),
+    } };
+  } } as never;
+
+  await assert.rejects(() => saveAccountData(client, 'user-conflict-diagnostics', {
+    pinnedChords: [], songs: [], songGroups: [], guidedResults: [], chats: [], memories: [], settings: {}, accountRevision: expectedRevision,
+  }), (error) => error instanceof AccountSnapshotConflictError);
+
+  const context = getAppLogs().slice(initialLogCount).find((entry) => entry.event === 'account.sync.conflict_detected')?.context;
+  assert.equal(calls[0]?.name, 'replace_account_snapshot');
+  assert.match(String(calls[0]?.args.p_writer_id), /^[0-9a-f-]{36}$/i);
+  assert.equal(context?.writerId, calls[0]?.args.p_writer_id);
+  assert.equal(context?.saveType, 'snapshot');
+  assert.equal(context?.errorCode, 'PT409');
+  assert.equal(context?.expectedRevision, expectedRevision);
+  assert.equal(context?.currentRevision, currentRevision);
+  assert.equal(context?.currentWriterId, currentWriterId);
+  assert.equal(context?.sameWriter, false);
+  assert.equal(typeof context?.expectedRevisionAgeMs, 'number');
+  assert.equal(typeof context?.writeDurationMs, 'number');
+  assert.match(String(context?.writeId), /^[0-9a-f-]{36}$/i);
+  assert.doesNotMatch(JSON.stringify(context), /user-conflict-diagnostics|account content/);
+});
+
 void test('NAV-SONG-GROUP-010: account snapshots preserve song order', () => {
   const score = normalizeScoreDraft({ title: 'Song', artist: '', sections: [] });
   assert.equal(score.ok, true);

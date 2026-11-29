@@ -1,10 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAppErrorReporter, createCapabilityGapReporter, createSentryDiagnosticTags, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
+import { createAppErrorReporter, createAppWarningReporter, createCapabilityGapReporter, createSentryDiagnosticTags, resolveSentryEnvironment, sanitizeSentryContext, sanitizeSentryEvent } from '../lib/app-diagnostics.ts';
 
 void test('LOG-021: configured deployment environment takes precedence over the production build mode', () => {
   assert.equal(resolveSentryEnvironment('preview', 'production'), 'preview');
   assert.equal(resolveSentryEnvironment(undefined, 'production'), 'production');
+});
+
+void test('LOG-035: account conflict warnings keep safe correlation metadata and drop account content', () => {
+  let reported: Record<string, unknown> | undefined;
+  const report = createAppWarningReporter((context) => { reported = context; return 'warning-123'; });
+  const reference = report({
+    feature: 'account', operation: 'sync', stage: 'revision-conflict', saveType: 'chats', errorCode: '40001',
+    writerId: 'b6f85a18-71c1-49c0-a9ad-69a30f24af06', currentWriterId: '4f10db51-2d20-4f02-9cf3-27a01d22aee5',
+    writeId: 'b1b9b0ec-36ce-4d4e-9b26-1d814800ecf4', expectedRevision: '2026-11-20T21:22:29.900Z',
+    currentRevision: '2026-11-20T21:22:30.650Z', writeDurationMs: 92, privateUserId: 'account-123', content: 'private chat',
+  });
+
+  assert.equal(reference, 'warning-123');
+  assert.equal(reported?.writerId, 'b6f85a18-71c1-49c0-a9ad-69a30f24af06');
+  assert.equal(reported?.currentWriterId, '4f10db51-2d20-4f02-9cf3-27a01d22aee5');
+  assert.equal(reported?.expectedRevision, '2026-11-20T21:22:29.900Z');
+  assert.equal('privateUserId' in (reported ?? {}), false);
+  assert.equal('content' in (reported ?? {}), false);
+  const event = sanitizeSentryEvent({ tags: { feature: 'account', operation: 'sync', stage: 'revision-conflict', saveType: 'chats' }, contexts: { diagnostics: reported } });
+  assert.equal(event.tags?.saveType, 'chats');
+  assert.equal(event.contexts?.diagnostics?.writerId, 'b6f85a18-71c1-49c0-a9ad-69a30f24af06');
 });
 
 void test('LOG-020: performance transactions do not receive synthetic error metadata', () => {

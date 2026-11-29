@@ -247,6 +247,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - ACCOUNT-098: Concurrent first account snapshot and chat replacements serialize per user; exactly one initial write succeeds, the other returns HTTP 409/PT409, and later successful revisions strictly advance.
 - ACCOUNT-099: Snapshot replacement rejects missing, empty, duplicate, or foreign-user settings anchors before deleting account data; a first write cannot succeed without creating exactly one revision row for the authenticated user.
 - ACCOUNT-100: A rejected first chat replacement leaves no revision row, so malformed writes cannot create a phantom revision and a valid null-revision first save can still initialize the account.
+- ACCOUNT-101: Account save conflicts record one correlated Sentry warning with save kind, writer identity, and expected/current revision metadata, without account content.
 - ACCOUNT-071: After the carryover decision is complete, sign-in loads account data and keeps later anonymous browser data separate for signed-out use.
 - ACCOUNT-059: Unrelated authenticated auth events preserve resolved Spotify playback eligibility.
 - ACCOUNT-060: The in-app sign-in dialog presents Google and email as identical full-width vertical buttons with provider icons.
@@ -710,6 +711,7 @@ The AI coach change requires focused assertions for panel state, context, persis
 - LOG-032: OAuth callback failures retain a sanitized provider error code and whether a matching attempt marker was recovered, with flow correlation when available; authorization codes, state values, callback URLs, emails, and raw descriptions remain excluded.
 - LOG-033: AI chat failures reported to Sentry include safe HTTP status and provider error code/type with phase and request ID, without raw response bodies, prompts, transcripts, or credentials.
 - LOG-034: Vercel builds warn when Sentry is configured but source-map upload is skipped because `SENTRY_AUTH_TOKEN` is missing; the token value is never logged.
+- LOG-035: Expected account revision conflicts create one correlated Sentry warning with safe writer and revision metadata, not repeated error events.
 - LOG-029: Account import-choice diagnostics report per-domain counts without logging user data or credentials.
 - LOG-030: Browser Sentry session replays are sampled at 10%, and sessions with errors are sampled at 100%.
 - LOG-025: Development log batches are sent in bounded chunks during page shutdown; rejected chunks persist locally for retry on next load.

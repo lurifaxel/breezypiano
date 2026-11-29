@@ -19,6 +19,7 @@
 - PIA-33-APPEARANCE-017: The open AI coach aligns flush with the top and right viewport edges on wide and narrow screens, while staying above the global piano.
 - PIA-33-APPEARANCE-018: Outline and ghost button hover surfaces use a subtle tint of the active theme's primary color.
 - PIA-33-APPEARANCE-019: Selected toggle controls use a subtle tint of the active theme's primary color.
+- PIA-33-APPEARANCE-020: The account sync conflict dialog uses semantic surface and border colors in the active theme.
 
 - SETTINGS-1: The Show note names preference retains its value after reload.
 - SETTINGS-2: When MIDI is unavailable, the MIDI input selector is disabled and other preferences remain usable.

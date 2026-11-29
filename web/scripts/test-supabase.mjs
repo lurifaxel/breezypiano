@@ -106,16 +106,15 @@ try {
   const { error: memberError } = await clients[0].from('song_group_members').insert({ user_id: created[0], group_id: groupId, song_id: song.id, position: 0 });
   assert.equal(memberError, null, 'ACCOUNT-023: paid account can write normalized group membership');
 
-  const { error: snapshotError } = await clients[0].rpc('replace_account_snapshot', {
-    p_snapshot: {
-      userSettings: [{ user_id: created[0], show_note_names: true }],
-      songs: [{ ...song, transpose_offset: 0, bpm: 100, position: 7 }],
-      songGroups: [{ user_id: created[0], id: groupId, name: 'Local group' }],
-      songGroupMembers: [{ user_id: created[0], group_id: groupId, song_id: song.id, position: 0 }],
-      pinnedChords: [], practiceResults: [],
-      conversations: [], messages: [], memories: [],
-    },
-  });
+  const snapshot = {
+    userSettings: [{ user_id: created[0], show_note_names: true }],
+    songs: [{ ...song, transpose_offset: 0, bpm: 100, position: 7 }],
+    songGroups: [{ user_id: created[0], id: groupId, name: 'Local group' }],
+    songGroupMembers: [{ user_id: created[0], group_id: groupId, song_id: song.id, position: 0 }],
+    pinnedChords: [], practiceResults: [],
+    conversations: [], messages: [], memories: [],
+  };
+  const { error: snapshotError } = await clients[0].rpc('replace_account_snapshot', { p_snapshot: snapshot });
   assert.equal(snapshotError, null, 'ACCOUNT-028: paid account replacement is atomic');
   const { data: snapshotSong, error: snapshotSongError } = await clients[0].from('songs').select('song_key,position').eq('id', song.id).single();
   assert.equal(snapshotSongError, null, 'PIA-30-OVERVIEW-013: account snapshot restores a song key');
@@ -124,20 +123,57 @@ try {
   const { data: accountRevision, error: accountRevisionError } = await clients[0]
     .from('user_settings').select('updated_at').eq('user_id', created[0]).single();
   assert.equal(accountRevisionError, null, 'ACCOUNT-029: chat replacement reads the current account revision');
+  const snapshotWriterId = randomUUID();
+  const { data: writtenRevision, error: writerSnapshotError } = await clients[0].rpc('replace_account_snapshot', {
+    p_snapshot: snapshot, p_preserve_chats: false, p_expected_revision: accountRevision.updated_at, p_writer_id: snapshotWriterId,
+  });
+  assert.equal(writerSnapshotError, null, 'ACCOUNT-097: snapshots accept a writer ID');
+  assert.equal(typeof writtenRevision, 'string', 'ACCOUNT-097: snapshots return the new revision');
+  const { data: savedWriter } = await clients[0].from('user_settings').select('last_writer_id').eq('user_id', created[0]).single();
+  assert.equal(savedWriter.last_writer_id, snapshotWriterId, 'ACCOUNT-097: snapshots persist the writer ID');
+  const { error: staleSnapshotError } = await clients[0].rpc('replace_account_snapshot', {
+    p_snapshot: snapshot, p_preserve_chats: false, p_expected_revision: accountRevision.updated_at, p_writer_id: randomUUID(),
+  });
+  assert.equal(staleSnapshotError?.code, 'PT409', 'ACCOUNT-097: stale snapshots remain rejected');
+  assert.deepEqual(JSON.parse(staleSnapshotError.details), {
+    expectedRevision: accountRevision.updated_at, currentRevision: writtenRevision, currentWriterId: snapshotWriterId,
+  }, 'ACCOUNT-097: snapshot conflicts return safe writer and revision details');
+  const { data: legacySnapshotRevision, error: legacySnapshotError } = await clients[0].rpc('replace_account_snapshot', {
+    p_snapshot: snapshot, p_preserve_chats: false, p_expected_revision: writtenRevision,
+  });
+  assert.equal(legacySnapshotError, null, 'ACCOUNT-097: legacy snapshot saves remain compatible');
+  const { data: clearedSnapshotWriter } = await clients[0].from('user_settings').select('last_writer_id').eq('user_id', created[0]).single();
+  assert.equal(clearedSnapshotWriter.last_writer_id, null, 'ACCOUNT-097: legacy snapshot saves clear unknown writer attribution');
 
   for (const table of ['user_settings', 'songs', 'song_groups', 'song_group_members', 'pinned_chords', 'practice_results', 'conversations', 'messages', 'ai_memories']) {
     const { error } = await clients[0].from(table).select('*').eq('user_id', created[0]);
     assert.equal(error, null, `ACCOUNT-057: paid account can hydrate ${table}`);
   }
 
-  const { error: chatSnapshotError } = await clients[0].rpc('replace_account_chats', {
+  const { data: legacyChatRevision, error: legacyChatError } = await clients[0].rpc('replace_account_chats', {
+    p_snapshot: { conversations: [], messages: [] }, p_expected_revision: legacySnapshotRevision,
+  });
+  assert.equal(legacyChatError, null, 'ACCOUNT-097: existing chat clients remain compatible');
+  const { data: legacyWriter } = await clients[0].from('user_settings').select('last_writer_id').eq('user_id', created[0]).single();
+  assert.equal(legacyWriter.last_writer_id, null, 'ACCOUNT-097: legacy saves clear unknown writer attribution');
+  const chatWriterId = randomUUID();
+  const { data: chatRevision, error: chatSnapshotError } = await clients[0].rpc('replace_account_chats', {
     p_snapshot: {
       conversations: [{ user_id: created[0], id: `${fixtureId}-chat`, name: 'Harness chat', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
       messages: [{ user_id: created[0], id: `${fixtureId}-message`, conversation_id: `${fixtureId}-chat`, sequence_number: 0, role: 'user', payload: { content: 'Hello' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
     },
-    p_expected_revision: accountRevision.updated_at,
+    p_expected_revision: legacyChatRevision,
+    p_writer_id: chatWriterId,
   });
   assert.equal(chatSnapshotError, null, 'ACCOUNT-029: paid account chat replacement is atomic');
+  assert.equal(typeof chatRevision, 'string', 'ACCOUNT-097: chat saves return the new revision');
+  const { error: staleChatError } = await clients[0].rpc('replace_account_chats', {
+    p_snapshot: { conversations: [], messages: [] }, p_expected_revision: legacyChatRevision, p_writer_id: randomUUID(),
+  });
+  assert.equal(staleChatError?.code, 'PT409', 'ACCOUNT-097: stale chat saves remain rejected');
+  assert.deepEqual(JSON.parse(staleChatError.details), {
+    expectedRevision: legacyChatRevision, currentRevision: chatRevision, currentWriterId: chatWriterId,
+  }, 'ACCOUNT-097: chat conflicts return safe writer and revision details');
 
   const { error: duplicateIdsError } = await clients[1].rpc('replace_account_chats', {
     p_snapshot: {
