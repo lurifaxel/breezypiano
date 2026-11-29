@@ -1,4 +1,6 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- This CSS keyboard is a composite illustration exposed as one accessible image. */
+import Image from 'next/image';
+import Link from 'next/link';
 import { ArrowRight, Check, Music2, Sparkles, MoveUpRight } from 'lucide-react';
 import { BreezyPianoLogo } from './sidebar-brand';
 import './marketing-page.css';
@@ -40,10 +42,14 @@ export function MarketingPage({ appHref }: { appHref: string }) {
         Skip to the practice
       </a>
       <header className="marketing-header marketing-wrap">
-        <a href="/" className="marketing-brand" aria-label="Breezy Piano home">
+        <Link
+          href="/"
+          className="marketing-brand"
+          aria-label="Breezy Piano home"
+        >
           <BreezyPianoLogo />
           Breezy Piano<span className="marketing-brand-dot">.</span>
-        </a>
+        </Link>
         <nav aria-label="Main navigation">
           <a href="#practice" className="marketing-practice-link">
             The practice
@@ -162,12 +168,13 @@ export function MarketingPage({ appHref }: { appHref: string }) {
               want to revisit.
             </p>
           </div>
-          <img
+          <Image
             src="/demo-keyboard.jpg"
             alt="Illustration of piano keys"
             width={800}
             height={144}
             loading="lazy"
+            unoptimized
           />
         </div>
       </section>
@@ -231,10 +238,10 @@ export function MarketingPage({ appHref }: { appHref: string }) {
         </a>
       </section>
       <footer className="marketing-footer marketing-wrap">
-        <a href="/" className="marketing-brand">
+        <Link href="/" className="marketing-brand">
           <BreezyPianoLogo />
           Breezy Piano.
-        </a>
+        </Link>
         <span>© {new Date().getFullYear()} Breezy Piano</span>
       </footer>
     </main>

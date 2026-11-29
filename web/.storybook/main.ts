@@ -23,7 +23,11 @@ const config: StorybookConfig = {
       plugins: [...plugins, tailwindcss()],
       resolve: {
         ...config.resolve,
-        alias: { '@': new URL('..', import.meta.url).pathname },
+        alias: {
+          '@': new URL('..', import.meta.url).pathname,
+          'next/image': 'vinext/shims/image',
+          'next/link': 'vinext/shims/link',
+        },
       },
     };
   },
