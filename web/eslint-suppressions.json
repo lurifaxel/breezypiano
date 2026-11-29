@@ -24,11 +24,6 @@
       "count": 4
     }
   },
-  "web/components/chord-explorer.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 15
-    }
-  },
   "web/components/piano-keyboard.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 3

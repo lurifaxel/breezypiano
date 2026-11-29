@@ -68,7 +68,8 @@ Song view is the editable, playable representation of a song. A section contains
 - The user can select an autocomplete suggestion.
 - Pressing Enter creates a chord from the selected chord.
 - Pressing Command/Ctrl-Enter creates a sequence from the selected chord.
-- SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line, focuses that line's Add chord input, and is the only way to create a new line.
+- SONG-CHORD-ROW-001: Pressing Enter in an empty Add chord input creates the next chord line and focuses that line's Add chord input.
+- SONG-CHORD-ROW-013: Command/Ctrl-Enter on a focused chord shard starts a new chord line after that shard.
 - SONG-CHORD-ROW-002: Chord row breaks persist as visual layout metadata and do not change playback, timing, repeats, Notes view, or Falling notes view.
 - SONG-CHORD-ROW-003: Removing a chord removes its row break; reordering preserves every chord's row except the chord explicitly moved across rows.
 - SONG-CHORD-ROW-004: Each chord line has its own Add chord input at the end of that line.
