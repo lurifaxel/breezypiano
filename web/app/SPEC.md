@@ -93,6 +93,9 @@
 
 - LANDING-017: The marketing page uses an editorial ivory-and-blue layout with an illustrated C major keyboard, in-page practice navigation, and distinct Explore, Practice, and Coach sections. Visual hierarchy and responsive layout are checked manually in desktop and mobile screenshots; section navigation and illustration accessibility have component coverage.
 
+- LANDING-018: The landing page positions the AI coach around chord explanations, song ideas, and next steps for self-directed practice. An example exchange includes a playable instruction and an accessible chord illustration.
+- LANDING-019: The landing page explains near the primary action that browser practice is free and AI chat uses a personal OpenAI API key or eligible signed-in managed text access.
+
 - PIA-33-LANDING-001: The marketing page uses the app's warm ivory surfaces and blue primary accent.
 
 - LANDING-015: The marketing page remains available at `/landing`, and the app is available at `/app` on every host.
@@ -104,7 +107,7 @@
 - LANDING-006: Requests to `breezypiano.com` render the marketing page at its root path.
 - LANDING-007: The pricing section presents Gratis, Pianista, and Virtuoso tiers.
 - LANDING-008: The Gratis tier explains browser-local persistence, local BYOK, full AI access, and no managed credits.
-- LANDING-009: The Pianista tier explains account sync, backup, 100 monthly managed text-AI sessions, and excluded managed voice and realtime AI.
+- LANDING-009: The Pianista tier explains account sync, backup, and the default allowance of 100 monthly managed AI credits.
 - LANDING-010: The Virtuoso tier is marked coming soon and states that payment and checkout are unavailable.
 - LANDING-014: The pricing section presents the tiers as a progression from local practice to connected practice and advanced coaching.
 - LANDING-011: The marketing page identifies the product as Breezy Piano and does not show the former product name.
