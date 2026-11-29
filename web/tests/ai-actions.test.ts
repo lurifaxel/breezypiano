@@ -42,6 +42,20 @@ void test('AI-COACH-036: compact creation preserves score metadata and remaps ro
   assert.equal(validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', arrangement: 'unknown' }), null);
 });
 
+void test('AI-COACH-036: compact creation preserves case-sensitive chord qualities', () => {
+  const sections = [
+    { name: 'Verse 1', progression: 'CM7 G Cm7 G' },
+    { name: 'Verse 2', progression: 'Cm7 G Cm7 G' },
+  ];
+  const result = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections });
+  assert.ok(result && result.type === 'create_song');
+  assert.deepEqual(result.sections, [sections[0], { ...sections[1], progression: 'Cm7 G' }]);
+  const variants = [{ name: 'Verse 1', progression: 'CM7 G' }, { name: 'Verse 2', progression: 'Cm7 G' }];
+  const variantResult = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections: variants });
+  assert.ok(variantResult && variantResult.type === 'create_song');
+  assert.deepEqual(variantResult.sections, variants);
+});
+
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
   const deletion = { type: 'delete_song', songId: 'song-1' } as const;

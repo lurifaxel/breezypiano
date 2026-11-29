@@ -3,9 +3,9 @@ import type { AiCreatedSongSection } from './ai-actions.ts';
 type ChordToken = { value: string; index: number };
 
 const sameLoop = (tokens: ChordToken[], start: number, length: number) => {
-  const first = tokens.slice(start, start + length).map((token) => token.value.toLowerCase());
+  const first = tokens.slice(start, start + length).map((token) => token.value);
   const second = tokens.slice(start + length, start + length * 2);
-  return new Set(first).size > 1 && first.every((chord, index) => chord === second[index].value.toLowerCase());
+  return new Set(first).size > 1 && first.every((chord, index) => chord === second[index].value);
 };
 
 const findLoop = (tokens: ChordToken[]) => {
@@ -38,7 +38,7 @@ export const compactAiSongSections = (sections: AiCreatedSongSection[]) => {
   return sections.map(compactSection).filter((section) => {
     if (!section.progression || section.noteEvents || section.lyrics || section.chordModes || section.midiSequences || section.chordGroups || section.repeatRegions?.length) return true;
     const name = section.name.trim().toLowerCase().replace(/\s+(?:\d+|[ivx]+)$/i, '');
-    const signature = `${name}:${section.progression.toLowerCase().trim().replace(/\s+/g, ' ')}`;
+    const signature = `${name}:${section.progression.trim().replace(/\s+/g, ' ')}`;
     if (seen.has(signature)) return false;
     seen.add(signature);
     return true;

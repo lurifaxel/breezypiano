@@ -40,6 +40,13 @@ void test('AI-EVAL-011: retains repeated single chords and rejects empty section
   assert.ok(evaluateCompactSong(song, 'swedish-songs').some((failure) => failure.includes('empty')));
 });
 
+void test('AI-EVAL-011: distinguishes major and minor chord-quality aliases', () => {
+  const song = compactSong();
+  song.sections[0].progression = 'CM7 G Cm7 G';
+  song.sections.push({ name: 'Vers 2', progression: 'CM7 G' }, { name: 'Vers 3', progression: 'Cm7 G' });
+  assert.deepEqual(evaluateCompactSong(song, 'swedish-songs'), []);
+});
+
 void test('AI-EVAL-011: rejects an arrangement as extensive as the original failure', () => {
   const song = compactSong();
   song.sections[0].progression = Array(125).fill('C').join(' ');

@@ -10,7 +10,7 @@ const chordsFor = (section) => String(section.progression ?? '')
   .replace(/[×✕]/g, 'x')
   .split(/[\s,|]+/)
   .filter((token) => token && !/^x\d*$/i.test(token))
-  .map((token) => normalize(token.replace(/x\d+$/i, '')));
+  .map((token) => token.replace(/x\d+$/i, '').trim());
 
 function hasRepeatedSequence(chords) {
   for (let length = 2; length <= chords.length / 2; length += 1) {
