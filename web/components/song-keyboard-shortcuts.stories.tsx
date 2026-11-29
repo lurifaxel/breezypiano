@@ -33,7 +33,10 @@ export const SplitChordLine: Story = {
       if (!shard) throw new Error('SONG-CHORD-ROW-013: chord shard did not load.');
       return shard;
     });
-    await userEvent.click(selected);
+    const previous = canvasElement.querySelector<HTMLButtonElement>('[data-section-id="verse"] [data-chord-index="0"] [data-chord-shard]');
+    if (!previous) throw new Error('SONG-CHORD-ROW-013: previous chord shard did not load.');
+    await userEvent.click(previous);
+    selected.focus();
     await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
     const next = canvasElement.querySelector('[data-section-id="verse"] [data-chord-index="2"]');
     await expect(selected.closest('[data-chord-row]'), 'SONG-CHORD-ROW-013: Command-Enter starts a new line after the selected shard').not.toBe(next?.closest('[data-chord-row]'));

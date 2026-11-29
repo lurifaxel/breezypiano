@@ -260,8 +260,9 @@ const renderDragSong = async (rightGroup = false, rowBreaks = false) => {
 
 it.each(['metaKey', 'ctrlKey'])('SONG-CHORD-ROW-013: %s and Enter split after the focused shard', async (modifier) => {
   const container = await renderDragSong();
+  const previousChord = container.querySelector<HTMLButtonElement>('[data-section-id="verse"] [data-chord-index="0"] button')!;
   const chord = container.querySelector<HTMLButtonElement>('[data-section-id="verse"] [data-chord-index="1"] button')!;
-  fireEvent.click(chord);
+  fireEvent.click(previousChord);
   chord.focus();
   fireEvent.keyDown(chord, { key: 'Enter', [modifier]: true });
   const nextChord = container.querySelector('[data-section-id="verse"] [data-chord-index="2"]')!;
