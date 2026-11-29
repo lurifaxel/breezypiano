@@ -719,6 +719,12 @@ export function ChordExplorerDetails({
   );
 }
 
+const isChordRowSplitShortcut = (target: EventTarget | null, event: KeyboardEvent) =>
+  target instanceof HTMLElement
+  && Boolean(target.closest('[data-chord-shard]'))
+  && (event.metaKey || event.ctrlKey)
+  && event.key === 'Enter';
+
 export function ChordExplorer({
   initialChord = 'C',
   initialDemoMode = false,
@@ -1283,7 +1289,7 @@ export function ChordExplorer({
       }
       const target = event.target;
       const isChordInput = target instanceof HTMLInputElement && target.getAttribute('aria-label')?.startsWith('Add chord to ');
-      if (isInteractiveShortcutTarget(target) && !isChordInput) return;
+      if (isInteractiveShortcutTarget(target) && !isChordInput && !isChordRowSplitShortcut(target, event)) return;
       if (handleSongEditingShortcut(event, Boolean(isChordInput))) return;
       if (event.key.toLowerCase() === 'i') {
         event.preventDefault();
@@ -4307,7 +4313,7 @@ return (
       if (selectedChord?.name === chord.name) return 'border-amber-300/35 bg-white/5 text-amber-100';
       return 'border-white/10 bg-white/5 hover:border-amber-300/50';
     };
-  const renderChordLabel = () => (editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} data-section-playback={sectionPlaybackState ?? undefined} className={`min-w-[4.25rem] rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${calculateChordLabelColor()}`}>{chord.name}</button>);
+  const renderChordLabel = () => (editingName ? <Input ref={chordNameInputRef} aria-label={`Edit chord ${chord.name}`} value={inlineSongChordEdit.value} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onChange={(event) => setInlineSongChordEdit((current) => current ? { ...current, value: event.target.value } : null)} onBlur={() => finishSongChordNameEdit(true)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishSongChordNameEdit(true); } if (event.key === 'Escape') { event.preventDefault(); finishSongChordNameEdit(false); } }} className="h-8 w-20 rounded-md border border-amber-300 bg-zinc-900 px-2 text-center font-mono text-sm" /> : <button type="button" data-chord-shard onFocus={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onClick={() => selectSongChord(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index })} onDoubleClick={(event) => { event.stopPropagation(); beginSongChordNameEdit(chord.name, { songId: song.id, sectionId: section.id, chordIndex: index }); }} data-section-playback={sectionPlaybackState ?? undefined} className={`min-w-[4.25rem] rounded-md border px-2.5 py-1 font-mono text-sm transition-all ${midiFadingChord === chord.name ? 'opacity-0 duration-[3400ms]' : 'opacity-100 duration-150'} ${calculateChordLabelColor()}`}>{chord.name}</button>);
     const renderDurationControl = () => (<button type="button" draggable={false} data-duration-handle aria-label={`Duration for ${chord.name}, ${durationDescription}`} aria-keyshortcuts="ArrowLeft ArrowRight" data-duration-units={durationUnits} title={`Chord duration:\n${durationDescription}`} onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }} onPointerDown={(event) => {
         event.preventDefault();
         event.stopPropagation();

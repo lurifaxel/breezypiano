@@ -258,6 +258,17 @@ const renderDragSong = async (rightGroup = false, rowBreaks = false) => {
   return container;
 };
 
+it.each(['metaKey', 'ctrlKey'])('SONG-CHORD-ROW-013: %s and Enter split after the focused shard', async (modifier) => {
+  const container = await renderDragSong();
+  const previousChord = container.querySelector<HTMLButtonElement>('[data-section-id="verse"] [data-chord-index="0"] button')!;
+  const chord = container.querySelector<HTMLButtonElement>('[data-section-id="verse"] [data-chord-index="1"] button')!;
+  fireEvent.click(previousChord);
+  chord.focus();
+  fireEvent.keyDown(chord, { key: 'Enter', [modifier]: true });
+  const nextChord = container.querySelector('[data-section-id="verse"] [data-chord-index="2"]')!;
+  expect(chord.closest('[data-chord-row]')).not.toBe(nextChord.closest('[data-chord-row]'));
+});
+
 const dragData = () => ({ setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' });
 const dragOver = (target: Element, dataTransfer: ReturnType<typeof dragData>, clientX: number) => {
   const event = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX, clientY: 20 });

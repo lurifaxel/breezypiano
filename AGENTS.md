@@ -31,7 +31,7 @@ main function as a readable sequence of those steps and extract focused helpers 
 they clarify the outline. Before substantial edits, check planned files from the repository root:
 `web/node_modules/.bin/eslint --config web/eslint.config.js <paths>`.
 Run `npm run lint:complexity` from `web/` after rebasing and before completion.
-Refactor violations and continue through full verification.
+Refactor complexity violations until the check passes; continue the task through full verification.
 
 Always ask whether a new user-facing feature should be voice-controllable.
 When the user says yes, include voice interaction in its specification and implementation.
