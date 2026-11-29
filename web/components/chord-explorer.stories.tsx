@@ -230,9 +230,12 @@ export const SelectedSongHeaderControls: Story = {
     window.localStorage.setItem('breezypiano-ai-pane-width', '1000');
   },
   play: async ({ canvasElement }) => {
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="app-page-header"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-key-marker"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="sidebar"]')?.getAttribute('style')?.includes('460px'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    const waitForHeaderControls = async () => {
+      for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="app-page-header"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+      for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="song-key-marker"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+      for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[data-testid="sidebar"]')?.getAttribute('style')?.includes('460px'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+    };
+    await waitForHeaderControls();
     const header = canvasElement.querySelector('[data-testid="app-page-header"]');
     const controls = canvasElement.querySelector('[data-testid="song-header-controls"]');
     const songKey = canvasElement.querySelector('[data-testid="song-key-marker"]');
@@ -273,26 +276,32 @@ export const SelectedSongHeaderControls: Story = {
     const transposeButtons = [...(transpose?.querySelectorAll('button') ?? [])];
     const transposeItems = [...(transpose?.children ?? [])];
     assertRequirement('SONG-LAYOUT-013', Boolean(transpose && !transpose.textContent?.includes('Transpose') && transposeButtons.length === 4 && transposeButtons.every((button) => button.title) && transposeItems[0] === songKey && transposeItems[1] === transposeButtons[1] && transposeItems[2] === transpose?.querySelector('[aria-live="polite"]') && transposeItems[3] === transposeButtons[2] && transpose.querySelector('[aria-live="polite"]')?.textContent?.trim() === '0'), 'Transpose controls show key, decrement, offset, increment, and reset in order, with tooltips and no label.');
-    assertRequirement('SONG-LAYOUT-009', enabledSongViewModes(songViewFeatures).length === 1 ? viewGroup === null : Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')), 'The view toggle is hidden for one mode and joined for multiple modes.')
+    const meetsSONGLAYOUT009 = () => (enabledSongViewModes(songViewFeatures).length === 1 ? viewGroup === null : Boolean(viewGroup?.getAttribute('data-spacing') === '0' && viewGroup.className.includes('items-center')));
+    assertRequirement('SONG-LAYOUT-009', meetsSONGLAYOUT009(), 'The view toggle is hidden for one mode and joined for multiple modes.')
     const visualModeButtons = [...(viewGroup?.querySelectorAll('button') ?? [])];
-    assertRequirement('SONG-LAYOUT-012', enabledSongViewModes(songViewFeatures).length === 1 ? visualModeButtons.length === 0 : Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length === enabledSongViewModes(songViewFeatures).length && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))), 'Only multiple enabled visual modes appear as icon-only controls inside song playback controls.')
+    const meetsSONGLAYOUT012 = () => (enabledSongViewModes(songViewFeatures).length === 1 ? visualModeButtons.length === 0 : Boolean(viewGroup?.closest('[aria-label="Song playback"]') && visualModeButtons.length === enabledSongViewModes(songViewFeatures).length && visualModeButtons.every((button) => !button.textContent?.trim() && button.getAttribute('title') && button.querySelector('svg, span[aria-hidden="true"]'))));
+    assertRequirement('SONG-LAYOUT-012', meetsSONGLAYOUT012(), 'Only multiple enabled visual modes appear as icon-only controls inside song playback controls.')
     assertRequirement('SONG-LAYOUT-010', Boolean(songContent?.className.includes('pt-3')), 'Selected song overview spacing below the page header must be compact.');
     assertRequirement('SONG-LAYOUT-027', Boolean(songContent?.className.includes('max-w-none') && songContent.className.includes('px-[var(--page-gutter)]')), 'Selected song content fills its pane and uses the shared page gutter.');
     const overviewScroll = overview?.querySelector<HTMLElement>('[data-testid="song-chord-overview-scroll"]');
     assertRequirement('SONG-LAYOUT-027', Boolean(Number.parseFloat(getComputedStyle(songContent!).paddingLeft) <= 16), 'Main page content keeps the shared gutter at or below 16px on desktop.');
     assertRequirement('SONG-LAYOUT-028', Boolean(overviewScroll?.firstElementChild && !overviewScroll.firstElementChild.classList.contains('mx-auto')), 'Overview keyboard tracks begin at the pane gutter instead of being centered.');
-    assertRequirement('SONG-LAYOUT-011', Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')), 'Overview chevron must match section controls and reveal on hover or focus.');
+    const meetsSONGLAYOUT011 = () => (Boolean(overview?.className.includes('group/overview') && overviewToggle?.className.includes('group-hover/overview:opacity-100') && overviewToggle.className.includes('focus-visible:opacity-100')));
+    assertRequirement('SONG-LAYOUT-011', meetsSONGLAYOUT011(), 'Overview chevron must match section controls and reveal on hover or focus.');
     const isWideSongPane = chordLayout!.getBoundingClientRect().width >= 820;
-    if (isWideSongPane) {
-      const paneResizer = chordLayout!.querySelector<HTMLElement>('[data-testid="song-chord-pane-resizer"]');
-      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 3 && sectionsPane!.getBoundingClientRect().right <= paneResizer!.getBoundingClientRect().left && paneResizer!.getBoundingClientRect().right <= overviewPane!.getBoundingClientRect().left && Math.abs(sectionsPane!.getBoundingClientRect().top - overviewPane!.getBoundingClientRect().top) < 2 && getComputedStyle(paneResizer!).display !== 'none'), `Song sections occupy the left column and the overview occupies the right column on the same row (grid ${getComputedStyle(chordLayout!).gridTemplateColumns}; sections ${sectionsPane!.getBoundingClientRect().left}-${sectionsPane!.getBoundingClientRect().right} at ${sectionsPane!.getBoundingClientRect().top}; divider ${paneResizer!.getBoundingClientRect().left}-${paneResizer!.getBoundingClientRect().right}; overview ${overviewPane!.getBoundingClientRect().left} at ${overviewPane!.getBoundingClientRect().top}; display ${getComputedStyle(paneResizer!).display}).`);
-      const originalSongContentWidth = songContent!.style.width;
-      songContent!.style.width = '700px';
-      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top), 'A narrow song pane stacks the expanded overview before its sections.');
-      songContent!.style.width = originalSongContentWidth;
-    } else {
-      assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top && getComputedStyle(overviewPane!).borderRightWidth === '0px'), 'A narrow viewport stacks the expanded overview before its sections without a divider.');
-    }
+    const verifyResponsiveSongPanes = async () => {
+      if (isWideSongPane) {
+        const paneResizer = chordLayout!.querySelector<HTMLElement>('[data-testid="song-chord-pane-resizer"]');
+        assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 3 && sectionsPane!.getBoundingClientRect().right <= paneResizer!.getBoundingClientRect().left && paneResizer!.getBoundingClientRect().right <= overviewPane!.getBoundingClientRect().left && Math.abs(sectionsPane!.getBoundingClientRect().top - overviewPane!.getBoundingClientRect().top) < 2 && getComputedStyle(paneResizer!).display !== 'none'), `Song sections occupy the left column and the overview occupies the right column on the same row (grid ${getComputedStyle(chordLayout!).gridTemplateColumns}; sections ${sectionsPane!.getBoundingClientRect().left}-${sectionsPane!.getBoundingClientRect().right} at ${sectionsPane!.getBoundingClientRect().top}; divider ${paneResizer!.getBoundingClientRect().left}-${paneResizer!.getBoundingClientRect().right}; overview ${overviewPane!.getBoundingClientRect().left} at ${overviewPane!.getBoundingClientRect().top}; display ${getComputedStyle(paneResizer!).display}).`);
+        const originalSongContentWidth = songContent!.style.width;
+        songContent!.style.width = '700px';
+        assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top), 'A narrow song pane stacks the expanded overview before its sections.');
+        songContent!.style.width = originalSongContentWidth;
+      } else {
+        assertRequirement('SONG-LAYOUT-026', Boolean(getComputedStyle(chordLayout!).gridTemplateColumns.trim().split(/\s+/).length === 1 && overviewPane!.getBoundingClientRect().top < sectionsPane!.getBoundingClientRect().top && getComputedStyle(overviewPane!).borderRightWidth === '0px'), 'A narrow viewport stacks the expanded overview before its sections without a divider.');
+      }
+    };
+    await verifyResponsiveSongPanes();
     await userEvent.click(overviewToggle!);
     const minimizedLayoutRect = chordLayout!.getBoundingClientRect();
     const songContentRect = songContent!.getBoundingClientRect();
@@ -307,30 +316,35 @@ export const SelectedSongHeaderControls: Story = {
     const actionButtons = [...(sectionActions?.querySelectorAll('button') ?? [])];
     const sectionName = section?.querySelector<HTMLElement>('[data-section-name]');
     const actionGap = sectionName && sectionActions ? sectionActions.getBoundingClientRect().left - sectionName.getBoundingClientRect().right : Infinity;
-    assertRequirement('SONG-LAYOUT-034/037', Boolean(section && sectionActions && !section.querySelector('[aria-label^="Clone "]') && actionButtons[0]?.getAttribute('aria-label')?.startsWith('Collapse ') && actionButtons[1]?.getAttribute('aria-label')?.startsWith('Play ') && actionButtons[2]?.getAttribute('aria-label')?.startsWith('Remove ') && actionGap <= 8 && getComputedStyle(sectionActions).opacity === '0' && sectionActions.className.includes('group-hover/section:opacity-100') && sectionActions.className.includes('group-focus-within/section:opacity-100')), 'Collapse, speaker, and remove sit close to the section name and reveal on hover or focus.');
-    assertRequirement('SONG-LAYOUT-035', Boolean(dragHandle && getComputedStyle(dragHandle).position === 'absolute' && getComputedStyle(dragHandle).opacity === '0' && dragHandle.className.includes('group-hover/section:opacity-100') && dragHandle.className.includes('focus-visible:opacity-100')), 'Section drag handles float outside the name row and reveal on hover or focus.');
+    const meetsSONGLAYOUT034037 = () => (Boolean(section && sectionActions && !section.querySelector('[aria-label^="Clone "]') && actionButtons[0]?.getAttribute('aria-label')?.startsWith('Collapse ') && actionButtons[1]?.getAttribute('aria-label')?.startsWith('Play ') && actionButtons[2]?.getAttribute('aria-label')?.startsWith('Remove ') && actionGap <= 8 && getComputedStyle(sectionActions).opacity === '0' && sectionActions.className.includes('group-hover/section:opacity-100') && sectionActions.className.includes('group-focus-within/section:opacity-100')));
+    assertRequirement('SONG-LAYOUT-034/037', meetsSONGLAYOUT034037(), 'Collapse, speaker, and remove sit close to the section name and reveal on hover or focus.');
+    const meetsSONGLAYOUT035 = () => (Boolean(dragHandle && getComputedStyle(dragHandle).position === 'absolute' && getComputedStyle(dragHandle).opacity === '0' && dragHandle.className.includes('group-hover/section:opacity-100') && dragHandle.className.includes('focus-visible:opacity-100')));
+    assertRequirement('SONG-LAYOUT-035', meetsSONGLAYOUT035(), 'Section drag handles float outside the name row and reveal on hover or focus.');
     const chordDelete = songContent!.querySelector<HTMLButtonElement>('[aria-label="Remove C"]');
     assertRequirement('SONG-CHORD-REMOVE-001', Boolean(chordDelete?.className.includes('hover:text-destructive') && chordDelete.className.includes('hover:bg-destructive/10') && chordDelete.className.includes('hover:opacity-100')), 'Chord shard deletion shows a fully opaque, subtle red control on hover.');
     await userEvent.click(overview!.querySelector('[data-testid="song-chord-overview-toggle"]')!);
-    const classicalNotesToggle = canvasElement.querySelector<HTMLElement>('[aria-label="Show classical notes"]');
-    if (classicalNotesToggle) {
-      await userEvent.click(classicalNotesToggle);
-      await userEvent.click(canvasElement.querySelector('[data-testid="song-key-marker"]')!);
-      for (let attempt = 0; attempt < 80 && !canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-      const keyEditor = canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]');
-      assertRequirement('SONG-LAYOUT-014', Boolean(keyEditor), 'The song key editor opens from Notes mode when that view is enabled.');
-      await userEvent.click(keyEditor!.querySelector('[aria-label="Cancel key edit"]')!);
-    } else {
-      assertRequirement('SONG-VIEW-034', visualModeButtons.length === 0, 'The view toggle is hidden when Chords is the only enabled view.');
-    }
-    const showChords = canvasElement.querySelector<HTMLElement>('[aria-label="Show chords"]');
-    if (showChords) await userEvent.click(showChords);
-    await userEvent.click(canvasElement.querySelector('[aria-label="Open AI coach"]')!);
-    for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const mainPaneWidth = canvasElement.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect().width ?? 0;
-    assertRequirement('NAV-14', mainPaneWidth >= 320, `Opening the AI coach preserves a 320px main pane (found ${mainPaneWidth}px).`);
-    assertRequirement('NAV-13', window.localStorage.getItem('breezypiano-sidebar-width') === '460', 'Clamping around the AI coach preserves the preferred sidebar width.');
-    await userEvent.click(canvasElement.querySelector('[aria-label="Close AI coach"]')!);
+    const verifySongModesAndCoach = async () => {
+      const classicalNotesToggle = canvasElement.querySelector<HTMLElement>('[aria-label="Show classical notes"]');
+      if (classicalNotesToggle) {
+        await userEvent.click(classicalNotesToggle);
+        await userEvent.click(canvasElement.querySelector('[data-testid="song-key-marker"]')!);
+        for (let attempt = 0; attempt < 80 && !canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+        const keyEditor = canvasElement.ownerDocument.body.querySelector('[data-testid="song-key-editor"]');
+        assertRequirement('SONG-LAYOUT-014', Boolean(keyEditor), 'The song key editor opens from Notes mode when that view is enabled.');
+        await userEvent.click(keyEditor!.querySelector('[aria-label="Cancel key edit"]')!);
+      } else {
+        assertRequirement('SONG-VIEW-034', visualModeButtons.length === 0, 'The view toggle is hidden when Chords is the only enabled view.');
+      }
+      const showChords = canvasElement.querySelector<HTMLElement>('[aria-label="Show chords"]');
+      if (showChords) await userEvent.click(showChords);
+      await userEvent.click(canvasElement.querySelector('[aria-label="Open AI coach"]')!);
+      for (let attempt = 0; attempt < 80 && !canvasElement.querySelector('[aria-label="AI coach"][data-chat-hydrated="true"]'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+      const mainPaneWidth = canvasElement.querySelector('[data-testid="main-scroll-region"]')?.getBoundingClientRect().width ?? 0;
+      assertRequirement('NAV-14', mainPaneWidth >= 320, `Opening the AI coach preserves a 320px main pane (found ${mainPaneWidth}px).`);
+      assertRequirement('NAV-13', window.localStorage.getItem('breezypiano-sidebar-width') === '460', 'Clamping around the AI coach preserves the preferred sidebar width.');
+      await userEvent.click(canvasElement.querySelector('[aria-label="Close AI coach"]')!);
+    };
+    await verifySongModesAndCoach();
   },
 };
 
@@ -845,13 +859,16 @@ export const ChordExplorerWithoutPanels: Story = {
     assertRequirement('CHORD-EXPLORER-KEYBOARD-7', Boolean(pianoDock && !/pt-[23]|pb-[1-9]/.test(pianoDock.className)), 'The global piano dock uses minimal padding around its keyboard.');
     assertRequirement('CHORD-EXPLORER-KEYBOARD-8', ['60', '64', '67'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'Selected chord tones appear as gray previews on the global keyboard.');
     const pianoInput = piano?.querySelector<HTMLElement>('[role="application"]');
-    pianoInput?.focus();
-    for (const code of ['KeyA', 'KeyD', 'KeyG', 'KeyJ']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 200));
-    assertRequirement('CHORD-EXPLORER-PIANO-7', ['60', '64', '67', '71'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-played="true"]`)), 'The computer keyboard plays four simultaneous notes.');
-    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
-    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyJ', altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    const verifyPianoInput = async () => {
+      pianoInput?.focus();
+      for (const code of ['KeyA', 'KeyD', 'KeyG', 'KeyJ']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+      assertRequirement('CHORD-EXPLORER-PIANO-7', ['60', '64', '67', '71'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-played="true"]`)), 'The computer keyboard plays four simultaneous notes.');
+      for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+      pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyJ', altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
+    };
+    await verifyPianoInput();
     const inputTextBeforePlaying = chordInput?.value;
     chordInput?.focus();
     for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
@@ -864,30 +881,33 @@ export const ChordExplorerWithoutPanels: Story = {
     for (const code of ['KeyA', 'KeyD', 'KeyG']) chordInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
     await new Promise((resolve) => window.setTimeout(resolve, 450));
     assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && Boolean(chordInput?.value.trim()), 'Releasing played notes retains the recognized chord and its theory.');
-    const recognizedChord = chordInput?.value;
-    for (const code of ['KeyW']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
-    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
-    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === recognizedChord, 'Releasing an incomplete note restores the previous recognized chord and its theory.');
-    await userEvent.clear(chordInput!);
-    await userEvent.type(chordInput!, 'C');
-    for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
-    for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
-    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="1st inversion"][aria-pressed="true"]')) && ['64', '67', '72'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'A fast release restores the recognized chord in its detected inversion.');
-    await userEvent.click(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"]')!);
-    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"][aria-pressed="true"]')), 'The ordinary inversion controls remain available after restoring an inverted chord.');
-    await userEvent.clear(chordInput!);
-    await userEvent.type(chordInput!, 'C*');
-    pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
-    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
-    assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === 'C*', 'Releasing an incomplete note restores a starred chord selection.');
-    await userEvent.clear(chordInput!);
-    pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
-    pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 450));
-    assertRequirement('CHORD-EXPLORER-PIANO-8', !canvasElement.querySelector('[data-testid="chord-details"]') && !chordInput?.value.trim() && !canvasElement.querySelector('[data-testid="chord-explorer-content"] [role="alert"]') && !canvasElement.textContent?.includes('A single note is being held.'), 'Releasing an unrecognized note with no saved chord clears transient selection and pending analysis.');
+    const verifyRecognizedChordRecovery = async () => {
+      const recognizedChord = chordInput?.value;
+      for (const code of ['KeyW']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+      pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
+      assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === recognizedChord, 'Releasing an incomplete note restores the previous recognized chord and its theory.');
+      await userEvent.clear(chordInput!);
+      await userEvent.type(chordInput!, 'C');
+      for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+      for (const code of ['KeyD', 'KeyG', 'KeyK']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
+      assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="1st inversion"][aria-pressed="true"]')) && ['64', '67', '72'].every((note) => piano?.querySelector(`[data-midi="${note}"][data-preview="true"]`)), 'A fast release restores the recognized chord in its detected inversion.');
+      await userEvent.click(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"]')!);
+      assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"] [aria-label="2nd inversion"][aria-pressed="true"]')), 'The ordinary inversion controls remain available after restoring an inverted chord.');
+      await userEvent.clear(chordInput!);
+      await userEvent.type(chordInput!, 'C*');
+      pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
+      pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
+      assertRequirement('CHORD-EXPLORER-PIANO-6', Boolean(canvasElement.querySelector('[data-testid="chord-details"]')) && chordInput?.value === 'C*', 'Releasing an incomplete note restores a starred chord selection.');
+      await userEvent.clear(chordInput!);
+      pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code: 'KeyW', altKey: true }));
+      pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code: 'KeyW', altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
+      assertRequirement('CHORD-EXPLORER-PIANO-8', !canvasElement.querySelector('[data-testid="chord-details"]') && !chordInput?.value.trim() && !canvasElement.querySelector('[data-testid="chord-explorer-content"] [role="alert"]') && !canvasElement.textContent?.includes('A single note is being held.'), 'Releasing an unrecognized note with no saved chord clears transient selection and pending analysis.');
+    };
+    await verifyRecognizedChordRecovery();
   },
 };
 
@@ -897,13 +917,16 @@ export const PlayedComputerChordHighlightsSongShard: Story = {
     const { items } = await waitForLane(canvasElement);
     const firstChord = items[0]?.querySelector('button');
     const pianoInput = canvasElement.querySelector<HTMLElement>('[aria-label="Global piano keyboard"] [role="application"]');
-    pianoInput?.focus();
-    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
-    for (let attempt = 0; attempt < 40 && !firstChord?.className.includes('border-amber-200'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
-    assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord?.className.includes('border-amber-200') && firstChord.className.includes('text-amber-100')), 'Playing a matching chord highlights its song shard.');
-    for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
-    await new Promise((resolve) => window.setTimeout(resolve, 100));
-    assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord && !firstChord.className.includes('border-amber-200')), 'Releasing the final note clears temporary chord shard feedback.');
+    const verifyChordHighlight = async () => {
+      pianoInput?.focus();
+      for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code, altKey: true }));
+      for (let attempt = 0; attempt < 40 && !firstChord?.className.includes('border-amber-200'); attempt++) await new Promise((resolve) => window.setTimeout(resolve, 50));
+      assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord?.className.includes('border-amber-200') && firstChord.className.includes('text-amber-100')), 'Playing a matching chord highlights its song shard.');
+      for (const code of ['KeyA', 'KeyD', 'KeyG']) pianoInput?.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, code, altKey: true }));
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+      assertRequirement('CHORD-EXPLORER-SHARD-13', Boolean(firstChord && !firstChord.className.includes('border-amber-200')), 'Releasing the final note clears temporary chord shard feedback.');
+    };
+    await verifyChordHighlight();
     const chordInput = canvasElement.querySelector<HTMLInputElement>('[aria-label="Add chord to Verse line 1"]');
     const initialCount = canvasElement.querySelectorAll('[data-chord-lane] [data-lane-item]:not([data-lane-item] [data-lane-item])').length;
     await userEvent.type(chordInput!, 'Dm');
@@ -943,7 +966,7 @@ export const SongsSidebarSelection: Story = {
     const songsRow = songsLabel?.closest('div.group');
     const songContent = canvasElement.querySelector('[data-testid="songs-content"]');
     const selectedSongButton = canvasElement.querySelector('[data-sidebar-expanded] button[aria-current="page"]');
-    assertRequirement('SONG-LAYOUT-016', Boolean(songContent?.className.includes('max-w-4xl') && !songContent.className.includes('max-w-6xl')), 'The Songs pane matches the Chord Explorer and Pinned pane width.');
+    assertRequirement('SONG-LAYOUT-016', Boolean(songContent?.className.includes('max-w-none')), 'Selected song content fills the available middle pane.');
     assertRequirement('NAV-15', Boolean(songsLabel && !songsLabel.closest('button')), 'Songs is a noninteractive sidebar label.');
     assertRequirement('NAV-16', Boolean(songsRow && !songsRow.textContent?.match(/\b2\b/) && !songsRow.className.includes('bg-white/10')), 'Songs has no count and no selected highlight.');
     const renderedSongCount = songContent?.querySelectorAll('[data-testid="song-card"]').length ?? -1;
@@ -1489,18 +1512,21 @@ export const ChordDurationSizing: Story = {
     const gsus2 = canvasElement.querySelector('[data-chord-index="1"] button:not([aria-label])') as HTMLElement | null;
     const duration = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
     if (!c || !gsus2 || !duration) throw new Error('PIA-28-017: chord shards and duration marker render.');
-    if (c.getBoundingClientRect().width < gsus2.getBoundingClientRect().width) throw new Error('PIA-28-017: the smallest chord shard matches Gsus2 width.');
-    if (duration.getBoundingClientRect().width > c.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: the duration marker has visible padding at both shard edges.');
-    if (duration.getBoundingClientRect().top - c.getBoundingClientRect().bottom < 6) throw new Error('PIA-28-018/029: the duration marker retains visible spacing below the chord shard.');
-    const addChord = c.closest('[data-chord-row]')?.querySelector('[data-chord-row-start]') as HTMLElement | null;
-    if (!addChord || Math.abs(addChord.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-023: Add chord aligns with the top of the chord shards (${addChord?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
-    const addChordFrame = c.closest('[data-chord-row]')?.querySelector('[data-chord-input]') as HTMLElement | null;
-    if (!addChordFrame || Math.abs(addChordFrame.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-027: the Add chord input frame aligns to the shard rather than its duration (${addChordFrame?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
-    if (addChordFrame && Number.parseFloat(getComputedStyle(addChordFrame).marginTop) > 0) throw new Error('PIA-28-027: the Add chord input has no vertical offset below its shard row.');
-    for (const chordName of ['C', 'Gsus2']) {
-      if (canvasElement.querySelectorAll(`button[aria-label="Remove ${chordName}"]`).length !== 1) throw new Error(`PIA-28-020: ${chordName} shows only one remove control.`);
-    }
-    if (duration.title !== 'Chord duration:\n1 bar and 0 beats') throw new Error('PIA-28-016: the duration tooltip names the current chord duration.');
+    const verifyInitialDurationLayout = async () => {
+      if (c.getBoundingClientRect().width < gsus2.getBoundingClientRect().width) throw new Error('PIA-28-017: the smallest chord shard matches Gsus2 width.');
+      if (duration.getBoundingClientRect().width > c.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: the duration marker has visible padding at both shard edges.');
+      if (duration.getBoundingClientRect().top - c.getBoundingClientRect().bottom < 6) throw new Error('PIA-28-018/029: the duration marker retains visible spacing below the chord shard.');
+      const addChord = c.closest('[data-chord-row]')?.querySelector('[data-chord-row-start]') as HTMLElement | null;
+      if (!addChord || Math.abs(addChord.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-023: Add chord aligns with the top of the chord shards (${addChord?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
+      const addChordFrame = c.closest('[data-chord-row]')?.querySelector('[data-chord-input]') as HTMLElement | null;
+      if (!addChordFrame || Math.abs(addChordFrame.getBoundingClientRect().top - c.getBoundingClientRect().top) > 1) throw new Error(`PIA-28-027: the Add chord input frame aligns to the shard rather than its duration (${addChordFrame?.getBoundingClientRect().top}, ${c.getBoundingClientRect().top}).`);
+      if (addChordFrame && Number.parseFloat(getComputedStyle(addChordFrame).marginTop) > 0) throw new Error('PIA-28-027: the Add chord input has no vertical offset below its shard row.');
+      for (const chordName of ['C', 'Gsus2']) {
+        if (canvasElement.querySelectorAll(`button[aria-label="Remove ${chordName}"]`).length !== 1) throw new Error(`PIA-28-020: ${chordName} shows only one remove control.`);
+      }
+      if (duration.title !== 'Chord duration:\n1 bar and 0 beats') throw new Error('PIA-28-016: the duration tooltip names the current chord duration.');
+    };
+    await verifyInitialDurationLayout();
     const edge = duration.querySelector('[data-duration-resize-edge]') as HTMLElement | null;
     if (!edge) throw new Error('PIA-28-019: the right edge provides a hover-only vertical resize cue.');
     if (Math.abs(edge.getBoundingClientRect().right - c.getBoundingClientRect().right) > 1) throw new Error('PIA-28-022: the vertical resize cue reaches the chord shard edge.');
@@ -1515,35 +1541,38 @@ export const ChordDurationSizing: Story = {
     duration.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 2 }));
     duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 14 }));
     await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const threeDotsMarker = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
-    const threeDots = [...(threeDotsMarker?.querySelectorAll<HTMLElement>('[data-duration-dot]') ?? [])];
-    const threeDotSpacing = threeDots[1]!.getBoundingClientRect().left - threeDots[0]!.getBoundingClientRect().left;
-    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 26 }));
-    await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const beatOnlyMarker = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
-    const dots = [...(beatOnlyMarker?.querySelectorAll<HTMLElement>('[data-duration-dot]') ?? [])];
-    const twoDotSpacing = dots[1]!.getBoundingClientRect().left - dots[0]!.getBoundingClientRect().left;
-    if (dots.length !== 2 || Math.abs(twoDotSpacing - threeDotSpacing) > 1) throw new Error('PIA-28-021: two beat dots use the same spacing as three beat dots.');
-    duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right + 118 }));
-    await new Promise((resolve) => window.setTimeout(resolve, 50));
-    const resized = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
-    if (!resized?.querySelector('[data-duration-bar]') || resized.querySelector('[data-duration-multiplier]')?.textContent !== '×3' || resized.querySelectorAll('[data-duration-dot]').length !== 2) {
-      throw new Error('PIA-28-013/015: three bars and two beats show a line, multiplier, and two dots.');
-    }
-    const bar = resized.querySelector('[data-duration-bar]')!.getBoundingClientRect();
-    const multiplier = resized.querySelector('[data-duration-multiplier]')!.getBoundingClientRect();
-    if (Math.abs((bar.top + bar.height / 2) - (multiplier.top + multiplier.height / 2)) > 2) throw new Error('PIA-28-024: the multiplier is vertically centered on the bar.');
-    if (resized.title !== 'Chord duration:\n3 bars and 2 beats' || resized.getAttribute('aria-label') !== 'Duration for C, 3 bars and 2 beats') throw new Error('PIA-28-015/016: tooltip and accessible label show total chord duration.');
-    if ((canvasElement.querySelector('output[aria-live="polite"]') as HTMLElement | null)?.innerText !== 'Chord duration:\n3 bars and 2 beats') throw new Error('PIA-28-016: live feedback matches the duration tooltip.');
-    const resizedChord = canvasElement.querySelector('[data-chord-index="0"] button:not([aria-label])') as HTMLElement | null;
-    if (resizedChord && resized.getBoundingClientRect().width > resizedChord.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: resizing keeps the duration marker inset from the chord shard edges.');
-    resized?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-    const committedBounds = resized?.getBoundingClientRect();
-    if (resized && committedBounds) {
-      resized.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: committedBounds.right - 2 }));
-      resized.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: committedBounds.right - 146 }));
-      resized.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-    }
+    const verifyDurationResizing = async () => {
+      const threeDotsMarker = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+      const threeDots = [...(threeDotsMarker?.querySelectorAll<HTMLElement>('[data-duration-dot]') ?? [])];
+      const threeDotSpacing = threeDots[1]!.getBoundingClientRect().left - threeDots[0]!.getBoundingClientRect().left;
+      duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right - 26 }));
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+      const beatOnlyMarker = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+      const dots = [...(beatOnlyMarker?.querySelectorAll<HTMLElement>('[data-duration-dot]') ?? [])];
+      const twoDotSpacing = dots[1]!.getBoundingClientRect().left - dots[0]!.getBoundingClientRect().left;
+      if (dots.length !== 2 || Math.abs(twoDotSpacing - threeDotSpacing) > 1) throw new Error('PIA-28-021: two beat dots use the same spacing as three beat dots.');
+      duration.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: duration.getBoundingClientRect().right + 118 }));
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+      const resized = canvasElement.querySelector('button[aria-label^="Duration for C,"]') as HTMLElement | null;
+      if (!resized?.querySelector('[data-duration-bar]') || resized.querySelector('[data-duration-multiplier]')?.textContent !== '×3' || resized.querySelectorAll('[data-duration-dot]').length !== 2) {
+        throw new Error('PIA-28-013/015: three bars and two beats show a line, multiplier, and two dots.');
+      }
+      const bar = resized.querySelector('[data-duration-bar]')!.getBoundingClientRect();
+      const multiplier = resized.querySelector('[data-duration-multiplier]')!.getBoundingClientRect();
+      if (Math.abs((bar.top + bar.height / 2) - (multiplier.top + multiplier.height / 2)) > 2) throw new Error('PIA-28-024: the multiplier is vertically centered on the bar.');
+      if (resized.title !== 'Chord duration:\n3 bars and 2 beats' || resized.getAttribute('aria-label') !== 'Duration for C, 3 bars and 2 beats') throw new Error('PIA-28-015/016: tooltip and accessible label show total chord duration.');
+      if ((canvasElement.querySelector('output[aria-live="polite"]') as HTMLElement | null)?.innerText !== 'Chord duration:\n3 bars and 2 beats') throw new Error('PIA-28-016: live feedback matches the duration tooltip.');
+      const resizedChord = canvasElement.querySelector('[data-chord-index="0"] button:not([aria-label])') as HTMLElement | null;
+      if (resizedChord && resized.getBoundingClientRect().width > resizedChord.getBoundingClientRect().width - 20) throw new Error('PIA-28-017: resizing keeps the duration marker inset from the chord shard edges.');
+      resized?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      const committedBounds = resized?.getBoundingClientRect();
+      if (resized && committedBounds) {
+        resized.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, buttons: 1, clientX: committedBounds.right - 2 }));
+        resized.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: committedBounds.right - 146 }));
+        resized.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      }
+    };
+    await verifyDurationResizing();
     const focusedAddChord = canvasElement.querySelector('[data-chord-row-start]') as HTMLElement | null;
     focusedAddChord?.focus();
     await new Promise((resolve) => window.setTimeout(resolve, 50));

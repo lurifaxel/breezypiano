@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { renderVerificationSummary } from '../scripts/verification-summary.mjs';
 
 const webRoot = new URL('../', import.meta.url);
@@ -68,7 +69,7 @@ void test('AI-EVAL-008: song-sequence live eval asserts tool choice and exact no
 void test('AI-EVAL-001: all opt-in live AI eval commands are direct-provider and browser-free', async () => {
   const { scripts } = JSON.parse(await read('package.json'));
   const commands = Object.keys(scripts).filter((name) => name.startsWith('eval:ai-')).sort();
-  assert.deepEqual(commands, ['eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-sequence-live', 'eval:ai-song-source-live', 'eval:ai-voice-routing-live']);
+  assert.deepEqual(commands, ['eval:ai-compact-song-live', 'eval:ai-inline-keyboard-live', 'eval:ai-memory-live', 'eval:ai-song-sequence-live', 'eval:ai-song-source-live', 'eval:ai-voice-routing-live']);
   for (const command of commands) {
     const script = scripts[command].match(/scripts\/([^\s"]+\.mjs)/)?.[1];
     assert.ok(script, `${command} points to a script`);
@@ -278,6 +279,9 @@ void test('HARNESS-QUALITY-001: lint enforces SonarJS cognitive complexity on ch
   assert.match(packageJson.scripts.lint, /lint:complexity/);
   assert.match(packageJson.scripts['lint:complexity'], /check-cognitive-complexity/);
   assert.match(config, /sonarjs\/cognitive-complexity.*15/);
+  const { ESLint } = await import('eslint');
+  const lint = new ESLint({ cwd: fileURLToPath(new URL('../..', import.meta.url)), overrideConfigFile: 'web/eslint.config.js' });
+  assert.equal(await lint.isPathIgnored('web/.vercel/output/functions/app.func/index.js'), true);
   assert.match(checker, /GITHUB_BASE_REF/);
   assert.match(checker, /BREEZYPIANO_DIFF_BASE/);
   assert.match(workflow, /Fetch push comparison base/);

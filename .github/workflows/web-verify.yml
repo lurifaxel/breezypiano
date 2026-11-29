@@ -54,6 +54,7 @@ jobs:
         run: node scripts/verification-summary.mjs
       - name: Upload verification evidence
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: web-verification-${{ github.sha }}

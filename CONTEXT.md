@@ -74,6 +74,9 @@ A span of score time with no chord annotation. The score model permits gaps.
 **Contiguous progression**:
 An ordered chord sequence where each chord begins when the preceding chord ends.
 
+**Compact arrangement**:
+A song arrangement that presents each named section once and preserves its distinct chord changes. Playback plays each section once.
+
 **Lyric line**:
 Text associated with one chord row and displayed beneath that row.
 
