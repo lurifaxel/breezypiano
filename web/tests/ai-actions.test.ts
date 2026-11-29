@@ -3,6 +3,67 @@ import assert from 'node:assert/strict';
 import { describeAiAction, isDestructiveAiAction, requiresAiConfirmation, validateAiAction } from '../lib/ai-actions.ts';
 import { appendSequenceShardData } from '../lib/ai-song-sequence.ts';
 
+void test('AI-COACH-033: grouped song creation requires a valid group identifier', () => {
+  const action = { type: 'create_song', title: 'Sand', artist: 'Molly Sandén', groupId: 'group-1' };
+  assert.deepEqual(validateAiAction(action), action);
+  assert.equal(validateAiAction({ ...action, groupId: 42 }), null);
+  assert.equal(validateAiAction({ ...action, groupId: '' }), null);
+});
+
+void test('AI-COACH-036: compact creation removes repeated chord loops and numbered sections', () => {
+  const action = {
+    type: 'create_song', title: 'Sand', artist: 'Molly Sandén', groupId: 'group-1',
+    sections: [
+      { name: 'Vers 1', progression: 'Gm F Bb Bb F Eb Gm F Bb Bb F Eb' },
+      { name: 'Vers 2', progression: 'Gm F Bb Bb F Eb' },
+      { name: 'Refräng', progression: 'Gm F Bb Bb F Eb' },
+      { name: 'Vers 3', progression: 'Gm F Eb' },
+    ],
+  };
+  const result = validateAiAction(action);
+  assert.ok(result && result.type === 'create_song');
+  assert.deepEqual(result.sections, [
+    { name: 'Vers 1', progression: 'Gm F Bb Bb F Eb' },
+    { name: 'Refräng', progression: 'Gm F Bb Bb F Eb' },
+    { name: 'Vers 3', progression: 'Gm F Eb' },
+  ]);
+  assert.deepEqual(validateAiAction({ ...action, arrangement: 'full' }), { ...action, arrangement: 'full' });
+});
+
+void test('AI-COACH-036: compact creation preserves score metadata and remaps row breaks', () => {
+  const sections = [
+    { name: 'Verse', progression: 'C G Am F C G Am F', chordRowBreaks: [2, 4, 6] },
+    { name: 'Bridge', progression: 'C G C G', lyrics: 'Different words' },
+    { name: 'Outro', progression: 'C G C G', noteEvents: [{ id: 'n1', pitch: 60, start: 0, duration: 1, hand: 'right' }] },
+  ];
+  const result = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections });
+  assert.ok(result && result.type === 'create_song');
+  assert.deepEqual(result.sections, [{ ...sections[0], progression: 'C G Am F', chordRowBreaks: [2] }, sections[1], sections[2]]);
+  assert.equal(validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', arrangement: 'unknown' }), null);
+});
+
+void test('AI-COACH-036: compact creation preserves case-sensitive chord qualities', () => {
+  const sections = [
+    { name: 'Verse 1', progression: 'CM7 G Cm7 G' },
+    { name: 'Verse 2', progression: 'Cm7 G Cm7 G' },
+  ];
+  const result = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections });
+  assert.ok(result && result.type === 'create_song');
+  assert.deepEqual(result.sections, [sections[0], { ...sections[1], progression: 'Cm7 G' }]);
+  const variants = [{ name: 'Verse 1', progression: 'CM7 G' }, { name: 'Verse 2', progression: 'Cm7 G' }];
+  const variantResult = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections: variants });
+  assert.ok(variantResult && variantResult.type === 'create_song');
+  assert.deepEqual(variantResult.sections, variants);
+});
+
+void test('AI-COACH-036: compact creation handles supported bar and comma separators', () => {
+  for (const progression of ['C G Am F | C G Am F', 'C, G, Am, F, C, G, Am, F']) {
+    const result = validateAiAction({ type: 'create_song', title: 'Song', artist: 'Artist', sections: [{ name: 'Verse', progression, repeats: 2 }] });
+    assert.ok(result && result.type === 'create_song');
+    assert.deepEqual(result.sections, [{ name: 'Verse', progression: 'C G Am F', repeats: 1 }]);
+  }
+});
+
 void test('AI-SAFETY-001/003/004: classifies and describes actions', () => {
   const edit = { type: 'edit_song_chord', songId: 'song-1', sectionId: 'verse', chordIndex: 0, chord: 'Am' } as const;
   const deletion = { type: 'delete_song', songId: 'song-1' } as const;

@@ -33,7 +33,7 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /create and edit songs/);
   assert.match(aiCoachInstructions, /explicit confirmation before deleting/i);
   assert.match(aiCoachInstructions, /steer/i);
-  assert.match(aiCoachInstructions, /complete song content/i);
+  assert.match(aiCoachInstructions, /compact arrangement/i);
   assert.match(aiCoachInstructions, /validated score graph/i);
   assert.match(aiCoachInstructions, /path-specific score error/i);
   assert.match(aiCoachInstructions, /set_repeat_region/i);
@@ -43,6 +43,29 @@ void test('AI-COACH-004/005: provider instructions describe app capabilities and
   assert.match(aiCoachInstructions, /ask for confirmation/i);
   assert.match(aiCoachInstructions, /show_chord/i);
   assert.match(aiCoachInstructions, /show_sequence/i);
+});
+
+void test('AI-COACH-007/030/031/032: song creation defaults to compact sections with explicit overrides', () => {
+  assert.match(aiCoachInstructions, /keep section variants when their chord changes differ/i);
+  assert.match(aiCoachInstructions, /separate sections even when they have the same progression/i);
+  assert.match(aiCoachInstructions, /distinct chord changes/i);
+  assert.match(aiCoachInstructions, /full arrangement or exact transcription/i);
+  assert.match(aiCoachInstructions, /play each section once/i);
+});
+
+void test('AI-COACH-036: creation guidance distinguishes repeated sections from distinct section types', () => {
+  assert.match(aiCoachInstructions, /verse 1 and verse 2.*same progression.*one verse/i);
+  assert.match(aiCoachInstructions, /verse and chorus.*even when.*same progression/i);
+  assert.match(aiCoachInstructions, /C G Am F C G Am F.*C G Am F/i);
+});
+
+void test('AI-COACH-033/034/035: grouped creation resolves the group and reports placement accurately', () => {
+  assert.match(aiCoachInstructions, /read_app.*groups/i);
+  assert.match(aiCoachInstructions, /missing or ambiguous.*before creat/i);
+  assert.match(aiCoachInstructions, /groupId/i);
+  assert.match(aiCoachInstructions, /placement failure/i);
+  const create = aiTools.find((tool) => tool.name === 'create_song');
+  assert.match(JSON.stringify(create?.parameters), /groupId/);
 });
 
 void test('PIA-30-OVERVIEW-011: voice has a safe action for expanding and collapsing the chord overview', () => {
@@ -114,6 +137,7 @@ void test('AI-COACH-023: source-linked song instructions require exact-source ve
 void test('AI-CHAT-088: image song requests preserve chords without reproducing lyrics by default', () => {
   assert.match(aiCoachInstructions, /Do not transcribe or reproduce lyrics from an image/i);
   assert.match(aiCoachInstructions, /chords and section structure only by default/i);
+  assert.match(aiCoachInstructions, /visible chord spelling and distinct section changes, compacting repetitions/i);
 });
 
 void test('AI-CHAT-092: replies match the latest user language', () => {

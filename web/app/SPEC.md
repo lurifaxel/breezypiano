@@ -347,7 +347,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-085: The coach treats image-based chord reading as vision input, identifies uncertainty, and asks for confirmation before creating materially different song content.
 - AI-CHAT-086: When the user asks to create a song from an attached chord image, the coach creates the song and shows a creation confirmation.
 - AI-CHAT-087: When an image request produces no usable answer, the coach explains that the image could not be processed and suggests a clearer image or more specific request.
-- AI-CHAT-088: Image-based song creation preserves visible chords and section structure without reproducing image lyrics unless the user explicitly asks for lyrics.
+- AI-CHAT-088: Image-based song creation preserves visible chord spelling and distinct section changes, without lyrics unless explicitly requested.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
 - AI-VOICE-002: Clicking the microphone starts or stops continuous recording; routed transcripts never enter the composer draft.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
@@ -541,6 +541,8 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-EVAL-007: The evaluation rejects incomplete, malformed, or out-of-range LLM judge results.
 - AI-EVAL-008: The live song-sequence eval supplies the song read result before checking that the model adds the exact requested note sequence.
 - AI-EVAL-009: The live voice-routing eval reports Jev command-intent and action confidence for each case, including fallback cases.
+- AI-EVAL-010: The opt-in Sand eval checks group lookup, placement, and compact verse and chorus progressions for the original Swedish request.
+- AI-EVAL-011: The Sand eval rejects repeated sections, chord sequences, playback repeats, and arrangements exceeding 64 chord events.
 - AI-COACH-023: For a song request containing a source URL, the AI treats that exact page as authoritative, preserves its key and chord spelling without transposition, and verifies the saved sections before claiming success.
 - AI-COACH-024: If the exact source URL and a directly identified result are inaccessible, the AI does not create or modify the song. It explains the access failure and asks whether to proceed with an explicitly unverified approximation.
 - AI-COACH-025: When the AI creates chord-based song content, it may provide visual chordRowBreaks after source lines, lyric lines, or short phrases without changing canonical musical timing.
@@ -628,7 +630,14 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-050: A valid AI creation action does not display the empty-response notice.
 - AI-COACH-006: Creating a song through the AI creates complete metadata and every requested section and canonical musical event.
 - AI-COACH-023: The AI chooses chord input for simple harmonic requests and note-event input for melodies, rhythms, and exact arrangements.
-- AI-COACH-007: When song details are not otherwise constrained, the AI is instructed to provide complete song content by default.
+- AI-COACH-007: AI song creation defaults to a compact arrangement, with each named section played once and distinct chord changes preserved.
+- AI-COACH-030: Compact arrangements retain separately named sections with identical progressions and omit repeated progressions within sections.
+- AI-COACH-036: Repeated numbered appearances of the same section and progression are saved once in a compact arrangement.
+- AI-COACH-031: Explicit requests for full arrangements or exact transcriptions override the compact default.
+- AI-COACH-032: Compact source-based songs preserve the source key, chord spelling, section names, and distinct changes.
+- AI-COACH-033: AI song creation in a named group resolves one matching group before creation and saves the song in it.
+- AI-COACH-034: Missing or ambiguous requested groups require clarification before creating a song.
+- AI-COACH-035: A placement failure is reported accurately without creating a duplicate song.
 - AI-PERSIST-001: Anonymous chat history persists only in browser storage.
 - AI-PERSIST-002: Authenticated chat history persists in account-backed storage and recovers across authenticated sessions and devices.
 - AI-PERSIST-003: Each conversation has a stable identifier, name, creation time, and update time.
