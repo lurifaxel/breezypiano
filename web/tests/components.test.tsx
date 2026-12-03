@@ -192,6 +192,37 @@ describe('AI-CHAT-159: composer textarea surface', () => {
   });
 });
 
+describe('AI-VOICE-MIDI-001: MIDI-triggered Coach dictation', () => {
+  it('invokes the existing microphone action once without toggling an active recording off', async () => {
+    class FakeRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = '';
+      onresult = null;
+      onend = null;
+      start = vi.fn();
+      stop = vi.fn();
+      static instance: FakeRecognition | null = null;
+      constructor() { FakeRecognition.instance = this; }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: FakeRecognition });
+    const props = {
+      context: {}, apiKey: '', aiVoiceEnabled: false, aiTranscriptionEnabled: false,
+      autoSendEnabled: false, aiRealtimeEnabled: false, midiActive: false,
+      inputNotes: [], onAction: () => ({ ok: true as const, summary: '' }),
+      onReadCapability: () => ({}), memories: [], onMemoriesChange: () => {},
+    };
+    const { rerender } = render(<AiCoach {...props} open={false} dictationRequest={0} />);
+    rerender(<AiCoach {...props} open dictationRequest={1} />);
+
+    await waitFor(() => expect(FakeRecognition.instance?.start).toHaveBeenCalledOnce());
+    expect(screen.getByRole('button', { name: /stop transcription \(listening\)/i })).toBeTruthy();
+    rerender(<AiCoach {...props} open dictationRequest={2} />);
+    expect(FakeRecognition.instance?.start).toHaveBeenCalledOnce();
+    expect(FakeRecognition.instance?.stop).not.toHaveBeenCalled();
+  });
+});
+
 describe('AI-CHAT-148: busy composer send and stop controls', () => {
   it('queues a submitted draft without stopping the active request and shows Stop after the draft clears', async () => {
     const activeSignals: AbortSignal[] = [];

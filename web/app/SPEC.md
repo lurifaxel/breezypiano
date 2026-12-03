@@ -351,6 +351,7 @@ Live AI model behavior is evaluated on demand, without a browser, using `npm run
 - AI-CHAT-088: Image-based song creation preserves visible chord spelling and distinct section changes, without lyrics unless explicitly requested.
 - AI-VOICE-001: Microphone transcription works without browser speech recognition, using microphone recording and the configured OpenAI key through a server route.
 - AI-VOICE-002: Clicking the microphone starts or stops continuous recording; routed transcripts never enter the composer draft.
+- AI-VOICE-MIDI-001: Holding MIDI notes 49 (C♯3) and 71 (B4) together for one second opens the AI coach and starts the existing microphone dictation action once per hold; shorter holds do not trigger, both notes remain normal musical input, and dictation timing and behavior stay unchanged.
 - AI-VOICE-003: Stopping, closing the coach, switching chats, or unmounting releases the microphone and prevents stale transcripts entering another chat.
 - AI-VOICE-004: Permission, recording, and transcription failures preserve the draft and show actionable errors; the microphone remains retryable.
 - AI-VOICE-005: The microphone indicates listening without routine status text; speech clips split at 15 seconds while continuous listening remains active.

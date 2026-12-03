@@ -50,6 +50,7 @@ type AiCoachProps = {
   apiKey: string;
   aiVoiceEnabled: boolean;
   aiTranscriptionEnabled: boolean;
+  dictationRequest?: number;
   aiRealtimeEnabled: boolean;
   autoSendEnabled: boolean;
   midiActive: boolean;
@@ -372,7 +373,7 @@ const persistPaneWidth = (width: number) => {
   try { window.localStorage.setItem(paneWidthStorageKey, String(width)); } catch { /* persistence should not block resizing */ }
 };
 
-export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, describeActionForConfirmation, onVoiceConfirmation, onConfirmationPendingChange, voiceConfirmationToken, onReadCapability, activityEnabled = true, activityUserId, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
+export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnabled, dictationRequest = 0, aiRealtimeEnabled, autoSendEnabled, midiActive, inputNotes, onAction, describeActionForConfirmation, onVoiceConfirmation, onConfirmationPendingChange, voiceConfirmationToken, onReadCapability, activityEnabled = true, activityUserId, memories, onMemoriesChange, leftBoundary = 256, open: openProp, onOpenChange, onPaneWidthChange, persistenceMode = 'browser', accountReady = true }: AiCoachProps) {
   const [managedAccess, setManagedAccess] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const [chats, setChats] = useState<ChatConversation[]>([]);
@@ -401,6 +402,7 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
   const [queuedVoiceTurns, setQueuedVoiceTurns] = useState<QueuedChatTurn[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const lastDictationRequestRef = useRef(0);
   const [micInputLevel, setMicInputLevel] = useState(0);
   const [speechCandidate, setSpeechCandidate] = useState(false);
   const [recordingSegment, setRecordingSegment] = useState(false);
@@ -1466,6 +1468,12 @@ export function AiCoach({ context, apiKey, aiVoiceEnabled, aiTranscriptionEnable
       }
     })();
   };
+
+  useEffect(() => {
+    if (dictationRequest <= lastDictationRequestRef.current) return;
+    lastDictationRequestRef.current = dictationRequest;
+    if (!listening && !busy && !editingMessageId) transcribe();
+  }, [dictationRequest, listening, busy, editingMessageId, transcribe]);
 
   useEffect(() => {
     const recognition = recognitionRef.current;
