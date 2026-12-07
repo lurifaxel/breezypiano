@@ -2,6 +2,8 @@
 
 BreezyPiano helps people learn piano through chord exploration and joyful practice.
 
+Live project: [breezypiano.com](https://breezypiano.com/).
+
 The active application is in `web/`: chord lookup, interactive keyboards, MIDI input,
 saved songs and sequences, guided practice, pinned chords, and preferences.
 Camera-recognition experiments and Python services are paused.
