@@ -6,6 +6,12 @@ The active application is in `web/`: chord lookup, interactive keyboards, MIDI i
 saved songs and sequences, guided practice, pinned chords, and preferences.
 Camera-recognition experiments and Python services are paused.
 
+## How it works
+
+The browser app connects music theory tools with hands-on practice. Players explore chords,
+play them on an interactive keyboard or MIDI device, and build songs or sequences for guided
+practice. The app stores work locally and supports account-backed sync through Supabase.
+
 ## Repo overview
 
 ```
@@ -195,3 +201,7 @@ retain historical context; they do not override the active verification contract
 
 Keep recordings, weights, and generated videos outside Git. Fake camera replay proves
 integration only; real recognition accuracy requires labeled footage and hardware validation.
+
+## Copyright and use
+
+Copyright © 2026 Axel Norell. All rights reserved. This repository is shared publicly for viewing and evaluation. No permission is granted to use, copy, modify, distribute, or create derivative works from its contents.
