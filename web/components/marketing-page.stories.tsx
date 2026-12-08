@@ -14,11 +14,17 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Find yourway to play.',
+      'Explore piano chords with a coach in your corner.',
     );
     await expect(
       canvas.getByRole('img', { name: /Illustration of a C major chord/ }),
     ).toBeVisible();
+    await expect(
+      canvas.getByRole('region', { name: 'Example coach chat' }),
+    ).toHaveTextContent('Try playing C, E, and G together.');
+    await expect(
+      canvas.getByRole('link', { name: 'AI chat access' }),
+    ).toHaveAttribute('href', '#plans');
     for (const link of canvas.getAllByRole('link', { name: 'Get started' })) {
       await expect(link).toHaveAttribute('href', '/app?auth=1');
     }

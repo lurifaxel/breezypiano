@@ -5,7 +5,8 @@
   "outputDirectory": ".vercel/output",
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": false,
+      "marketing/chord-coach": false
     }
   }
 }

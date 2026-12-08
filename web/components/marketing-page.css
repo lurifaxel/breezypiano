@@ -71,32 +71,18 @@
 }
 .marketing-hero {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 55px;
   align-items: center;
   padding-block: 80px 86px;
 }
-.marketing-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1.6px;
-  text-transform: uppercase;
-}
-.marketing-eyebrow > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 100%;
-  background: var(--marketing-blue);
-}
 .marketing-hero h1 {
-  font-size: clamp(64px, 7.1vw, 102px);
+  font-size: clamp(42px, 5.5vw, 80px);
   font-weight: 450;
-  line-height: 1.01;
-  letter-spacing: -6px;
-  margin: 24px 0;
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  margin: 0 0 24px;
+  text-wrap: balance;
 }
 .marketing-page em {
   font-family: Georgia, 'Times New Roman', serif;
@@ -104,91 +90,66 @@
   color: var(--marketing-blue);
 }
 .marketing-intro {
-  max-width: 365px;
+  max-width: 430px;
   font-size: 16px;
   line-height: 1.85;
   color: #596167;
   margin-bottom: 28px;
 }
 .marketing-footnote {
-  font-size: 11px;
+  max-width: 390px;
+  font-size: 13px;
+  line-height: 1.6;
   color: #596167;
   margin-top: 15px;
 }
-.marketing-chord-art {
-  position: relative;
-  overflow: hidden;
-  background: #dce6f8;
-  aspect-ratio: 1.04;
-  border-radius: 120px 120px 8px 8px;
-  padding: 38px 30px 24px;
-  isolation: isolate;
+.marketing-page .marketing-footnote a {
+  color: var(--marketing-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
-.marketing-art-top {
+.marketing-chord-art {
+  background: #dce6f8;
+  border: 1px solid #2554ce25;
+  border-radius: 24px;
+  padding: clamp(16px, 3vw, 34px);
+}
+.marketing-chord-art h2 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 8px;
-  letter-spacing: 1.4px;
-  position: relative;
-  z-index: 1;
-  margin-top: 15px;
-}
-.marketing-chord-name {
-  font-family: Georgia, serif;
-  font-size: 150px;
-  line-height: 1;
+  gap: 8px;
   color: #23499f;
-  position: relative;
-  z-index: 1;
-  margin: 22px 0 0 15px;
+  font-size: 14px;
+  font-weight: 600;
 }
-.marketing-chord-name > span {
-  font-family: 'Geist', sans-serif;
-  display: inline-block;
-  font-size: 22px;
-  letter-spacing: -1px;
-  margin-left: 10px;
+.marketing-example-question {
+  width: fit-content;
+  margin: 22px 0 12px auto;
+  padding: 10px 14px;
+  border-radius: 12px 12px 3px 12px;
+  background: #f0f4ff;
+  font-size: 15px;
 }
-.marketing-note-mark {
-  position: absolute;
-  right: 30px;
-  top: 39%;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-size: 16px;
-  line-height: 1.5;
-  transform: rotate(-7deg);
+.marketing-example-answer {
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 3px 12px 12px;
+  background: #fffdf7;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.marketing-example-speaker {
+  margin-bottom: 5px;
   color: #23499f;
-}
-.marketing-orbit {
-  position: absolute;
-  width: 450px;
-  height: 450px;
-  border: 1px solid #2554ce25;
-  border-radius: 50%;
-  z-index: -1;
-  left: 25%;
-  top: -15%;
-}
-.marketing-orbit-two {
-  width: 340px;
-  height: 340px;
-  top: -4%;
-  left: 35%;
+  font-size: 13px;
+  font-weight: 600;
 }
 .marketing-art-keyboard {
-  position: absolute;
   display: flex;
-  left: 30px;
-  right: 30px;
-  bottom: 60px;
-  height: 34%;
-  padding: 7px;
+  margin-top: 20px;
+  height: clamp(80px, 10vw, 126px);
+  padding: 5px;
   background: #252e35;
   border-radius: 5px;
-  box-shadow: 0 16px 0 #252e351c;
-  transform: rotate(-6deg);
 }
 .marketing-white-key {
   position: relative;
@@ -210,7 +171,7 @@
 .marketing-key-active > span {
   background: #fffdf7;
   border-radius: 100%;
-  width: 25px;
+  width: min(100%, 25px);
   height: 25px;
   display: grid;
   place-items: center;
@@ -226,35 +187,9 @@
   border-radius: 0 0 3px 3px;
   box-shadow: inset 0 -5px 0 #141c23;
 }
-.marketing-art-bottom {
-  position: absolute;
-  bottom: 20px;
-  left: 30px;
-  right: 30px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 8px;
-  letter-spacing: 1.3px;
-}
-.marketing-ribbon {
-  border-block: 1px solid #252e351f;
-}
-.marketing-ribbon > div {
-  display: flex;
-  justify-content: space-around;
-  padding-block: 23px;
-}
-.marketing-ribbon span {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 12px;
-}
-.marketing-ribbon svg {
-  color: var(--marketing-blue);
-}
 .marketing-practice {
-  padding-block: 95px;
+  border-top: 1px solid #252e351f;
+  padding-block: 75px 95px;
 }
 .marketing-section-heading h2,
 .marketing-product h2,
@@ -287,13 +222,6 @@
 .marketing-feature-coach {
   background: #eceee5;
 }
-.marketing-feature-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 9px;
-  letter-spacing: 1.6px;
-}
 .marketing-feature h3 {
   font-size: 24px;
   font-weight: 500;
@@ -305,64 +233,6 @@
   font-size: 13px;
   line-height: 1.8;
   color: #596167;
-}
-.marketing-chord-chips,
-.marketing-practice-lines,
-.marketing-coach-example {
-  min-height: 132px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-.marketing-chord-chips {
-  gap: 7px;
-  transform: rotate(-8deg);
-}
-.marketing-chord-chips span {
-  background: #faf8f1;
-  border: 1px solid #2554ce33;
-  padding: 12px 13px;
-  border-radius: 4px;
-  font-family: Georgia, serif;
-  font-size: 22px;
-}
-.marketing-chord-chips span:first-child {
-  background: var(--marketing-blue);
-  color: white;
-  transform: translateY(-10px);
-}
-.marketing-practice-lines {
-  flex-direction: column;
-  align-items: start;
-  gap: 5px;
-  padding-left: 12px;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-size: 19px;
-  color: #596167;
-}
-.marketing-practice-lines span:nth-child(2) {
-  padding-left: 22px;
-  color: #252e35;
-}
-.marketing-practice-lines span:last-child {
-  padding-left: 44px;
-}
-.marketing-coach-example {
-  flex-direction: column;
-  align-items: start;
-}
-.marketing-coach-example > span {
-  font-size: 8px;
-  letter-spacing: 1px;
-  color: #596167;
-}
-.marketing-coach-example > p {
-  font-family: Georgia, serif;
-  font-size: 21px;
-  font-style: italic;
-  line-height: 1.3;
-  margin-top: 10px;
 }
 .marketing-product {
   margin-top: 85px;
@@ -406,15 +276,6 @@
 .marketing-plan-featured {
   background: #e1e9fa;
   border-color: #2554ce66;
-}
-.marketing-plan-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 8px;
-  letter-spacing: 1px;
-  color: #596167;
-  padding-bottom: 24px;
-  border-bottom: 1px solid #252e3525;
 }
 .marketing-plan-title {
   display: flex;
@@ -470,9 +331,6 @@
   text-align: center;
   padding-block: 85px;
 }
-.marketing-closing .marketing-eyebrow {
-  justify-content: center;
-}
 .marketing-closing h2 {
   font-size: clamp(45px, 5.4vw, 72px);
   margin-bottom: 30px;
@@ -514,24 +372,6 @@
   .marketing-hero {
     gap: 28px;
     padding-block: 60px;
-  }
-  .marketing-hero h1 {
-    font-size: 72px;
-    letter-spacing: -4px;
-  }
-  .marketing-chord-name {
-    font-size: 105px;
-  }
-  .marketing-chord-name > span {
-    font-size: 18px;
-  }
-  .marketing-note-mark {
-    font-size: 13px;
-    top: 36%;
-    right: 20px;
-  }
-  .marketing-art-top {
-    font-size: 6px;
   }
   .marketing-features,
   .marketing-plan-grid {
@@ -582,42 +422,13 @@
     gap: 36px;
   }
   .marketing-hero h1 {
-    font-size: 77px;
-  }
-  .marketing-eyebrow {
-    font-size: 8px;
-    letter-spacing: 1.2px;
-  }
-  .marketing-intro {
-    font-size: 15px;
+    font-size: clamp(38px, 8.5vw, 56px);
+    text-wrap: wrap;
   }
   .marketing-chord-art {
-    max-width: 450px;
     width: 100%;
+    max-width: 510px;
     margin-inline: auto;
-  }
-  .marketing-chord-name {
-    font-size: 125px;
-    margin-top: 15px;
-  }
-  .marketing-art-top {
-    font-size: 7px;
-  }
-  .marketing-note-mark {
-    top: 38%;
-    font-size: 14px;
-  }
-  .marketing-ribbon > div {
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-block: 20px;
-  }
-  .marketing-ribbon span {
-    font-size: 10px;
-    gap: 6px;
-  }
-  .marketing-ribbon span:last-child {
-    display: none;
   }
   .marketing-practice {
     padding-block: 55px;
@@ -661,9 +472,6 @@
   .marketing-plan li {
     font-size: 13px;
   }
-  .marketing-plan-label {
-    font-size: 9px;
-  }
   .marketing-closing {
     padding-block: 60px;
   }
@@ -671,6 +479,11 @@
     align-items: start;
     flex-direction: column;
     gap: 18px;
+  }
+}
+@media (max-width: 380px) {
+  .marketing-header {
+    flex-wrap: wrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {
